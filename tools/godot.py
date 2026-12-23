@@ -58,6 +58,9 @@ def main():
             print('\n'.join(out[-60:] if bad else out[-5:])); print('ОШИБКИ В СКРИПТАХ' if bad else 'OK'); raise SystemExit(1 if bad else 0)
         if a[0] == 'test': code, out = run(['--headless', '-s', 'res://tools/run_tests.gd', '--', *a[1:]], 300)
         else: code, out = run(['--windowed', '--resolution', '1280x720', '-s', 'res://tools/shot.gd', '--', *a[1:]], 300)
-    print('\n'.join(out[-80:])); print('код', code, '(124: зависло)' if code == 124 else ''); raise SystemExit(code)
+    print('\n'.join(out[-80:]))
+    if a[0] == 'test' and not code and any('SCRIPT ERROR' in l for l in out):
+        code = 1; print('ПЛОХО: тесты прошли, но в выводе есть SCRIPT ERROR (выше)')
+    print('код', code, '(124: зависло)' if code == 124 else ''); raise SystemExit(code)
 
 if __name__ == '__main__': main()
