@@ -46,6 +46,11 @@ def main():
             json.dump(load(OLD / src), open(ROOT / f'assets/data/{name}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); rep['done'].setdefault('data', []).append(name)
         except (SystemExit, Exception) as e: rep['failed'].append(f'{src}: {e}')
     for n in ('road_graph', 'foot_graph', 'npc_poi', 'prop_index', 'places', 'story_places'): copy(f'data/{n}.json', f'assets/data/{n}.json', 'data')
+    f = ROOT / 'assets/data/places.json'   # площадь с ёлкой стоит перед хокимиятом (S1_GREEN, задача 9)
+    places = json.load(open(f, encoding='utf-8'))
+    for q in (places if isinstance(places, list) else places['places']):
+        if q['id'] == 'p14': q.update(x=0.0, y=0.0, z=171.4, yaw=0)
+    json.dump(places, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     ogv = ROOT / 'assets/story/chapter_one.ogv'; mp4 = OLD / 'story/video/chapter_one_preview_small.mp4'
     if not mp4.exists(): rep['missing'].append('story/video/chapter_one_preview_small.mp4')
     elif not ogv.exists():
