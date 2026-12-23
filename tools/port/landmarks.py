@@ -25,6 +25,85 @@ BOXES = [
 ]
 
 
+# точки жителей у новых зданий: id -> (здание, x, z, куда смотрит dx, dz) в метрах по осям здания
+POINTS = {
+    'door19': ('farhod', -21.5, 24, 0, -1), 'door20': ('farhod', 44.8, 11, -1, 0),
+    'photo4': ('farhod', -30, 72, 0, -1), 'photo5': ('farhod', -8, 72, 0, -1), 'photo6': ('farhod', 12, 72, 0, -1), 'music1': ('farhod', -34, 60, 0, 1),
+    'door15': ('sport', -2, 33, 0, -1),
+    'sport1': ('sport', -7, 56.5, 1, 0), 'sport2': ('sport', -4, 56.5, -1, 0), 'sport3': ('sport', -5.5, 55, 0, 1), 'sport4': ('sport', -5.5, 58, 0, -1),
+    'door24': ('tsum', 29, 26, 0, -1), 'door25': ('tsum', -30, 27, 0, -1), 'post2': ('tsum', -5, 27, 0, -1),
+}
+# пешие дорожки к входам: первая точка цепляется к ближайшему узлу графа, дальше новые узлы по порядку
+WALKS = [
+    ('farhod', [(-51, 80.8), (-49.5, 74.5), (-30, 74.5), (-30, 72)]),      # цепи перед площадью обходим сбоку
+    ('farhod', [(-30, 74.5), (-8, 74.5), (-8, 72)]), ('farhod', [(-8, 74.5), (12, 74.5), (12, 72)]),
+    ('farhod', [(-30, 74.5), (-34, 60), (-23, 52), (-23, 42), (-21.5, 24)]),   # по лестнице слева от бассейна
+    ('farhod', [(49.4, -30.4), (52, -10), (45.5, -10), (44.8, 11)]),          # по лестнице справа
+    ('sport', [(-4.6, 41.8), (-2, 33)]),
+    ('sport', [(-4.3, 56.3), (-7, 56.5)]), ('sport', [(-4.3, 56.3), (-5.5, 58)]),
+    ('tsum', [(29, 45), (29, 26)]), ('tsum', [(-30, 45), (-30, 27)]), ('tsum', [(-5, 45), (-5, 27)]),
+]
+NUDGE = {'farhod': [(41.1, -30.9, 41.1, -32.5)]}    # узел графа внутри стены: было x, z -> стало
+ROOMS = {'farhod': ('Farhod',), 'sport': ('SportPalace', 'SportSquare'), 'tsum': ('Tsum',)}
+
+
+def world(pid, x, z):
+    """оси здания (м) -> точка мира (м)"""
+    q = next(q for q in PLACES if q['id'] == pid)
+    a = math.radians(q['yaw'])
+    return q['x'] * STUD + x * math.cos(a) + z * math.sin(a), q['z'] * STUD - x * math.sin(a) + z * math.cos(a)
+
+
+def floor(rooms, x, z):
+    """верх плиты или ступени под точкой (м), не выше 2.6"""
+    top = 0.0
+    for d in rooms:
+        for g in d['GROUPS']:
+            if g['name'] == 'Roof': continue
+            for r in g['parts']:
+                sx, sy, sz, cx, cy, cz = [v * STUD for v in r[:6]]
+                a = math.radians(r[9]) if len(r) > 8 else 0; dx, dz = x - cx, z - cz
+                if sx > 1 and sz > 1 and abs(dx * math.cos(a) - dz * math.sin(a)) < sx / 2 and abs(dx * math.sin(a) + dz * math.cos(a)) < sz / 2 and cy + sy / 2 <= 2.6:
+                    top = max(top, cy + sy / 2)
+    return top
+
+
+def people(data):
+    """жители: точки у новых входов и дорожки к ним. Повторный запуск ничего не добавляет"""
+    rooms = {pid: [json.load(open(data / f'rooms/{n}.json', encoding='utf-8')) for n in names] for pid, names in ROOMS.items()}
+    def at(pid, x, z):
+        wx, wz = world(pid, x, z)
+        return [round(wx / STUD, 1), round(0.9 + floor(rooms[pid], x, z) / STUD, 1), round(wz / STUD, 1)]
+
+    f = data / 'npc_poi.json'; poi = json.load(open(f, encoding='utf-8'))
+    for p in poi:
+        if p['id'] in POINTS:
+            pid, x, z, dx, dz = POINTS[p['id']]
+            p['x'], p['y'], p['z'] = at(pid, x, z)
+            yaw = math.atan2(-dx, -dz) + math.radians(next(q['yaw'] for q in PLACES if q['id'] == pid))
+            p['yaw'] = round(math.atan2(math.sin(yaw), math.cos(yaw)), 2)
+    json.dump(poi, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+
+    f = data / 'foot_graph.json'; g = json.load(open(f, encoding='utf-8')); nodes, links = g['nodes'], g['links']
+    for pid, rows in NUDGE.items():
+        for x, z, nx, nz in rows:
+            wx, wz = world(pid, x, z)
+            for n in nodes:
+                if math.hypot(n[0] * STUD - wx, n[2] * STUD - wz) < 0.3: n[0], n[1], n[2] = at(pid, nx, nz)
+    have = {(l[0], l[1]) for l in links}
+    for pid, walk in WALKS:
+        ids = []
+        for k, (x, z) in enumerate(walk):
+            px, py, pz = at(pid, x, z)
+            gap = lambda i: math.hypot(nodes[i][0] - px, nodes[i][2] - pz) * STUD
+            i = min(range(len(nodes)), key=gap)
+            if k and gap(i) > 0.3: nodes.append([px, py, pz, 8.0, 0]); i = len(nodes) - 1
+            ids.append(i + 1)
+        for a, b in zip(ids, ids[1:]):
+            if a != b and (a, b) not in have and (b, a) not in have: links.append([a, b, 0]); have.add((a, b))
+    json.dump(g, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+
+
 def local(pid, x, z):
     """точка мира (м) -> оси здания (м)"""
     q = next(q for q in PLACES if q['id'] == pid)
@@ -90,6 +169,7 @@ def install(root):
                     if g['name'] == 'Plaza' and r[2] > 60 and r[1] < 1: z0 = r[5] - r[2] / 2; r[2] = round(60 / STUD - z0, 3); r[5] = round(z0 + r[2] / 2, 3)
         json.dump(data, open(root / f"assets/data/rooms/{q['kind']}.json", 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     json.dump(d, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print('Мест стало:', len(rows))
+    people(root / 'assets/data')
 
 
 if __name__ == '__main__':

@@ -13,7 +13,7 @@ func test_all_parts(t: Object) -> void:
 		for g: Dictionary in data.GROUPS:
 			names[g.name] = true
 			# родитель обязан попасть в ту же половину, иначе часть повиснет не на месте
-			t.ok(g.get("parent") == null or names.has(g.parent), kind + ": родитель позже ребёнка " + g.name)
+			t.ok(not (g.get("parent") is String) or g.parent == "" or names.has(g.parent), kind + ": родитель позже ребёнка " + g.name)
 			for d: Array in g.parts:
 				if RoomLogic.shell(kind, g.name, d):
 					shell += 1

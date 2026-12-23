@@ -4,23 +4,36 @@
    "id": 1,
    "who": "A1",
    "text": "Старт: 5 снимков из раздела «Камеры», коммит (docs/plan2/A1.md)",
-   "status": "doing",
+   "status": "done",
    "note": "",
-   "since": 1798059820.410151
+   "since": 1798059820.410151,
+   "proof": [
+    "docs/proof/a1_1_farhod.png",
+    "docs/proof/a1_1_sport.png",
+    "docs/proof/a1_1_tsum.png",
+    "docs/proof/a1_1_monument.png",
+    "docs/proof/a1_1_letters.png"
+   ]
   },
   {
    "id": 2,
    "who": "A1",
    "text": "Входы и точки жителей, пешие дорожки (docs/plan2/A1.md)",
-   "status": "todo",
-   "note": ""
+   "status": "review",
+   "note": "",
+   "since": 1798059876.2646651,
+   "proof": [
+    "docs/proof/a1_2_farhod_entry.png",
+    "docs/proof/a1_2_residents.png"
+   ]
   },
   {
    "id": 3,
    "who": "A1",
    "text": "Призраки в prop_index: 30 записей под зданиями (docs/plan2/A1.md)",
-   "status": "todo",
-   "note": ""
+   "status": "doing",
+   "note": "",
+   "since": 1798060203.8218648
   },
   {
    "id": 4,
@@ -47,16 +60,25 @@
    "id": 10,
    "who": "A2",
    "text": "Загрузка зданий: ни одной потерянной детали, без рывков (docs/plan2/A2.md)",
-   "status": "doing",
+   "status": "done",
    "note": "",
-   "since": 1798059829.5079267
+   "since": 1798059829.5079267,
+   "proof": [
+    "docs/proof/a2_far_farhod.png",
+    "docs/proof/a2_far_sport.png",
+    "docs/proof/a2_far_tsum.png",
+    "docs/proof/a2_10_tsum_signs.png",
+    "docs/proof/a2_10_sport_in.png",
+    "docs/proof/a2_10_farhod_in.png"
+   ]
   },
   {
    "id": 11,
    "who": "A2",
    "text": "Двери, лестницы и проходы: игрок сам проходит все маршруты (docs/plan2/A2.md)",
-   "status": "todo",
-   "note": ""
+   "status": "doing",
+   "note": "",
+   "since": 1798059971.0975068
   },
   {
    "id": 12,
@@ -88,11 +110,11 @@
   }
  ],
  "seen": {
-  "A1": 0,
-  "A2": 1
+  "A1": 10,
+  "A2": 6
  },
  "alive": {
-  "A1": 1798059875.804039,
-  "A2": 1798059829.5079267
+  "A1": 1798060308.7417755,
+  "A2": 1798059981.1261642
  }
 }

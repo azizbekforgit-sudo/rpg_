@@ -3,6 +3,7 @@ class_name RoomBuild
 ## Группа = узел (двери и звезда двигаются целиком), внутри по MultiMesh на форму и материал.
 
 const MATERIAL := {"p": "plastic", "g": "glass", "n": "neon", "w": "wood", "m": "metal", "b": "stone", "f": "fabric", "c": "stone"}
+const FAR_SIGNS := ["Farhod", "SportPalace", "SportSquare", "Tsum"]
 const MESH := {"Block": 0, "Cylinder": 1, "Sphere": 2, "Wedge": 3}
 
 
@@ -152,7 +153,7 @@ static func _sign(data: Dictionary, place: Dictionary, d: Array) -> Label3D:
 	label.modulate = Color8(int(rgb[0]), int(rgb[1]), int(rgb[2]))
 	label.shaded = not bool(d[8])
 	label.double_sided = false
-	label.visibility_range_end = 120.0
+	label.visibility_range_end = 300.0 if place.kind in FAR_SIGNS else 120.0 # большие буквы видно с проспекта
 	label.basis = Basis(Vector3.UP, deg_to_rad(float(d[3])) + PI) # лицо Roblox смотрит в -Z
 	label.position = Vector3(d[0], d[1], d[2]) * U.STUD + label.basis.z * 0.04
 	return label

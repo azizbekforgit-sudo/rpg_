@@ -51,6 +51,7 @@ def main():
     for q in (places if isinstance(places, list) else places['places']):
         if q['id'] == 'p14': q.update(x=0.0, y=0.0, z=171.4, yaw=0)
     json.dump(places, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    import landmarks; landmarks.install(ROOT)   # новые ЦУМ, Фарход и спорт: места, точки жителей, дорожки
     ogv = ROOT / 'assets/story/chapter_one.ogv'; mp4 = OLD / 'story/video/chapter_one_preview_small.mp4'
     if not mp4.exists(): rep['missing'].append('story/video/chapter_one_preview_small.mp4')
     elif not ogv.exists():
