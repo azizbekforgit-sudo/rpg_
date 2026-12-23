@@ -16,6 +16,9 @@ func run(tree: SceneTree) -> void:
 	story = tree.story
 	bot = tree.bot
 	root = tree.root
+	if OS.get_cmdline_user_args().has("villa"):
+		await _villa()
+		return
 	if OS.get_cmdline_user_args().has("exit"):
 		await _exit_mid_stage()
 		return
@@ -390,7 +393,38 @@ func _touch(name_: String, seconds: float) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventScreenTouch.new()
 		e.index = 0
-		e.position = at
+		e.position = at * (Vector2(root.size) / root.get_visible_rect().size) # окно и картинка разного размера
 		e.pressed = down
 		Input.parse_input_event(e)
+		await main.process_frame
+		_say("  DBG касание %s %s: в %s, окно %s, картинка %s, пальцы %s, газ %s" % [name_, down, e.position, root.size, root.get_visible_rect().size, touch._fingers, Input.is_action_pressed("move_forward")])
 		await _wait(seconds if down else 0.2)
+
+
+## шаг 11 пешком: дверь, лестница в середине дома, второй этаж, сесть (точки в studs дома)
+func _villa() -> void:
+	var rooms: Node = game.sys("rooms")
+	var player: Node3D = game.sys("player")
+	var place: Dictionary = rooms.place("p13")
+	var yaw := deg_to_rad(float(place.yaw))
+	var basis := Basis(Vector3.UP, yaw)
+	player.teleport(place.pos + basis * Vector3(0, 0, 48) * U.STUD + Vector3.UP) # на улице перед воротами
+	await _wait(3.0)
+	await _shot(11, "вилла с улицы")
+	var room := _room("p13")
+	var n := 112
+	for step: Array in [[Vector2(0, 34), "сад"], [Vector2(0, 22), "в дверях"], [Vector2(0, 11), "у лестницы"], [Vector2(0, -12), "наверху"], [Vector2(1.5, -22), "на втором этаже"]]:
+		var p: Vector2 = step[0]
+		var to: Vector3 = room.node.global_transform * (Vector3(p.x, 0, p.y) * U.STUD)
+		var ok := await _walk(Vector3(to.x, player.global_position.y, to.z), 0.9, 10.0)
+		var local: Vector3 = room.node.global_transform.affine_inverse() * player.global_position / U.STUD
+		_say("  %s: дошёл %s, место в доме %s" % [step[1], ok, local.round()])
+		if n <= 116:
+			await _shot(n, "вилла: %s" % step[1])
+			n += 1
+		if not ok:
+			break
+	var ask: Dictionary = rooms.ask(player.global_position)
+	await _tap("interact")
+	await _wait(1.5)
+	await _shot(117, "вилла наверху: «%s», сидит %s" % [ask.get("text", "подсказки нет"), player.seated()])
