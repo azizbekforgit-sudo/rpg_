@@ -222,5 +222,45 @@
   "id": "p14",
   "name": "Янги йил",
   "palette": 1
+ },
+ {
+  "id": "farhod",
+  "kind": "Farhod",
+  "x": 1969.4,
+  "y": 0.0,
+  "z": 3509.0,
+  "yaw": -68.9,
+  "palette": 1,
+  "name": "Дворец культуры «Фарход»"
+ },
+ {
+  "id": "sport",
+  "kind": "SportPalace",
+  "x": 1369.8,
+  "y": 0.0,
+  "z": 3753.3,
+  "yaw": 111.2,
+  "palette": 1,
+  "name": "Дворец спорта"
+ },
+ {
+  "id": "sport_square",
+  "kind": "SportSquare",
+  "x": 1369.8,
+  "y": 0.0,
+  "z": 3753.3,
+  "yaw": 111.2,
+  "palette": 1,
+  "name": "Площадь спорта"
+ },
+ {
+  "id": "tsum",
+  "kind": "Tsum",
+  "x": 322.7,
+  "y": 0.0,
+  "z": 1213.3,
+  "yaw": 111.7,
+  "palette": 1,
+  "name": "ЦУМ"
  }
 ]
