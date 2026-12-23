@@ -20,7 +20,7 @@ var _play: Button
 var _bar: ProgressBar
 var _loading: Label
 var _was_pause := false
-var _mouse := Input.MOUSE_MODE_VISIBLE
+var _before := {}
 var _in_settings := false
 
 
@@ -98,21 +98,24 @@ func close() -> void:
 	_game_hidden(false)
 
 
+## прячет игру под меню и потом возвращает как было: в машине и в видео игрок остаётся выключенным
 func _game_hidden(on: bool) -> void:
 	if on:
-		_mouse = Input.mouse_mode
+		_before = {mouse = Input.mouse_mode}
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else:
-		Input.mouse_mode = _mouse
-	var hud := game.sys("hud")
-	if hud:
-		hud.visible_all(not on)
-	var touch := game.sys("touch")
-	if touch:
-		touch.visible = not on
-	var player := game.sys("player")
-	if player:
-		player.active = not on
+		Input.mouse_mode = _before.get("mouse", Input.MOUSE_MODE_VISIBLE)
+	for part: Array in [["hud", "visible"], ["touch", "visible"], ["player", "active"]]:
+		var node := game.sys(part[0])
+		if node == null:
+			continue
+		if on:
+			_before[part[0]] = node.get(part[1])
+		var value: bool = false if on else _before.get(part[0], true)
+		if part[0] == "hud":
+			node.visible_all(value)
+		else:
+			node.set(part[1], value)
 
 
 func play() -> void:
