@@ -17,7 +17,6 @@ var _pair := {} ## "a:b" -> время
 var _wall_at := {} ## id -> раньше этого стену не считаем
 var _shown := {} ## id -> {nodes, lids, gen}
 var _dented: Array = [] ## id машин с продавленной сеткой
-var _tick := 0
 
 
 # ===== чистые функции =====
@@ -62,7 +61,6 @@ func _throw(car: Car, v: Vector3, spin: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	_clock += dt
-	_tick += 1
 	var cars := game.sys("cars") if game else null
 	if cars == null:
 		return
@@ -84,7 +82,7 @@ func _physics_process(dt: float) -> void:
 				car.physics.calm(CALM)
 				crash(car, null, R.side(_body(car, v), push), push.length())
 				samples.clear()
-		if car.driver != "" and v.length() > 10.0 and _tick % 3 == 0:
+		if car.driver != "" and v.length() > 10.0:
 			_hit_props(car)
 
 
