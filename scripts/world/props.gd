@@ -9,6 +9,7 @@ const AHEAD := 0.25
 const BACK := 90.0 ## с до возврата
 const CLEAR := 120.0 ## м: возвращаем, когда игрока рядом нет
 const FLYING := 12
+const ARM := 3.5 ## м над дорогой: выше этого рядом со столбом висит только его штанга
 const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
 
 var game
@@ -156,10 +157,18 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 	else:
 		var reach: float = PropStrength.KINDS[record.kind].reach
 		var others := _around(record.at, reach * 2.0)
+		var wide := reach * U.STUD ## м
+		if record.kind == "traffic_light": # штанга и дальняя головка уходят дальше reach
+			wide = SignalLamps.HEAD
+			others = _around(record.at, SignalLamps.HEAD / U.STUD * 2.0)
+		var high: float = record.pos.y + ARM # не от машины: на столбе она подпрыгивает
 		var mine := func(p: Vector3) -> bool:
-			var best: Variant = PropStrength.owner(Vector2(p.x, p.z) / U.STUD, others)
-			return best != null and best.id == record.id
-		taken = city.take(base, reach * U.STUD, mine)
+			var flat := Vector2(p.x, p.z) / U.STUD
+			var best: Variant = PropStrength.owner(flat, others)
+			if best != null:
+				return best.id == record.id
+			return record.kind == "traffic_light" and p.y > high and flat.distance_to(record.at) * U.STUD <= SignalLamps.HEAD
+		taken = city.take(base, wide, mine)
 		var seen := taken.filter(func(d: Dictionary) -> bool: return not d.has("solid")) # остальное это столкновения
 		if seen.is_empty():
 			city.give_back(taken)

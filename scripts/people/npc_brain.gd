@@ -716,7 +716,9 @@ func _physics_process(_dt: float) -> void:
 	if target != null:
 		var menu: Node = game.sys("menu")
 		var russian: bool = menu != null and menu.settings.get("lang", "uz") == "ru"
-		_hint.text = hint_text(russian, game.quality == "phone" or DisplayServer.is_touchscreen_available())
+		var touch: bool = game.quality == "phone" or DisplayServer.is_touchscreen_available()
+		_hint.pixel_size = 0.0045 if touch else 0.003 # на маленьком экране крупнее
+		_hint.text = hint_text(russian, touch)
 		_hint.global_position = target.pos + Vector3.UP * 2.1
 
 

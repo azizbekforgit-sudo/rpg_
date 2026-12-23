@@ -284,8 +284,21 @@ func _process(dt: float) -> void:
 
 # ---------- рисование ----------
 
+## пока на экране кнопки телефона, раскладка телефонная при любом качестве
 func _phone() -> bool:
-	return game.quality == "phone"
+	var touch := game.sys("touch")
+	return phone_layout(game.quality, touch != null and touch.on)
+
+
+static func phone_layout(quality: String, buttons: bool) -> bool:
+	return buttons or quality == "phone"
+
+
+## мини-карта: на телефоне вверху справа, слева внизу там джойстик
+static func map_rect(v: Vector2, phone: bool) -> Rect2:
+	var radius := 56.0 if phone else 96.0
+	var c := Vector2(v.x - 64, 64) if phone else Vector2(radius + 18, v.y - radius - 18)
+	return Rect2(c - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 
 
 func _box(r: Rect2, color: Color = BG, radius: float = 10.0) -> void:
@@ -455,8 +468,8 @@ func _paint_map(v: Vector2, phone: bool) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if focus == null or cam == null:
 		return
-	var radius := 56.0 if phone else 96.0
-	var c := Vector2(v.x - 64, 64) if phone else Vector2(radius + 18, v.y - radius - 18)
+	var radius := map_rect(v, phone).size.x / 2.0
+	var c := map_rect(v, phone).get_center()
 	var me := Vector2(focus.global_position.x, focus.global_position.z)
 	var look := -cam.global_basis.z
 	var turn := -atan2(look.x, -look.z)

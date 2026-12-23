@@ -396,8 +396,6 @@ func _touch(name_: String, seconds: float) -> void:
 		e.position = at * (Vector2(root.size) / root.get_visible_rect().size) # окно и картинка разного размера
 		e.pressed = down
 		Input.parse_input_event(e)
-		await main.process_frame
-		_say("  DBG касание %s %s: в %s, окно %s, картинка %s, пальцы %s, газ %s" % [name_, down, e.position, root.size, root.get_visible_rect().size, touch._fingers, Input.is_action_pressed("move_forward")])
 		await _wait(seconds if down else 0.2)
 
 

@@ -35,6 +35,8 @@ func start() -> void:
 		var stored: Variant = save.take("settings", {})
 		if stored is Dictionary:
 			settings.merge(stored, true)
+	if save == null or not (save.take("settings") is Dictionary):
+		settings.quality = Game.quality # на телефоне настройка сразу показывает «телефон»
 	apply(not game.testing and save != null and save.take("settings") != null)
 	var args := OS.get_cmdline_user_args()
 	if not game.testing or args.has("--menu"):

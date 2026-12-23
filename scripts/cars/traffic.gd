@@ -117,21 +117,21 @@ func dispatch(kind: String, pos: Vector3) -> int:
 		return -1
 	var model := kind if kind in ["police", "fire"] else "van"
 	var target := pos / S
-	for _i in 20:
-		var id := _pick_link(target, 60.0 * M, 110.0 * M)
-		if id == 0:
-			return -1
-		var l: Dictionary = G.links[id]
-		var dir := -1 if l.back > 0 and (l.fwd == 0 or randf() < 0.5) else 1
-		var c := core.add(id, dir, l.len * 0.5, model)
-		if c:
-			c.siren = true
-			if core.route(c, target):
-				_service[c.id] = {target = target, since = _clock, arrived = -1.0}
-				_born[c.id] = _clock
-				return c.id
-			remove(c.id)
-	return -1
+	var spots: Array = []
+	var reach := ceili(110.0 * M / 128.0)
+	for dx in range(-reach, reach + 1):
+		for dz in range(-reach, reach + 1):
+			for id: int in _spots.get(_cell(target) + Vector2i(dx, dz), []):
+				var l: Dictionary = G.links[id]
+				var d := _flat((G.nodes[l.a].pos + G.nodes[l.b].pos) * 0.5 - target)
+				if d >= 60.0 * M and d <= 110.0 * M:
+					spots.append(id)
+	var c: Core.Rec = core.send(model, target, spots)
+	if c == null:
+		return -1
+	_service[c.id] = {target = target, since = _clock, arrived = -1.0}
+	_born[c.id] = _clock
+	return c.id
 
 
 func retarget(id: int, pos: Vector3) -> bool:
@@ -403,7 +403,7 @@ func _remove_old(dt: float) -> void:
 		var c: Core.Rec = core.cars[id]
 		if _service.has(id):
 			var call_: Dictionary = _service[id]
-			if call_.arrived < 0.0 and _flat(c.pos - call_.target) < 45.0:
+			if call_.arrived < 0.0 and core.answer(c, call_.target):
 				call_.arrived = _clock
 				c.hold = true
 			if (_clock - call_.arrived < 90.0) if call_.arrived >= 0.0 else (_clock - call_.since < ROUTE_LIMIT):

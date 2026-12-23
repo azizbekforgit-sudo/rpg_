@@ -121,3 +121,33 @@ func test_long_run(t: Object) -> void:
 	t.ok(hits == 0, "без наездов")
 	t.ok(worst <= 60.0, "никто не стоит дольше 60 с")
 	t.ok(moved / 60.0 / (steps * 0.1) > 10.0, "поток едет")
+
+
+## задача 69: вызванная полиция доезжает, в том числе к цели в стороне от дороги
+func test_police_arrives(t: Object) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var links: Array = range(1, G.links.size()).filter(func(i: int) -> bool:
+		return G.links[i].spawn > 0 and G.links[i].len > 30 and (G.nodes[G.links[i].a].pos as Vector3).length() < 2000.0)
+	var ok := 0
+	for n in 15:
+		var core := T.new()
+		core.rnd.seed = n
+		var l: Dictionary = G.links[links[rng.randi() % links.size()]]
+		var u: Vector3 = ((G.nodes[l.b].pos - G.nodes[l.a].pos) as Vector3).normalized()
+		var target: Vector3 = (G.nodes[l.a].pos as Vector3).lerp(G.nodes[l.b].pos, rng.randf()) + Vector3(-u.z, 0, u.x) * [0.0, 30.0, 80.0][n % 3]
+		var spots := links.filter(func(i: int) -> bool:
+			var d: float = ((G.nodes[G.links[i].a].pos + G.nodes[G.links[i].b].pos) * 0.5 as Vector3).distance_to(target)
+			return d >= 214.0 and d <= 393.0)
+		var c: T.Rec = core.send("police", target, spots)
+		if c == null:
+			continue
+		for step in 450: # 45 с
+			core.step(0.1, step * 0.1)
+			if not core.cars.has(c.id):
+				break
+			if step % 5 == 0 and core.answer(c, target):
+				ok += 1
+				break
+	print("  полиция доехала за 45 с: %d из 15" % ok)
+	t.ok(ok >= 13, "доезжает")

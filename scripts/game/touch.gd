@@ -17,8 +17,9 @@ const ITEMS := {
 	siren = [0, 1, 188, -232, 64, "siren", "СИРЕНА", "car"], flip = [1, 1, -212, -292, 72, "flip", "НА КОЛЁСА", "car"],
 	jump = [1, 1, -62, -74, 92, "jump", "ПРЫЖОК", "foot"], punch = [1, 1, -158, -68, 68, "attack", "УДАР", "foot"],
 	dodge = [1, 1, -158, -152, 64, "dodge", "УКЛОН", "foot"], block = [1, 1, -62, -168, 64, "block", "БЛОК", "foot"],
-	steal = [1, 1, -62, -248, 72, "interact", "E", "foot"], talk = [1, 1, -146, -236, 64, "talk", "ГОВОРИТЬ", "foot"],
+	steal = [1, 1, -62, -240, 72, "interact", "E", "foot"], talk = [1, 1, -146, -236, 64, "talk", "ГОВОРИТЬ", "foot"],
 	run = [0, 1, 206, -70, 64, "sprint", "БЕГ", "foot"],
+	pause = [0, 0, 36, 108, 48, "pause", "II", "any"], # под целью слева: на телефоне нет клавиши Esc
 }
 
 var game: Game
@@ -27,6 +28,7 @@ var _font: Font = ThemeDB.fallback_font
 var _shown := {} ## имя -> подпись
 var _fingers := {} ## палец -> имя кнопки
 var _stick_finger := -1
+var on := false ## кнопки телефона в этой игре есть (меню их только прячет)
 var _stick_from := Vector2.ZERO
 var _stick := Vector2.ZERO
 
@@ -49,8 +51,14 @@ func _ready() -> void:
 	add_child(_ui)
 
 
+## где нарисован джойстик, пока палец не на нём
+static func stick_base(size: Vector2) -> Vector2:
+	return Vector2(100, size.y - 100)
+
+
 func start() -> void:
-	visible = game.quality == "phone" or DisplayServer.is_touchscreen_available()
+	on = game.quality == "phone" or DisplayServer.is_touchscreen_available()
+	visible = on
 
 
 func _size() -> Vector2:
@@ -75,13 +83,13 @@ func _current() -> Dictionary:
 	var prompt: String = hud.get("_prompt") if hud else ""
 	for name_: String in ITEMS:
 		var i: Array = ITEMS[name_]
-		if i[7] != ("car" if car else "foot"):
+		if i[7] != "any" and i[7] != ("car" if car else "foot"):
 			continue
 		var label: String = i[6]
 		if car:
 			var info: Dictionary = Car.INFO[car.kind]
 			var driver: bool = car.seats[enter.get("_seat")].driver
-			if name_ not in ["camera", "exit"] and not driver:
+			if name_ not in ["camera", "exit", "pause"] and not driver:
 				continue
 			if name_ == "nitro" and not info.get("boost", false) or name_ == "drift" and not info.get("drift", false) \
 					or name_ == "hop" and not info.get("hop", false) or name_ == "roof" and not info.get("roof", false) \
@@ -187,6 +195,6 @@ func _paint() -> void:
 		var w := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		_ui.draw_string(_font, r.get_center() + Vector2(-w / 2.0, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 	if _shown.has("jump"):
-		var base := _stick_from if _stick_finger >= 0 else Vector2(100, size.y - 100)
+		var base := _stick_from if _stick_finger >= 0 else stick_base(size)
 		_ui.draw_circle(base, STICK, Color(1, 1, 1, 0.12))
 		_ui.draw_circle(base + _stick * STICK, 26.0, Color(1, 1, 1, 0.45))

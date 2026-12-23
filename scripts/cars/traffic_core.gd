@@ -655,6 +655,64 @@ func _change_lane(c: Rec) -> void:
 		return
 
 
+# ===== вызов служебной машины =====
+
+## точка дороги, ближайшая к цели: сюда и подъезжают, если цель стоит в стороне
+static func road_point(target: Vector3) -> Vector3:
+	var found: Dictionary = G.nearest_link(target)
+	if found.is_empty():
+		return target
+	var l: Dictionary = G.links[found.link]
+	return (G.nodes[l.a].pos as Vector3).lerp(G.nodes[l.b].pos, found.t)
+
+
+static func plan_length(c: Rec) -> float:
+	var sum := 0.0
+	for l: Lane in c.plan:
+		sum += G.links[l.link].len
+	return sum
+
+
+## машина с сиреной на одной из связей spots; из шести возможных берём с самым коротким путём
+func send(model: String, target: Vector3, spots: Array) -> Rec:
+	var best: Rec = null
+	var best_len := INF
+	var found := 0
+	var list := spots.duplicate()
+	for _i in 30:
+		if list.is_empty() or found >= 6:
+			break
+		var id: int = list.pop_at(int(random.call() * list.size()))
+		var dir := 1 if G.lane_count(id, 1) > 0 else -1
+		if G.lane_count(id, -dir) > 0 and random.call() < 0.5:
+			dir = -dir
+		var c := add(id, dir, G.links[id].len * 0.5, model)
+		if c == null:
+			continue
+		c.siren = true
+		if route(c, target) and plan_length(c) < best_len:
+			if best:
+				remove(best.id)
+			best = c
+			best_len = plan_length(c)
+			found += 1
+		else:
+			if not c.plan.is_empty():
+				found += 1
+			remove(c.id)
+	return best
+
+
+## true: приехала. Проехала мимо (ушла с пути): строим путь заново
+func answer(c: Rec, target: Vector3) -> bool:
+	var stop := road_point(target)
+	if Vector2(c.pos.x - target.x, c.pos.z - target.z).length() < 45.0 or Vector2(c.pos.x - stop.x, c.pos.z - stop.z).length() < 25.0:
+		return true
+	if not c.plan.any(func(l: Lane) -> bool: return l.link == c.lane.link):
+		route(c, target)
+	return false
+
+
 ## кратчайший путь по связям до точки: машина поедет к вызову
 func route(c: Rec, target: Vector3) -> bool:
 	var goal: Dictionary = G.nearest_link(target)

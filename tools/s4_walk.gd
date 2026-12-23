@@ -29,7 +29,9 @@ func _initialize() -> void:
 	Engine.physics_ticks_per_second = int(60 * SCALE)
 	Engine.max_physics_steps_per_frame = 32
 	await _wait(2.0)
-	if OS.get_cmdline_user_args().has("walk2"): # старая docs/WALK.md
+	if OS.get_cmdline_user_args().has("touch"): # все кнопки телефона касанием
+		await load("res://tools/s4_touch_all.gd").new().run(self)
+	elif OS.get_cmdline_user_args().has("walk2"): # старая docs/WALK.md
 		await load("res://tools/s4_walk2.gd").new().run(self)
 	else:
 		await _chapter()
