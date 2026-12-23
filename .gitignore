@@ -5,3 +5,8 @@ addons/godot_mcp/cache/
 __pycache__/
 assets/map/
 assets/story/*.ogv
+archive/
+.agents/team1/tmp/
+.agents/godot.log
+.agents/godot.lock
+.agents/team1/.lock
