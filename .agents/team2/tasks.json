@@ -85,7 +85,7 @@
    "id": 11,
    "who": "A2",
    "text": "Двери, лестницы и проходы: игрок сам проходит все маршруты (docs/plan2/A2.md)",
-   "status": "review",
+   "status": "done",
    "note": "",
    "since": 1798059971.0975068,
    "proof": [
@@ -101,7 +101,7 @@
    "id": 12,
    "who": "A2",
    "text": "Памятник Фарходу и вода (docs/plan2/A2.md)",
-   "status": "review",
+   "status": "done",
    "note": "",
    "since": 1798060570.019639,
    "proof": [
@@ -113,16 +113,22 @@
    "id": 13,
    "who": "A2",
    "text": "«Внутри» только внутри, кнопки и вывески (docs/plan2/A2.md)",
-   "status": "doing",
+   "status": "review",
    "note": "",
-   "since": 1798060791.3558156
+   "since": 1798060791.3558156,
+   "proof": [
+    "docs/proof/a2_13_seat.png",
+    "docs/proof/a2_13_side_farhod.png",
+    "docs/proof/a2_10_sport_in.png"
+   ]
   },
   {
    "id": 14,
    "who": "A2",
    "text": "Ночь, телефон, скорость (docs/plan2/A2.md)",
-   "status": "todo",
-   "note": ""
+   "status": "doing",
+   "note": "",
+   "since": 1798061051.1230311
   },
   {
    "id": 20,
@@ -134,10 +140,10 @@
  ],
  "seen": {
   "A1": 21,
-  "A2": 19
+  "A2": 22
  },
  "alive": {
-  "A1": 1798061025.6032474,
-  "A2": 1798060791.3558156
+  "A1": 1798061235.720355,
+  "A2": 1798061051.1230311
  }
 }
