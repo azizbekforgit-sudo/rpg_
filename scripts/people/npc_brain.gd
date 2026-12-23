@@ -1,0 +1,723 @@
+extends Node3D
+## Мозг жителей (server/Services/NpcBrain.luau): один на всех. Здесь мир и помощники для NpcStates и NpcDuty.
+## Для сюжета: hold(id, {punch}), release(id), attack(id), force(id, state, data). Службы: duty(id, task).
+
+const S := U.STUD
+## предел состояния, с; дольше предела × 2 завершается само
+const LIMIT := {Job = 300, Talk = 20, Watch = 8, Argue = 3, Report = 10, Duty = 180, Cower = 30, Fight = 12, Flee = 60,
+	HandsUp = 60, Dodge = 0.8, Stagger = 0.8, Down = 60}
+const ALARM := ["Down", "Stagger", "Dodge", "HandsUp", "Flee", "Fight", "Cower"]
+const SCARY := ["Flee", "Fight", "Cower", "HandsUp"]
+const CALM := ["Walk", "Job"]
+const RECALL_GAP := 60.0
+const TALK_RANGE := 8.0 * U.STUD
+
+var game: Game
+var people: Node
+var player: Node3D
+var combat: Node
+var wanted: Node
+var bus := StimulusBus.new()
+var director: CrimeDirector
+var _recs := {} ## id -> {npc, state, data, why, recent, recall_at}
+var _slots := {} ## цель -> {id: true}
+var _slot_of := {}
+var _reports := {} ## преступление -> {npc, dist, at}: звонит один
+var _tasks := {} ## id -> задача службы
+var _directed := {}
+var _held := {} ## люди главы: {punch, talk}
+var _next_talk := 0.0
+var _next_director := 0.0
+var _hint: Label3D
+var _hint_left := 0.0
+
+
+## people: узел жителей; вызывается из start() и из тестов
+func setup(residents: Node) -> void:
+	people = residents
+	bus.near = people.near
+	bus.clock = people.now
+	bus.los = can_see
+	bus.delivered.connect(_on_delivered)
+	bus.raw.connect(_on_raw)
+	people.stimulus.connect(emit)
+	people.despawned.connect(forget)
+	people.set_brain(step_npc)
+	director = CrimeDirector.new(self)
+
+
+func start() -> void:
+	player = game.sys("player")
+	combat = game.sys("combat")
+	wanted = game.sys("wanted")
+	setup(game.sys("people"))
+	_hint = Label3D.new()
+	_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_hint.no_depth_test = true
+	_hint.pixel_size = 0.003
+	_hint.font_size = 48
+	_hint.outline_size = 14
+	_hint.visible = false
+	add_child(_hint)
+
+
+## событие мира: hit, down, carHit, carRush, bump, carjack, horn, shot, aim
+func emit(kind: String, pos: Vector3, data := {}) -> bool:
+	return bus.emit(kind, pos, data)
+
+
+func now() -> float:
+	return people.now()
+
+
+func random() -> float:
+	return randf()
+
+
+# ---------- состояния ----------
+
+func _call(name: String, what: String, n: Variant, data: Dictionary) -> void:
+	if what == "enter":
+		NpcStates.enter(name, self, n, data)
+	else:
+		NpcStates.exit(name, self, n, data)
+
+
+func _rec(n: Variant) -> Dictionary:
+	var r: Dictionary = _recs.get(n.id, {})
+	if r.is_empty():
+		people.set_state(n.id, "Walk")
+		r = {npc = n, state = "Walk", data = {}, why = "", recent = [], recall_at = 0.0}
+		_recs[n.id] = r
+		_call("Walk", "enter", n, r.data)
+	elif n.state != r.state:
+		change(n, n.state) # состояние сменили снаружи: всё равно честный выход и вход
+	return _recs[n.id]
+
+
+## выход вызывается всегда
+func change(n: Variant, name: String, data := {}) -> void:
+	var r: Dictionary = _recs.get(n.id, {})
+	if r.is_empty():
+		r = _rec(n)
+	var old: String = r.state
+	_call(old, "exit", n, r.data)
+	if old in SCARY and name not in SCARY: # после испуга 20–60 с настороже
+		n.afraid_until = now() + 20 + 40 * random()
+	n.state = name
+	n.state_since = now()
+	r.state = name
+	r.data = data
+	_call(name, "enter", n, r.data)
+
+
+func force(n: Variant, name: String, data := {}) -> void:
+	var npc: Variant = people.get_npc(n) if n is int else n
+	if npc != null and npc.hp > 0:
+		change(npc, name, data)
+
+
+func _finish(n: Variant) -> void:
+	var r := _rec(n)
+	var next: Dictionary = r.data.get("next", {})
+	if not next.is_empty():
+		change(n, next.state, next.get("data", {}))
+	else:
+		change(n, "Job" if n.objective != null and n.state != "Job" and not _tasks.has(n.id) else "Walk")
+
+
+## перебить можно тем, что важнее, либо через 2 с
+func _may_change(n: Variant, name: String) -> bool:
+	if n.state == "Down":
+		return false
+	return n.state in CALM or people.PRIORITY[name] > people.PRIORITY[n.state] or now() - n.state_since >= 2
+
+
+func step_npc(n: Variant, dt: float) -> void:
+	var r := _rec(n)
+	if n.hp <= 0 and n.state != "Down":
+		change(n, "Down")
+		return
+	NpcRoles.grow(n.needs, dt, people.hour())
+	if n.state in CALM:
+		if _tasks.has(n.id): # службу перебили: возвращается к наряду
+			change(n, "Duty", {pos = _tasks[n.id].pos})
+			return
+		_recall(n, r)
+		if r.state != n.state:
+			return
+		r = _rec(n)
+	var name: String = n.state
+	if LIMIT.has(name) and not _held.has(n.id) and not _tasks.has(n.id) and now() - n.state_since > LIMIT[name] * 2:
+		if name == "Down":
+			despawn(n)
+		else:
+			r.data.next = {}
+			_finish(n)
+		return
+	var result := NpcStates.step(name, self, n, r.data, dt)
+	if result == "" or people.get_npc(n.id) == null or not is_same(_rec(n), r) or n.state != name:
+		return
+	if result == "done":
+		_finish(n)
+	else:
+		var d: Dictionary = r.data
+		var enemy: Dictionary = d.get("enemy", {})
+		change(n, result, {pos = d.get("pos") if d.get("pos") != null else actor_pos(enemy), enemy = enemy})
+
+
+# ---------- события ----------
+
+func _remember(n: Variant, s: Dictionary) -> void:
+	var who: Dictionary = s.source
+	if who.is_empty():
+		return
+	var t := now()
+	n.memory = n.memory.filter(func(e: Dictionary) -> bool: return t - e.at <= NpcRoles.memory_time(n.role))
+	for e: Dictionary in n.memory:
+		if e.who.kind == who.kind and e.who.id == who.id and e.what == s.kind:
+			e.count = e.count + 1 if t - e.at <= NpcDecide.REPEAT_WINDOW else 1
+			e.at = t
+			if s.get("seen", false) or s.get("is_victim", false):
+				e.seen_at = t
+			return
+	n.memory.append({who = who, what = s.kind, at = t, count = 1, seen_at = t})
+	while n.memory.size() > 5:
+		n.memory.pop_front()
+
+
+func _friends(n: Variant) -> int:
+	if n.group == null:
+		return 0
+	return people.all().filter(func(o: Variant) -> bool: return o != n and o.group == n.group and o.state != "Down" and o.pos.distance_to(n.pos) <= 10.0).size()
+
+
+static func crime_key(s: Dictionary) -> String:
+	return "%s/%s%s/%s%s/%d" % [s.kind, s.source.get("kind", ""), s.source.get("id", ""), s.victim.get("kind", ""), s.victim.get("id", ""), int(s.time / 10)]
+
+
+## true, если звонить должен этот житель (ближайший; остальные смотрят)
+func _claim_report(n: Variant, key: String, dist: float) -> bool:
+	var c: Dictionary = _reports.get(key, {})
+	if not c.is_empty() and c.npc != n.id:
+		if now() - c.at >= 1 or dist >= c.dist:
+			return false
+		var other: Variant = people.get_npc(c.npc)
+		if other != null and other.state == "Report":
+			change(other, "Watch", {pos = _recs[c.npc].data.get("pos")})
+	_reports[key] = {npc = n.id, dist = dist, at = now()}
+	return true
+
+
+func _on_delivered(n: Variant, s: Dictionary) -> void:
+	_witness(n, s)
+	react(n, s)
+
+
+func react(n: Variant, s: Dictionary) -> void:
+	# пока событие ждало в очереди, жителя могли убрать
+	if people.get_npc(n.id) != n or _held.has(n.id) or n.get("ride") != null:
+		return
+	_rec(n)
+	if n.state == "Down":
+		return
+	if s.kind == "fight" and n.state == "Fight": # не отвлекается на шум своей же драки
+		return
+	if s.kind == "down" and s.victim.get("kind") == "npc" and s.victim.get("id") == n.id:
+		return
+	var context := NpcDecide.context(n.memory, s, now(), _friends(n)) # повторы по записям до этого события
+	context.roll = random()
+	var got := NpcDecide.decide(n, s, context)
+	_remember(n, s)
+	if got.is_empty():
+		return
+	var name: String = got.state
+	var key := crime_key(s)
+	if name == "Report" and not _claim_report(n, key, s.get("dist", 0.0)):
+		name = "Watch"
+	var data := {pos = s.pos, enemy = s.source, duration = 6.0 if name == "Watch" and got.state == "Report" else got.duration,
+		call = got.call, crime = s.kind, crime_key = key if name == "Report" else "", stimulus = s}
+	var r := _rec(n)
+	r.why = "%s правило %d угроза %d обида %d" % [s.kind, got.rule, int(got.threat), int(got.insult)]
+	# удар: сначала пошатнулся, потом то, что решил
+	if s.get("is_victim", false) and s.kind in ["hit", "carHit"] and _may_change(n, "Stagger") and n.state != "Stagger":
+		change(n, "Stagger", {next = {state = name, data = data}})
+		return
+	if n.state == "Stagger" or n.state == "Dodge":
+		var cur: Dictionary = r.data.get("next", {})
+		if cur.is_empty() or people.PRIORITY[name] >= people.PRIORITY[cur.state]:
+			r.data.next = {state = name, data = data}
+		return
+	if n.state == name:
+		# то же состояние: освежаем угрозу; звонящий сообщает о том, что увидел сначала
+		if name != "Report":
+			r.data.pos = data.pos
+			r.data.enemy = data.enemy if not data.enemy.is_empty() else r.data.get("enemy", {})
+			r.data.quiet_from = now()
+		return
+	if n.state in SCARY and s.kind != "bump":
+		r.data.quiet_from = now()
+	if _may_change(n, name):
+		change(n, name, data)
+
+
+## свободный житель увидел того, кто его обидел
+func _recall(n: Variant, r: Dictionary) -> void:
+	var t := now()
+	if _held.has(n.id) or t - r.recall_at < 1:
+		return
+	r.recall_at = t
+	for e: Dictionary in n.memory:
+		if e.who.kind != "player" or t - e.at > NpcRoles.memory_time(n.role) or t - e.get("seen_at", e.at) < 20:
+			continue
+		var pos: Variant = actor_pos(e.who)
+		if pos == null or not bus.sense(n, "hit", pos)[0]:
+			continue
+		e.seen_at = t
+		r.recall_at = t + RECALL_GAP
+		match NpcRoles.recall(n.stat, stat(n)):
+			"shout":
+				change(n, "Argue", {pos = pos, enemy = e.who})
+			"watch":
+				change(n, "Watch", {pos = pos, enemy = e.who})
+			"avoid":
+				var away: Vector3 = n.pos - pos
+				if n.state == "Walk" and away.length() > 0.1 * S:
+					move(n, [n.pos + away.normalized() * 6.0], _speed(n, 7.0 * S))
+		return
+
+
+# ---------- розыск ----------
+
+func _witness(n: Variant, s: Dictionary) -> void:
+	if not wanted or (n.stat != "cop" and n.stat != "guard"):
+		return
+	var victim: Variant = people.get_npc(s.victim.id) if s.victim.get("kind") == "npc" else null
+	wanted.witness(n.id, n.stat, {kind = s.kind, pos = s.pos, victim = s.victim.get("id", 0), victim_stat = victim.stat if victim != null else "",
+		time = int(s.time / 10), player = s.source.get("kind") == "player", seen = s.seen, dist = s.dist * S,
+		source = s.source.get("id", -1), criminal = s.source.get("kind") == "npc" and director.outlaws.has(s.source.get("id"))})
+
+
+func _on_raw(s: Dictionary) -> void:
+	if wanted and s.kind in ["shot", "fight", "hit", "explosion", "aim"]:
+		wanted.danger_at(s.pos)
+
+
+## свидетель дозвонился
+func report(n: Variant, d: Dictionary) -> void:
+	if not wanted:
+		return
+	var enemy: Dictionary = d.get("enemy", {})
+	var call: String = d.get("call", "102") if d.get("call", "") != "" else "102"
+	wanted.call_service(call, d.pos, enemy.id if enemy.get("kind") == "npc" else -1)
+	if enemy.get("kind") == "player":
+		var s: Dictionary = d.get("stimulus", {})
+		var victim: Variant = people.get_npc(s.victim.id) if s.get("victim", {}).get("kind") == "npc" else null
+		wanted.crime(d.get("crime", "hit"), victim.stat if victim != null else "", d.pos, d.get("crime_key", ""))
+
+
+func end_report(n: Variant, d: Dictionary) -> void:
+	# сорванный звонок освобождает место другому свидетелю
+	var key: String = d.get("crime_key", "")
+	if _reports.get(key, {}).get("npc") == n.id and not d.get("sent", false):
+		_reports.erase(key)
+
+
+## наряд от wanted: {type, player, npc, pos}; {} снимает
+func duty(id: int, task: Dictionary) -> void:
+	var n: Variant = people.get_npc(id)
+	if n == null:
+		return
+	if task.is_empty():
+		_tasks.erase(id)
+		n.objective = null
+		if n.state == "Duty":
+			change(n, "Walk")
+		return
+	_tasks[id] = task
+	n.objective = {kind = "duty"} # служба на вызове не исчезает за спиной
+	_rec(n)
+	if n.state != "Down":
+		change(n, "Duty", {pos = task.pos})
+
+
+func task_of(n: Variant) -> Dictionary:
+	return _tasks.get(n.id, {})
+
+
+func finish_task(n: Variant) -> void:
+	_tasks.erase(n.id)
+	n.objective = null
+	if wanted:
+		wanted.finish(n.id)
+
+
+func arrest(n: Variant) -> void:
+	if wanted:
+		wanted.arrest(n.id)
+	_tasks.erase(n.id)
+	n.objective = null
+
+
+func stars() -> int:
+	return wanted.stars if wanted else 0
+
+
+func danger(pos: Vector3) -> bool:
+	return wanted != null and wanted.danger(pos)
+
+
+func good_citizen() -> void:
+	var economy: Node = game.sys("economy") if game else null
+	if economy:
+		economy.good_citizen()
+
+
+# ---------- сюжет и разговор ----------
+
+func direct(id: int, on: bool) -> void:
+	if on:
+		_directed[id] = true
+	else:
+		_directed.erase(id)
+	var n: Variant = people.get_npc(id)
+	if n != null and on:
+		n.objective = null
+		if _rec(n).state != "Walk":
+			change(n, "Walk")
+		people.stop(id)
+
+
+## человек главы: не гуляет, не пугается, никого не зовёт
+func hold(id: int, opts := {}) -> void:
+	_held[id] = opts
+	direct(id, true)
+
+
+func release(id: int) -> void:
+	_held.erase(id)
+	_directed.erase(id)
+
+
+## напасть на игрока и драться, пока кто-то не упадёт
+func attack(id: int) -> void:
+	var n: Variant = people.get_npc(id)
+	if n != null and _held.has(id) and n.hp > 0 and _rec(n).state != "Fight":
+		change(n, "Fight", {enemy = {kind = "player", id = 1}, story = true})
+
+
+## медик поднял: половина здоровья
+func revive(id: int) -> bool:
+	var n: Variant = people.get_npc(id)
+	if n == null or n.state != "Down":
+		return false
+	n.hp = people.MAX_HP / 2
+	change(n, "Walk")
+	return true
+
+
+## игрок нажал «Поговорить»: ответ зависит от состояния
+func talk_to(id: int) -> bool:
+	var n: Variant = people.get_npc(id)
+	if n == null:
+		return false
+	_rec(n)
+	if _held.has(id):
+		var talk: Variant = _held[id].get("talk")
+		if talk != null:
+			talk.call()
+		return talk != null
+	var who := {kind = "player", id = 1}
+	var pos: Variant = actor_pos(who)
+	if pos == null or n.state == "Down" or pos.distance_to(n.pos) > 4.0:
+		return false
+	if n.state in SCARY:
+		say(n, "fight" if n.state == "Fight" else "panic")
+		return false
+	if n.state not in CALM or n.afraid_until > now():
+		return false
+	say(n, "call" if n.role == "seller" else "hello")
+	change(n, "Talk", {partner = who, turn = 0, lines = 2})
+	return true
+
+
+## двое свободных жителей начинают разговор
+func talk(a: Variant, b: Variant) -> bool:
+	for n: Variant in [a, b]:
+		_rec(n)
+		if _held.has(n.id) or n.state not in CALM or n.afraid_until > now():
+			return false
+	change(a, "Talk", {partner = {kind = "npc", id = b.id}, turn = 0})
+	change(b, "Talk", {partner = {kind = "npc", id = a.id}, turn = 1})
+	return true
+
+
+## двое рядом, которым хочется общения, заговаривают
+func socialize() -> void:
+	var list: Array = people.all().filter(func(n: Variant) -> bool: return n.state == "Walk" and n.get("ride") == null and n.needs.get("social", 0.0) >= 60)
+	for i in list.size():
+		var a: Variant = list[i]
+		for j in range(i + 1, list.size()):
+			var b: Variant = list[j]
+			if a.state == "Walk" and b.state == "Walk" and a.pos.distance_to(b.pos) <= 3.0 and talk(a, b):
+				a.needs.social = 0.0
+				b.needs.social = 0.0
+				break
+
+
+func end_talk(n: Variant, partner: Dictionary) -> void:
+	if partner.get("kind") != "npc":
+		return
+	var other: Dictionary = _recs.get(partner.id, {})
+	if not other.is_empty() and other.state == "Talk" and other.data.get("partner", {}).get("id") == n.id:
+		other.data.partner = {} # закончит на своём шаге
+
+
+# ---------- мир ----------
+
+func stat(n: Variant) -> Dictionary:
+	return NpcStats.LIST[n.stat]
+
+
+func _speed(n: Variant, base: float) -> float:
+	var k := 1.25 if stat(n).flags.has("fast") else 1.0
+	if n.stat == "old":
+		k = 0.7
+	return base * k
+
+
+func walk_speed(n: Variant) -> float:
+	return _speed(n, (7.0 if n.afraid_until > now() else 5.0) * S)
+
+
+func run_speed(n: Variant) -> float:
+	return _speed(n, 15.0 * S)
+
+
+func move(n: Variant, points: Array, speed: float) -> void:
+	people.move_to(n.id, points, speed)
+
+
+func stop(n: Variant) -> void:
+	people.stop(n.id)
+
+
+func moving(n: Variant) -> bool:
+	return people.moving(n.id)
+
+
+func face(n: Variant, pos: Vector3) -> void:
+	people.face(n.id, pos)
+
+
+func say(n: Variant, reason: String) -> void:
+	people.say(n.id, reason, randi_range(1, 100))
+
+
+func play(n: Variant, anim: String) -> void:
+	people.play(n.id, anim)
+
+
+func despawn(n: Variant) -> void:
+	people.despawn(n.id)
+
+
+func is_held(n: Variant) -> bool:
+	return _held.has(n.id)
+
+
+func is_directed(n: Variant) -> bool:
+	return _directed.has(n.id)
+
+
+func punch_of(n: Variant) -> float:
+	return _held.get(n.id, {}).get("punch", 1.0)
+
+
+func choose_job(n: Variant) -> Dictionary:
+	return NpcRoles.choose(n, people.hour(), Poi.find, random, _rec(n).recent)
+
+
+func job_done(n: Variant, obj: Dictionary) -> void:
+	NpcRoles.done(n, obj.get("kind", ""), _rec(n).recent)
+
+
+func actor_pos(a: Dictionary) -> Variant:
+	if a.get("kind") == "npc":
+		var n: Variant = people.get_npc(a.id)
+		return n.pos if n != null else null
+	if a.get("kind") == "player" and player:
+		return player.global_position
+	return null
+
+
+func actor_down(a: Dictionary) -> bool:
+	if a.get("kind") == "npc":
+		var n: Variant = people.get_npc(a.id)
+		return n == null or n.hp <= 0
+	return not player or player.hp <= 0
+
+
+func aims_at(a: Dictionary, n: Variant) -> bool:
+	if a.get("kind") != "player" or not player:
+		return true
+	var to: Vector3 = n.pos - player.global_position
+	to.y = 0
+	return Vector3(-sin(player.yaw), 0, -cos(player.yaw)).dot(to.normalized()) > 0.5
+
+
+## удар только вплотную; идёт через правила драки (блок, уклон)
+func damage(a: Dictionary, amount: float, n: Variant) -> void:
+	if a.get("kind") == "npc":
+		people.hit(a.id, amount, {kind = "npc", id = n.id})
+		return
+	if player and player.global_position.distance_to(n.pos) <= 3.0:
+		if not (combat and combat.npc_strike(n.id, amount)):
+			player.hurt(amount)
+
+
+## {car, door, speed}, если игрок за рулём
+func car_of(a: Dictionary, n: Variant) -> Dictionary:
+	var enter: Node = game.sys("enter") if game else null
+	if a.get("kind") != "player" or not enter or not enter.has_method("car_of_player"):
+		return {}
+	var car: Node3D = enter.car_of_player()
+	if not car:
+		return {}
+	var half: float = car.half.x + 1.5 * S # ближняя из двух дверей
+	var left := car.global_transform * Vector3(-half, 0, 0)
+	var right := car.global_transform * Vector3(half, 0, 0)
+	var door := left if left.distance_to(n.pos) < right.distance_to(n.pos) else right
+	return {car = car, door = Vector3(door.x, n.pos.y, door.z), speed = absf(car.speed)}
+
+
+func eject(car: Object) -> void:
+	var enter: Node = game.sys("enter") if game else null
+	if enter and enter.has_method("eject"):
+		enter.eject(car)
+
+
+func player_dist(n: Variant) -> float:
+	return player.global_position.distance_to(n.pos) if player else INF
+
+
+func unseen(n: Variant) -> bool:
+	return player_dist(n) > 35.0
+
+
+func can_see(from: Vector3, to: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	var eye := Vector3.UP * 5.0 * S
+	var q := PhysicsRayQueryParameters3D.create(from + eye, to + eye, 1)
+	if player is CollisionObject3D:
+		q.exclude = [player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## только по тротуарам: путь по графу и последний шаг к точке; [] если не выйдет
+func route(n: Variant, target: Vector3) -> Array:
+	if target.distance_to(n.pos) < 12.0 * S:
+		return [target]
+	var a := FootGraph.nearest(n.pos)
+	var c := FootGraph.nearest(target)
+	var ids := FootGraph.path(a, c) if a and c else []
+	if ids.is_empty():
+		return []
+	var out := ids.map(func(i: int) -> Vector3: return FootGraph.pos[i])
+	out.append(target)
+	return out
+
+
+func take_slot(n: Variant, enemy: Dictionary) -> bool:
+	var key := "%s%s" % [enemy.kind, enemy.id]
+	if _slot_of.get(n.id) == key:
+		return true
+	free_slot(n)
+	var taken: Dictionary = _slots.get_or_add(key, {})
+	if taken.size() >= 2:
+		return false
+	taken[n.id] = true
+	_slot_of[n.id] = key
+	return true
+
+
+func free_slot(n: Variant) -> void:
+	var key: Variant = _slot_of.get(n.id)
+	if key != null:
+		_slots[key].erase(n.id)
+		_slot_of.erase(n.id)
+
+
+func fighting(n: Variant) -> void:
+	if not _held.has(n.id):
+		emit("fight", n.pos, {source = {kind = "npc", id = n.id}})
+
+
+func lying(n: Variant) -> void:
+	if not _held.has(n.id):
+		emit("down", n.pos, {victim = {kind = "npc", id = n.id}})
+
+
+## житель ушёл: всё освободить
+func forget(id: int) -> void:
+	var r: Dictionary = _recs.get(id, {})
+	if not r.is_empty():
+		_call(r.state, "exit", r.npc, r.data)
+		free_slot(r.npc)
+		_recs.erase(id)
+	Poi.release_all(id)
+	_held.erase(id)
+	_directed.erase(id)
+	if _tasks.erase(id) and wanted:
+		wanted.finish(id)
+
+
+## события и уборка, каждый кадр
+func sweep() -> void:
+	var t := now()
+	bus.step(t)
+	for key: String in _reports.keys():
+		if t - _reports[key].at > 30:
+			_reports.erase(key)
+	if t >= _next_talk:
+		_next_talk = t + 3
+		socialize()
+	if t >= _next_director:
+		_next_director = t + 0.5
+		director.step()
+
+
+## ближайший спокойный житель ближе 8 studs: ему можно сказать «привет»
+func _talk_target() -> Variant:
+	if not player or player.hp <= 0 or player.seated():
+		return null
+	var list: Array = people.near(player.global_position, TALK_RANGE)
+	if list.is_empty() or list[0].ride != null or list[0].state not in ["Walk", "Job", "Talk"]:
+		return null
+	return list[0]
+
+
+func _physics_process(_dt: float) -> void:
+	if not game or not game.is_ready:
+		return
+	sweep()
+	var target: Variant = _talk_target()
+	_hint.visible = target != null
+	if target != null:
+		var menu: Node = game.sys("menu")
+		var russian: bool = menu != null and menu.settings.get("lang", "uz") == "ru"
+		_hint.text = "T — поговорить" if russian else "T — gaplashish"
+		_hint.global_position = target.pos + Vector3.UP * 2.1
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if game and event.is_action_pressed("talk"):
+		var target: Variant = _talk_target()
+		if target != null:
+			talk_to(target.id)
+
+
+func debug_text(id: int) -> String:
+	var n: Variant = people.get_npc(id)
+	return "%d · %s · %s · %s" % [id, n.stat, n.state, _recs.get(id, {}).get("why", "")] if n != null else ""

@@ -1,0 +1,394 @@
+class_name NpcStates
+## 14 состояний жителя (server/Npc/States). b: мозг (мир и помощники), n: житель, d: данные состояния.
+## step возвращает "", "done" или имя следующего состояния.
+
+const S := U.STUD
+const WINDUP := 0.38
+const QUICK := ["cop", "guard", "criminal"] ## замах 0,30 с
+
+
+static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
+	match name:
+		"Walk":
+			d.idle = 0.0
+		"Argue": # ругается: повернулся, фраза, отошёл на 3 м
+			d.t = 0.0
+			b.stop(n)
+			b.say(n, "argue")
+			if d.get("pos") != null:
+				var away: Vector3 = n.pos - d.pos
+				if away.length() > 0.1 * S:
+					b.move(n, [n.pos + away.normalized() * 3.0], b.walk_speed(n))
+		"Cower": # прячется, пока 6 с не будет тихо
+			b.stop(n)
+			b.play(n, "cower")
+			d.quiet_from = b.now()
+		"Dodge": # отпрыгнул от машины на 0,8 с (пожилой шагает назад)
+			d.t = 0.0
+			var old: bool = b.stat(n).flags.has("noDive")
+			var from: Vector3 = d.get("pos", n.pos)
+			var away := Vector3(n.pos.x - from.x, 0, n.pos.z - from.z)
+			away = away.normalized() if away.length() > 0.1 * S else Vector3.RIGHT
+			var side := away if old else Vector3(-away.z, 0, away.x)
+			b.play(n, "stepback" if old else "dive")
+			b.move(n, [n.pos + side * ((3.0 if old else 7.0) * S)], b.run_speed(n))
+		"Down": # лежит: медик поднимет или через 60 с без свидетелей исчезнет
+			b.stop(n)
+			b.play(n, "down")
+			n.objective = null
+			d.t = 0.0
+			d.cried = 0.0
+		"Duty":
+			b.stop(n)
+			d.t = 0.0
+			NpcDuty.enter(b, n, d)
+		"Fight":
+			d.t = 0.0
+			d.wind = -1.0
+			d.pause = 0.0
+			b.say(n, "fight")
+		"Flee":
+			d.t = 0.0
+			d.quiet_from = b.now()
+			if d.get("pos") == null:
+				d.pos = n.pos
+			b.stop(n)
+			b.say(n, "panic")
+		"HandsUp":
+			b.stop(n)
+			b.play(n, "handsup")
+			d.away = 0.0
+		"Job":
+			_job_enter(b, n, d)
+		"Report": # свидетель звонит 102/103
+			b.stop(n)
+			b.play(n, "phone")
+			d.t = 0.0
+			d.from = n.pos
+			if d.get("duration", 0.0) <= 0:
+				d.duration = 7.0
+		"Stagger":
+			b.stop(n)
+			b.play(n, "stagger")
+			d.t = 0.0
+		"Talk":
+			b.stop(n)
+			d.t = 0.0
+			d.said = 0
+			d.lines = d.get("lines", 3)
+			d.turn = d.get("turn", 0)
+		"Watch":
+			b.stop(n)
+			d.t = 0.0
+			if d.get("duration", 0.0) <= 0:
+				d.duration = 6.0
+
+
+static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) -> String:
+	match name:
+		"Walk":
+			return _walk(b, n, d, dt)
+		"Argue":
+			d.t += dt
+			if not b.moving(n) and d.get("pos") != null:
+				b.face(n, d.pos)
+			return "done" if d.t >= (d.duration if d.get("duration", 0.0) > 0 else 3.0) else ""
+		"Cower":
+			return "done" if b.now() - d.quiet_from >= 6 else ""
+		"Dodge":
+			d.t += dt
+			return "Argue" if d.t >= 0.8 else ""
+		"Down":
+			d.t += dt
+			if d.t >= d.cried: # прохожие замечают лежащего раз в 3 с
+				d.cried += 3.0
+				b.lying(n)
+			if not b.is_held(n) and b.now() - n.state_since >= 60 and b.unseen(n):
+				b.despawn(n)
+			return ""
+		"Duty":
+			d.t += dt
+			return NpcDuty.step(b, n, d, dt)
+		"Fight":
+			return _fight(b, n, d, dt)
+		"Flee":
+			return _flee(b, n, d, dt)
+		"HandsUp": # стрелок отвернулся на 1,5 с или ушёл дальше 10 м: бежит
+			var pos: Variant = b.actor_pos(d.get("enemy", {}))
+			if pos == null:
+				return "done"
+			b.face(n, pos)
+			if pos.distance_to(n.pos) > 10.0:
+				return "Flee"
+			d.away = 0.0 if b.aims_at(d.enemy, n) else d.away + dt
+			return "Flee" if d.away >= 1.5 else ""
+		"Job":
+			return _job(b, n, d, dt)
+		"Report":
+			if n.pos.distance_to(d.from) > 10.0:
+				return "done"
+			d.t += dt
+			if d.t >= d.duration:
+				d.sent = true
+				b.report(n, d)
+				return "done"
+			return ""
+		"Stagger":
+			d.t += dt
+			return "done" if d.t >= 0.6 else ""
+		"Talk": # лицом к собеседнику, реплики по очереди
+			var pos: Variant = b.actor_pos(d.get("partner", {}))
+			if pos == null or pos.distance_to(n.pos) > 4.0:
+				return "done"
+			b.face(n, pos)
+			d.t += dt
+			if d.t >= d.said * 5 + d.turn * 2.5 and d.said < d.lines:
+				d.said += 1
+				b.say(n, "talk")
+			return "done" if d.t >= d.lines * 5 else ""
+		"Watch":
+			if d.get("pos") != null:
+				b.face(n, d.pos)
+			d.t += dt
+			return "done" if d.t >= d.duration else ""
+	return "done"
+
+
+static func exit(name: String, b: Object, n: Variant, d: Dictionary) -> void:
+	match name:
+		"Argue", "Dodge", "Flee", "Walk", "Duty":
+			b.stop(n)
+		"Cower", "HandsUp":
+			b.play(n, "stand")
+		"Down":
+			b.play(n, "getup")
+		"Fight":
+			b.free_slot(n)
+			b.stop(n)
+		"Job":
+			var obj: Variant = d.get("obj")
+			b.stop(n)
+			if obj != null and obj.get("poi") != null:
+				Poi.release(obj.poi, n.id)
+			# прерванное дело продолжается с того же шага
+			if obj != null and n.objective != null and is_same(n.objective, obj):
+				obj.at = d.i
+		"Report":
+			b.end_report(n, d)
+		"Talk":
+			b.end_talk(n, d.get("partner", {}))
+
+
+static func _walk(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
+	if b.is_directed(n):
+		return ""
+	if n.objective != null:
+		return "Job"
+	# время в Walk идёт всегда: между узлами житель почти всё время в пути
+	d.idle += dt
+	if b.moving(n):
+		return ""
+	if d.idle >= 8:
+		d.idle = 0.0
+		var job: Dictionary = b.choose_job(n)
+		if not job.is_empty():
+			n.objective = job
+			return "Job"
+	var node := FootGraph.nearest(n.pos)
+	if node:
+		var list := FootGraph.neighbors(node)
+		if not list.is_empty():
+			var i := int(b.random() * list.size()) % list.size()
+			if list[i] == d.get("prev", 0) and list.size() > 1: # назад только из тупика
+				i = (i + 1) % list.size()
+			d.prev = node
+			n.node = list[i]
+			b.move(n, [FootGraph.pos[list[i]]], b.walk_speed(n))
+	return ""
+
+
+static func _job_enter(b: Object, n: Variant, d: Dictionary) -> void:
+	var obj: Variant = n.objective
+	d.obj = obj
+	if obj == null:
+		return
+	# точка занята, пока отвлекались: дело брошено
+	if obj.get("poi") != null and not Poi.reserve(obj.poi, n.id):
+		n.objective = null
+		d.obj = null
+		return
+	var steps: Array = obj.get("steps", [])
+	if steps.is_empty():
+		if obj.has("target"):
+			steps.append({op = "goto", pos = obj.target})
+		steps.append({op = "wait", time = obj.get("time", 8)})
+	d.steps = steps
+	d.i = obj.get("at", 0)
+	d.started = false
+
+
+static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
+	var obj: Variant = d.get("obj")
+	if obj == null or n.objective == null or not is_same(obj, n.objective):
+		return "done"
+	if d.i >= d.steps.size():
+		n.objective = null
+		b.job_done(n, obj)
+		return "done"
+	var s: Dictionary = d.steps[d.i]
+	var first: bool = not d.started
+	if first:
+		d.started = true
+		d.t = 0.0
+	d.t += dt
+	var finished := false
+	match s.op:
+		"goto":
+			if first:
+				var path: Array = b.route(n, s.pos)
+				if path.is_empty():
+					n.objective = null
+					return "done"
+				d.limit = 30.0
+				var from: Vector3 = n.pos
+				for p: Vector3 in path:
+					d.limit += p.distance_to(from) / (4.0 * S)
+					from = p
+				b.move(n, path, b.walk_speed(n))
+			elif not b.moving(n):
+				finished = true
+			if d.t > d.get("limit", 60.0): # не дошли за отведённое по длине пути время
+				n.objective = null
+				return "done"
+		"face":
+			if s.has("yaw"):
+				n.yaw = s.yaw
+			else:
+				b.face(n, s.pos)
+			finished = true
+		"play", "use":
+			if first:
+				b.play(n, s.get("anim", s.op))
+			finished = d.t >= s.get("time", 3)
+		"say":
+			b.say(n, s.get("line", "hello"))
+			finished = true
+		"wait":
+			finished = d.t >= s.get("time", 3)
+		"enter":
+			if b.player_dist(n) > 4.0:
+				n.objective = null
+				b.despawn(n)
+				return "done"
+		_:
+			finished = true
+	if finished:
+		d.i += 1
+		d.started = false
+	return ""
+
+
+## подошёл на 1,2 м, замах 0,38 с, удар, пауза 0,6–1,2 с; одного бьют не больше двух
+static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
+	d.t += dt
+	var enemy: Dictionary = d.get("enemy", {})
+	var pos: Variant = b.actor_pos(enemy)
+	var fx: Object = b.combat
+	if pos == null or b.actor_down(enemy):
+		if fx and pos != null:
+			fx.npc_show(n.id, "Win_Breath")
+		return "done"
+	# d.story: бой главы, никто не убегает и не бросает драку
+	if n.hp < 30 and not d.get("story", false):
+		if fx and n.hp > 0:
+			fx.npc_show(n.id, "Scared_Hands")
+		return "Flee"
+	if fx and not fx.npc_ready(n.id):
+		d.wind = -1.0
+		b.stop(n)
+		return "" # лежит или оглушён
+	var dist: float = pos.distance_to(n.pos)
+	if dist > 15.0 and not d.get("story", false):
+		if d.get("crime") == "carjack": # угнал и уехал: ругается и звонит 102
+			var time: float = d.get("stimulus", {}).get("time", 0.0)
+			var call := {pos = pos, enemy = enemy, call = "102", crime = d.crime, stimulus = d.get("stimulus", {}), crime_key = "carjack/%d/%s" % [n.id, time]}
+			d.next = {state = "Argue", data = {pos = pos, enemy = enemy, next = {state = "Report", data = call}}}
+		return "done"
+	if d.t >= 12 and not d.get("story", false):
+		return "done"
+	b.face(n, pos)
+	# враг за рулём: не бьём, а тащим из машины у двери
+	var ride: Dictionary = b.car_of(enemy, n)
+	if not ride.is_empty():
+		d.wind = -1.0
+		if Vector2(ride.door.x - n.pos.x, ride.door.z - n.pos.z).length() > 1.5:
+			b.move(n, [ride.door], b.run_speed(n))
+		else:
+			b.stop(n)
+			if ride.speed < 15.0 / 3.6 and b.now() - d.get("eject_at", -INF) >= 5:
+				d.eject_at = b.now()
+				b.play(n, "pull")
+				b.eject(ride.car)
+		return ""
+	var slot: bool = b.take_slot(n, enemy)
+	# без места у врага ходим кругом в 2,5 м и дразним
+	if not slot and dist <= 3.5:
+		d.wind = -1.0
+		d.turn = d.get("turn", 0.0) + dt
+		if d.turn >= 1:
+			d.turn = 0.0
+			var from: Vector3 = n.pos - pos
+			var angle := atan2(from.z, from.x) + (0.6 if n.id % 2 == 0 else -0.6)
+			b.move(n, [pos + Vector3(cos(angle), 0, sin(angle)) * 2.5], b.run_speed(n) * 0.4)
+			if fx and b.random() < 0.15:
+				fx.npc_show(n.id, "Taunt_Come" if b.random() < 0.5 else "Taunt_Neck")
+		return ""
+	var want := 1.2 if slot else 2.5
+	if dist > want + 0.5 * S:
+		d.wind = -1.0
+		b.move(n, [pos + (n.pos - pos).normalized() * want], b.run_speed(n))
+		return ""
+	b.stop(n)
+	if not slot:
+		return ""
+	d.pause -= dt
+	if d.wind >= 0:
+		d.wind += dt
+		if d.wind >= d.get("windup", WINDUP):
+			d.wind = -1.0
+			d.pause = 0.6 + 0.6 * b.random()
+			b.damage(enemy, (12.0 if d.get("heavy", false) else 6.0) * b.stat(n).punch * b.punch_of(n), n)
+	elif d.pause <= 0:
+		d.wind = 0.0
+		b.fighting(n) # прохожие слышат драку
+		var flags: Dictionary = b.stat(n).flags
+		d.windup = 0.3 if n.stat in QUICK else WINDUP
+		d.heavy = not flags.has("punchOnly") and b.random() < 0.25
+		if fx:
+			fx.npc_swing(n.id, d.heavy, d.windup)
+		else:
+			b.play(n, "kick" if flags.has("kick") and b.random() < 0.3 else "punch")
+	return ""
+
+
+## бежит по узлам тротуара прочь: 10 с бегом, потом шагом; загнан: прячется
+static func _flee(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
+	d.t += dt
+	var far: bool = n.pos.distance_to(d.pos) >= 40.0
+	if far and b.now() - d.quiet_from >= 6:
+		return "done"
+	if b.moving(n) or far:
+		return ""
+	var speed: float = b.run_speed(n) if d.t < 10 else b.walk_speed(n)
+	var node := FootGraph.nearest(n.pos)
+	if node:
+		var next := FootGraph.flee_step(node, d.pos)
+		if not next:
+			return "Cower"
+		n.node = next
+		b.move(n, [FootGraph.pos[next]], speed)
+	else:
+		var away: Vector3 = n.pos - d.pos
+		away = away.normalized() if away.length() > 0.1 * S else Vector3.RIGHT
+		b.move(n, [n.pos + away * (20.0 * S)], speed)
+	return ""

@@ -80,6 +80,9 @@ class Npc extends RefCounted:
 	var anim := ""
 	var anim_state := ""
 	var anim_until := 0.0
+	var ride: Node3D = null ## сидит в машине: мозг и шаг его не трогают
+	var seat := -1
+	var afraid_until := 0.0 ## после испуга настороже (мозг)
 
 	func shown_anim(now: float) -> String:
 		return anim if anim != "" and anim_state == state and anim_until > now else ""
@@ -302,6 +305,8 @@ func say(id: int, reason: String, index := 1) -> bool:
 ## урон умножается на weakness характера; from: {kind: "player"|"npc", id}
 func hit(id: int, dmg: float, from := {}, kind := "hit") -> bool:
 	var n := get_npc(id)
+	if n and n.seat >= 0: # за стеклом не достать
+		return false
 	if not n or n.safe or not (dmg > 0 and dmg < INF) or n.state == "Down":
 		return false
 	var stat: Dictionary = NpcStats.LIST.get(n.stat, {})
@@ -357,7 +362,7 @@ func _traffic(dt: float, viewers: Array, cars: Array) -> void:
 		_car_vel[key] = (car.pos - prev) / dt
 		var marks: Dictionary = _car_mark.get_or_add(key, {})
 		for n: Npc in _npcs.values():
-			if n.state == "Down" or n.story:
+			if n.state == "Down" or n.story or n.seat >= 0:
 				continue
 			var got := car_path(prev, car.pos, n.pos, dt)
 			if got.has("hit") and speed > HIT_SPEED and _clock - marks.get(n.id, -INF) >= 1.0:
@@ -574,6 +579,9 @@ func step(dt: float, viewers: Array, cars := []) -> void:
 	for n: Npc in _npcs.values():
 		if not _npcs.has(n.id):
 			continue
+		if n.seat >= 0:
+			_ride(n)
+			continue
 		n.think += dt
 		var d := INF
 		for v: Dictionary in viewers:
@@ -593,6 +601,53 @@ func step(dt: float, viewers: Array, cars := []) -> void:
 	_traffic(dt, viewers, cars)
 	_cull(viewers, dt)
 	_spawn_around(viewers)
+
+
+## посадить жителя за руль или на сиденье (водители потока); возвращает номер, 0 если не вышло
+func seat(model_id: int, car: Node3D, index := -1) -> int:
+	if index < 0:
+		index = car.driver_seat()
+	var id := spawn(model_id, car.global_position, {keep = true})
+	if id == 0:
+		return 0
+	var n := get_npc(id)
+	n.ride = car
+	n.seat = index
+	n.anim = "car_drive" if car.seats[index].driver else "car_passenger"
+	n.anim_state = n.state
+	n.anim_until = INF
+	if car.seats[index].driver:
+		car.driver = str(id)
+	_ride(n)
+	return id
+
+
+## высадить: тот же человек встаёт в точке at и дальше обычный прохожий
+func unseat(id: int, at: Vector3) -> void:
+	var n := get_npc(id)
+	if n == null or n.seat < 0:
+		return
+	n.ride = null
+	n.seat = -1
+	n.anim = ""
+	n.keep = false
+	n.born = _clock
+	place(id, at, n.yaw)
+	n.node = FootGraph.nearest(at)
+
+
+## ступни под сиденьем по той же посадке, что у игрока (Enter.seat_top, player._ride)
+func _ride(n: Npc) -> void:
+	if not is_instance_valid(n.ride): # машину убрали
+		despawn(n.id)
+		return
+	var car := n.ride
+	var enter: Node = game.sys("enter") if game else null
+	var top: Vector3 = enter.seat_top(car, n.seat) if enter else car.seats[n.seat].pos
+	var at := car.global_transform if car.is_inside_tree() else car.transform
+	n.pos = at * top - at.basis.y.normalized() * 1.5 * 6.0 / PersonMesh.BASE_HEIGHT * S
+	n.base = n.pos
+	n.yaw = at.basis.get_euler().y
 
 
 func _viewers() -> Array:
