@@ -113,17 +113,18 @@ func _furnish(room: Dictionary) -> void:
 	var most: int = RoomLogic.LIGHTS_BY.get(room.place.kind, RoomLogic.LIGHTS)
 	if Game.quality == "phone":
 		most = mini(most, 4)
-	var every := maxi(1, ceili(float(lights.size()) / most))
-	for i in range(0, lights.size(), every):
-		var d: Array = lights[i]
+	var big: bool = room.place.kind in RoomBuild.FAR_SIGNS # новые большие дома: фойе светится и с проспекта
+	most = mini(most, lights.size())
+	for i in most:
+		var d: Array = lights[i * lights.size() / most] # поровну по всему списку
 		var light := OmniLight3D.new()
 		light.position = Vector3(d[0], d[1], d[2]) * U.STUD
 		light.omni_range = minf(60.0, float(d[3]) * 1.4) * U.STUD
-		light.light_energy = float(d[4]) * 0.5
+		light.light_energy = float(d[4]) * (1.8 if big else 0.5) # большие залы: фойе и вход светятся ночью
 		var rgb: Array = room.data.COLORS[int(d[5]) - 1]
 		light.light_color = Color8(int(rgb[0]), int(rgb[1]), int(rgb[2]))
 		light.distance_fade_enabled = true
-		light.distance_fade_begin = 60.0
+		light.distance_fade_begin = 150.0 if big else 60.0
 		inside.add_child(light)
 	room.inside = inside
 

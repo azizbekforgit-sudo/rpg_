@@ -17,6 +17,8 @@ func _initialize() -> void:
 	# настоящая клавиатура не должна двигать игрока во время снимка; --do жмёт действия сам
 	for act in InputMap.get_actions():
 		InputMap.action_erase_events(act)
+	if opt.has("night"): # час вручную: --night 21.5
+		game.sys("night").forced = float(opt.night)
 	for i in 20:
 		await process_frame
 	for step: String in opt.get("do", "").split(" ", false):

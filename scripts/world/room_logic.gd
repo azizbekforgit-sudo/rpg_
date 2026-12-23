@@ -20,7 +20,7 @@ const SLEEP := 60.0 * M
 const FURNISH_NEAR := 80.0 * M
 const FURNISH_FAR := 135.0 * M
 const LIGHTS := 4
-const LIGHTS_BY := {"Mansion": 16, "NewYearSquare": 16}
+const LIGHTS_BY := {"Mansion": 16, "NewYearSquare": 16, "Farhod": 6, "SportPalace": 8, "Tsum": 6}
 const GOODS := {
 	"Coffee": {name = "Кофе", price = 15000, heal = 10},
 	"Juice": {name = "Сок", price = 15000, heal = 10},

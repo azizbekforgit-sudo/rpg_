@@ -65,6 +65,8 @@ static func half(data: Dictionary, place: Dictionary, city: City, root: Node3D, 
 			var batch := _batch(city, key[0], key[1], batches[key])
 			if not key[2]:
 				batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if shell and place.kind in FAR_SIGNS: # мелочь коробки дальше 150 м не рисуем
+					batch.visibility_range_end = 150.0 + batch.multimesh.get_aabb().size.length() / 2
 			node.add_child(batch)
 		if not solids.is_empty():
 			var body := StaticBody3D.new()
