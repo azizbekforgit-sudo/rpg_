@@ -34,7 +34,7 @@ static func half(data: Dictionary, place: Dictionary, city: City, root: Node3D, 
 			if d.size() > 8:
 				turn = Basis.from_euler(Vector3(deg_to_rad(d[8]), deg_to_rad(d[9]), deg_to_rad(d[10])), EULER_ORDER_XYZ)
 			var at := (Vector3(d[3], d[4], d[5]) - pivot) * U.STUD
-			var key := [MESH[shape], MATERIAL[look]]
+			var key := [MESH[shape], MATERIAL[look], maxf(size.x, maxf(size.y, size.z)) >= 4.0] # тень только от крупного
 			if not batches.has(key):
 				batches[key] = []
 			batches[key].append([Transform3D(turn * Basis.from_scale(size * U.STUD), at), color])
@@ -54,7 +54,10 @@ static func half(data: Dictionary, place: Dictionary, city: City, root: Node3D, 
 		parent.add_child(node)
 		made[g.name] = node
 		for key: Array in batches:
-			node.add_child(_batch(city, key[0], key[1], batches[key]))
+			var batch := _batch(city, key[0], key[1], batches[key])
+			if not key[2]:
+				batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(batch)
 		if not solids.is_empty():
 			var body := StaticBody3D.new()
 			body.name = "Solid"

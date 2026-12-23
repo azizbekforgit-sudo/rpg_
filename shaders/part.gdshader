@@ -5,6 +5,7 @@ uniform float metal = 0.0;
 uniform float glow = 0.0;
 uniform float grain = 0.0;      // сила пятен
 uniform float grain_size = 1.0; // размер пятен, м
+uniform float mute = 0.0;       // приглушить в тёплый серо-оливковый
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -18,7 +19,8 @@ void fragment() {
 	vec3 a = abs(wnorm);
 	vec2 uv = a.y > a.x && a.y > a.z ? wpos.xz : (a.x > a.z ? wpos.zy : wpos.xy);
 	float n = texture(noise_tex, uv / grain_size).r - 0.5;
-	ALBEDO = COLOR.rgb * (1.0 + n * grain);
+	vec3 base = mix(COLOR.rgb, vec3(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.25, 1.02, 0.65), mute);
+	ALBEDO = base * (1.0 + n * grain);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wnorm, 0.0)).xyz);
 	ROUGHNESS = rough;
 	METALLIC = metal;

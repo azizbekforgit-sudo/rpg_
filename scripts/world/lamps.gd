@@ -1,63 +1,67 @@
 class_name Lamps
-extends Node3D
+extends Streamed
 ## Все фонари из assets/map/green.json: ближние целиком по кускам 64 м, дальние простые по клеткам 192 м.
 ## Свет ламп делает night.gd: места в chunks, яркость стекла set_glow().
 
 const CHUNK := 64.0
 const FAR_CELL := 128.0
 
-var city: City
 var far_from := 120.0
 var chunks := {} ## ключ куска -> Array записей [id, вид, x, y, z, yaw]
 var material: ShaderMaterial
 var _bodies := {}
-var _full := {} ## вид -> подробная сетка
+var _full: Array[ArrayMesh] = []
+var _simple: Array[ArrayMesh] = []
 
 
 func _ready() -> void:
 	if Game.quality == "phone":
 		far_from = 90.0
+	cell = FAR_CELL
+	detail = far_from
+	reach = city.far
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/lamp.gdshader")
-	var simple: Array[ArrayMesh] = []
 	for kind in 4:
-		simple.append(LampMesh.build(kind, 1))
-	var far := {} ## клетка -> SurfaceTool: все дальние фонари клетки это один вызов отрисовки
-	var close := [] ## [MultiMeshInstance3D, клетка]
+		_full.append(LampMesh.build(kind, 0))
+		_simple.append(LampMesh.build(kind, 1))
 	for key: String in raw:
 		if (raw[key].l as Array).is_empty():
 			continue
 		chunks[key] = raw[key].l
 		var p := key.split("_")
-		var corner := Vector2(p[0].to_int(), p[1].to_int()) * CHUNK
-		var big := Vector2i((corner / FAR_CELL).floor())
-		if not far.has(big):
-			far[big] = SurfaceTool.new()
+		Trees._push(_cells, Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / FAR_CELL).floor()), key)
+
+
+## все дальние фонари клетки это один вызов отрисовки, ближние по кускам
+func build(big: Vector2i, detailed: bool) -> Array:
+	var st := SurfaceTool.new()
+	var close: Array = []
+	for key: String in _cells[big]:
 		var kinds := {}
 		for l: Array in chunks[key]:
 			var at := Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4]))
-			Trees._push(kinds, int(l[1]), at)
-			(far[big] as SurfaceTool).append_from(simple[int(l[1])], 0, at)
+			st.append_from(_simple[int(l[1])], 0, at)
+			if detailed:
+				Trees._push(kinds, int(l[1]), at)
+		var p := key.split("_")
+		var corner := Vector2(p[0].to_int(), p[1].to_int()) * CHUNK
 		for kind: int in kinds:
-			var mi := _spawn(LampMesh.build(kind, 0) if not _full.has(kind) else _full[kind], kinds[kind], AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 12, CHUNK)))
-			_full[kind] = mi.multimesh.mesh
-			close.append([mi, big])
-	var parents := {}
-	for big: Vector2i in far:
-		var corner := Vector2(big) * FAR_CELL
-		var mi := MeshInstance3D.new()
-		mi.mesh = (far[big] as SurfaceTool).commit()
-		mi.material_override = material
-		mi.custom_aabb = AABB(Vector3(corner.x, 0, corner.y), Vector3(FAR_CELL, 12, FAR_CELL))
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_begin = far_from
-		mi.visibility_range_end = city.far
-		add_child(mi)
-		parents[big] = mi
-	for c: Array in close: # пока дальняя модель скрыта (близко), видна подробная
-		var mi: MultiMeshInstance3D = c[0]
-		mi.visibility_parent = mi.get_path_to(parents[c[1]])
+			close.append(_spawn(_full[kind], kinds[kind], AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 12, CHUNK))))
+	var origin := Vector2(big) * FAR_CELL
+	var distant := MeshInstance3D.new()
+	distant.mesh = st.commit()
+	distant.material_override = material
+	distant.custom_aabb = AABB(Vector3(origin.x, 0, origin.y), Vector3(FAR_CELL, 12, FAR_CELL))
+	distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	distant.visibility_range_end = city.far
+	add_child(distant)
+	if detailed:
+		distant.visibility_range_begin = far_from
+		for mi: MultiMeshInstance3D in close: # пока дальняя модель скрыта (близко), видна подробная
+			mi.visibility_parent = mi.get_path_to(distant)
+	return [[distant], close]
 
 
 func _exit_tree() -> void:
@@ -65,7 +69,8 @@ func _exit_tree() -> void:
 		_free(key)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	super(dt)
 	if city == null or city.target == null:
 		return
 	var at := Vector2(city.target.global_position.x, city.target.global_position.z)

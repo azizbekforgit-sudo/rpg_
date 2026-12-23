@@ -1,5 +1,5 @@
 class_name Trees
-extends Node3D
+extends Streamed
 ## Все деревья из assets/map/green.json. Ближе near модель целиком, дальше проще, совсем далеко одна на 192 м.
 ## Твёрдое только у ствола и только рядом с city.target.
 
@@ -7,34 +7,46 @@ const FILE := "res://assets/map/green.json"
 const CHUNK := 64.0
 const FAR_CELL := 192.0
 
-var city: City
 var near := 80.0 ## м до середины куска: ближе 45 м у соседнего куска всегда целая модель
-var far_from := 260.0
+var far_from := 220.0
 var chunks := {} ## ключ куска -> Array записей [id, x, y, z, yaw, ствол, вид]
 var _bodies := {} ## ключ -> {body: RID, shapes: Array}
 var _meshes := {}
 var _material: ShaderMaterial
+var _blob: Mesh
+var _phone := false
 
 
 func _ready() -> void:
-	var phone := Game.quality == "phone"
-	if phone:
+	_phone = Game.quality == "phone"
+	if _phone:
 		near = 45.0
-		far_from = 180.0
+		far_from = 150.0
+	cell = FAR_CELL
+	detail = far_from
+	reach = city.far
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE)).chunks
-	for key: String in raw:
-		chunks[key] = raw[key].t
 	_material = ShaderMaterial.new()
 	_material.shader = preload("res://shaders/tree.gdshader")
-	if phone:
+	if _phone:
 		_material.set_shader_parameter("wind", 0.0)
-	var far := {} ## ключ крупной клетки -> [[Transform3D, Color]]
-	for key: String in chunks:
+	_blob = TreeMesh.build_far()
+	for key: String in raw:
+		if (raw[key].t as Array).is_empty():
+			continue
+		chunks[key] = raw[key].t
+		var p := key.split("_")
+		var big := Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / FAR_CELL).floor())
+		_push(_cells, big, key)
+
+
+## дальняя модель клетки и, если близко, ближние и средние по кускам
+func build(big: Vector2i, detailed: bool) -> Array:
+	var far: Array = [] ## [[Transform3D, Color]]
+	var close: Array = []
+	for key: String in _cells[big]:
 		var p := key.split("_")
 		var corner := Vector2(p[0].to_int(), p[1].to_int()) * CHUNK
-		var big := Vector2i((corner / FAR_CELL).floor())
-		if not far.has(big):
-			far[big] = []
 		var groups := {} ## [порода, вариант] -> [[Transform3D, Color]]
 		var simple := {} ## порода -> то же
 		var street := street_trunk(chunks[key])
@@ -45,32 +57,31 @@ func _ready() -> void:
 			var at := Vector3(t[1], t[2], t[3])
 			var turn := Basis(Vector3.UP, float(t[4]))
 			var color := tint(id, kind)
-			var row := [Transform3D(turn.scaled(Vector3.ONE * scale), at), color]
-			_push(groups, [kind, id % 3], row)
-			_push(simple, kind, row)
+			if detailed:
+				var row := [Transform3D(turn.scaled(Vector3.ONE * scale), at), color]
+				_push(groups, [kind, id % 3], row)
+				_push(simple, kind, row)
 			var size := Vector3(TreeMesh.WIDTH[kind], TreeMesh.HEIGHT[kind], TreeMesh.WIDTH[kind]) * scale
-			far[big].append([Transform3D(turn.scaled_local(size), at), color * (Color(0.6, 0.65, 0.8) if kind == TreeMesh.SPRUCE else Color.WHITE)])
+			far.append([Transform3D(turn.scaled_local(size), at), color * (Color(0.6, 0.65, 0.8) if kind == TreeMesh.SPRUCE else Color.WHITE)])
 		var box := AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 14, CHUNK))
 		for g: Array in groups:
 			var mi := _spawn(_mesh(g[0], g[1], 0), groups[g], box, true)
 			mi.visibility_range_end = near
-			_fade(mi, phone)
-			mi.set_meta("far", big)
+			_fade(mi, _phone)
+			close.append(mi)
 		for kind: int in simple:
 			var mi := _spawn(_mesh(kind, 0, 1), simple[kind], box, false)
 			mi.visibility_range_begin = near
-			_fade(mi, phone)
-			mi.set_meta("far", big)
-	var blob := TreeMesh.build_far()
-	var parents := {}
-	for big: Vector2i in far:
-		var corner := Vector2(big) * FAR_CELL
-		var mi := _spawn(blob, far[big], AABB(Vector3(corner.x, 0, corner.y), Vector3(FAR_CELL, 14, FAR_CELL)), false)
-		mi.visibility_range_begin = far_from
-		parents[big] = mi
-	for mi: Node in get_children(): # пока виден дальний, ближние этой клетки скрыты
-		if mi.has_meta("far"):
-			(mi as MultiMeshInstance3D).visibility_parent = mi.get_path_to(parents[mi.get_meta("far")])
+			_fade(mi, _phone)
+			close.append(mi)
+	var origin := Vector2(big) * FAR_CELL
+	var distant := _spawn(_blob, far, AABB(Vector3(origin.x, 0, origin.y), Vector3(FAR_CELL, 14, FAR_CELL)), false)
+	distant.visibility_range_end = city.far
+	if detailed:
+		distant.visibility_range_begin = far_from
+		for mi: MultiMeshInstance3D in close: # пока виден дальний, ближние этой клетки скрыты
+			mi.visibility_parent = mi.get_path_to(distant)
+	return [[distant], close]
 
 
 func _exit_tree() -> void:
@@ -78,7 +89,8 @@ func _exit_tree() -> void:
 		_free(key)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	super(dt)
 	if city == null or city.target == null:
 		return
 	var at := city.target.global_position

@@ -38,13 +38,12 @@ func start() -> void:
 
 func _process(dt: float) -> void:
 	_clock += dt
+	_spin = _spin.filter(func(s: Array) -> bool: return is_instance_valid(s[0])) # начинку могли убрать
+	_blink = _blink.filter(func(n: Variant) -> bool: return is_instance_valid(n))
 	for s: Array in _spin:
-		if is_instance_valid(s[0]):
-			(s[0] as Node3D).rotate_y(deg_to_rad(s[1]) * dt)
+		(s[0] as Node3D).rotate_y(deg_to_rad(s[1]) * dt)
 	for i in _blink.size(): # гирлянды мигают по группам
-		var lamp: Node3D = _blink[i]
-		if is_instance_valid(lamp):
-			lamp.visible = (int(_clock * 2.5) + i) % 4 != 0
+		(_blink[i] as Node3D).visible = (int(_clock * 2.5) + i) % 4 != 0
 	_wait -= dt
 	if _wait > 0 or game.focus() == null:
 		return

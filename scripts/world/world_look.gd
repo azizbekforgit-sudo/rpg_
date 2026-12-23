@@ -29,7 +29,12 @@ func _ready() -> void:
 	env.tonemap_white = 1.6
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.9, 0.78, 0.62)
-	env.fog_density = 0.0011
+	env.fog_mode = Environment.FOG_MODE_DEPTH # край загруженного города прячется в дымке
+	var far := 230.0 if Game.quality == "phone" else 450.0 # как City.far
+	env.fog_depth_begin = far * 0.15
+	env.fog_depth_end = far * 1.05
+	env.fog_depth_curve = 1.3
+	env.fog_density = 1.0
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env

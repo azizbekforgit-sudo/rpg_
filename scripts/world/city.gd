@@ -7,7 +7,7 @@ signal ready_around ## всё рядом с target загружено, можн�
 
 const DIR := "res://assets/map/"
 const LOOK := { # класс: шероховатость, металл, свечение, сила пятен, размер пятен (м)
-	"plastic": [0.75, 0.0, 0.0, 0.05, 3.0], "neon": [0.6, 0.0, 2.0, 0.0, 1.0], "wood": [0.85, 0.0, 0.0, 0.35, 0.7],
+	"plastic": [0.75, 0.0, 0.0, 0.05, 3.0], "neon": [0.6, 0.0, 0.25, 0.0, 1.0], "wood": [0.85, 0.0, 0.0, 0.35, 0.7],
 	"metal": [0.4, 0.6, 0.0, 0.08, 1.5], "grass": [1.0, 0.0, 0.0, 0.55, 1.6], "fabric": [1.0, 0.0, 0.0, 0.15, 0.4],
 	"asphalt": [0.95, 0.0, 0.0, 0.3, 1.2], "ground": [1.0, 0.0, 0.0, 0.4, 2.0], "glass": [0.08, 0.1, 0.0, 0.0, 1.0],
 	"stone": [0.9, 0.0, 0.0, 0.18, 1.4],
@@ -51,6 +51,8 @@ func _ready() -> void:
 		for i in 5:
 			m.set_shader_parameter(["rough", "metal", "glow", "grain", "grain_size"][i], v[i])
 		m.set_shader_parameter("noise_tex", noise)
+		if c == "grass":
+			m.set_shader_parameter("mute", 0.4) # трава тёплая, не кислотная
 		_mats.append(m)
 	_accept("big", _read("big"))
 	var trees := Trees.new() # старые деревья из карты убраны, ставим новые модели
@@ -60,6 +62,7 @@ func _ready() -> void:
 	lamps.name = "Lamps"
 	lamps.city = self
 	add_child(lamps)
+	add_child(Signs.new())
 
 
 func _exit_tree() -> void:
