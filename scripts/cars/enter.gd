@@ -1,0 +1,629 @@
+extends Node
+## Посадка, выход, прыжок на ходу, угон и одна подсказка «нажми E» на всех.
+## Старое: EnterMachine (чистые шаги), EnterService, EnterClient, FleetService (hip, двери).
+
+signal entered(car: Car, seat: int)
+signal left(car: Car)
+signal stolen(car: Car, victim: int) ## GameEvents CarStolen
+
+const S := U.STUD
+## сколько длится состояние, с; approach: предел ожидания
+const TIME := {approach = 3.0, align = 0.15, reach = 0.35, jack = 0.9, climb = 0.5, half = 0.55, drive = 0.35}
+const WALK := 16.0 * U.STUD
+const CAN_START := 10.0 ## studs/с
+const CAN_JACK := 15.0
+const BAIL_HOLD := 0.3
+## фигура крупнее салона: сидя уменьшаем, иначе локоть торчит сквозь дверь
+const SIT_SCALE := 0.85
+const DRIVE_DIST := 18.0 ## studs: E за руль
+const SEAT_DIST := 10.0 ## studs: F пассажиром
+
+var game: Game
+var locked := false ## во время видео из машины не выйти
+var _car: Car
+var _seat := -1
+var _side := "L"
+var _state := {} ## шаги посадки, пока не сел
+var _spot := Vector3.ZERO
+var _route: Array = []
+var _from := Transform3D.IDENTITY ## откуда идёт плавное движение
+var _goal := Transform3D.IDENTITY
+var _move_time := 0.0
+var _move_left := 0.0
+var _seated := false
+var _exit_left := 0.0 ## >0: дверь открывается перед выходом
+var _close_left := 0.0
+var _close: Array = [] ## [car, side]
+var _hold := -1.0 ## держат E на ходу
+var _now := 0.0
+var _best := {} ## подсказка этого кадра
+var _fleet := {}
+var _scale := Vector3.ZERO ## рост фигуры до посадки
+
+
+func start() -> void:
+	_fleet = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/fleet.json")).Cars
+
+
+# ===== чистые функции (EnterMachine) =====
+
+static func _go(s: Dictionary, name: String, now: float, reason := "") -> Array:
+	var door: bool = s.door
+	var actions: Array = []
+	if name == "cleanup":
+		if door:
+			actions.append("close_door")
+			door = false
+		actions.append("cleanup")
+	else:
+		actions = {approach = ["lock", "walk"], align = ["align"], reach = ["open_door"], jack = ["jack"], climb = ["climb"],
+			half = ["sit_in"], drive = ["seat", "close_door"], done = ["finish"]}[name].duplicate()
+		if name == "reach":
+			door = true
+		elif name == "drive":
+			door = false
+	return [{name = name, since = now, jack = s.jack, climb = s.climb, door = door, reason = reason}, actions]
+
+
+## [состояние, действия]
+static func machine_start(now: float, jack: bool, climb: bool) -> Array:
+	return _go({jack = jack, climb = climb, door = false}, "approach", now)
+
+
+static func finished(s: Dictionary) -> bool:
+	return s.name == "done" or s.name == "cleanup"
+
+
+static func _after(s: Dictionary) -> String:
+	match s.name:
+		"align": return "reach"
+		"reach": return "jack" if s.jack else ("climb" if s.climb else "half")
+		"jack": return "climb" if s.climb else "half"
+		"climb": return "half"
+		"half": return "drive"
+	return "done"
+
+
+## event: "tick", "arrived", "input" (игрок сам двинулся), "fail"
+static func machine_step(s: Dictionary, event: String, now: float, reason := "") -> Array:
+	if finished(s):
+		return [s, []]
+	if event == "fail":
+		return _go(s, "cleanup", now, reason if reason else "fail")
+	if event == "input":
+		return _go(s, "cleanup", now, "input") if s.name in ["approach", "reach"] else [s, []]
+	if s.name == "approach":
+		if event == "arrived":
+			return _go(s, "align", now)
+		if now - s.since >= TIME.approach:
+			return _go(s, "cleanup", now, "stuck")
+		return [s, []]
+	if event == "tick" and now - s.since >= TIME[s.name]:
+		return _go(s, _after(s), now)
+	return [s, []]
+
+
+## путь к двери в осях машины (Vector2: x вправо, y = z, перёд = минус), в обход капота или багажника
+static func path(from: Vector2, door: Vector2, hx: float, hz: float, end_z := 0) -> Array:
+	var m := 1.5
+	var side := -1.0 if door.x < 0 else 1.0
+	var points: Array = []
+	if from.x * side >= hx:
+		return [door]
+	if absf(from.y) <= hz and from.x * -side >= hx:
+		var z := (end_z if end_z != 0 else (-1 if from.y + door.y < 0 else 1)) * (hz + m)
+		points = [Vector2(-side * (hx + m), z), Vector2(side * (hx + m), z)]
+	else:
+		var z := (end_z if end_z != 0 else (-1 if from.y < 0 else 1)) * (hz + m)
+		if end_z != 0 and end_z * from.y < 0:
+			points = [Vector2(-side * (hx + m), from.y), Vector2(-side * (hx + m), z)]
+		points.append(Vector2(side * (hx + m), z))
+	points.append(door)
+	return points
+
+
+## первый свободный маршрут: короткий, вокруг переда, вокруг зада; []: двери не достать
+static func route(from: Vector2, door: Vector2, hx: float, hz: float, blocked: Callable) -> Array:
+	for end_z: int in [0, -1, 1]:
+		var points := path(from, door, hx, hz, end_z)
+		var prev := from
+		var clear := true
+		for p: Vector2 in points:
+			if blocked.call(prev, p):
+				clear = false
+				break
+			prev = p
+		if clear:
+			return points
+	return []
+
+
+static func can_start(speed: float, jack: bool) -> bool:
+	return speed <= (CAN_JACK if jack else CAN_START)
+
+
+## урон при прыжке на ходу
+static func bail_damage(kmh: float) -> float:
+	return maxf(0.0, (kmh - 30.0) * 0.6)
+
+
+# ===== что снаружи =====
+
+func car_of_player() -> Car:
+	return _car if _seated else null
+
+
+## идёт посадка или выход
+func busy() -> bool:
+	return _car != null and (not _seated or _exit_left > 0.0)
+
+
+func title(car: Car) -> String:
+	return _fleet.get(car.kind, {}).get("Title", "Gentra")
+
+
+func _player() -> Node:
+	return game.sys("player")
+
+
+func _fighting() -> bool:
+	var combat := game.sys("combat")
+	return combat != null and combat.has_method("busy") and combat.busy()
+
+
+func _speed(car: Car) -> float:
+	return car.linear_velocity.length() / S
+
+
+func _exclude(car: Car) -> Array[RID]:
+	var out: Array[RID] = [car.get_rid()]
+	var p := _player() as CollisionObject3D
+	if p:
+		out.append(p.get_rid())
+	return out
+
+
+func _ray(from: Vector3, to: Vector3, car: Car) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.exclude = _exclude(car)
+	return car.get_world_3d().direct_space_state.intersect_ray(q)
+
+
+## точка у двери на стороне side (-1 слева): ноги на земле; null: стена или нет земли
+func door_spot(car: Car, seat: int, side: float) -> Variant:
+	var at := car.to_global(Vector3(side * (car.half.x + 1.5 * S), 2.0 * S, car.seats[seat].pos.z))
+	var from := car.global_position + Vector3.UP * 2.0 * S
+	if _ray(from, at, car):
+		return null
+	var ground := _ray(at + Vector3.UP * 2.0 * S, at + Vector3.DOWN * 40.0 * S, car)
+	return ground.position if ground else null
+
+
+func _walk_points(car: Car, from: Vector3, spot: Vector3) -> Array:
+	var a := car.to_local(from)
+	var b := car.to_local(spot)
+	var world := func(p: Vector2) -> Vector3:
+		var w := car.to_global(Vector3(p.x * S, a.y, p.y * S))
+		return Vector3(w.x, from.y, w.z)
+	var points := route(Vector2(a.x, a.z) / S, Vector2(b.x, b.z) / S, car.half.x / S, car.half.z / S,
+		func(p: Vector2, q: Vector2) -> bool:
+			return not _ray(world.call(p) + Vector3.UP * S * 2, world.call(q) + Vector3.UP * S * 2, car).is_empty())
+	return points.map(world)
+
+
+## что отдать player.sit: таз должен встать на 0.35 студа выше сиденья (FleetService.hip),
+## а sit ставит ступни на 1.5k ниже точки, таз же у фигуры на 2.2k выше ступней
+func seat_top(car: Car, seat: int) -> Vector3:
+	var forward: float = Car.INFO[car.kind].get("hip", 0.0) if car.seats[seat].driver else 0.0
+	var k := 6.0 / PersonMesh.BASE_HEIGHT # рост таксиста в студах на единицу фигуры
+	# 1.5k: ступни ниже точки sit, 2.2k: таз над ступнями
+	# 0.35 студа к середине, чтобы локоть не выходил за дверь; руки остаются на руле
+	var inward: float = -signf(car.seats[seat].pos.x) * 0.35
+	return car.seats[seat].pos + Vector3(inward * S, (0.11 * Car.SCALE + 0.35 + (1.5 - 2.2 * SIT_SCALE) * k) * S, -forward * S)
+
+
+func enter(car: Car, seat := -1) -> void:
+	var p := _player()
+	if _car != null or p == null or car == null or p.hp <= 0 or _fighting() or car.has_meta("story_locked"):
+		return
+	if seat < 0:
+		seat = car.driver_seat()
+	var jack: bool = car.seats[seat].driver and car.driver != "" and car.driver != "player"
+	if not can_start(_speed(car), jack) or p.global_position.distance_to(car.seat_position(seat)) > 22.0 * S:
+		return
+	var side := -1.0 if car.seats[seat].pos.x < 0 else 1.0
+	var spot: Variant = null
+	var points: Array = []
+	for s: float in [side, -side]: # своя сторона, а если там стена, то другая
+		var at: Variant = door_spot(car, seat, s)
+		if at != null:
+			points = _walk_points(car, p.global_position, at)
+			if not points.is_empty():
+				spot = at
+				side = s
+				break
+	if spot == null:
+		return
+	_car = car
+	_seat = seat
+	_seated = false
+	_side = "L" if side < 0 else "R"
+	if not car.seats[seat].driver and car.seats[seat].pos.z > car.seats[car.driver_seat()].pos.z + S:
+		_side = "2" + _side
+	_spot = spot
+	_route = points
+	p.active = false
+	p.add_collision_exception_with(car)
+	car.ignore = [(p as CollisionObject3D).get_rid()]
+	var climb: bool = car.seat_position(seat).y - _spot.y > 1.5 * S
+	_apply(machine_start(_now, jack, climb))
+
+
+## сразу за руль, без пути к двери (глава: после видео игрок уже сидит)
+func put(car: Car) -> bool:
+	var p := _player()
+	if p == null or car == null or p.hp <= 0:
+		return false
+	if _car == car and _seated and car.seats[_seat].driver:
+		return true
+	if _car:
+		_leave()
+	_car = car
+	_seat = car.driver_seat()
+	_side = "L"
+	p.add_collision_exception_with(car)
+	car.ignore = [(p as CollisionObject3D).get_rid()]
+	_sit()
+	return true
+
+
+func _move_to(goal: Vector3, look: Vector3, time: float) -> void:
+	var p := _player() as Node3D
+	var dir := look - goal
+	_from = p.global_transform
+	_goal = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), goal)
+	_move_time = time
+	_move_left = time
+
+
+func _apply(result: Array) -> void:
+	_state = result[0]
+	var p := _player()
+	for action: String in result[1]:
+		if _car == null:
+			return
+		match action:
+			"align":
+				_move_to(_spot, _car.seat_position(_seat), TIME.align)
+			"open_door":
+				p.show_pose("car_reach")
+				_car.door(_side, true)
+			"close_door":
+				_car.door(_side, false)
+			"jack":
+				p.show_pose("car_jack")
+				_pull()
+			"climb":
+				p.show_pose("car_climb")
+				var seat := _car.seat_position(_seat)
+				var mid := _spot.lerp(seat, 0.45) + Vector3(0, (seat.y - _spot.y) * 0.4, 0)
+				_move_to(mid, seat, TIME.climb)
+			"sit_in":
+				p.show_pose("car_half")
+				# таз чуть выше сиденья: от него до ступней 3 студа роста
+				var inside := _car.seat_position(_seat) + Vector3.UP * (2.2 - 3.0) * S
+				_move_to(inside, inside - _car.global_basis.z, TIME.half)
+			"seat":
+				_sit()
+			"finish":
+				_state = {}
+			"cleanup":
+				_leave()
+
+
+func _sit() -> void:
+	var p := _player()
+	_seated = true
+	_move_left = 0.0
+	p.active = true
+	p.sit(_car, seat_top(_car, _seat))
+	_pose()
+	if _scale == Vector3.ZERO:
+		_scale = p.person.scale
+	p.person.scale = _scale * SIT_SCALE
+	if _car.seats[_seat].driver:
+		_car.driver = "player"
+		_car.wake()
+	game.set_focus(_car)
+	entered.emit(_car, _seat)
+
+
+func _pose() -> void:
+	var p := _player()
+	var driver: bool = _car.seats[_seat].driver
+	p.show_pose("car_drive" if driver else "car_passenger",
+		{car = _fleet.get(_car.kind, {}).get("Model", "Gentra"), steer = _car.steer if driver else 0.0})
+
+
+## вытащить водителя-жителя: тот же человек встаёт рядом
+func _pull() -> void:
+	var car := _car
+	var victim := 0
+	var people := game.sys("people")
+	var at := car.to_global(Vector3(-6.0 * S, -car.height, 0))
+	if people:
+		if people.has_method("unseat") and car.driver.is_valid_int(): # тот же, кто сидел
+			victim = int(car.driver)
+			people.unseat(victim, at)
+		else:
+			victim = people.spawn(int(car.get_meta("driver_model", 0)), at, {ejected = true})
+		if victim > 0 and people.has_signal("stimulus"):
+			people.stimulus.emit("carjack", car.global_position, {source = {kind = "player"}, victim = {kind = "npc", id = victim}})
+	car.driver = ""
+	stolen.emit(car, victim)
+
+
+## конец поездки или обрыв посадки
+func _leave(at: Variant = null) -> void:
+	if _car == null:
+		return
+	var car := _car
+	var p := _player()
+	var was_seated := _seated
+	_car = null
+	_seated = false
+	_state = {}
+	_move_left = 0.0
+	_exit_left = 0.0
+	_hold = -1.0
+	if p:
+		if _scale != Vector3.ZERO:
+			p.person.scale = _scale
+		if was_seated:
+			var spot: Variant = at
+			var side := -1.0 if _side.ends_with("L") else 1.0
+			if is_instance_valid(car) and spot == null:
+				spot = door_spot(car, _seat, side)
+				if spot == null:
+					spot = door_spot(car, _seat, -side)
+				if spot == null:
+					spot = car.global_position + Vector3.UP * 8.0 * S
+			p.stand(spot if spot != null else p.global_position)
+		else:
+			p.stop_pose()
+		p.active = true
+		if is_instance_valid(car):
+			# исключение снимаем не сразу: иначе кузов вытолкнет игрока
+			get_tree().create_timer(0.5).timeout.connect(func() -> void:
+				if is_instance_valid(p) and is_instance_valid(car) and _car != car:
+					p.remove_collision_exception_with(car)
+					car.ignore = [])
+	if is_instance_valid(car):
+		if was_seated and car.driver == "player":
+			car.driver = ""
+			car.control(0, 0, false)
+		game.set_focus(p)
+		left.emit(car)
+	elif p:
+		game.set_focus(p)
+
+
+func exit() -> void:
+	if not _seated or _exit_left > 0.0 or locked or _speed(_car) > CAN_START:
+		return
+	if _car.global_basis.y.y < 0.5: # на боку или на крыше: вылезает сразу, без двери
+		_leave()
+		return
+	_car.door(_side, true)
+	_exit_left = 0.35
+
+
+## прыжок на ходу: выкатился вбок, урон по скорости, машина катится дальше
+func bail() -> void:
+	if not _seated or locked or _speed(_car) <= CAN_START:
+		return
+	var car := _car
+	var velocity := car.linear_velocity
+	var side := -1.0 if _side.ends_with("L") else 1.0
+	var p := _player()
+	car.bailed = true
+	get_tree().create_timer(4.0).timeout.connect(func() -> void:
+		if is_instance_valid(car):
+			car.bailed = false)
+	_leave()
+	p.velocity = velocity * 0.6 + car.global_basis.x * side * 14.0 * S
+	p.hurt(bail_damage(velocity.length() / S * 1.008), car)
+	p.show_pose("Down")
+	p.active = false
+	get_tree().create_timer(1.0).timeout.connect(func() -> void:
+		if is_instance_valid(p) and _car == null:
+			p.stop_pose()
+			p.active = true)
+
+
+## сразу высадить без двери (глава, полиция)
+func eject() -> void:
+	if _car and _seated:
+		_leave()
+	elif _car:
+		_apply(machine_step(_state, "fail", _now, "eject"))
+
+
+# ===== кадр =====
+
+func _physics_process(dt: float) -> void:
+	_now += dt
+	if game == null or not game.is_ready:
+		return
+	var p := _player()
+	if p == null:
+		return
+	if _close_left > 0.0:
+		_close_left -= dt
+		if _close_left <= 0.0 and is_instance_valid(_close[0]):
+			_close[0].door(_close[1], false)
+	if _car != null and not is_instance_valid(_car):
+		_car = null
+		_seated = false
+		p.stand(p.global_position)
+		p.active = true
+		game.set_focus(p)
+	_prompts(p)
+	if _car == null:
+		return
+	if p.hp <= 0:
+		_leave()
+		return
+	if not _seated:
+		_step_enter(p, dt)
+		return
+	if _exit_left > 0.0:
+		_exit_left -= dt
+		if _exit_left <= 0.0:
+			var car := _car
+			var side := _side
+			_leave()
+			_close = [car, side]
+			_close_left = 0.6
+		return
+	_pose()
+	if _car.seats[_seat].driver:
+		_drive(p)
+	_leave_keys(dt)
+
+
+func _step_enter(p: Node, dt: float) -> void:
+	if Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.3:
+		_apply(machine_step(_state, "input", _now))
+		if _car == null:
+			return
+	var early: bool = _state.name in ["approach", "align", "reach"]
+	if early and not can_start(_speed(_car), _state.jack):
+		_apply(machine_step(_state, "fail", _now, "speed"))
+		return
+	if _state.name == "approach":
+		var target: Variant = _route[0] if not _route.is_empty() else null
+		if target != null and Vector2(p.global_position.x - target.x, p.global_position.z - target.z).length() < 1.5 * S:
+			_route.pop_front()
+			target = _route[0] if not _route.is_empty() else null
+		if target == null:
+			p.velocity = Vector3.ZERO
+			_apply(machine_step(_state, "arrived", _now))
+		else:
+			var to: Vector3 = target - p.global_position
+			to.y = 0
+			to = to.normalized()
+			# player гасит скорость сам (ACCEL), поэтому даём с запасом: выйдет обычный шаг
+			p.velocity.x = to.x * (WALK + 2.0)
+			p.velocity.z = to.z * (WALK + 2.0)
+			p.yaw = atan2(-to.x, -to.z)
+			_apply(machine_step(_state, "tick", _now))
+		return
+	if _move_time > 0.0:
+		_move_left = maxf(0.0, _move_left - dt)
+		var k := 1.0 - _move_left / _move_time
+		var t := _from.interpolate_with(_goal, k * (2.0 - k))
+		p.global_position = t.origin
+		p.yaw = t.basis.get_euler().y
+		p.rotation = Vector3(0, p.yaw, 0)
+		p.velocity = Vector3.ZERO
+	_apply(machine_step(_state, "tick", _now))
+
+
+func _drive(p: Node) -> void:
+	if not p.active or locked:
+		_car.control(0.0, 0.0, true)
+		return
+	var gas := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+	# газ и тормоз на R2/L2 читаем осями: эти кнопки заняты attack/block
+	gas += maxf(0.0, Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT)) - maxf(0.0, Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT))
+	var turn := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+	var touch := game.sys("touch")
+	if touch and touch.has_method("drive"):
+		var t: Vector2 = touch.drive() # x руль, y газ
+		turn += t.x
+		gas += t.y
+	_car.control(gas, turn, Input.is_action_pressed("handbrake"))
+	_car.drift = Input.is_action_pressed("drift")
+	_car.boosting_wanted = Input.is_action_pressed("boost")
+	if Input.is_action_just_pressed("flip"):
+		_car.flip()
+
+
+func _leave_keys(dt: float) -> void:
+	if _car == null or locked:
+		return
+	if Input.is_action_just_pressed("interact"):
+		if _speed(_car) <= CAN_START:
+			exit()
+		else:
+			_hold = 0.0
+	elif _hold >= 0.0:
+		if not Input.is_action_pressed("interact"):
+			_hold = -1.0
+		else:
+			_hold += dt
+			if _hold >= BAIL_HOLD:
+				_hold = -1.0
+				bail()
+
+
+# ===== подсказка «нажми E», одна на всех =====
+
+## {dist, text, call, key} ближайшего: за руль (E) или пассажиром (F)
+func ask_car(pos: Vector3) -> Dictionary:
+	var best := {}
+	var cars := game.sys("cars")
+	if cars == null:
+		return best
+	for car: Car in cars.all:
+		if car.global_position.distance_to(pos) > car.half.z + DRIVE_DIST * S:
+			continue
+		if car.has_meta("story_locked"):
+			continue
+		var i := car.driver_seat()
+		var d := car.seat_position(i).distance_to(pos)
+		if d <= DRIVE_DIST * S and can_start(_speed(car), car.driver != "") and (best.is_empty() or d < best.dist):
+			best = {dist = d, text = "Сесть за руль · " + title(car), call = enter.bind(car, i), key = "interact"}
+	return best
+
+
+func _ask_seat(pos: Vector3) -> Dictionary:
+	var best := {}
+	var cars := game.sys("cars")
+	if cars == null:
+		return best
+	for car: Car in cars.all:
+		if car.global_position.distance_to(pos) > car.half.z + SEAT_DIST * S:
+			continue
+		if car.has_meta("story_locked"):
+			continue
+		for i in car.seats.size():
+			var d := car.seat_position(i).distance_to(pos)
+			if not car.seats[i].driver and d <= SEAT_DIST * S and (best.is_empty() or d < best.dist):
+				best = {dist = d, call = enter.bind(car, i)}
+	return best
+
+
+func _prompts(p: Node) -> void:
+	_best = {}
+	var free: bool = _car == null and p.active and p.hp > 0 and not _fighting()
+	var passenger := {}
+	if free:
+		var pos: Vector3 = p.global_position
+		_best = ask_car(pos)
+		for n: String in Game.SYSTEMS:
+			var system := game.sys(n)
+			if system == null or system == self or not system.has_method("ask"):
+				continue
+			var a: Dictionary = system.ask(pos)
+			if not a.is_empty() and (_best.is_empty() or a.dist < _best.dist):
+				_best = a
+		passenger = _ask_seat(pos)
+	var hud := game.sys("hud")
+	if hud:
+		hud.prompt(_best.get("text", ""))
+	if not _best.is_empty() and Input.is_action_just_pressed("interact"):
+		_best.call.call()
+	elif not passenger.is_empty() and Input.is_action_just_pressed("passenger"):
+		passenger.call.call()
