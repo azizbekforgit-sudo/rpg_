@@ -36,7 +36,6 @@ var _car: Node3D
 var _seat: Variant
 var _dead := 0.0
 var _fade: ColorRect
-var _cam: Camera3D
 
 
 func _ready() -> void:
@@ -291,18 +290,3 @@ static func jump_pose(kind: String) -> Dictionary:
 			LeftHip = Vector3(55, 0, 0), RightHip = Vector3(35, 0, 0), LeftKnee = Vector3(-90, 0, 0), RightKnee = Vector3(-65, 0, 0)}
 	return {LeftShoulder = Vector3(15, 0, -75), RightShoulder = Vector3(15, 0, 75), LeftElbow = Vector3(20, 0, 0), RightElbow = Vector3(20, 0, 0),
 		LeftHip = Vector3(30, 0, -5), RightHip = Vector3(8, 0, 5), LeftKnee = Vector3(-45, 0, 0), RightKnee = Vector3(-20, 0, 0)}
-
-
-func _process(_dt: float) -> void:
-	# ВРЕМЕННО: пока нет камеры S2 (game_camera.gd), смотрим сзади, иначе экран пустой
-	if game == null or game.sys("camera") != null:
-		return
-	if _cam == null:
-		if get_viewport().get_camera_3d() != null:
-			return
-		_cam = Camera3D.new()
-		_cam.top_level = true
-		_cam.far = 1500
-		add_child(_cam)
-		_cam.make_current()
-	_cam.look_at_from_position(global_position + Vector3(0, 2.4, 4.6), global_position + Vector3(0, 1.3, 0))
