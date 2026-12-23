@@ -4,6 +4,7 @@ extends Node3D
 
 const S := U.STUD
 const FOOT_DIST := 4.5 ## м
+const CLOSE := 1.2 ## м: ближе камера оказалась бы в голове, человека прячем
 const FOOT_HEIGHT := 1.4
 const FOV := 70.0
 const FOV_FIRST := 78.0
@@ -20,6 +21,8 @@ var _foot_yaw := 0.0
 var _foot_pitch := -0.2
 var _idle := 10.0
 var _heading := Vector3.ZERO
+var _faded: Node3D ## кого спрятали из-за близкой камеры
+var _fir: Node3D
 var _dist := 0.0
 var _reversing := 0.0
 var _last_vel := Vector3.ZERO
@@ -152,6 +155,7 @@ func _process(dt: float) -> void:
 	var enter := game.sys("enter")
 	var car: Car = enter.car_of_player() if enter else null
 	if car != _car:
+		_fade(null) # прячем только пешком, в машине этим занят enter
 		if car:
 			_start_blend(0.4) # сел в машину: переход без скачка
 			_last_vel = car.linear_velocity
@@ -188,6 +192,31 @@ func _on_foot(player: Node3D, dt: float) -> void:
 	var dir := Basis.from_euler(Vector3(_foot_pitch, _foot_yaw, 0)) * Vector3.BACK
 	_dist = ease_dist(_dist, _free(target, dir, FOOT_DIST, player, null), dt)
 	camera.look_at_from_position(target + dir * _dist, target)
+	_fade(player.get("person") if _dist < CLOSE else null)
+
+
+func _fade(person: Node3D) -> void:
+	if person == _faded:
+		return
+	if is_instance_valid(_faded):
+		_faded.visible = true
+	_faded = person
+	if person:
+		person.visible = false
+
+
+## докуда можно отъехать, не заходя в крону большой ёлки (конус: низ 1.65 м радиус 5.9, верх 19.6 м радиус 0.9).
+## У ёлки столкновение только у ствола (rooms.gd), поэтому отдельно
+static func fir_free(target: Vector3, dir: Vector3, want: float, base: Vector3) -> float:
+	var d := 0.0
+	while d < want:
+		var at := target + dir * minf(d + 0.2, want) - base
+		if at.y > 1.65 and at.y < 19.6:
+			var radius := lerpf(5.9, 0.9, clampf((at.y - 2.0) / 16.0, 0.0, 1.0))
+			if Vector2(at.x, at.z).length() < radius + 0.3:
+				return d
+		d += 0.2
+	return want
 
 
 ## сколько можно отъехать от target по dir, не заходя в стены
@@ -204,7 +233,12 @@ func _free(target: Vector3, dir: Vector3, want: float, player: Node3D, car: Car)
 	if car:
 		skip.append(car.get_rid())
 	q.exclude = skip
-	return want * get_world_3d().direct_space_state.cast_motion(q)[0]
+	var out: float = want * get_world_3d().direct_space_state.cast_motion(q)[0]
+	if not is_instance_valid(_fir):
+		_fir = get_tree().root.find_child("Fir", true, false) as Node3D
+	if _fir and _fir.global_position.distance_to(target) < 30.0:
+		out = fir_free(target, dir, out, _fir.global_position)
+	return out
 
 
 func _in_car(player: Node3D, dt: float) -> void:

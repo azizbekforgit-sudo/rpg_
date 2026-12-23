@@ -46,6 +46,8 @@ func test_dents(t: Object) -> void:
 	t.near(f.camber.FR, 0.1484, 0.0001, "развал")
 	t.near(f.pull, 0.0393, 0.0001, "увод")
 	t.near(R.press(1.5, 1, 1), 0.5999, 0.0001, "вмятина")
+	var c: Vector2 = R.corner([{zone = "FR", depth = 1.5, seed = 1}, {zone = "FL", depth = 0.4, seed = 1}], "F")
+	t.ok(absf(c.x - 1.1) < 0.001 and absf(c.y - 0.15) < 0.001, "капот ведёт вбок")
 	var p: Array = R.patches({zone = "FR", depth = 1.4, seed = 5}, 3, 8, 2)
 	t.near(p.size(), 7, 0, "число сколов")
 	t.near(p[0].pos.x, 2.3987, 0.001, "скол x")
@@ -60,3 +62,10 @@ func test_journal(t: Object) -> void:
 	R.apply(list, "F", 60, 4)
 	t.near(R.depth_of(list, "F"), minf(2.2, R.depth(60) * 1.35), 0.001, "повтор складывается")
 	t.ok(R.front(list) > 2.0, "пар после двух лобовых")
+
+
+## задача 62: въехал в стоящую, урон получают обе
+func test_hit_parked(t: Object) -> void:
+	for mass: float in [1.1, 3.5]:
+		var r: Array = R.resolve(_b(0, 0, 0, -1, 0, -53, 1.1), _b(0, -15.8, 0, -1, 0, 0, mass))
+		t.ok(R.depth(r[0].dv) > 0.0 and R.depth(r[1].dv) > 0.0, "мнутся обе, масса второй %.1f" % mass)
