@@ -593,8 +593,8 @@ func car_of(a: Dictionary, n: Variant) -> Dictionary:
 
 func eject(car: Object) -> void:
 	var enter: Node = game.sys("enter") if game else null
-	if enter and enter.has_method("eject"):
-		enter.eject(car)
+	if enter and enter.car_of_player() == car:
+		enter.eject()
 
 
 func player_dist(n: Variant) -> float:
@@ -626,6 +626,9 @@ func route(n: Variant, target: Vector3) -> Array:
 		return []
 	var out := ids.map(func(i: int) -> Vector3: return FootGraph.pos[i])
 	out.append(target)
+	# уже на этом отрезке: назад к ближнему узлу не ходим (иначе погоня топчется, перестраивая путь)
+	if out.size() > 1 and n.pos.distance_to(out[1]) <= out[0].distance_to(out[1]):
+		out.remove_at(0)
 	return out
 
 
@@ -703,7 +706,7 @@ func _physics_process(_dt: float) -> void:
 		return
 	sweep()
 	var target: Variant = _talk_target()
-	_hint.visible = target != null
+	_hint.visible = target != null and target.state != "Talk" # пока говорит, не налезаем на реплику
 	if target != null:
 		var menu: Node = game.sys("menu")
 		var russian: bool = menu != null and menu.settings.get("lang", "uz") == "ru"
