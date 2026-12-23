@@ -1,7 +1,7 @@
 class_name Rooms
 extends Node3D
 ## Все заведения из assets/data/places.json. Коробка стоит всегда, начинка строится вблизи и убирается вдали
-## (server/Services/RoomService.luau). Кнопки и двери добавит задача 14.
+## (server/Services/RoomService.luau). Кнопки, двери и мойка в RoomUse. Система "rooms": ask, at, place.
 
 const DATA := "res://assets/data/rooms/%s.json"
 
@@ -9,7 +9,7 @@ var game: Game
 var places: Array = [] ## записи places.json, studs и градусы
 var live: Array = [] ## [{place, data, node, inside, groups}]
 var _blink: Array = [] ## группы гирлянд
-var _spin: Array = [] ## [узел, град/с]
+var _use := RoomUse.new()
 var _clock := 0.0
 var _wait := 0.0
 
@@ -33,15 +33,47 @@ func start() -> void:
 		_watch(groups)
 		if place.kind == "NewYearSquare":
 			_fir(node)
-		live.append({place = place, data = cache[place.kind], node = node, inside = null})
+		live.append({place = place, data = cache[place.kind], node = node, inside = null, shell = groups, furniture = {}, sprays = [], prompts = []})
+	_use.rooms = self
+	add_child(_use)
+
+
+func ask(pos: Vector3) -> Dictionary:
+	return _use.ask(pos)
+
+
+## id места, внутри которого точка (метры), или ""
+func at(pos: Vector3) -> String:
+	return RoomLogic.at(places, pos.x / U.STUD, pos.y / U.STUD, pos.z / U.STUD)
+
+
+## запись places.json и pos в метрах
+func place(id: String) -> Dictionary:
+	for p: Dictionary in places:
+		if p.id == id:
+			return p.merged({pos = U.p(p.x, p.y, p.z)})
+	return {}
+
+
+func say(at_: Vector3, text: String, sec := 3.0) -> void:
+	_use.say(at_, text, sec)
+
+
+func groups(room: Dictionary) -> Array:
+	return room.shell.values() + room.furniture.values()
+
+
+func group(room: Dictionary, title: String) -> Node3D:
+	return room.furniture.get(title, room.shell.get(title))
+
+
+func sprays(room: Dictionary) -> Array:
+	return room.sprays
 
 
 func _process(dt: float) -> void:
 	_clock += dt
-	_spin = _spin.filter(func(s: Array) -> bool: return is_instance_valid(s[0])) # начинку могли убрать
 	_blink = _blink.filter(func(n: Variant) -> bool: return is_instance_valid(n))
-	for s: Array in _spin:
-		(s[0] as Node3D).rotate_y(deg_to_rad(s[1]) * dt)
 	for i in _blink.size(): # гирлянды мигают по группам
 		(_blink[i] as Node3D).visible = (int(_clock * 2.5) + i) % 4 != 0
 	_wait -= dt
@@ -57,13 +89,23 @@ func _process(dt: float) -> void:
 		elif room.inside != null and dist > RoomLogic.FURNISH_FAR:
 			(room.inside as Node3D).queue_free()
 			room.inside = null
+			room.furniture = {}
+			room.sprays = []
 
 
 func _furnish(room: Dictionary) -> void:
 	var inside := Node3D.new()
 	inside.name = "Inside"
 	room.node.add_child(inside)
-	_watch(RoomBuild.half(room.data, room.place, game.sys("city"), inside, false))
+	room.furniture = RoomBuild.half(room.data, room.place, game.sys("city"), inside, false)
+	_watch(room.furniture)
+	for d: Array in room.data.SPRAYS:
+		var spray := RoomUse.spray(d)
+		inside.add_child(spray)
+		room.sprays.append(spray)
+	room.prompts = RoomUse.prompts(room)
+	if room.place.kind == "CarShowroom":
+		_show_cars(room, inside)
 	var lights: Array = room.data.LIGHTS
 	var most: int = RoomLogic.LIGHTS_BY.get(room.place.kind, RoomLogic.LIGHTS)
 	if Game.quality == "phone":
@@ -83,14 +125,34 @@ func _furnish(room: Dictionary) -> void:
 	room.inside = inside
 
 
-## что крутится и мигает
-func _watch(groups: Dictionary) -> void:
-	for n: String in groups:
-		var node: Node3D = groups[n]
-		if node.has_meta("Spin") and node.get_meta("On", false):
-			_spin.append([node, float(node.get_meta("Spin"))])
+## гирлянды
+func _watch(made: Dictionary) -> void:
+	for n: String in made:
 		if n.begins_with("Bulbs"):
-			_blink.append(node)
+			_blink.append(made[n])
+
+
+## копии машин в салоне: только вид, без руля и столкновений
+func _show_cars(room: Dictionary, inside: Node3D) -> void:
+	var kinds: Array = Car.KINDS.duplicate()
+	kinds.sort()
+	var i := 0
+	for d: Array in room.data.CAR_PLACES:
+		var car := Car.create(kinds[i])
+		i += 1
+		car.collision_layer = 0
+		car.collision_mask = 0
+		car.process_mode = Node.PROCESS_MODE_DISABLED
+		var holder: Node3D = room.furniture.get(d[5], inside)
+		var where := Transform3D(Basis(Vector3.UP, deg_to_rad(float(d[4]))), Vector3(d[1], d[2], d[3]) * U.STUD + Vector3(0, car.height, 0))
+		if holder != inside:
+			where.origin -= holder.position
+		car.transform = where
+		holder.add_child(car)
+		var cover: Node3D = room.furniture.get(d[0])
+		if cover:
+			cover.queue_free()
+			room.furniture.erase(d[0])
 
 
 func _fir(at: Node3D) -> void:

@@ -281,6 +281,10 @@ func map_marks() -> Array:
 
 
 func start() -> void:
+	var args := OS.get_cmdline_user_args() # только для снимков: --wanted 3
+	var at := args.find("--wanted")
+	if game.testing and at >= 0 and at + 1 < args.size():
+		get_tree().create_timer(0.5).timeout.connect(_demo.bind(int(args[at + 1])))
 	var player := game.sys("player")
 	if player and player.has_signal("died"):
 		player.died.connect(clear)
@@ -288,10 +292,18 @@ func start() -> void:
 
 # ---------- наряды ----------
 
+func _demo(level: int) -> void:
+	_rec.points = STARS[clampi(level, 1, STARS.size()) - 1]
+	seen(game.focus().global_position)
+	_publish()
+
+
 func _npc(id: int) -> Dictionary:
 	var people := game.sys("people")
 	var info: Variant = people.get_npc(id) if people else null
-	return info if info is Dictionary else {}
+	if info == null or info is Dictionary:
+		return info if info else {}
+	return {state = info.state, stat = info.stat, pos = info.pos, role = info.role} # у S3 это объект Npc
 
 
 func _publish() -> void:
@@ -303,18 +315,18 @@ func _publish() -> void:
 
 func _assign(npc_id: int, task: Dictionary) -> void:
 	_tasks[npc_id] = task
-	var people := game.sys("people")
-	if people and people.has_method("duty"):
-		people.duty(npc_id, task)
+	var brain := game.sys("brain") # наряд ведёт мозг S3
+	if brain:
+		brain.duty(npc_id, task)
 
 
 func _drop_tasks() -> void:
-	var people := game.sys("people")
+	var brain := game.sys("brain")
 	for id: int in _tasks.keys():
 		if _tasks[id].player:
 			_tasks.erase(id)
-			if people and people.has_method("duty"):
-				people.duty(id, {})
+			if brain:
+				brain.duty(id, {})
 
 
 func _end_story() -> void:

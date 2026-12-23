@@ -1,0 +1,62 @@
+extends RefCounted
+## Impact, Dents и журнал ударов против чисел из старого Luau.
+const R := preload("res://scripts/cars/crash_rules.gd")
+
+
+func _b(x: float, z: float, lx: float, lz: float, vx: float, vz: float, m: float) -> Dictionary:
+	return R.body(Vector3(x, 0, z), Vector3(lx, 0, lz), 3, 8, Vector3(vx, 0, vz), m)
+
+
+func _side(t: Object, s: Dictionary, ref: Array, what: String) -> void:
+	t.near(s.vel.x, ref[0], 0.001, what + " vx")
+	t.near(s.vel.z, ref[1], 0.001, what + " vz")
+	t.near(s.spin, ref[2], 0.001, what + " spin")
+	t.near(s.dv, ref[3], 0.001, what + " dv")
+	t.ok(s.zone == ref[4], what + " зона " + s.zone)
+
+
+func test_resolve(t: Object) -> void:
+	var r: Array = R.resolve(_b(0, 0, 0, -1, 0, -60, 1), _b(0, -15.8, 0, -1, 0, 0, 1))
+	_side(t, r[0], [0, -27.6, 0, 32.4, "F"], "лоб a")
+	_side(t, r[1], [0, -32.4, 0, 32.4, "B"], "лоб b")
+	r = R.resolve(_b(0, 0, 0, -1, 0, -60, 1), _b(2, -11, 1, 0, 0, 0, 3.5))
+	_side(t, r[0], [0, -9.6, 0, 50.4, "F"], "в грузовик a")
+	_side(t, r[1], [0, -14.4, -1.1836, 14.4, "R"], "в грузовик b")
+	r = R.resolve(_b(0, 0, 0, -1, 10, -40, 1.1), _b(5.8, -4, 0, -1, -5, -20, 0.6))
+	_side(t, r[0], [4.2824, -38.9412, 0.1238, 5.8149, "R"], "бортом a")
+	_side(t, r[1], [5.4824, -21.9412, 0.2269, 10.6606, "L"], "бортом b")
+	_side(t, R.wall(_b(0, 0, 0, -1, 8, -50, 1), Vector3(2, 0, -8), Vector3(0, 0, -1)), [0, 2.5, -1.6429, 53.106, "FR"], "стена")
+	t.ok(R.side(_b(0, 0, 0, -1, 0, 0, 1), Vector3(0, 0, 20)) == "F" and R.side(_b(0, 0, 0, -1, 0, 0, 1), Vector3(15, 0, 1)) == "L", "сторона помехи")
+
+
+func test_dents(t: Object) -> void:
+	t.near(R.depth(20), 0.4922, 0.0001, "глубина 20")
+	t.near(R.depth(60), 1.3897, 0.0001, "глубина 60")
+	t.near(R.depth(200), 2.12, 0.0001, "глубина 200")
+	var r := R.Rng.new(77)
+	t.near(r.next(), 0.0018, 0.0001, "rng 1")
+	t.near(r.next(), 0.6325, 0.0001, "rng 2")
+	var one := func(d: float) -> Dictionary: return R.door([{zone = "L", depth = d, seed = 1}], "L", "F")
+	t.ok(one.call(0.3).is_empty() and one.call(2.1).state == "off" and one.call(1.7).state == "hang", "состояния двери")
+	t.near(one.call(0.9).angle, 7.6667, 0.001, "угол двери")
+	t.near(R.lid([{zone = "F", depth = 1.2, seed = 1}], "F"), 15.2857, 0.001, "капот")
+	t.near(R.lid([{zone = "BL", depth = 1.0, seed = 1}], "B"), 10.4286, 0.001, "багажник")
+	var f: Dictionary = R.frame([{zone = "FR", depth = 1.5, seed = 1}, {zone = "L", depth = 0.5, seed = 1}])
+	t.near(f.skew, 1.0, 0.001, "перекос")
+	t.near(f.camber.FR, 0.1484, 0.0001, "развал")
+	t.near(f.pull, 0.0393, 0.0001, "увод")
+	t.near(R.press(1.5, 1, 1), 0.5999, 0.0001, "вмятина")
+	var p: Array = R.patches({zone = "FR", depth = 1.4, seed = 5}, 3, 8, 2)
+	t.near(p.size(), 7, 0, "число сколов")
+	t.near(p[0].pos.x, 2.3987, 0.001, "скол x")
+	t.near(p[0].shade, 0.6362, 0.001, "скол тень")
+	t.near(p[1].pos.z, -7.3074, 0.001, "скол 2")
+
+
+func test_journal(t: Object) -> void:
+	var list := []
+	t.ok(not R.apply(list, "F", 9, 1) and R.apply(list, "F", 60, 1), "порог 9")
+	t.near(list.size(), 3, 0, "зона и две соседние")
+	R.apply(list, "F", 60, 4)
+	t.near(R.depth_of(list, "F"), minf(2.2, R.depth(60) * 1.35), 0.001, "повтор складывается")
+	t.ok(R.front(list) > 2.0, "пар после двух лобовых")

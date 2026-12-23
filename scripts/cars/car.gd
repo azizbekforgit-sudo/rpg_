@@ -3,6 +3,7 @@ extends RigidBody3D
 ## Одна машина: тело Chassis + кабина, модель внутри, колёса и двери отдельными узлами.
 ## Начало тела: центр старого Chassis, вперёд -Z. Стоящая машина заморожена (как Anchored).
 
+signal repaired
 signal crashed(car: Car, other: Object, zone: String, dv: float)
 
 const SCALE := 1.08 ## FleetConfig.Scale
@@ -50,6 +51,8 @@ var drift := false
 var boosting := false
 var boosting_wanted := false ## клавиша нитро
 var boost := 1.0 ## запас нитро 0..1
+var coast := 0.0 ## с: толкнули стоящую, катится без ручника
+var bent := {} ## сторона двери -> перекос после удара
 var bailed := false ## выпрыгнули на ходу: катится без ручника
 var ignore: Array[RID] = [] ## кого не видят лучи колёс
 var physics: CarPhysics
@@ -365,7 +368,9 @@ func _physics_process(dt: float) -> void:
 		input.drift = drift and info.get("drift", false)
 	else:
 		# FleetService.park: ручник, пока не встанет; потом замирает
-		input = {throttle = 0.0, steer = 0.0, handbrake = not bailed, park = not bailed}
+		coast = maxf(0.0, coast - dt)
+		var hold := not bailed and coast <= 0.0
+		input = {throttle = 0.0, steer = 0.0, handbrake = hold, park = hold}
 		_calm = _calm + 1 if linear_velocity.length() < U.STUD else 0
 		_parked_for += dt
 		if (_calm > 15 or _parked_for > 8.0) and physics.grounded() > 0:
@@ -410,7 +415,7 @@ func door_transform(side: String, amount: float) -> Transform3D:
 	var k := U.STUD * SCALE
 	var angle: float = deg_to_rad(INFO[kind].angle) * amount
 	if kind == "van" and side.begins_with("2"): # сдвижная: сначала наружу, потом назад
-		return Transform3D(Basis(), Vector3(x * 0.35 * k * minf(1.0, amount * 3.0), 0, 3.0 * k * amount))
+		return Transform3D(Basis(), Vector3(x * 0.35 * k * minf(1.0, amount * 3.0), 0, 3.0 * k * amount)) * bent.get(side, Transform3D())
 	var hinge := Vector3(at.x + x * d.size.x * 0.3, at.y, at.z - d.size.z / 2.0)
 	var rot := Basis(Vector3.UP, x * angle)
 	if kind == "beach":
@@ -418,7 +423,7 @@ func door_transform(side: String, amount: float) -> Transform3D:
 	elif kind == "supercar": # двери-ножницы вверх
 		hinge = Vector3(x * 2.95, 0.3, -2.0) * k
 		rot = Basis(Vector3.BACK, -x * deg_to_rad(12) * amount) * Basis(Vector3.RIGHT, -angle)
-	return Transform3D(Basis(), hinge) * Transform3D(rot, Vector3.ZERO) * Transform3D(Basis(), -hinge)
+	return Transform3D(Basis(), hinge) * Transform3D(rot, Vector3.ZERO) * Transform3D(Basis(), -hinge) * bent.get(side, Transform3D())
 
 
 func door(side: String, open: bool) -> void:
@@ -458,6 +463,13 @@ func set_steering(angle: float) -> void:
 func repair() -> void:
 	health = 100.0
 	hits.clear()
+	repaired.emit()
+
+
+## развал изменился, а машина стоит: переставить колёса
+func set_wheels_dirty() -> void:
+	for tag: String in wheels:
+		set_wheel(tag, wheels[tag].pivot.position.y - wheels[tag].base.y, wheels[tag].get("yaw", 0.0), wheels[tag].get("spin", 0.0), wheels[tag].get("camber", 0.0))
 
 
 ## место на полу салона, в мире

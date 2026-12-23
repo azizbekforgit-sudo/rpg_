@@ -212,6 +212,12 @@ func _init(owner: Car) -> void:
 	_track = absf(owner.wheels.FR.base.x - owner.wheels.FL.base.x) / 2.0 / U.STUD
 
 
+## мятый перёд: меньше предельная скорость (SpeedFactor)
+func hurt(factor: float) -> void:
+	cfg = config(car.kind).duplicate()
+	cfg.maxSpeed *= factor
+
+
 func calm(seconds: float) -> void:
 	calm_left = seconds
 	calm_all = seconds

@@ -17,6 +17,7 @@ const LIDS := {
 const ROOF_HINGE := Vector3(0, 1.23, 4.04)
 
 var car: Car
+var broken: Array = [] ## разбитые фары "L" | "R"
 var lights := false
 var siren := false
 var roof_up := false
@@ -105,9 +106,11 @@ static func _set_sound(p: AudioStreamPlayer3D, volume: float, pitch: float) -> v
 		p.stop()
 
 
-## стук двери
-func thud() -> void:
+## стук двери, а ниже и громче: удар
+func thud(volume := 1.0, pitch := 1.0) -> void:
 	var p := _player("door", false)
+	p.volume_db = linear_to_db(volume)
+	p.pitch_scale = pitch
 	p.finished.connect(p.queue_free)
 	p.play()
 
@@ -155,8 +158,8 @@ func _show_lights(on: bool) -> void:
 			beam.light_color = Color(1.0, 0.96, 0.85)
 			car.add_child(beam)
 			_beams.append(beam)
-	for b: SpotLight3D in _beams:
-		b.visible = on
+	for i in _beams.size():
+		(_beams[i] as SpotLight3D).visible = on and not broken.has(["L", "R"][i])
 
 
 func set_stop(on: bool) -> void:
