@@ -72,8 +72,11 @@ func _bank_panel() -> Control:
 	_balance = Label.new()
 	_balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_balance.add_theme_font_size_override("font_size", 18)
-	_balance.add_theme_color_override("font_outline_color", Color.BLACK)
-	_balance.add_theme_constant_override("outline_size", 6)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.055, 0.063, 0.078, 0.85)
+	back.set_corner_radius_all(10)
+	back.set_content_margin_all(8)
+	_balance.add_theme_stylebox_override("normal", back)
 	var rows: Array = [_balance]
 	for amount: Variant in [100000, 500000, "all"]:
 		var line := HBoxContainer.new()

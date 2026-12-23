@@ -174,6 +174,8 @@ static func flee_exit(graph: Variant, link: int, dir: int, player: Vector3, cent
 			s = s * 0.4 + (center - here).normalized().dot(along) * 100.0
 		if graph.exits(far, e.link).is_empty():
 			s -= 10000.0 # тупик
+		if graph.links[e.link].get("flags") != null and int(graph.links[e.link].flags) & (2 + 16):
+			s -= 10000.0 # перекрыто или помеха: там вязнет (в старом коде нет, сделал так)
 		if s > score:
 			best = e
 			score = s
