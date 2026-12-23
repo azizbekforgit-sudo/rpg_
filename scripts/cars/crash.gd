@@ -12,6 +12,7 @@ const DENTED := 6 ## настоящих вмятин не больше, чем �
 
 var game: Game
 var _clock := 0.0
+var _tasks: Array[int] = [] ## фоновые расчёты вмятин: каждый надо дождаться
 var _samples := {} ## id машины -> [[t, скорость studs/с]]
 var _pair := {} ## "a:b" -> время
 var _wall_at := {} ## id -> раньше этого стену не считаем
@@ -41,6 +42,12 @@ static func health_loss(dv: float) -> float:
 	return R.depth(dv) * 20.0 # в старом коде здоровья нет: сделано так
 
 
+func _exit_tree() -> void:
+	for t: int in _tasks:
+		WorkerThreadPool.wait_for_task_completion(t)
+	_tasks.clear()
+
+
 # ===== кадр =====
 
 static func _body(car: Car, v: Vector3) -> Dictionary:
@@ -61,6 +68,8 @@ func _throw(car: Car, v: Vector3, spin: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	_clock += dt
+	while not _tasks.is_empty() and WorkerThreadPool.is_task_completed(_tasks[0]):
+		WorkerThreadPool.wait_for_task_completion(_tasks.pop_front())
 	var cars := game.sys("cars") if game else null
 	if cars == null:
 		return
@@ -136,6 +145,9 @@ func _hit_cars(car: Car, v: Vector3, all: Array) -> bool:
 ## удар по машине: dv в studs/с. Сигнал car.crashed несёт dv в м/с
 func crash(car: Car, other: Object, zone: String, dv: float) -> void:
 	car.crashed.emit(car, other, zone, dv * S)
+	var traffic := game.sys("traffic")
+	if traffic:
+		traffic.panic_near(car.global_position) # поток пугается удара рядом
 	if not R.apply(car.hits, zone, dv, randi_range(1, 100000)):
 		return
 	car.health = maxf(0.0, car.health - health_loss(dv))
@@ -271,7 +283,10 @@ func _bend_lids(car: Car, entry: Dictionary) -> void:
 		# капот держится у стекла (задний край), багажник у крыши (передний)
 		var hinge := Vector3(box.get_center().x, box.end.y, box.end.z if finish == "F" else box.position.z)
 		var angle := deg_to_rad(open) if finish == "F" else -deg_to_rad(open)
-		part.transform = Transform3D(Basis(), hinge) * Transform3D(Basis(Vector3.RIGHT, angle), Vector3.ZERO) * Transform3D(Basis(), -hinge)
+		var c := R.corner(car.hits, finish)
+		var twist := Basis(Vector3.UP, deg_to_rad(c.x * 4.0)) * Basis(Vector3.BACK, -deg_to_rad(c.x * 5.0))
+		var shift := Vector3(-c.x * 0.25, -c.y, 0) * S
+		part.transform = Transform3D(Basis(), hinge + shift) * Transform3D(twist * Basis(Vector3.RIGHT, angle), Vector3.ZERO) * Transform3D(Basis(), -hinge)
 
 
 func _bend_doors(car: Car) -> void:
@@ -326,6 +341,7 @@ func _dent(car: Car, entry: Dictionary) -> void:
 	if body == null:
 		return
 	var id := car.get_instance_id()
+	_dented = _dented.filter(func(i: int) -> bool: return instance_from_id(i) != null) # убранные машины места не занимают
 	if not _dented.has(id):
 		if _dented.size() >= DENTED:
 			return
@@ -341,24 +357,26 @@ func _dent(car: Car, entry: Dictionary) -> void:
 	var hl := car.half.z / S
 	var gen := Time.get_ticks_usec()
 	entry.gen = gen
+	var body_id := body.get_instance_id() # сам узел в лямбду не берём: машину могут убрать
 	var done := func(made: Array) -> void:
 		var now: Dictionary = _shown.get(id, {})
+		var target := instance_from_id(body_id) as MeshInstance3D
 		# пока считали, машину починили, убрали или ударили ещё раз
-		if now.get("gen") != gen or not is_instance_valid(body):
+		if now.get("gen") != gen or target == null:
 			return
 		var mesh := ArrayMesh.new()
 		for i in made.size():
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[i])
 			mesh.surface_set_material(i, surfaces[i][1])
 			mesh.surface_set_name(i, surfaces[i][2])
-		body.mesh = mesh
+		target.mesh = mesh
 		for i in made.size():
-			body.set_surface_override_material(i, surfaces[i][3])
-	WorkerThreadPool.add_task(func() -> void:
+			target.set_surface_override_material(i, surfaces[i][3])
+	_tasks.append(WorkerThreadPool.add_task(func() -> void:
 		var made := []
 		for s: Array in surfaces:
 			made.append(pressed(s[0], hits, hw, hl))
-		done.call_deferred(made))
+		done.call_deferred(made)))
 
 
 ## копия массивов поверхности с вмятинами. hits как в журнале, hw и hl в studs

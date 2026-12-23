@@ -34,6 +34,7 @@ const WEAR := {
 
 static var people := {}
 static var _cache := {}
+static var _prims := {} ## вершины простых форм: читать их из Mesh на каждую деталь дорого
 static var _plain: StandardMaterial3D
 static var _glow: StandardMaterial3D
 
@@ -92,34 +93,19 @@ static func _mesh(d: Dictionary, wear := "") -> ArrayMesh:
 		var r: Array = RIG[i]
 		center[r[0]] = [i, r[3]]
 		var head: bool = r[0] == "Head"
-		_add(st[0], _round_head() if head else BoxMesh.new(), Transform3D(Basis.from_scale(Vector3.ONE * 1.2 if head else r[2]), r[3]), _dressed(r[0], d[r[1]], wear), i)
+		_add(st[0], _prim("head" if head else "box"), Transform3D(Basis.from_scale(Vector3.ONE * 1.2 if head else r[2]), r[3]), _dressed(r[0], d[r[1]], wear), i)
 		if head and WEAR.has(wear): # шарф на лице
-			var scarf := CylinderMesh.new()
-			scarf.top_radius = 0.5
-			scarf.bottom_radius = 0.5
-			scarf.height = 1.0
-			scarf.radial_segments = 16
-			scarf.rings = 0
-			_add(st[0], scarf, Transform3D(Basis.from_scale(Vector3(1.3, 0.45, 1.3)), r[3] + Vector3(0, -0.28, 0)), WEAR[wear].scarf, i)
+			_add(st[0], _prim("scarf"), Transform3D(Basis.from_scale(Vector3(1.3, 0.45, 1.3)), r[3] + Vector3(0, -0.28, 0)), WEAR[wear].scarf, i)
 		used[0] = true
 	for q: Array in d.details:
 		var host: Array = center[ORDER[int(q[0]) - 1]]
 		var size := Vector3(q[2], q[3], q[4])
-		var m: Mesh = BoxMesh.new()
+		var shape := "box"
 		if int(q[1]) == 2:
-			var c := CylinderMesh.new()
-			c.top_radius = 0.5
-			c.bottom_radius = 0.5
-			c.height = 1.0
-			c.radial_segments = 12
-			c.rings = 0
-			m = c
+			shape = "cylinder"
 			size = Vector3(size.x, minf(size.y, size.z), minf(size.y, size.z))
 		elif int(q[1]) == 3:
-			var s := SphereMesh.new()
-			s.radial_segments = 12
-			s.rings = 6
-			m = s
+			shape = "sphere"
 		var turn := Basis.IDENTITY
 		if q.size() > 11 and q[9] != null:
 			turn = Basis.from_euler(Vector3(q[9], q[10], q[11]) * PI / 180.0, EULER_ORDER_XYZ)
@@ -127,7 +113,7 @@ static func _mesh(d: Dictionary, wear := "") -> ArrayMesh:
 		if int(q[1]) == 2: # цилиндр Roblox лежит вдоль X
 			b = b * Basis(Vector3.BACK, PI / 2)
 		var k := 1 if q.size() > 12 and q[12] == 1 else 0
-		_add(st[k], m, Transform3D(b, host[1] + Vector3(q[5], q[6], q[7])), _dressed(ORDER[int(q[0]) - 1], q[8], wear), host[0])
+		_add(st[k], _prim(shape), Transform3D(b, host[1] + Vector3(q[5], q[6], q[7])), _dressed(ORDER[int(q[0]) - 1], q[8], wear), host[0])
 		used[k] = true
 	var out := ArrayMesh.new()
 	for k in 2:
@@ -147,8 +133,32 @@ static func _dressed(segment: String, rgb: Array, wear: String) -> Array:
 	return rgb
 
 
-static func _add(st: SurfaceTool, m: Mesh, t: Transform3D, rgb: Array, bone: int) -> void:
-	var a := m.surface_get_arrays(0)
+static func _prim(shape: String) -> Array:
+	if not _prims.has(shape):
+		var m: Mesh
+		match shape:
+			"box":
+				m = BoxMesh.new()
+			"head":
+				m = _round_head()
+			"sphere":
+				var ball := SphereMesh.new()
+				ball.radial_segments = 12
+				ball.rings = 6
+				m = ball
+			_:
+				var tube := CylinderMesh.new()
+				tube.top_radius = 0.5
+				tube.bottom_radius = 0.5
+				tube.height = 1.0
+				tube.radial_segments = 16 if shape == "scarf" else 12
+				tube.rings = 0
+				m = tube
+		_prims[shape] = m.surface_get_arrays(0)
+	return _prims[shape]
+
+
+static func _add(st: SurfaceTool, a: Array, t: Transform3D, rgb: Array, bone: int) -> void:
 	var color := Color8(int(rgb[0]), int(rgb[1]), int(rgb[2]))
 	var nb := t.basis.inverse().transposed()
 	for i: int in a[Mesh.ARRAY_INDEX]:

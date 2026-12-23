@@ -1,0 +1,123 @@
+extends RefCounted
+## Ядро трафика: светофор и долгий прогон без наездов и вечных пробок.
+const T := preload("res://scripts/cars/traffic_core.gd")
+const G := preload("res://scripts/cars/road_graph.gd")
+## полный прогон (5 и 10 минут): S2_LONG=1 python tools/godot.py test s2_traffic. В общем наборе 45 с: лимит 300 с на всех
+var full := OS.get_environment("S2_LONG") == "1"
+
+
+func test_cycle(t: Object) -> void:
+	t.ok(T.light("NS", 0.0) == "green" and T.light("NS", 19.0) == "yellow" and T.light("NS", 30.0) == "red", "фаза NS")
+	t.ok(T.light("EW", 22.0) == "green" and T.light("EW", 40.0) == "yellow" and T.light("EW", 5.0) == "red", "фаза EW")
+	t.near(T.walk(43.0), 7.0, 0.001, "пешеходам 7 с")
+	t.near(T.walk(10.0), 0.0, 0.001, "пешеходам нельзя")
+	t.near(T.walk(93.0), 7.0, 0.001, "цикл 50 с")
+
+
+## порт tools/test/unit/2_traffic.luau: три района по 20 машин на 10 минут, те же зёрна
+func _lcg(seed0: int) -> Callable:
+	var state := [seed0]
+	return func() -> float:
+		state[0] = (state[0] * 48271) % 2147483647
+		return state[0] / 2147483647.0
+
+
+func _overlap(a: T.Rec, b: T.Rec) -> bool:
+	var d := b.pos - a.pos
+	if d.length() > 16.0:
+		return false
+	for x: Vector3 in [a.look, Vector3(-a.look.z, 0, a.look.x), b.look, Vector3(-b.look.z, 0, b.look.x)]:
+		var ha := 7.0 * absf(a.look.dot(x)) + 3.0 * absf(Vector3(-a.look.z, 0, a.look.x).dot(x))
+		var hb := 7.0 * absf(b.look.dot(x)) + 3.0 * absf(Vector3(-b.look.z, 0, b.look.x).dot(x))
+		if absf(d.dot(x)) > ha + hb:
+			return false
+	return true
+
+
+func _spawn(core: TrafficCore, near: Array) -> void:
+	var id: int = near[int(core.random.call() * near.size())]
+	var dir := -1 if G.links[id].back > 0 and core.random.call() < 0.5 else 1
+	if G.lane_count(id, dir) > 0:
+		var at: float = core.random.call() * G.links[id].len
+		core.add(id, dir, at, "sedan", 1 + int(core.random.call() * G.lane_count(id, dir)))
+
+
+func test_old_districts(t: Object) -> void:
+	var steps := 6000 if full else 450
+	var configs := [[11, Vector3.ZERO, 1500.0], [5, Vector3(1200, 0, 2600), 1500.0], [99, Vector3(300, 0, -500), 900.0]]
+	for cfg: Array in (configs if full else configs.slice(0, 1)):
+		var core := T.new()
+		core.random = _lcg(cfg[0])
+		var near: Array = range(1, G.links.size()).filter(func(i: int) -> bool:
+			return G.links[i].spawn > 0.2 and (G.nodes[G.links[i].a].pos as Vector3).distance_to(cfg[1]) < cfg[2])
+		for _i in 2000:
+			if core.cars.size() >= 20:
+				break
+			_spawn(core, near)
+		t.ok(core.cars.size() == 20, "20 машин, зерно %d" % cfg[0])
+		var hits := {}
+		var stuck := {}
+		var moved := 0.0
+		for n in range(1, steps + 1):
+			core.step(0.1, n * 0.1)
+			for _i in 20:
+				if core.cars.size() >= 20:
+					break
+				_spawn(core, near)
+			var list := core.cars.values()
+			for i in list.size():
+				var a: T.Rec = list[i]
+				moved += a.speed * 0.1
+				if a.stopped > (40.0 if a.reason == "Light" else 20.0):
+					stuck[a.id] = true
+				for j in range(i + 1, list.size()):
+					if _overlap(a, list[j]):
+						hits[Vector2i(mini(a.id, list[j].id), maxi(a.id, list[j].id))] = true
+		print("  трафик зерно %d: наездов %d, застрявших %d, скорость %.1f км/ч, ушло из затора %d" % [cfg[0], hits.size(), stuck.size(), moved / 20.0 / (steps * 0.1) * 0.28 * 3.6, core.gone])
+		t.ok(hits.is_empty() and stuck.is_empty(), "без наездов и застрявших, зерно %d" % cfg[0])
+		t.ok(core.gone <= 12, "заторов не много, зерно %d" % cfg[0])
+
+
+## ставит машины на случайные связи, где в старом коде появляется поток
+func _fill(core: TrafficCore, count: int) -> void:
+	var spots: Array = range(1, G.links.size()).filter(func(i: int) -> bool: return G.links[i].spawn > 0 and G.links[i].len > 30)
+	var tries := 0
+	while core.cars.size() < count and tries < 4000:
+		tries += 1
+		var id: int = spots[core.rnd.randi() % spots.size()]
+		var dir := 1 if G.lane_count(id, 1) > 0 else -1
+		core.add(id, dir, core.rnd.randf() * G.links[id].len)
+
+
+func test_long_run(t: Object) -> void:
+	var core := T.new()
+	core.rnd.seed = 7
+	_fill(core, 60)
+	t.ok(core.cars.size() == 60, "60 машин")
+	var hits := 0
+	var worst := 0.0
+	var removed := 0
+	var moved := 0.0
+	var red := 0
+	var clock := 0.0
+	var steps := 3000 if full else 450
+	for n in steps: # по 0.1 с
+		clock += 0.1
+		core.step(0.1, clock)
+		for c: T.Rec in core.cars.values():
+			moved += c.speed * 0.1
+			red += 1 if c.reason == "Light" else 0
+			if c.reason != "Light":
+				worst = maxf(worst, c.stopped)
+		if n % 10 == 0:
+			var list := core.cars.values()
+			for i in list.size():
+				for j in range(i + 1, list.size()):
+					if T.overlaps(list[i].pos, list[i].look, list[j].pos, list[j].look):
+						hits += 1
+			removed += 60 - core.cars.size()
+			_fill(core, 60)
+	print("  трафик: машино-кадров у красного %d, " % red, "наложений %d, дольше всех стоял %.1f с, ушло из заторов %d, в среднем %.1f км/ч" % [hits, worst, core.gone, moved / 60.0 / (steps * 0.1) * 0.28 * 3.6])
+	t.ok(hits == 0, "без наездов")
+	t.ok(worst <= 60.0, "никто не стоит дольше 60 с")
+	t.ok(moved / 60.0 / (steps * 0.1) > 10.0, "поток едет")

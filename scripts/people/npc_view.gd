@@ -159,9 +159,13 @@ func _process(dt: float) -> void:
 	if _sort_left <= 0:
 		_sort_left = 0.5
 		_limit(from)
+	var new_left := 2 # не больше двух новых за кадр: сборка сетки стоит 7-15 мс
 	for npc in people.all():
 		var s: Shown = _shown.get(npc.id)
 		if not s:
+			if new_left == 0:
+				continue
+			new_left -= 1
 			s = _create(npc.model, npc.wear)
 			_shown[npc.id] = s
 			s.root.position = npc.pos
