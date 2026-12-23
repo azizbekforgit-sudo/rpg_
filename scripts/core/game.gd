@@ -1,0 +1,111 @@
+class_name Game
+extends Node3D
+## Сборка игры. Каждая система: отдельный узел со своим файлом. Файла нет или он сломан: остальные работают.
+## Система получает `game` и, если есть, функцию start(). Другую систему берёт через game.sys("имя") и проверяет на null.
+
+signal started ## город вокруг игрока загружен
+
+## порядок запуска. Правит только BOSS
+const SYSTEMS := {
+	look = "res://scripts/world/world_look.gd",
+	city = "res://scripts/world/city.gd",
+	props = "res://scripts/world/props.gd",
+	rooms = "res://scripts/world/rooms.gd",
+	night = "res://scripts/world/night.gd",
+	player = "res://scripts/people/player.gd",
+	people = "res://scripts/people/people.gd",
+	combat = "res://scripts/people/combat.gd",
+	cars = "res://scripts/cars/cars.gd",
+	enter = "res://scripts/cars/enter.gd",
+	traffic = "res://scripts/cars/traffic.gd",
+	crash = "res://scripts/cars/crash.gd",
+	camera = "res://scripts/cars/game_camera.gd",
+	economy = "res://scripts/game/economy.gd",
+	wanted = "res://scripts/game/wanted.gd",
+	jobs = "res://scripts/game/jobs.gd",
+	story = "res://scripts/game/story.gd",
+	hud = "res://scripts/game/hud.gd",
+	touch = "res://scripts/game/touch.gd",
+	menu = "res://scripts/game/menu.gd",
+	sounds = "res://scripts/game/sounds.gd",
+	save = "res://scripts/game/save.gd",
+}
+const SPAWN := Vector3(30.58, 1.0, 3.5) ## SpawnLocation старой карты, у хокимията
+
+static var quality := "pc" ## pc или phone
+static var testing := false ## снимки и тесты: без меню и заставок
+static var spawn_override := Vector3.INF
+
+var is_ready := false
+var _systems := {}
+var _state := {}
+var _focus: Node3D
+
+
+func _ready() -> void:
+	if not testing and OS.has_feature("mobile"):
+		quality = "phone"
+	for n: String in SYSTEMS:
+		if not ResourceLoader.exists(SYSTEMS[n]):
+			_state[n] = "нет файла"
+			continue
+		var s := load(SYSTEMS[n]) as GDScript
+		if s == null or not s.can_instantiate():
+			_state[n] = "СЛОМАН"
+			push_error("[Game] не открылся " + SYSTEMS[n])
+			continue
+		var node: Node = s.new()
+		node.name = n.capitalize()
+		if "game" in node:
+			node.game = self
+		_systems[n] = node
+		_state[n] = "ok"
+	var city: City = sys("city")
+	if quality == "phone":
+		city.far = 230.0
+		city.mid = 80.0
+		city.near = 30.0
+		city.solid = 60.0
+	if sys("player") == null: # пока персонажа нет, город грузится вокруг пустой точки
+		_focus = Node3D.new()
+		add_child(_focus)
+		_focus.position = spawn_point()
+		var cam := Camera3D.new()
+		cam.far = 1500
+		_focus.add_child(cam)
+		cam.position = Vector3(0, 3, 8)
+	city.target = focus()
+	city.ready_around.connect(_on_city, CONNECT_ONE_SHOT)
+	for n: String in _systems:
+		add_child(_systems[n])
+	for n: String in _systems:
+		if _systems[n].has_method("start"):
+			_systems[n].start()
+
+
+func _on_city() -> void:
+	is_ready = true
+	started.emit()
+
+
+## система по имени или null
+func sys(n: String) -> Node:
+	return _systems.get(n)
+
+
+## вокруг кого живёт мир: персонаж или его машина. Меняет enter.gd
+func focus() -> Node3D:
+	return _focus if _focus else sys("player") as Node3D
+
+
+func set_focus(node: Node3D) -> void:
+	_focus = node
+	sys("city").target = node
+
+
+func spawn_point() -> Vector3:
+	return SPAWN if spawn_override == Vector3.INF else spawn_override
+
+
+func report() -> String:
+	return ", ".join(_state.keys().map(func(k: String) -> String: return k + "=" + _state[k]))

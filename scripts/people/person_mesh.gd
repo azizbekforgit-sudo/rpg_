@@ -1,0 +1,155 @@
+class_name PersonMesh
+## Житель из кубиков, как в Roblox: 15 частей + детали одной сеткой на 16 костях. Данные: assets/people/people.json.
+## Один человек = 1 вызов отрисовки. Сетки общие для всех одинаковых людей.
+
+const STUD := 1.0 / 3.571
+const BASE_HEIGHT := 5.1
+## часть: цвет, размер, центр, сустав, родитель, точка сустава (src/shared/Npc/Models/Rig.luau)
+const RIG := [
+	["LowerTorso", "torso", Vector3(2, .4, 1), Vector3(0, 2.2, 0), "Root", "", Vector3(0, 2, 0)],
+	["UpperTorso", "torso", Vector3(2, 1.6, 1), Vector3(0, 3.2, 0), "Waist", "Root", Vector3(0, 2.4, 0)],
+	["Head", "skin", Vector3(2, 1, 1), Vector3(0, 4.5, 0), "Neck", "Waist", Vector3(0, 4, 0)],
+	["LeftUpperArm", "larm", Vector3(1, .85, 1), Vector3(-1.5, 3.575, 0), "LeftShoulder", "Waist", Vector3(-1, 3.5, 0)],
+	["LeftLowerArm", "larm", Vector3(1, .8, 1), Vector3(-1.5, 2.75, 0), "LeftElbow", "LeftShoulder", Vector3(-1.5, 3.15, 0)],
+	["LeftHand", "larm", Vector3(1, .35, 1), Vector3(-1.5, 2.175, 0), "LeftWrist", "LeftElbow", Vector3(-1.5, 2.35, 0)],
+	["RightUpperArm", "rarm", Vector3(1, .85, 1), Vector3(1.5, 3.575, 0), "RightShoulder", "Waist", Vector3(1, 3.5, 0)],
+	["RightLowerArm", "rarm", Vector3(1, .8, 1), Vector3(1.5, 2.75, 0), "RightElbow", "RightShoulder", Vector3(1.5, 3.15, 0)],
+	["RightHand", "rarm", Vector3(1, .35, 1), Vector3(1.5, 2.175, 0), "RightWrist", "RightElbow", Vector3(1.5, 2.35, 0)],
+	["LeftUpperLeg", "lleg", Vector3(1, .95, 1), Vector3(-.5, 1.525, 0), "LeftHip", "Root", Vector3(-.5, 2, 0)],
+	["LeftLowerLeg", "lleg", Vector3(1, .73, 1), Vector3(-.5, .685, 0), "LeftKnee", "LeftHip", Vector3(-.5, 1.05, 0)],
+	["LeftFoot", "lleg", Vector3(1, .32, 1), Vector3(-.5, .16, 0), "LeftAnkle", "LeftKnee", Vector3(-.5, .32, 0)],
+	["RightUpperLeg", "rleg", Vector3(1, .95, 1), Vector3(.5, 1.525, 0), "RightHip", "Root", Vector3(.5, 2, 0)],
+	["RightLowerLeg", "rleg", Vector3(1, .73, 1), Vector3(.5, .685, 0), "RightKnee", "RightHip", Vector3(.5, 1.05, 0)],
+	["RightFoot", "rleg", Vector3(1, .32, 1), Vector3(.5, .16, 0), "RightAnkle", "RightKnee", Vector3(.5, .32, 0)],
+]
+## порядок частей в деталях (Rig.segments, счёт с 1)
+const ORDER := ["UpperTorso", "LowerTorso", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
+	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]
+
+static var people := {}
+static var _cache := {}
+static var _plain: StandardMaterial3D
+static var _glow: StandardMaterial3D
+
+
+static func data(id: int) -> Dictionary:
+	if people.is_empty():
+		people = JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/people.json"))
+	return people[str(id)]
+
+
+## Skeleton3D с сеткой. Кости названы как суставы Roblox, ступни на y = 0, лицо в -Z
+static func build(id: int) -> Skeleton3D:
+	var d := data(id)
+	var sk := Skeleton3D.new()
+	for r: Array in RIG:
+		var b := sk.add_bone(r[4])
+		var from := Vector3.ZERO
+		if r[5] != "":
+			sk.set_bone_parent(b, sk.find_bone(r[5]))
+			from = _at(r[5])
+		sk.set_bone_rest(b, Transform3D(Basis.IDENTITY, r[6] - from))
+	sk.reset_bone_poses()
+	if not _cache.has(id):
+		_cache[id] = _mesh(d)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _cache[id]
+	sk.add_child(mi)
+	mi.skin = sk.create_skin_from_rest_transforms()
+	mi.skeleton = NodePath("..")
+	sk.scale = Vector3.ONE * (float(d.height) / BASE_HEIGHT * STUD)
+	return sk
+
+
+static func _at(joint: String) -> Vector3:
+	for r: Array in RIG:
+		if r[4] == joint:
+			return r[6]
+	return Vector3.ZERO
+
+
+static func _mesh(d: Dictionary) -> ArrayMesh:
+	if _plain == null:
+		_plain = StandardMaterial3D.new()
+		_plain.vertex_color_use_as_albedo = true
+		_plain.vertex_color_is_srgb = true
+		_plain.roughness = 0.75
+		_glow = _plain.duplicate()
+		_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var st := [SurfaceTool.new(), SurfaceTool.new()]
+	for s: SurfaceTool in st:
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var used := [false, false]
+	var center := {}
+	for i in RIG.size():
+		var r: Array = RIG[i]
+		center[r[0]] = [i, r[3]]
+		var head: bool = r[0] == "Head"
+		_add(st[0], _round_head() if head else BoxMesh.new(), Transform3D(Basis.from_scale(Vector3.ONE * 1.2 if head else r[2]), r[3]), d[r[1]], i)
+		used[0] = true
+	for q: Array in d.details:
+		var host: Array = center[ORDER[int(q[0]) - 1]]
+		var size := Vector3(q[2], q[3], q[4])
+		var m: Mesh = BoxMesh.new()
+		if int(q[1]) == 2:
+			var c := CylinderMesh.new()
+			c.top_radius = 0.5
+			c.bottom_radius = 0.5
+			c.height = 1.0
+			c.radial_segments = 12
+			c.rings = 0
+			m = c
+			size = Vector3(size.x, minf(size.y, size.z), minf(size.y, size.z))
+		elif int(q[1]) == 3:
+			var s := SphereMesh.new()
+			s.radial_segments = 12
+			s.rings = 6
+			m = s
+		var turn := Basis.IDENTITY
+		if q.size() > 11 and q[9] != null:
+			turn = Basis.from_euler(Vector3(q[9], q[10], q[11]) * PI / 180.0, EULER_ORDER_XYZ)
+		var b := turn * Basis.from_scale(size)
+		if int(q[1]) == 2: # цилиндр Roblox лежит вдоль X
+			b = b * Basis(Vector3.BACK, PI / 2)
+		var k := 1 if q.size() > 12 and q[12] == 1 else 0
+		_add(st[k], m, Transform3D(b, host[1] + Vector3(q[5], q[6], q[7])), q[8], host[0])
+		used[k] = true
+	var out := ArrayMesh.new()
+	for k in 2:
+		if used[k]:
+			st[k].commit(out)
+			out.surface_set_material(out.get_surface_count() - 1, _glow if k else _plain)
+	return out
+
+
+static func _add(st: SurfaceTool, m: Mesh, t: Transform3D, rgb: Array, bone: int) -> void:
+	var a := m.surface_get_arrays(0)
+	var color := Color8(int(rgb[0]), int(rgb[1]), int(rgb[2]))
+	var nb := t.basis.inverse().transposed()
+	for i: int in a[Mesh.ARRAY_INDEX]:
+		st.set_normal((nb * a[Mesh.ARRAY_NORMAL][i]).normalized())
+		st.set_color(color)
+		st.set_bones(PackedInt32Array([bone, 0, 0, 0]))
+		st.set_weights(PackedFloat32Array([1, 0, 0, 0]))
+		st.add_vertex(t * a[Mesh.ARRAY_VERTEX][i])
+
+
+## голова Roblox: цилиндр со скруглёнными краями
+static func _round_head() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var line := [Vector2(0, -.5), Vector2(.36, -.5), Vector2(.46, -.46), Vector2(.5, -.36), Vector2(.5, .36), Vector2(.46, .46), Vector2(.36, .5), Vector2(0, .5)]
+	const N := 16
+	for i in line.size() - 1:
+		for k in N:
+			var a := TAU * k / N
+			var b := TAU * (k + 1) / N
+			var p: Array = []
+			for q: Array in [[i, a], [i + 1, a], [i + 1, b], [i, b]]:
+				p.append(Vector3(cos(q[1]) * line[q[0]].x, line[q[0]].y, sin(q[1]) * line[q[0]].x))
+			for v: Vector3 in [p[0], p[1], p[2], p[0], p[2], p[3]]:
+				st.add_vertex(v)
+	st.index()
+	st.generate_normals()
+	return st.commit()

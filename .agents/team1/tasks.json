@@ -1,0 +1,359 @@
+{
+ "tasks": [
+  {
+   "id": 1,
+   "who": "BOSS",
+   "text": "Отчёт переноса, клавиши в project.godot, базовый снимок хокимията (BOSS.md, шаг 0)",
+   "status": "todo",
+   "note": "",
+   "phase": 0
+  },
+  {
+   "id": 2,
+   "who": "BOSS",
+   "text": "Прочитать весь план и archive/before_team1, полезное назвать хозяевам. Доказательство: docs/port/BOSS_NOTES.md",
+   "status": "todo",
+   "note": "",
+   "phase": 0
+  },
+  {
+   "id": 3,
+   "who": "S1",
+   "text": "Список всех функций своих старых файлов: docs/port/S1_LIST.md (таблица «старая функция → новая → статус», 00_MASTER.md разделы 4 и 6). Файлы читать целиком",
+   "status": "todo",
+   "note": "",
+   "phase": 0
+  },
+  {
+   "id": 4,
+   "who": "S2",
+   "text": "Список всех функций своих старых файлов: docs/port/S2_LIST.md (таблица «старая функция → новая → статус», 00_MASTER.md разделы 4 и 6). Файлы читать целиком",
+   "status": "todo",
+   "note": "",
+   "phase": 0
+  },
+  {
+   "id": 5,
+   "who": "S3",
+   "text": "Список всех функций своих старых файлов: docs/port/S3_LIST.md (таблица «старая функция → новая → статус», 00_MASTER.md разделы 4 и 6). Файлы читать целиком",
+   "status": "todo",
+   "note": "",
+   "phase": 0
+  },
+  {
+   "id": 6,
+   "who": "S4",
+   "text": "Список всех функций своих старых файлов: docs/port/S4_LIST.md (таблица «старая функция → новая → статус», 00_MASTER.md разделы 4 и 6). Файлы читать целиком",
+   "status": "todo",
+   "note": "",
+   "phase": 0
+  },
+  {
+   "id": 7,
+   "who": "S1",
+   "text": "Деревья: новые модели вместо шаров и досок (docs/plan1/S1_GREEN.md, задача 7)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 8,
+   "who": "S1",
+   "text": "Фонари: новые модели, свет из плафонов (docs/plan1/S1_GREEN.md, задача 8)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 9,
+   "who": "S1",
+   "text": "Ёлка на площади ПЕРЕД хокимиятом (docs/plan1/S1_GREEN.md, задача 9)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 10,
+   "who": "S1",
+   "text": "Вид мира (docs/plan1/S1_WORLD.md, задача 10)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 11,
+   "who": "S1",
+   "text": "Скорость (docs/plan1/S1_WORLD.md, задача 11)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 12,
+   "who": "S1",
+   "text": "Ночь и фонари (`night.gd`) (docs/plan1/S1_WORLD.md, задача 12)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 13,
+   "who": "S1",
+   "text": "Сбиваемые предметы (`props.gd`) (docs/plan1/S1_WORLD.md, задача 13)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 14,
+   "who": "S1",
+   "text": "Заведения (`rooms.gd`) (docs/plan1/S1_WORLD.md, задача 14)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 15,
+   "who": "S1",
+   "text": "Вилла и содержимое площади (docs/plan1/S1_WORLD.md, задача 15)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 16,
+   "who": "S1",
+   "text": "Полнота (docs/plan1/S1_WORLD.md, задача 16)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 20,
+   "who": "S2",
+   "text": "Машина (`cars.gd`, `car.gd`) (docs/plan1/S2_CARS.md, задача 20)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 21,
+   "who": "S2",
+   "text": "Физика (`car_physics.gd`) (docs/plan1/S2_CARS.md, задача 21)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 22,
+   "who": "S2",
+   "text": "Посадка, выход, угон (`enter.gd`) (docs/plan1/S2_CARS.md, задача 22)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 23,
+   "who": "S2",
+   "text": "Камера (`game_camera.gd`) (docs/plan1/S2_CARS.md, задача 23)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 24,
+   "who": "S2",
+   "text": "Свет, звук, особенности (docs/plan1/S2_CARS.md, задача 24)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 25,
+   "who": "S2",
+   "text": "Аварии (`crash.gd`) (docs/plan1/S2_CARS.md, задача 25)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 26,
+   "who": "S2",
+   "text": "Трафик (`traffic.gd`) (docs/plan1/S2_CARS.md, задача 26)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 27,
+   "who": "S2",
+   "text": "Полнота (docs/plan1/S2_CARS.md, задача 27)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 30,
+   "who": "S3",
+   "text": "Игрок (`player.gd`) (docs/plan1/S3_PEOPLE.md, задача 30)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 31,
+   "who": "S3",
+   "text": "Клипы (`clips.gd`, `clip_player.gd`) (docs/plan1/S3_PEOPLE.md, задача 31)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 32,
+   "who": "S3",
+   "text": "Драка (`combat.gd`) (docs/plan1/S3_PEOPLE.md, задача 32)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 33,
+   "who": "S3",
+   "text": "Жители на улице (`people.gd`) (docs/plan1/S3_PEOPLE.md, задача 33)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 34,
+   "who": "S3",
+   "text": "Мозг жителей (`npc_brain.gd`) (docs/plan1/S3_PEOPLE.md, задача 34)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 35,
+   "who": "S3",
+   "text": "Люди в машинах и заведениях (docs/plan1/S3_PEOPLE.md, задача 35)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 36,
+   "who": "S3",
+   "text": "Люди главы (docs/plan1/S3_PEOPLE.md, задача 36)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 37,
+   "who": "S3",
+   "text": "Полнота (docs/plan1/S3_PEOPLE.md, задача 37)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 40,
+   "who": "S4",
+   "text": "Экран (`hud.gd`) (docs/plan1/S4_GAME.md, задача 40)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 41,
+   "who": "S4",
+   "text": "Меню и пауза (`menu.gd`) (docs/plan1/S4_GAME.md, задача 41)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 42,
+   "who": "S4",
+   "text": "Деньги, банк, магазины, сохранения (docs/plan1/S4_GAME.md, задача 42)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 43,
+   "who": "S4",
+   "text": "Розыск и полиция (`wanted.gd`) (docs/plan1/S4_GAME.md, задача 43)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 44,
+   "who": "S4",
+   "text": "Курьер и работы (`jobs.gd`) (docs/plan1/S4_GAME.md, задача 44)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 45,
+   "who": "S4",
+   "text": "Глава: ядро (`story.gd`) (docs/plan1/S4_GAME.md, задача 45)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 46,
+   "who": "S4",
+   "text": "Глава: за рулём (docs/plan1/S4_GAME.md, задача 46)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 47,
+   "who": "S4",
+   "text": "Глава: люди и конец (docs/plan1/S4_GAME.md, задача 47)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 48,
+   "who": "S4",
+   "text": "Телефон (`touch.gd`) (docs/plan1/S4_GAME.md, задача 48)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 49,
+   "who": "S4",
+   "text": "Звуки мира и полнота (docs/plan1/S4_GAME.md, задача 49)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 50,
+   "who": "BOSS",
+   "text": "Прогулка по старым WALK.md и WALK_CHAPTER_1.md: снимок на каждый шаг (BOSS.md, конец)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  },
+  {
+   "id": 51,
+   "who": "BOSS",
+   "text": "Сборка Windows и docs/PORT_STATUS.md (BOSS.md, конец)",
+   "status": "todo",
+   "note": "",
+   "phase": 1
+  }
+ ],
+ "seen": {},
+ "alive": {},
+ "open": false
+}

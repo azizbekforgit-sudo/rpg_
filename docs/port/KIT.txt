@@ -1,0 +1,10 @@
+scenes/navoi.tscn
+scripts/core/game.gd
+scripts/core/units.gd
+scripts/people/person_mesh.gd
+scripts/people/pose.gd
+scripts/world/city.gd
+scripts/world/world_look.gd
+shaders/part.gdshader
+shaders/part_glass.gdshader
+tests/test_core_port.gd
