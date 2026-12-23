@@ -160,7 +160,8 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 		var wide := reach * U.STUD ## м
 		if record.kind == "traffic_light": # штанга и дальняя головка уходят дальше reach
 			wide = SignalLamps.HEAD
-			others = _around(record.at, SignalLamps.HEAD / U.STUD * 2.0)
+			# деревья и фонари рисуются отдельно: их «досягаемость» не должна отбирать головку
+			others = _around(record.at, SignalLamps.HEAD / U.STUD * 2.0).filter(func(o: Dictionary) -> bool: return o.source == "")
 		var high: float = record.pos.y + ARM # не от машины: на столбе она подпрыгивает
 		var mine := func(p: Vector3) -> bool:
 			var flat := Vector2(p.x, p.z) / U.STUD

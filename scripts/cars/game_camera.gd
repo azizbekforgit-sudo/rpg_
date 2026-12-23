@@ -192,6 +192,7 @@ func _on_foot(player: Node3D, dt: float) -> void:
 	var dir := Basis.from_euler(Vector3(_foot_pitch, _foot_yaw, 0)) * Vector3.BACK
 	if is_instance_valid(_fir):
 		dir = under_fir(target, dir, _fir.global_position)
+		target = under_target(target, _fir.global_position)
 	_dist = ease_dist(_dist, _free(target, dir, FOOT_DIST, player, null), dt)
 	camera.look_at_from_position(target + dir * maxf(_dist, 0.05), target)
 	_fade(player.get("person") if _dist < CLOSE else null)
@@ -207,16 +208,32 @@ func _fade(person: Node3D) -> void:
 		person.visible = false
 
 
-## под кроной (павильон с подарками) камера не поднимается: сверху хвоя
+## цель под кроной: павильон с подарками в основании ёлки, пол там выше земли
+static func under_crown(target: Vector3, base: Vector3) -> bool:
+	return target.y - base.y < 2.6 and Vector2(target.x - base.x, target.z - base.z).length() < 6.2
+
+
+const UNDER := 1.45 ## высота камеры под кроной, нижние ветки с 1,65
+
+
+## под кроной целимся ниже веток и смотрим ровно или снизу
+static func under_target(target: Vector3, base: Vector3) -> Vector3:
+	if not under_crown(target, base):
+		return target
+	return Vector3(target.x, minf(target.y, base.y + UNDER), target.z)
+
+
 static func under_fir(target: Vector3, dir: Vector3, base: Vector3) -> Vector3:
-	if target.y - base.y < 1.65 and Vector2(target.x - base.x, target.z - base.z).length() < 6.2 and dir.y > 0.0:
-		return Vector3(dir.x, 0, dir.z).normalized()
-	return dir
+	if not under_crown(target, base) or dir.y <= 0.0:
+		return dir
+	return Vector3(dir.x, 0, dir.z).normalized()
 
 
 ## докуда можно отъехать, не заходя в крону большой ёлки (конус: низ 1.65 м радиус 5.9, верх 19.6 м радиус 0.9).
 ## У ёлки столкновение только у ствола (rooms.gd), поэтому отдельно
 static func fir_free(target: Vector3, dir: Vector3, want: float, base: Vector3) -> float:
+	if under_crown(target, base):
+		return want # уже внутри: дальше держат только стены
 	var d := 0.0
 	while d < want:
 		var at := target + dir * minf(d + 0.2, want) - base
