@@ -18,3 +18,9 @@ func test_auto_quality(t: Object) -> void:
 	t.near(Quality.auto(1, 20.0, 0.0), 1, 0, "ниже первого нет")
 	t.near(Quality.auto(2, 55.0, 30.0), 2, 0, "рано поднимать")
 	t.near(Quality.auto(2, 55.0, 60.0), 3, 0, "через минуту выше")
+
+
+func test_decor(t: Object) -> void:
+	t.near(float(Quality.decor_on(1, 1.0)), 1, 0, "уровень 3: все частицы")
+	t.near(float(Quality.decor_on(0, 0.5) and not Quality.decor_on(1, 0.5)), 1, 0, "уровень 2: через одну")
+	t.near(float(Quality.decor_on(0, 0.0)), 0, 0, "уровень 1: без частиц")

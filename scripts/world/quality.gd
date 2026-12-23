@@ -13,6 +13,7 @@ static var level := 3 ## 1..3, читают night.gd (фонари), жител�
 
 var manual := 0 ## 0 = авто
 var sun: DirectionalLight3D
+var env: Environment
 var phone := false
 var _button := Button.new()
 var _frames := 0
@@ -27,6 +28,18 @@ static func value(key: String) -> float:
 	return out
 
 
+## частицы по доле decor: 1 все, 0.5 через одну, 0 никаких (из decor в client/Quality)
+static func decor_on(index: int, share: float) -> bool:
+	return share >= 1.0 or (share > 0.0 and index % 2 == 0)
+
+
+## кнопка только в меню паузы: не поверх ролика, главного меню и игры
+func _paused_menu() -> bool:
+	var game: Variant = get_parent().get("game") if get_parent() else null
+	var menu: Node = game.sys("menu") if game else null
+	return menu != null and menu.mode == "pause"
+
+
 ## следующий уровень по среднему FPS за окно
 static func auto(now: int, fps: float, since_raise: float) -> int:
 	if fps < 28.0 and now > 1:
@@ -39,8 +52,11 @@ static func auto(now: int, fps: float, since_raise: float) -> int:
 func _ready() -> void:
 	phone = Game.quality == "phone"
 	level = 3
-	_button.position = Vector2(16, 160 if phone else 320)
-	_button.size = Vector2(150, 44 if phone else 30)
+	_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT) # ниже меню паузы
+	_button.offset_left = 16
+	_button.offset_right = 186
+	_button.offset_top = -60 if phone else -46
+	_button.offset_bottom = -16
 	_button.focus_mode = Control.FOCUS_NONE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 100
@@ -61,13 +77,15 @@ func choose(value_: int) -> void:
 ## тени: 3 как есть, 2 ближе, 1 без теней
 func apply(to: int) -> void:
 	level = to
+	if env: # свечение (NavoiBloom старой карты) на уровнях 2 и 3
+		env.glow_enabled = level >= 2
 	if sun:
 		sun.shadow_enabled = level > 1
 		sun.directional_shadow_max_distance = (60.0 if phone else 120.0) * (1.0 if level == 3 else 0.6)
 
 
 func _process(dt: float) -> void:
-	_button.visible = get_tree().paused
+	_button.visible = _paused_menu()
 	if manual > 0 or not phone or get_tree().paused:
 		return
 	_since_raise += dt

@@ -4,11 +4,13 @@ extends Node3D
 
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
+var game ## ставит Game: quality.gd спрашивает про меню
 
 
 func _ready() -> void:
 	var quality := Quality.new()
 	quality.sun = sun
+	quality.env = env
 	add_child.call_deferred(quality) # после настройки солнца
 	sun.rotation_degrees = Vector3(-27, 128, 0)
 	sun.light_color = Color(1.0, 0.86, 0.66)
@@ -33,6 +35,8 @@ func _ready() -> void:
 	env.ambient_light_energy = 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 1.6
+	env.glow_intensity = 0.35
+	env.glow_hdr_threshold = 1.7
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.9, 0.78, 0.62)
 	env.fog_mode = Environment.FOG_MODE_DEPTH # край загруженного города прячется в дымке

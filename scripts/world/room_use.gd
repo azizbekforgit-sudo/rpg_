@@ -72,6 +72,8 @@ func use(room: Dictionary, p: Dictionary) -> void:
 		"say":
 			say(at, RoomText.say(p.arg), 5.0)
 		"tool":
+			if _fighting():
+				return
 			var goods: Dictionary = RoomLogic.GOODS[p.arg]
 			if not _spend(null, goods.price):
 				say(at, "Не хватает денег: %s сум." % _money(goods.price))
@@ -82,6 +84,8 @@ func use(room: Dictionary, p: Dictionary) -> void:
 		"take":
 			say(at, "В корзине: %d" % RoomLogic.take(baskets, "me"), 2.0)
 		"pay":
+			if _fighting():
+				return
 			var result := RoomLogic.pay(baskets, "me", _spend)
 			if result[0] == "empty":
 				say(at, "Корзина пустая. Сначала возьмите товар.")
@@ -92,6 +96,12 @@ func use(room: Dictionary, p: Dictionary) -> void:
 				say(at, "Не хватает денег: нужно %s сум." % _money(result[1]), 4.0)
 		"laundry":
 			_laundry(room, p.arg, at)
+
+
+## в драке не покупают (services.busy в RoomService)
+func _fighting() -> bool:
+	var combat: Node = rooms.game.sys("combat")
+	return combat != null and combat.busy()
 
 
 func _spend(_who: Variant, amount: int) -> bool:
@@ -226,6 +236,12 @@ func _process(dt: float) -> void:
 	if _wait > 0.0 or rooms.game.focus() == null:
 		return
 	_wait = TICK
+	var share := Quality.value("decor")
+	var spray_index := 0
+	for room: Dictionary in rooms.live:
+		for spray: CPUParticles3D in rooms.sprays(room):
+			spray.visible = Quality.decor_on(spray_index, share)
+			spray_index += 1
 	var focus: Vector3 = rooms.game.focus().global_position
 	for room: Dictionary in rooms.live:
 		if RoomLogic.gap(room.place, focus.x / U.STUD, focus.z / U.STUD) < RoomLogic.SLEEP:

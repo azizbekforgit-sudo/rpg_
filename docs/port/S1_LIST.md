@@ -44,7 +44,7 @@
 | --- | --- | --- |
 | at | `rooms.gd at(pos)` | готово |
 | sibling | `game.sys(name)` с проверкой | готово |
-| services: washNotice, wash, spend, heal, busy | `room_use.gd _spend, _heal, _wash` (busy из CombatService не перенесён) | готово |
+| services: washNotice, wash, spend, heal, busy | `room_use.gd _spend, _heal, _wash, _fighting` | готово |
 | positions, driving | `room_use.gd _doors, _car` | готово |
 | furnish (NEAR/FAR) | `rooms.gd _furnish` | готово |
 | tick (0,25 с, сон дальше SLEEP) | `room_use.gd _process` | готово |
@@ -106,8 +106,8 @@
 | Старая | Новая | Статус |
 | --- | --- | --- |
 | LEVELS, budget (NpcShow, TrafficShow, AnimDist) | `quality.gd LEVELS, value` | готово |
-| limit, effects, shadow | `quality.gd apply` (только тени: эффектов в порте нет) | готово |
-| propsFolder, decor | не перенесено: декор-частиц и листвы в порте нет | не перенесено |
+| limit, effects, shadow | `quality.gd apply`: тени и свечение (Bloom); лучей солнца в Godot нет | готово |
+| propsFolder, decor | `quality.gd decor_on`: частицы заведений; листвы и деталей Flag*/Fallen* в старой карте нет | готово |
 | apply, set | `quality.gd apply, choose` | готово |
 | lamps (ближние 4/8/16, ночь >18 или <6,5) | `night.gd _place` | готово |
 | caption, кнопка «Качество», авто по fps (<28 вниз, >50 вверх раз в 60 с) | `quality.gd` (кнопка видна на паузе) | готово |
