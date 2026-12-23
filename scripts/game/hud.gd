@@ -529,7 +529,7 @@ func _paint_bottom(v: Vector2, phone: bool) -> void:
 		_text(Vector2(v.x / 2, box.position.y + size + 6), _say[0], size, _say[1], 0)
 		_ui.draw_multiline_string(_font, Vector2(box.position.x + 14, box.position.y + size + 14 + _font.get_ascent(size)), _say[2], HORIZONTAL_ALIGNMENT_CENTER, width - 28, size)
 		bottom = box.position.y - 10
-	if _prompt != "" and not phone:
+	if _prompt != "" and not phone and _busted <= 0.0: # под BUSTED подсказку прячем
 		var w := _font.get_string_size(_prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		_box(Rect2((v.x - w) / 2 - 16, bottom - 34, w + 32, 34))
 		_text(Vector2(v.x / 2, bottom - 11), _prompt, 17, Color.WHITE, 0)
@@ -558,6 +558,10 @@ func _show_demo() -> void:
 	if at >= 0 and at + 1 < args.size():
 		var p := args[at + 1].split("x")
 		DisplayServer.window_set_size(Vector2i(p[0].to_int(), p[1].to_int()))
+	if _demo == "busted":
+		prompt("E — поговорить")
+		_busted = 60.0
+		return
 	if _demo == "foot":
 		prompt("E — поговорить")
 		marker(game.spawn_point() + Vector3(6, -1, -14))

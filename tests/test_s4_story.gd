@@ -103,3 +103,9 @@ func test_video_logic(t: Object) -> void:
 	t.ok(s.phase == "text", "не открылось за 8 с")
 	t.near(Video.line_at([1.0, 8.9, 12.7], 0.5), 0, 0, "рано")
 	t.near(Video.line_at([1.0, 8.9, 12.7], 9.0), 2, 0, "вторая реплика")
+
+
+func test_replay_prompt(t: Object) -> void:
+	var go_to := load("res://scripts/game/stages/go_to.gd")
+	t.ok(go_to.prompt_text(false) == "E — поговорить (Профессор Азиз)", "первый раз")
+	t.ok(go_to.prompt_text(true) == "E — пройти ещё раз (Профессор Азиз)", "повтор")

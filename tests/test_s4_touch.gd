@@ -20,3 +20,14 @@ func test_layout(t: Object) -> void:
 	for name_: String in T.ITEMS:
 		t.ok(InputMap.has_action(T.ITEMS[name_][5]), "действие " + T.ITEMS[name_][5])
 	t.near(T.dp_scale(Vector2(1600, 720)), 1.8, 0.001, "масштаб")
+
+
+## скрытые кнопки не должны отпускать клавиши игрока
+func test_release_keeps_keys(t: Object) -> void:
+	var touch: Object = load("res://scripts/game/touch.gd").new()
+	Input.action_press("move_forward")
+	touch.release_all()
+	Input.flush_buffered_events()
+	t.ok(Input.is_action_pressed("move_forward"), "без пальцев на экране газ остаётся нажатым")
+	Input.action_release("move_forward")
+	touch.free()

@@ -46,7 +46,14 @@ func ask(pos: Vector3) -> Dictionary:
 	var d := Vector2(pos.x / U.STUD - _at.x, pos.z / U.STUD - _at.z).length()
 	if d > NEAR:
 		return {}
-	return {dist = d * U.STUD, text = "E — поговорить (Профессор Азиз)", call = story.begin}
+	var economy: Node = story.game.sys("economy")
+	var done: bool = economy != null and economy.chapter_done(story.data.id)
+	return {dist = d * U.STUD, text = prompt_text(done), call = story.begin}
+
+
+## после пройденной главы профессор предлагает повтор (старый NpcView)
+static func prompt_text(done: bool) -> String:
+	return "E — %s (Профессор Азиз)" % ("пройти ещё раз" if done else "поговорить")
 
 
 func step(dt: float) -> void:

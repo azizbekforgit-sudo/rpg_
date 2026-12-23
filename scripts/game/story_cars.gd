@@ -150,7 +150,7 @@ func remove(name_: String) -> void:
 		return
 	var enter := game.sys("enter")
 	if enter and enter.car_of_player() == car:
-		enter._leave() # сразу, без двери: машину сейчас уберут
+		enter.eject() # сразу, без двери: машину сейчас уберут
 	var system := game.sys("cars")
 	if system:
 		system.remove(car)

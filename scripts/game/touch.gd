@@ -91,7 +91,7 @@ func _current() -> Dictionary:
 			if prompt == "":
 				continue
 			var low := prompt.to_lower()
-			if "поговорить" in low:
+			if "поговорить" in low or "пройти ещё" in low:
 				label = "ГОВОРИТЬ"
 			elif "заказ" in low:
 				label = "ЗАКАЗ"
@@ -111,7 +111,7 @@ func _current() -> Dictionary:
 
 
 func _release(finger: int) -> void:
-	if finger == _stick_finger:
+	if finger == _stick_finger and finger >= 0:
 		_stick_finger = -1
 		_move(Vector2.ZERO)
 	if not _fingers.has(finger):
