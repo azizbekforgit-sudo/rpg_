@@ -142,6 +142,7 @@ static func _run(brain: Node3D, town: Town, seconds: float) -> void:
 func test_hit_stagger_then_react(t) -> void:
 	var town := Town.new()
 	var brain := _brain(town)
+	brain.bus.random = func() -> float: return 0.5 # задержка реакции без случайности
 	var victim: Variant = town.add("shy", Vector3.ZERO)
 	var witness: Variant = town.add("sensible", Vector3(4, 0, 0))
 	witness.yaw = PI / 2 # смотрит на -X, в сторону удара

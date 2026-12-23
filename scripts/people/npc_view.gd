@@ -25,6 +25,7 @@ class Shown extends RefCounted:
 	var bubble: Label3D
 	var clips: ClipPlayer
 	var model := 0
+	var wear := ""
 	var phase := 0.0
 	var head := 0.0
 	var yaw := 0.0
@@ -37,6 +38,8 @@ class Shown extends RefCounted:
 	var floored := false ## играет падение
 	var down_until := 0.0 ## сбит, но не нокаутирован
 	var hands_until := 0.0 ## держит руки «сдаюсь»
+	var car_pose := "" ## сидит в машине: поза поставлена один раз
+	var size := Vector3.ONE ## масштаб роста от PersonMesh
 
 
 func _ready() -> void:
@@ -50,17 +53,19 @@ func shown(id: int) -> Shown:
 	return _shown.get(id)
 
 
-func _create(model: int) -> Shown:
-	var free: Array = _pool.get(model, [])
+func _create(model: int, wear := "") -> Shown:
+	var free: Array = _pool.get("%d%s" % [model, wear], [])
 	if not free.is_empty():
 		var old: Shown = free.pop_back()
 		old.root.visible = true
 		return old
 	var s := Shown.new()
 	s.model = model
+	s.wear = wear
 	s.root = Node3D.new()
 	add_child(s.root)
-	s.skeleton = PersonMesh.build(model)
+	s.skeleton = PersonMesh.build(model, wear)
+	s.size = s.skeleton.scale
 	s.root.add_child(s.skeleton)
 	s.mesh = s.skeleton.get_child(0) as MeshInstance3D
 	s.clips = ClipPlayer.new(s.skeleton)
@@ -97,6 +102,7 @@ func _release(id: int) -> void:
 	if not s:
 		return
 	_shown.erase(id)
+	_stand_up(s)
 	s.root.visible = false
 	s.shape.disabled = true
 	s.bubble.visible = false
@@ -105,7 +111,7 @@ func _release(id: int) -> void:
 	s.floored = false
 	s.hands_until = 0.0
 	s.hidden = false
-	_pool.get_or_add(s.model, []).append(s)
+	_pool.get_or_add("%d%s" % [s.model, s.wear], []).append(s)
 
 
 func _on_said(id: int, reason: String, n: int) -> void:
@@ -122,11 +128,11 @@ func _on_said(id: int, reason: String, n: int) -> void:
 		s.bubble_left = BUBBLE_TIME
 
 
-## не больше 30 ближних (12 на телефоне), остальные скрыты
+## сколько ближних показывать, решает качество (30 или 12), остальные скрыты
 func _limit(from: Vector3) -> void:
 	var list: Array = people.all()
 	list.sort_custom(func(a, b) -> bool: return a.pos.distance_squared_to(from) < b.pos.distance_squared_to(from))
-	var most := 12 if Game.quality == "phone" else 30
+	var most := int(Quality.value("people"))
 	for i in list.size():
 		var s: Shown = _shown.get(list[i].id)
 		if s:
@@ -156,7 +162,7 @@ func _process(dt: float) -> void:
 	for npc in people.all():
 		var s: Shown = _shown.get(npc.id)
 		if not s:
-			s = _create(npc.model)
+			s = _create(npc.model, npc.wear)
 			_shown[npc.id] = s
 			s.root.position = npc.pos
 			s.yaw = npc.yaw
@@ -170,6 +176,10 @@ func _process(dt: float) -> void:
 			s.shape.disabled = true
 			continue
 		s.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far <= SHADOW_DIST else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if npc.seat >= 0:
+			_sit_in_car(s, npc)
+			continue
+		_stand_up(s)
 		s.ray_left -= dt
 		if s.ray_left <= 0 or s.ground == INF:
 			s.ray_left = 0.3
@@ -217,6 +227,31 @@ func _animate(s: Shown, npc: Variant, speed: float, dt: float, now: float) -> vo
 		var at := rest + Vector3(0, got[1], 0) if name == "Root" else rest
 		sk.set_bone_pose_position(b, sk.get_bone_pose_position(b).lerp(at, blend))
 	_fight(s, npc, speed)
+
+
+## в машине: место берём как есть, поза не считается каждый кадр
+func _sit_in_car(s: Shown, npc: Variant) -> void:
+	s.root.position = npc.pos
+	s.yaw = npc.yaw
+	s.root.rotation.y = s.yaw
+	s.shape.disabled = true
+	s.bubble.visible = false
+	if s.car_pose == npc.anim or not is_instance_valid(npc.ride):
+		return
+	s.car_pose = npc.anim
+	s.skeleton.scale = s.size * 0.85
+	var frame := CarPoses.get_pose(npc.anim, "Gentra" if npc.ride.kind == "gentra" else "")
+	for b in s.skeleton.get_bone_count():
+		var a: Vector3 = frame.get(s.skeleton.get_bone_name(b), Vector3.ZERO)
+		s.skeleton.set_bone_pose_rotation(b, Quaternion(Basis.from_euler(a * PI / 180.0, EULER_ORDER_XYZ)))
+		s.skeleton.set_bone_pose_position(b, s.skeleton.get_bone_rest(b).origin)
+
+
+func _stand_up(s: Shown) -> void:
+	if s.car_pose != "":
+		s.car_pose = ""
+		s.skeleton.scale = s.size
+		s.ground = INF
 
 
 ## что случилось в драке с этим жителем (fx из combat_rules)

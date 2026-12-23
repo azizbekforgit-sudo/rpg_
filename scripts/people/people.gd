@@ -113,6 +113,7 @@ func _ready() -> void:
 
 
 func start() -> void:
+	add_child(RoomPeople.new(game, self))
 	var player := game.sys("player") as CollisionObject3D
 	if player:
 		player.collision_mask |= NpcViewScript.LAYER # об ближнего жителя нельзя пройти насквозь
@@ -607,7 +608,7 @@ func step(dt: float, viewers: Array, cars := []) -> void:
 func seat(model_id: int, car: Node3D, index := -1) -> int:
 	if index < 0:
 		index = car.driver_seat()
-	var id := spawn(model_id, car.global_position, {keep = true})
+	var id := spawn(model_id, car.global_position if car.is_inside_tree() else car.position, {keep = true})
 	if id == 0:
 		return 0
 	var n := get_npc(id)
