@@ -10,6 +10,7 @@ var reach := 450.0 ## м до края клетки: дальше ничего �
 var _cells := {} ## Vector2i -> данные клетки (заполняет наследник)
 var _built := {} ## Vector2i -> {far: Array, near: Array, detail: bool}
 var _first := true
+var worst := 0.0 ## мс, самая долгая сборка клетки после старта
 
 
 func _process(_dt: float) -> void:
@@ -43,7 +44,9 @@ func _process(_dt: float) -> void:
 			next_detail = want
 	_first = false
 	if next != null:
+		var t := Time.get_ticks_usec()
 		_make(next, next_detail) # по клетке за кадр
+		worst = maxf(worst, (Time.get_ticks_usec() - t) / 1000.0)
 
 
 func _make(key: Vector2i, want: bool) -> void:

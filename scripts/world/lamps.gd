@@ -34,15 +34,15 @@ func _ready() -> void:
 		Trees._push(_cells, Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / FAR_CELL).floor()), key)
 
 
-## все дальние фонари клетки это один вызов отрисовки, ближние по кускам
+## дальние фонари клетки по видам (до 4 вызовов), ближние по кускам
 func build(big: Vector2i, detailed: bool) -> Array:
-	var st := SurfaceTool.new()
+	var all := {} ## вид -> Array[Transform3D]
 	var close: Array = []
 	for key: String in _cells[big]:
 		var kinds := {}
 		for l: Array in chunks[key]:
 			var at := Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4]))
-			st.append_from(_simple[int(l[1])], 0, at)
+			Trees._push(all, int(l[1]), at)
 			if detailed:
 				Trees._push(kinds, int(l[1]), at)
 		var p := key.split("_")
@@ -50,18 +50,19 @@ func build(big: Vector2i, detailed: bool) -> Array:
 		for kind: int in kinds:
 			close.append(_spawn(_full[kind], kinds[kind], AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 12, CHUNK))))
 	var origin := Vector2(big) * FAR_CELL
-	var distant := MeshInstance3D.new()
-	distant.mesh = st.commit()
-	distant.material_override = material
-	distant.custom_aabb = AABB(Vector3(origin.x, 0, origin.y), Vector3(FAR_CELL, 12, FAR_CELL))
-	distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	distant.visibility_range_end = city.far
-	add_child(distant)
-	if detailed:
-		distant.visibility_range_begin = far_from
-		for mi: MultiMeshInstance3D in close: # пока дальняя модель скрыта (близко), видна подробная
-			mi.visibility_parent = mi.get_path_to(distant)
-	return [[distant], close]
+	var box := AABB(Vector3(origin.x, 0, origin.y), Vector3(FAR_CELL, 12, FAR_CELL))
+	var distant: Array = []
+	for kind: int in all:
+		var mi := _spawn(_simple[kind], all[kind], box)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = city.far
+		if detailed:
+			mi.visibility_range_begin = far_from
+		distant.append(mi)
+	if detailed: # пока дальняя модель скрыта (близко), видна подробная
+		for mi: MultiMeshInstance3D in close:
+			mi.visibility_parent = mi.get_path_to(distant[0])
+	return [distant, close]
 
 
 func _exit_tree() -> void:

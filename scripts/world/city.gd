@@ -6,6 +6,8 @@ extends Node3D
 signal ready_around ## всё рядом с target загружено, можно убирать экран загрузки
 
 const DIR := "res://assets/map/"
+## матовые классы рисуются одним материалом: в разы меньше вызовов отрисовки
+const MERGE := ["plastic", "wood", "fabric", "stone", "asphalt", "ground", "grass"]
 const LOOK := { # класс: шероховатость, металл, свечение, сила пятен, размер пятен (м)
 	"plastic": [0.75, 0.0, 0.0, 0.05, 3.0], "neon": [0.6, 0.0, 0.25, 0.0, 1.0], "wood": [0.85, 0.0, 0.0, 0.35, 0.7],
 	"metal": [0.4, 0.6, 0.0, 0.08, 1.5], "grass": [1.0, 0.0, 0.0, 0.55, 1.6], "fabric": [1.0, 0.0, 0.0, 0.15, 0.4],
@@ -30,6 +32,8 @@ var _lock := Mutex.new()
 var _meshes: Array[Mesh] = []
 var _mats: Array[Material] = []
 var _told := false
+var worst := {accept = 0.0, solid = 0.0, frame = 0.0} ## мс, самый долгий кусок работы (для замера)
+var _shared: ShaderMaterial
 
 
 func _ready() -> void:
@@ -54,6 +58,11 @@ func _ready() -> void:
 		if c == "grass":
 			m.set_shader_parameter("mute", 0.4) # трава тёплая, не кислотная
 		_mats.append(m)
+	var shared := ShaderMaterial.new()
+	shared.shader = preload("res://shaders/part.gdshader")
+	shared.set_shader_parameter("merged", true)
+	shared.set_shader_parameter("noise_tex", noise)
+	_shared = shared
 	_accept("big", _read("big"))
 	var trees := Trees.new() # старые деревья из карты убраны, ставим новые модели
 	trees.city = self
@@ -76,14 +85,23 @@ func _process(_dt: float) -> void:
 	if target == null:
 		return
 	var at := target.global_position
+	var began := Time.get_ticks_usec()
 	_lock.lock()
 	var got := _done.slice(0, per_frame)
 	_done = _done.slice(per_frame)
 	_lock.unlock()
-	for g: Array in got:
+	for i in got.size():
+		var g: Array = got[i]
+		if i > 0 and Time.get_ticks_usec() - began > 3000: # остальные в следующий кадр
+			_lock.lock()
+			_done = got.slice(i) + _done
+			_lock.unlock()
+			break
 		WorkerThreadPool.wait_for_task_completion(_busy[g[0]])
 		_busy.erase(g[0])
+		var t := Time.get_ticks_usec()
 		_accept(g[0], g[1])
+		worst.accept = maxf(worst.accept, (Time.get_ticks_usec() - t) / 1000.0)
 	var r := ceili(far / chunk)
 	var cx := floori(at.x / chunk)
 	var cz := floori(at.z / chunk)
@@ -106,7 +124,10 @@ func _process(_dt: float) -> void:
 		if d > far + chunk:
 			_drop(n)
 		else:
+			var t := Time.get_ticks_usec()
 			_solid(n, d < solid)
+			worst.solid = maxf(worst.solid, (Time.get_ticks_usec() - t) / 1000.0)
+	worst.frame = maxf(worst.frame, (Time.get_ticks_usec() - began) / 1000.0)
 	if want.is_empty() and _busy.is_empty() and not _told:
 		_told = true
 		ready_around.emit()
@@ -141,7 +162,40 @@ func _read(n: String) -> Dictionary:
 		var g := [f.get_32(), f.get_32(), f.get_32(), f.get_32()]
 		g.append(f.get_buffer(g[3] * 64).to_float32_array())
 		groups.append(g)
-	return {groups = groups, solid = f.get_buffer(solids * 64).to_float32_array()}
+	return {groups = merge(groups, classes), solid = f.get_buffer(solids * 64).to_float32_array()}
+
+
+## группы [форма, класс, даль, штук, буфер] матовых классов склеиваются в одну с классом -1;
+## у каждой детали после 16 чисел ещё 4: шероховатость, пятна, их размер, приглушение травы
+static func merge(groups: Array, class_names: Array) -> Array:
+	var out: Array = []
+	var joined := {} ## [форма, даль] -> [штук, буфер]
+	for g: Array in groups:
+		var title: String = class_names[g[1]]
+		if not title in MERGE:
+			out.append(g)
+			continue
+		var v: Array = LOOK[title]
+		var extra := PackedFloat32Array([v[0], v[3], v[4], 0.4 if title == "grass" else 0.0])
+		var key := [g[0], g[2]]
+		if not joined.has(key):
+			joined[key] = [0, PackedFloat32Array()]
+		var buffer: PackedFloat32Array = joined[key][1]
+		var source: PackedFloat32Array = g[4]
+		for i in int(g[3]):
+			buffer.append_array(source.slice(i * 16, i * 16 + 16))
+			buffer.append_array(extra)
+		joined[key] = [joined[key][0] + g[3], buffer]
+	for key: Array in joined:
+		out.append([key[0], -1, key[1], joined[key][0], joined[key][1]])
+	return out
+
+
+## яркость свечения класса (night.gd)
+func set_glow(title: String, value: float) -> void:
+	var i := classes.find(title)
+	if i >= 0 and i < _mats.size():
+		_mats[i].set_shader_parameter("glow", value)
 
 
 func _accept(n: String, data: Dictionary) -> void:
@@ -154,13 +208,14 @@ func _accept(n: String, data: Dictionary) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
+		mm.use_custom_data = g[1] < 0
 		mm.mesh = _meshes[g[0]]
 		mm.instance_count = g[3]
 		mm.buffer = g[4]
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		mi.material_override = _mats[g[1]]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if g[2] == 2 or classes[g[1]] == "glass" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.material_override = _shared if g[1] < 0 else _mats[g[1]]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if g[2] == 2 or (g[2] == 1 and Game.quality == "phone") or (g[1] >= 0 and classes[g[1]] == "glass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if n != "big" and g[2] > 0:
 			mi.visibility_range_end = (mid if g[2] == 1 else near) + chunk * 0.7
 		node.add_child(mi)

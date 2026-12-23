@@ -7,11 +7,17 @@ var env := Environment.new()
 
 
 func _ready() -> void:
+	var quality := Quality.new()
+	quality.sun = sun
+	add_child.call_deferred(quality) # после настройки солнца
 	sun.rotation_degrees = Vector3(-27, 128, 0)
 	sun.light_color = Color(1.0, 0.86, 0.66)
 	sun.light_energy = 1.55
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0
+	if Game.quality == "phone": # два каскада и ближе: теней в кадре в разы меньше
+		sun.directional_shadow_max_distance = 60.0
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 	var sky := ProceduralSkyMaterial.new()
 	sky.sky_top_color = Color(0.2, 0.42, 0.72)
