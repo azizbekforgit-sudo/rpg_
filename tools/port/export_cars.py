@@ -22,6 +22,16 @@ for cn in ('Part', 'MeshPart', 'Seat', 'VehicleSeat'):
         for k, r in enumerate(P.refs(cn).tolist()):
             size[r], cf[r] = s[k], (R[k], pos[k])
 
+eyes = {} # атрибут Eye водительского кресла (CarCamera берёт его ×1.08)
+for cn in ('Seat', 'VehicleSeat'):
+    if P.has(cn, 'AttributesSerialize'):
+        for k, r in enumerate(P.refs(cn).tolist()):
+            a = P.get(cn, 'AttributesSerialize')[k]
+            a = a.encode('latin-1') if isinstance(a, str) else bytes(a)
+            i = a.find(b'\x03\x00\x00\x00Eye\x11')
+            if i >= 0:
+                eyes[r] = np.frombuffer(a[i + 8:i + 20], '<f4') * 1.08
+
 r3 = lambda v: [round(float(x), 3) for x in v]
 models = {P.path(m): m for m in P.refs('Model').tolist()}
 
@@ -38,6 +48,8 @@ def template(path):
             out['cabin'].append({'pos': r3(local(p)), 'size': r3(size[p])})
         elif n in ('DriverSeat', 'PassengerSeat', 'Seat'):
             out['seats'].append({'driver': n != 'PassengerSeat', 'pos': r3(local(p))})
+            if n == 'DriverSeat' and p in eyes:
+                out['eye'] = r3(eyes[p])
         else:
             m = re.fullmatch(r'\w*?(?:Tyre|^Wheel)_([FRM][LR])', n)
             if m:
@@ -61,6 +73,9 @@ def built(key, glb_wheels):
     for m in re.finditer(rf'addSeat\("(\w+)", "(\w+)", {num}, {num}', text):
         pos = f((m.group(3), y, m.group(4))) - centre
         out['seats'].append({'driver': m.group(2) == 'DriverSeat', 'pos': r3(pos)})
+    eye_y = re.search(r'SetAttribute\("Eye", Vector3\.new\(x, ([\d.]+) - ([\d.]+), eyeZ\)\)', text)
+    seat = re.search(rf'addSeat\("\w+", "DriverSeat", {num}, {num}, {num}', text)
+    out['eye'] = r3(f((seat.group(1), float(eye_y.group(1)) - float(eye_y.group(2)), seat.group(3))))
     radius = float(re.search(r'"Skid", Vector3\.new\(([\d.]+)', text).group(1)) / 2
     # середина осей в старой системе земли: ground = середина + back * k
     shift = -float(re.search(r'local ground = .*back \* (-?[\d.]+)', text).group(1))

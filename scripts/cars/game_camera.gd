@@ -1,0 +1,287 @@
+extends Node3D
+## Камера игры: пешком за спиной, в машине 3-е и 1-е лицо (V), взгляд назад (C). Старое: CarCamera.
+## Наружу: mode, shake(k), look_at_point(pos, sec), take(node), give_back().
+
+const S := U.STUD
+const FOOT_DIST := 4.5 ## м
+const FOOT_HEIGHT := 1.4
+const FOV := 70.0
+const FOV_FIRST := 78.0
+const BLEND := 0.25 ## переход между видами, с
+const GENTRA_EYE := Vector3(-1.43, 2.36, 0.31) ## studs, CarConfig.EyePoint
+
+var game: Game
+var mode := "foot" ## "foot" | "car" | "first" | "taken"
+var first_person := false
+var camera: Camera3D
+var _yaw := 0.0 ## поворот мышью вокруг машины или головы
+var _pitch := 0.0
+var _foot_yaw := 0.0
+var _foot_pitch := -0.2
+var _idle := 10.0
+var _heading := Vector3.ZERO
+var _dist := 0.0
+var _reversing := 0.0
+var _last_vel := Vector3.ZERO
+var _shake_left := 0.0
+var _shake_k := 0.0
+var _blend := 1.0
+var _blend_time := BLEND
+var _from := Transform3D()
+var _car: Car
+var _taker: Node
+var _look := Vector3.ZERO
+var _look_left := 0.0
+var _hidden: Skeleton3D
+
+
+func start() -> void:
+	process_priority = 100 # после игрока и физики
+	camera = Camera3D.new()
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	camera.far = 1500.0
+	camera.fov = FOV
+	add_child(camera)
+	camera.make_current()
+
+
+# ===== что снаружи =====
+
+## тряска: k в studs (удар кулаком 0.08..0.4, авария 0.4)
+func shake(k := 0.4) -> void:
+	_shake_k = k
+	_shake_left = 0.25
+
+
+## повернуться к точке и держать sec секунд
+func look_at_point(pos: Vector3, sec: float) -> void:
+	_look = pos
+	_look_left = sec
+
+
+## камеру забирает другой (ролик, сцена): мы её не трогаем до give_back
+func take(node: Node) -> void:
+	_taker = node
+	mode = "taken"
+	if node is Camera3D:
+		node.make_current()
+
+
+func give_back() -> void:
+	_taker = null
+	mode = "foot"
+	camera.make_current()
+
+
+func toggle() -> void:
+	if _car == null:
+		return
+	first_person = not first_person
+	_yaw = 0.0
+	_pitch = 0.0
+	_start_blend(BLEND)
+
+
+# ===== чистые функции =====
+
+## дистанция к желаемой: ближе сразу, дальше плавно
+static func ease_dist(dist: float, allowed: float, dt: float) -> float:
+	return allowed if allowed < dist else dist + (allowed - dist) * (1.0 - exp(-4.0 * dt))
+
+
+## сдвиг вида мышью: [yaw, pitch]
+static func turn(yaw: float, pitch: float, delta: Vector2, sens: float) -> Array:
+	return [yaw - delta.x * 0.005 * sens, clampf(pitch - delta.y * 0.004 * sens, deg_to_rad(-35), deg_to_rad(40))]
+
+
+## 0..1 от скорости, studs/с: расширяет обзор и отодвигает камеру
+static func speed_t(speed: float) -> float:
+	return clampf(speed / 160.0, 0.0, 1.0)
+
+
+# ===== ввод =====
+
+func _sensitivity() -> float:
+	var save := game.sys("save")
+	if save and save.has_method("take"):
+		var st: Variant = save.take("settings")
+		if st is Dictionary:
+			return float(st.get("sensitivity", 1.0))
+	return 1.0
+
+
+func _rotate(delta: Vector2) -> void:
+	if _car:
+		var r := turn(_yaw, _pitch, delta, _sensitivity())
+		_yaw = r[0]
+		_pitch = r[1]
+	else:
+		var r := turn(_foot_yaw, _foot_pitch, delta, _sensitivity())
+		_foot_yaw = r[0]
+		_foot_pitch = clampf(r[1], -0.6, 0.45)
+	_idle = 0.0
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if mode == "taken" or get_tree().paused:
+		return
+	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
+		# пешком поворот с зажатой правой кнопкой (как в Roblox), в машине обычным движением
+		if _car or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or e.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			_rotate(e.relative)
+	elif e is InputEventScreenDrag and e.position.x > get_viewport().get_visible_rect().size.x * 0.5:
+		_rotate(e.relative)
+	elif e.is_action_pressed("camera"):
+		toggle()
+
+
+# ===== кадр =====
+
+func _start_blend(time: float) -> void:
+	_blend = 0.0
+	_blend_time = time
+	_from = camera.global_transform
+
+
+func _process(dt: float) -> void:
+	if game == null or not game.is_ready or mode == "taken":
+		return
+	var player := game.sys("player") as Node3D
+	if player == null:
+		return
+	var enter := game.sys("enter")
+	var car: Car = enter.car_of_player() if enter else null
+	if car != _car:
+		if car:
+			_start_blend(0.4) # сел в машину: переход без скачка
+			_last_vel = car.linear_velocity
+			_reversing = 0.0
+			_heading = Vector3.ZERO
+			_dist = car.half.z * 2.0
+			_yaw = 0.0
+			_pitch = 0.0
+		else:
+			_show_head()
+			_foot_yaw = atan2(camera.global_basis.z.x, camera.global_basis.z.z)
+			_blend = 1.0
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_car = car
+	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if stick.length() > 0.2:
+		_rotate(stick * 600.0 * dt)
+	_idle += dt
+	if _car:
+		_in_car(player, dt)
+	else:
+		_on_foot(player, dt)
+	_after(dt)
+
+
+func _on_foot(player: Node3D, dt: float) -> void:
+	mode = "foot"
+	camera.fov = FOV
+	var target := player.get_global_transform_interpolated().origin + Vector3.UP * FOOT_HEIGHT
+	if _look_left > 0.0:
+		var to := _look - target
+		_foot_yaw = lerp_angle(_foot_yaw, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * dt))
+	var dir := Basis.from_euler(Vector3(_foot_pitch, _foot_yaw, 0)) * Vector3.BACK
+	_dist = ease_dist(_dist, _free(target, dir, FOOT_DIST, player, null), dt)
+	camera.look_at_from_position(target + dir * _dist, target)
+
+
+## сколько можно отъехать от target по dir, не заходя в стены
+func _free(target: Vector3, dir: Vector3, want: float, player: Node3D, car: Car) -> float:
+	var shape := SphereShape3D.new()
+	shape.radius = 0.6 * S
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis(), target)
+	q.motion = dir * want
+	var skip: Array[RID] = []
+	if player is CollisionObject3D:
+		skip.append(player.get_rid())
+	if car:
+		skip.append(car.get_rid())
+	q.exclude = skip
+	return want * get_world_3d().direct_space_state.cast_motion(q)[0]
+
+
+func _in_car(player: Node3D, dt: float) -> void:
+	var car := _car
+	var xf := car.get_global_transform_interpolated()
+	var velocity := car.linear_velocity
+	var speed := velocity.length() / S
+	# удар сильнее 30 studs/с за кадр: короткая тряска
+	if (velocity - _last_vel).length() / S > 30.0:
+		shake(0.4)
+	_last_vel = velocity
+	var forward := -xf.basis.z
+	_reversing = _reversing + dt if velocity.dot(forward) / S < -5.0 else 0.0
+	# задний ход дольше секунды: в 3-м лице смотрим назад, пока не трогают мышь
+	var back := Input.is_action_pressed("look_back") or (not first_person and _reversing > 1.0 and _idle > 1.5)
+	# без мыши взгляд сам возвращается вперёд
+	if _idle > (2.0 if first_person else 1.5) and speed > 5.0:
+		var k := exp(-3.0 * dt)
+		_yaw *= k
+		_pitch *= k
+	var flat := Vector3(forward.x, 0, forward.z)
+	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+	var turned := _yaw + (PI if back else 0.0)
+	if first_person:
+		mode = "first"
+		if not get_tree().paused:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_yaw = clampf(_yaw, deg_to_rad(-130), deg_to_rad(130))
+		# крен и тангаж берём на 60 %, чтобы не укачивало
+		var level := Basis.looking_at(flat)
+		var rot := level.slerp(xf.basis.orthonormalized(), 0.6)
+		var part: Dictionary = Car.parts(car.kind)
+		var eye: Vector3 = (Car.vec(part.eye) if part.has("eye") else GENTRA_EYE) * S
+		camera.global_transform = Transform3D(rot * Basis(Vector3.UP, turned) * Basis(Vector3.RIGHT, _pitch), xf * eye)
+		camera.fov = FOV_FIRST
+		_hide_head(player)
+		return
+	mode = "car"
+	_show_head()
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _heading == Vector3.ZERO:
+		_heading = flat
+	var next := _heading.lerp(flat, 1.0 - exp(-5.0 * dt))
+	_heading = next.normalized() if next.length() > 0.01 else flat
+	var t := speed_t(speed)
+	var target := xf.origin + Vector3.UP * 1.3
+	var down := 4.0 if car.kind == "gentra" else 10.0
+	var look := Basis.looking_at(_heading)
+	look = Basis(Vector3.UP, turned) * look * Basis(Vector3.RIGHT, _pitch - deg_to_rad(down))
+	var away := look.z # камера смотрит по -Z, стоит сзади по +Z
+	var want: float = Car.INFO[car.kind].cam + 1.2 * t
+	_dist = ease_dist(_dist, _free(target, away, want, player, car), dt)
+	camera.look_at_from_position(target + away * _dist, target)
+	camera.fov = FOV + 12.0 * t
+
+
+func _after(dt: float) -> void:
+	_look_left = maxf(0.0, _look_left - dt)
+	if _blend < 1.0:
+		_blend = minf(1.0, _blend + dt / _blend_time)
+		camera.global_transform = _from.interpolate_with(camera.global_transform, _blend)
+	if _shake_left > 0.0:
+		_shake_left -= dt
+		# в старой тряске размах (0.25 - t) * 1.6 studs
+		var k := maxf(_shake_left, 0.0) * 4.0 * _shake_k * S
+		camera.global_position += camera.global_basis * Vector3(randf() - 0.5, randf() - 0.5, 0) * k
+
+
+func _hide_head(player: Node3D) -> void:
+	var sk: Skeleton3D = player.get("person")
+	if sk and _hidden == null:
+		_hidden = sk
+		sk.set_bone_pose_scale(sk.find_bone("Neck"), Vector3.ONE * 0.001)
+
+
+func _show_head() -> void:
+	if _hidden:
+		_hidden.set_bone_pose_scale(_hidden.find_bone("Neck"), Vector3.ONE)
+		_hidden = null
