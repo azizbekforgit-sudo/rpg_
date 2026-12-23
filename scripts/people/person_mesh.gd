@@ -26,6 +26,12 @@ const RIG := [
 const ORDER := ["UpperTorso", "LowerTorso", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
 	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]
 
+## наряды людей главы (client/NpcView WEAR): цвет торса и рук, шарф, перекрашивать ли ноги
+const WEAR := {
+	black = {color = [32, 32, 36], scarf = [12, 12, 14], legs = true},
+	red = {color = [110, 22, 40], scarf = [190, 24, 30], legs = false},
+}
+
 static var people := {}
 static var _cache := {}
 static var _plain: StandardMaterial3D
@@ -39,7 +45,7 @@ static func data(id: int) -> Dictionary:
 
 
 ## Skeleton3D с сеткой. Кости названы как суставы Roblox, ступни на y = 0, лицо в -Z
-static func build(id: int) -> Skeleton3D:
+static func build(id: int, wear := "") -> Skeleton3D:
 	var d := data(id)
 	var sk := Skeleton3D.new()
 	for r: Array in RIG:
@@ -50,10 +56,11 @@ static func build(id: int) -> Skeleton3D:
 			from = _at(r[5])
 		sk.set_bone_rest(b, Transform3D(Basis.IDENTITY, r[6] - from))
 	sk.reset_bone_poses()
-	if not _cache.has(id):
-		_cache[id] = _mesh(d)
+	var key := "%d%s" % [id, wear]
+	if not _cache.has(key):
+		_cache[key] = _mesh(d, wear)
 	var mi := MeshInstance3D.new()
-	mi.mesh = _cache[id]
+	mi.mesh = _cache[key]
 	sk.add_child(mi)
 	mi.skin = sk.create_skin_from_rest_transforms()
 	mi.skeleton = NodePath("..")
@@ -68,7 +75,7 @@ static func _at(joint: String) -> Vector3:
 	return Vector3.ZERO
 
 
-static func _mesh(d: Dictionary) -> ArrayMesh:
+static func _mesh(d: Dictionary, wear := "") -> ArrayMesh:
 	if _plain == null:
 		_plain = StandardMaterial3D.new()
 		_plain.vertex_color_use_as_albedo = true
@@ -85,7 +92,15 @@ static func _mesh(d: Dictionary) -> ArrayMesh:
 		var r: Array = RIG[i]
 		center[r[0]] = [i, r[3]]
 		var head: bool = r[0] == "Head"
-		_add(st[0], _round_head() if head else BoxMesh.new(), Transform3D(Basis.from_scale(Vector3.ONE * 1.2 if head else r[2]), r[3]), d[r[1]], i)
+		_add(st[0], _round_head() if head else BoxMesh.new(), Transform3D(Basis.from_scale(Vector3.ONE * 1.2 if head else r[2]), r[3]), _dressed(r[0], d[r[1]], wear), i)
+		if head and WEAR.has(wear): # шарф на лице
+			var scarf := CylinderMesh.new()
+			scarf.top_radius = 0.5
+			scarf.bottom_radius = 0.5
+			scarf.height = 1.0
+			scarf.radial_segments = 16
+			scarf.rings = 0
+			_add(st[0], scarf, Transform3D(Basis.from_scale(Vector3(1.3, 0.45, 1.3)), r[3] + Vector3(0, -0.28, 0)), WEAR[wear].scarf, i)
 		used[0] = true
 	for q: Array in d.details:
 		var host: Array = center[ORDER[int(q[0]) - 1]]
@@ -112,7 +127,7 @@ static func _mesh(d: Dictionary) -> ArrayMesh:
 		if int(q[1]) == 2: # цилиндр Roblox лежит вдоль X
 			b = b * Basis(Vector3.BACK, PI / 2)
 		var k := 1 if q.size() > 12 and q[12] == 1 else 0
-		_add(st[k], m, Transform3D(b, host[1] + Vector3(q[5], q[6], q[7])), q[8], host[0])
+		_add(st[k], m, Transform3D(b, host[1] + Vector3(q[5], q[6], q[7])), _dressed(ORDER[int(q[0]) - 1], q[8], wear), host[0])
 		used[k] = true
 	var out := ArrayMesh.new()
 	for k in 2:
@@ -120,6 +135,16 @@ static func _mesh(d: Dictionary) -> ArrayMesh:
 			st[k].commit(out)
 			out.surface_set_material(out.get_surface_count() - 1, _glow if k else _plain)
 	return out
+
+
+## цвет части в наряде: торс и руки (не кисти), у чёрного ещё ноги (не ступни)
+static func _dressed(segment: String, rgb: Array, wear: String) -> Array:
+	if not WEAR.has(wear):
+		return rgb
+	var look: Dictionary = WEAR[wear]
+	if segment.contains("Torso") or segment.contains("Arm") or (look.legs and segment.contains("Leg")):
+		return look.color
+	return rgb
 
 
 static func _add(st: SurfaceTool, m: Mesh, t: Transform3D, rgb: Array, bone: int) -> void:
