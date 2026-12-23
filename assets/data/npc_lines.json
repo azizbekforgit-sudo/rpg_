@@ -1,0 +1,264 @@
+{
+ "common": {
+  "hello": {
+   "uz": [
+    "Assalomu alaykum!",
+    "Salom, ishlar qalay?",
+    "Yaxshimisiz?",
+    "Kuningiz xayrli o'tsin!"
+   ],
+   "ru": [
+    "Здравствуйте!",
+    "Привет, как дела?",
+    "Как поживаете?",
+    "Хорошего дня!"
+   ]
+  },
+  "talk": {
+   "uz": [
+    "Bugun havo yaxshi-a?",
+    "Bozorda narxlar oshib ketibdi.",
+    "Navoiy yildan-yilga chiroyli bo'lyapti.",
+    "Kechqurun choyxonaga boramizmi?"
+   ],
+   "ru": [
+    "Хорошая сегодня погода, да?",
+    "На рынке всё подорожало.",
+    "Навои с каждым годом всё красивее.",
+    "Вечером в чайхану пойдём?"
+   ]
+  },
+  "bump": {
+   "uz": [
+    "Ehtiyot bo'ling!",
+    "Ko'zingizga qarang!",
+    "Sekinroq, aka!",
+    "Voy, itarmang!"
+   ],
+   "ru": [
+    "Осторожнее!",
+    "Смотрите, куда идёте!",
+    "Потише!",
+    "Ой, не толкайтесь!"
+   ]
+  },
+  "argue": {
+   "uz": [
+    "Nima qilyapsiz o'zi?",
+    "Bu qanaqasi endi?",
+    "Odob degan narsa bor!",
+    "Men buni shunday qoldirmayman!"
+   ],
+   "ru": [
+    "Вы что делаете?",
+    "Это ещё что такое?",
+    "Имейте совесть!",
+    "Я это так не оставлю!"
+   ]
+  },
+  "hit": {
+   "uz": [
+    "Voy! Nega urasiz?",
+    "Tegmang menga!",
+    "Og'ridi-ku!",
+    "Yordam bering!"
+   ],
+   "ru": [
+    "Ай! За что?",
+    "Не трогайте меня!",
+    "Больно же!",
+    "Помогите!"
+   ]
+  },
+  "carjack": {
+   "uz": [
+    "Mashinam! To'xtang!",
+    "Bu mening mashinam!",
+    "Militsiya! Mashinani olib ketyapti!",
+    "Qaytib kel, hoy!"
+   ],
+   "ru": [
+    "Моя машина! Стой!",
+    "Это моя машина!",
+    "Милиция! Машину угоняют!",
+    "А ну вернись!"
+   ]
+  },
+  "panic": {
+   "uz": [
+    "Qochinglar!",
+    "Voy dod!",
+    "Bu yerda xavfli!",
+    "Yashirinish kerak!"
+   ],
+   "ru": [
+    "Бежим!",
+    "Ой, мамочки!",
+    "Здесь опасно!",
+    "Надо прятаться!"
+   ]
+  },
+  "phone": {
+   "uz": [
+    "Allo, militsiyami?",
+    "Tez yordam kerak!",
+    "Bu yerda janjal bo'lyapti.",
+    "Manzilni aytaman, tez kelinglar."
+   ],
+   "ru": [
+    "Алло, милиция?",
+    "Нужна скорая!",
+    "Здесь драка.",
+    "Называю адрес, приезжайте скорее."
+   ]
+  },
+  "fight": {
+   "uz": [
+    "Mana senga!",
+    "Qani, kel!",
+    "O'zing boshlading!",
+    "To'xtat, bo'lmasa o'zingdan ko'r!"
+   ],
+   "ru": [
+    "Вот тебе!",
+    "Ну давай!",
+    "Сам начал!",
+    "Прекрати, а то пожалеешь!"
+   ]
+  },
+  "thanks": {
+   "uz": [
+    "Katta rahmat!",
+    "Umringiz uzoq bo'lsin!",
+    "Yaxshi yigit ekansiz.",
+    "Sizdan minnatdorman."
+   ],
+   "ru": [
+    "Большое спасибо!",
+    "Долгих вам лет!",
+    "Добрый вы человек.",
+    "Очень вам благодарен."
+   ]
+  },
+  "buy": {
+   "uz": [
+    "Bu qancha turadi?",
+    "Sal arzonroq qiling.",
+    "Ikki kilo bering.",
+    "Yangimi o'zi?"
+   ],
+   "ru": [
+    "Сколько стоит?",
+    "Уступите немного.",
+    "Дайте два кило.",
+    "А свежее?"
+   ]
+  },
+  "call": {
+   "uz": [
+    "Keling, keling!",
+    "Yangi mahsulot keldi!",
+    "Arzon narxda!",
+    "Bir ko'rib keting!"
+   ],
+   "ru": [
+    "Подходите!",
+    "Свежий товар!",
+    "Недорого!",
+    "Посмотрите хотя бы!"
+   ]
+  }
+ },
+ "byRole": {
+  "seller": {
+   "hello": {
+    "uz": [
+     "Xush kelibsiz!",
+     "Nima kerak, aytavering.",
+     "Tatib ko'ring!",
+     "Eng yaxshisi bizda."
+    ],
+    "ru": [
+     "Добро пожаловать!",
+     "Что вам нужно, говорите.",
+     "Попробуйте!",
+     "Самое лучшее у нас."
+    ]
+   },
+   "call": {
+    "uz": [
+     "Shirin qovun, asal qovun!",
+     "Issiq non bor!",
+     "Pomidor yangi uzilgan!",
+     "Keling, savdo qilamiz!"
+    ],
+    "ru": [
+     "Сладкая дыня, как мёд!",
+     "Горячие лепёшки!",
+     "Помидоры только с грядки!",
+     "Подходите, поторгуемся!"
+    ]
+   }
+  },
+  "taxi": {
+   "call": {
+    "uz": [
+     "Taksi! Qayerga boramiz?",
+     "Vokzalga bir kishi!",
+     "Arzonga olib boraman.",
+     "O'tiring, hozir jo'naymiz."
+    ],
+    "ru": [
+     "Такси! Куда едем?",
+     "Один человек до вокзала!",
+     "Довезу недорого.",
+     "Садитесь, сейчас поедем."
+    ]
+   },
+   "argue": {
+    "uz": [
+     "Bu mening navbatim!",
+     "Mijozimni olmang!",
+     "Men oldin kelganman.",
+     "Kapotimga tegmang!"
+    ],
+    "ru": [
+     "Сейчас моя очередь!",
+     "Не уводите клиента!",
+     "Я раньше приехал.",
+     "Капот не трогайте!"
+    ]
+   }
+  },
+  "police": {
+   "hello": {
+    "uz": [
+     "Assalomu alaykum, tartib saqlang.",
+     "Yo'lni belgilangan joydan kesib o'ting.",
+     "Hammasi joyidami?",
+     "Xayrli kun, fuqaro."
+    ],
+    "ru": [
+     "Здравствуйте, соблюдайте порядок.",
+     "Переходите дорогу по переходу.",
+     "Всё в порядке?",
+     "Добрый день, гражданин."
+    ]
+   },
+   "stop": {
+    "uz": [
+     "To'xtang! Militsiya!",
+     "Joyingizdan qimirlamang!",
+     "Qochmang, to'xtang!",
+     "Qo'llaringizni ko'taring!"
+    ],
+    "ru": [
+     "Стой! Милиция!",
+     "Ни с места!",
+     "Не бегите, стойте!",
+     "Поднимите руки!"
+    ]
+   }
+  }
+ }
+}

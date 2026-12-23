@@ -41,6 +41,8 @@ var health := 100.0
 var hits: Array = []
 var speed: float: ## м/с вперёд
 	get: return linear_velocity.dot(-global_basis.z) if is_inside_tree() else 0.0
+var max_speed: float: ## м/с, без нитро
+	get: return CarPhysics.config(kind).maxSpeed * U.STUD
 var throttle := 0.0
 var steer := 0.0
 var handbrake := false

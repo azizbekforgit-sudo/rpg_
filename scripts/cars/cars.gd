@@ -19,7 +19,7 @@ func start() -> void:
 		await game.started
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	park_row(game.spawn_point())
+	park_row(Game.SPAWN)
 
 
 ## pos: точка на дороге, yaw: 0 смотрит в -Z. opts.color: цвет кузова

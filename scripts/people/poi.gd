@@ -1,0 +1,63 @@
+class_name Poi
+## Точки интереса (shared/Npc/Poi.luau), данные assets/data/npc_poi.json. Позиции в метрах.
+## Точка: {id, kind, pos, yaw, capacity, zone, hours: [с, до] или null, name}
+
+static var points: Array = []
+static var _by_id := {}
+static var _taken := {} ## id -> {npc_id: true}
+
+
+static func ensure() -> void:
+	if points.is_empty():
+		load_rows(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/npc_poi.json")))
+
+
+static func load_rows(rows: Array) -> void:
+	points = []
+	_by_id = {}
+	_taken = {}
+	for r: Dictionary in rows:
+		var p := {id = r.id, kind = r.kind, pos = U.p(r.x, r.y, r.z), yaw = float(r.yaw), capacity = int(r.capacity),
+			zone = r.zone, hours = r.get("hours"), name = r.get("name")}
+		points.append(p)
+		_by_id[p.id] = p
+
+
+static func get_point(id: String) -> Dictionary:
+	ensure()
+	return _by_id.get(id, {})
+
+
+static func _used(id: String) -> int:
+	return _taken.get(id, {}).size()
+
+
+## свободные точки вида kind не дальше r, ближние первыми
+static func find(kind: String, pos: Vector3, r: float) -> Array:
+	ensure()
+	var out := points.filter(func(p: Dictionary) -> bool: return p.kind == kind and p.pos.distance_to(pos) <= r and _used(p.id) < p.capacity)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.pos.distance_squared_to(pos) < b.pos.distance_squared_to(pos))
+	return out
+
+
+## false, если мест нет
+static func reserve(id: String, npc_id: int) -> bool:
+	var p := get_point(id)
+	if p.is_empty():
+		return false
+	var t: Dictionary = _taken.get_or_add(id, {})
+	if t.has(npc_id):
+		return true
+	if t.size() >= p.capacity:
+		return false
+	t[npc_id] = true
+	return true
+
+
+static func release(id: String, npc_id: int) -> void:
+	_taken.get(id, {}).erase(npc_id)
+
+
+static func release_all(npc_id: int) -> void:
+	for t: Dictionary in _taken.values():
+		t.erase(npc_id)

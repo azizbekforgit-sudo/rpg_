@@ -1,0 +1,265 @@
+extends Node3D
+## Показ жителей (client/NpcView.client.luau): модели, плавное движение, позы, реплики, тело вблизи.
+
+const LAYER := 4 ## слой столкновений жителей
+const TURN := TAU ## не быстрее 360°/с
+const SHADOW_DIST := 35.0
+const SLOW_FROM := 60.0 ## дальше поза 10 раз/с
+const HIDE_FROM := 120.0
+const BODY_DIST := 3.0 ## тело включаем чуть раньше, чем до него 2 м
+const BUBBLE_TIME := 3.5
+const STEPS := "Step_F"
+
+var people: Node
+var _shown := {} ## id -> Shown
+var _pool := {} ## модель -> [Shown]
+var _sort_left := 0.0
+
+
+class Shown extends RefCounted:
+	var root: Node3D
+	var skeleton: Skeleton3D
+	var mesh: MeshInstance3D
+	var body: AnimatableBody3D
+	var shape: CollisionShape3D
+	var bubble: Label3D
+	var clips: ClipPlayer
+	var model := 0
+	var phase := 0.0
+	var head := 0.0
+	var yaw := 0.0
+	var ground := INF
+	var ray_left := 0.0
+	var pose_left := 0.0
+	var bubble_left := 0.0
+	var hidden := false
+	var guard := false ## держит блок
+	var floored := false ## играет падение
+	var down_until := 0.0 ## сбит, но не нокаутирован
+	var hands_until := 0.0 ## держит руки «сдаюсь»
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF # двигаем в _process сами
+	people.said.connect(_on_said)
+	people.despawned.connect(_release)
+
+
+## для combat.gd: клипы и блок жителя; null, если его не видно
+func shown(id: int) -> Shown:
+	return _shown.get(id)
+
+
+func _create(model: int) -> Shown:
+	var free: Array = _pool.get(model, [])
+	if not free.is_empty():
+		var old: Shown = free.pop_back()
+		old.root.visible = true
+		return old
+	var s := Shown.new()
+	s.model = model
+	s.root = Node3D.new()
+	add_child(s.root)
+	s.skeleton = PersonMesh.build(model)
+	s.root.add_child(s.skeleton)
+	s.mesh = s.skeleton.get_child(0) as MeshInstance3D
+	s.clips = ClipPlayer.new(s.skeleton)
+	s.body = AnimatableBody3D.new()
+	s.body.sync_to_physics = false
+	s.body.collision_layer = LAYER
+	s.body.collision_mask = 0
+	s.shape = CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.3
+	capsule.height = 1.6
+	s.shape.shape = capsule
+	s.shape.position.y = 0.8
+	s.shape.disabled = true
+	s.body.add_child(s.shape)
+	s.root.add_child(s.body)
+	s.bubble = Label3D.new()
+	s.bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	s.bubble.pixel_size = 0.004
+	s.bubble.font_size = 48
+	s.bubble.outline_size = 16
+	s.bubble.width = 600
+	s.bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	s.bubble.position.y = 2.15
+	s.bubble.visibility_range_end = 25.0
+	s.bubble.visible = false
+	s.root.add_child(s.bubble)
+	s.phase = randf() * TAU # чтобы не шагали в ногу
+	return s
+
+
+func _release(id: int) -> void:
+	var s: Shown = _shown.get(id)
+	if not s:
+		return
+	_shown.erase(id)
+	s.root.visible = false
+	s.shape.disabled = true
+	s.bubble.visible = false
+	s.clips.clear()
+	s.guard = false
+	s.floored = false
+	s.hands_until = 0.0
+	s.hidden = false
+	_pool.get_or_add(s.model, []).append(s)
+
+
+func _on_said(id: int, reason: String, n: int) -> void:
+	var s: Shown = _shown.get(id)
+	var npc = people.get_npc(id)
+	if not s or not npc:
+		return
+	var menu: Node = people.game.sys("menu")
+	var russian: bool = menu != null and "settings" in menu and menu.settings.get("lang", "uz") == "ru"
+	var text := NpcLines.line(reason, npc.role, n, russian)
+	if text != "":
+		s.bubble.text = text
+		s.bubble.visible = true
+		s.bubble_left = BUBBLE_TIME
+
+
+## не больше 30 ближних (12 на телефоне), остальные скрыты
+func _limit(from: Vector3) -> void:
+	var list: Array = people.all()
+	list.sort_custom(func(a, b) -> bool: return a.pos.distance_squared_to(from) < b.pos.distance_squared_to(from))
+	var most := 12 if Game.quality == "phone" else 30
+	for i in list.size():
+		var s: Shown = _shown.get(list[i].id)
+		if s:
+			s.hidden = i >= most
+
+
+func _ground(s: Shown, at: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.7, at + Vector3.DOWN * 0.9, 1)
+	var got := get_world_3d().direct_space_state.intersect_ray(q)
+	# только пол и тротуар: на крышу машины и на игрока не залезаем
+	if got.is_empty() or not got.collider is StaticBody3D or absf(got.position.y - at.y) > 0.6:
+		return at.y
+	return got.position.y
+
+
+func _process(dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if not cam:
+		return
+	var from := cam.global_position
+	var focus: Node3D = people.game.focus()
+	var now: float = people.now()
+	_sort_left -= dt
+	if _sort_left <= 0:
+		_sort_left = 0.5
+		_limit(from)
+	for npc in people.all():
+		var s: Shown = _shown.get(npc.id)
+		if not s:
+			s = _create(npc.model)
+			_shown[npc.id] = s
+			s.root.position = npc.pos
+			s.yaw = npc.yaw
+			s.ground = INF
+			s.ray_left = 0.0
+			s.pose_left = 0.0
+		var far := from.distance_to(npc.pos)
+		var visible_now := not s.hidden and far <= HIDE_FROM
+		s.root.visible = visible_now
+		if not visible_now:
+			s.shape.disabled = true
+			continue
+		s.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far <= SHADOW_DIST else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.ray_left -= dt
+		if s.ray_left <= 0 or s.ground == INF:
+			s.ray_left = 0.3
+			s.ground = _ground(s, npc.pos)
+		var want := Vector3(npc.pos.x, s.ground, npc.pos.z)
+		if s.root.position.distance_to(want) > 3.0:
+			s.root.position = want
+		else:
+			s.root.position = s.root.position.lerp(want, 1.0 - exp(-15.0 * dt))
+		s.yaw += clampf(angle_difference(s.yaw, npc.yaw), -TURN * dt, TURN * dt)
+		s.root.rotation.y = s.yaw
+		s.shape.disabled = npc.state == "Down" or not focus or focus.global_position.distance_to(s.root.position) > BODY_DIST
+		if s.bubble.visible:
+			s.bubble_left -= dt
+			s.bubble.visible = s.bubble_left > 0
+		var speed: float = npc.moved / U.STUD
+		s.phase += speed * dt / Pose.cycle_length(speed) * TAU
+		s.pose_left -= dt
+		if far > SLOW_FROM and s.pose_left > 0:
+			continue
+		var step := dt if far <= SLOW_FROM else 0.1
+		s.pose_left = 0.1
+		_animate(s, npc, speed, step, now)
+
+
+func _animate(s: Shown, npc: Variant, speed: float, dt: float, now: float) -> void:
+	var sk := s.skeleton
+	var got := Pose.compute(npc.state, speed, s.phase, now, npc.shown_anim(now))
+	var frame: Dictionary = got[0]
+	var blend := 1.0 - exp(-14.0 * dt)
+	var head := 0.0
+	if npc.look != null:
+		var d: Vector3 = npc.look - npc.pos
+		if Vector2(d.x, d.z).length() > 0.1 * U.STUD:
+			head = rad_to_deg(angle_difference(npc.yaw, atan2(-d.x, -d.z)))
+	s.head += (head - s.head) * (1.0 - exp(-6.0 * dt))
+	for b in sk.get_bone_count():
+		var name := sk.get_bone_name(b)
+		var a: Vector3 = frame.get(name, Vector3.ZERO)
+		var q := Quaternion(Basis.from_euler(a * PI / 180.0, EULER_ORDER_XYZ))
+		if name == "Neck":
+			q = Quaternion(Vector3.UP, deg_to_rad(s.head)) * q
+		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(q, blend))
+		var rest := sk.get_bone_rest(b).origin
+		var at := rest + Vector3(0, got[1], 0) if name == "Root" else rest
+		sk.set_bone_pose_position(b, sk.get_bone_pose_position(b).lerp(at, blend))
+	_fight(s, npc, speed)
+
+
+## что случилось в драке с этим жителем (fx из combat_rules)
+func fx(id: int, data: Dictionary) -> void:
+	var s: Shown = _shown.get(id)
+	if not s:
+		return
+	match data.what:
+		"swing", "show":
+			s.clips.play(data.clip, 2, data.at, 0.08, data.get("speed", 1.0))
+			s.hands_until = data.at + 1.5 if data.clip == "Scared_Hands" else 0.0
+		"block":
+			s.guard = data.on
+		"dodge":
+			s.clips.play("Dodge_" + data.dir, 2, data.at, 0.05)
+		"react":
+			var clip := ReactClip.pick(data, data.get("back", false))
+			if clip != "":
+				s.hands_until = 0.0
+				s.clips.play(clip, 2, data.at, 0.05)
+				if data.react == "fall" or data.react == "down":
+					s.floored = true
+					s.down_until = data.at + FightModel.DOWN_TIME
+
+
+## стойка и блок под ударом; клипы пишутся поверх позы
+func _fight(s: Shown, npc: Variant, speed: float) -> void:
+	if npc.state != "Fight" and not s.guard and not s.floored and s.hands_until == 0 and not s.clips.busy():
+		return # мирный житель
+	var t := ClipPlayer.now()
+	if s.floored and npc.state != "Down" and t >= s.down_until:
+		s.floored = false
+		s.clips.play("GetUp_Fast", 2, -1.0, 0.1)
+	if s.hands_until > 0 and t >= s.hands_until:
+		s.hands_until = 0.0
+		s.clips.stop(2, 0.2) # клип по кругу сам не кончится
+	var want := ""
+	if npc.state == "Fight" and speed < 14:
+		want = "Block" if s.guard else ("Stance" if speed < 1.5 else STEPS)
+	elif s.guard and npc.state != "Down":
+		want = "Block"
+	if want != "":
+		s.clips.play(want, 1, -1.0, 0.15)
+	else:
+		s.clips.stop(1, 0.2)
+	s.clips.step()
