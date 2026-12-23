@@ -1,0 +1,192 @@
+extends CanvasLayer
+## Кнопки телефона: езда, ходьба (джойстик), бой. Старое: TouchControls, TouchLayout (dp).
+## Кнопка жмёт обычное действие управления. Камеру пальцем крутит game_camera (правая половина).
+## visible снаружи выключают меню и ролик.
+
+const DP_HEIGHT := 400.0 ## высота экрана телефона в dp
+const STICK := 60.0
+## имя: [ax, ay, dx, dy, размер, действие, подпись, режим]. Середина экрана (30 % ширины) всегда свободна,
+## поэтому часть мест сдвинута к краям против старой таблицы.
+const ITEMS := {
+	left = [0, 1, 62, -70, 84, "move_left", "◄", "car"], right = [0, 1, 160, -70, 84, "move_right", "►", "car"],
+	gas = [1, 1, -62, -74, 92, "move_forward", "ГАЗ", "car"], brake = [1, 1, -160, -60, 80, "move_back", "ТОРМ", "car"],
+	hand = [1, 1, -62, -168, 68, "handbrake", "РУЧНИК", "car"], camera = [1, 1, -140, -150, 64, "camera", "КАМЕРА", "car"],
+	exit = [1, 1, -140, -222, 64, "interact", "ВЫЙТИ", "car"], nitro = [1, 1, -212, -136, 68, "boost", "НИТРО", "car"],
+	drift = [0, 1, 111, -164, 68, "drift", "ЗАНОС", "car"], hop = [1, 1, -212, -214, 64, "hop", "ПРЫЖОК", "car"],
+	lights = [0, 1, 44, -232, 64, "lights", "ФАРЫ", "car"], roof = [0, 1, 116, -232, 64, "roof", "КРЫША", "car"],
+	siren = [0, 1, 188, -232, 64, "siren", "СИРЕНА", "car"], flip = [1, 1, -212, -292, 72, "flip", "НА КОЛЁСА", "car"],
+	jump = [1, 1, -62, -74, 92, "jump", "ПРЫЖОК", "foot"], punch = [1, 1, -158, -68, 68, "attack", "УДАР", "foot"],
+	dodge = [1, 1, -158, -152, 64, "dodge", "УКЛОН", "foot"], block = [1, 1, -62, -168, 64, "block", "БЛОК", "foot"],
+	steal = [1, 1, -62, -248, 72, "interact", "E", "foot"], talk = [1, 1, -146, -236, 64, "talk", "ГОВОРИТЬ", "foot"],
+	run = [0, 1, 206, -70, 64, "sprint", "БЕГ", "foot"],
+}
+
+var game: Game
+var _ui := Control.new()
+var _font: Font = ThemeDB.fallback_font
+var _shown := {} ## имя -> подпись
+var _fingers := {} ## палец -> имя кнопки
+var _stick_finger := -1
+var _stick_from := Vector2.ZERO
+var _stick := Vector2.ZERO
+
+
+static func dp_scale(screen: Vector2) -> float:
+	return maxf(1.0, screen.y / DP_HEIGHT)
+
+
+## прямоугольник кнопки на экране size (dp)
+static func rect(name_: String, size: Vector2) -> Rect2:
+	var i: Array = ITEMS[name_]
+	var side: float = i[4]
+	return Rect2(Vector2(i[0] * size.x + i[2], i[1] * size.y + i[3]) - Vector2(side, side) / 2.0, Vector2(side, side))
+
+
+func _ready() -> void:
+	layer = 8
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.draw.connect(_paint)
+	add_child(_ui)
+
+
+func start() -> void:
+	visible = game.quality == "phone" or DisplayServer.is_touchscreen_available()
+
+
+func _size() -> Vector2:
+	return get_viewport().get_visible_rect().size / scale.x
+
+
+func _send(action: String, strength: float) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = strength > 0.0
+	e.strength = strength
+	Input.parse_input_event(e)
+
+
+## какие кнопки сейчас на экране
+func _current() -> Dictionary:
+	var out := {}
+	var player := game.sys("player")
+	var enter := game.sys("enter")
+	var car: Object = enter.car_of_player() if enter else null
+	var hud := game.sys("hud")
+	var prompt: String = hud.get("_prompt") if hud else ""
+	for name_: String in ITEMS:
+		var i: Array = ITEMS[name_]
+		if i[7] != ("car" if car else "foot"):
+			continue
+		var label: String = i[6]
+		if car:
+			var info: Dictionary = Car.INFO[car.kind]
+			var driver: bool = car.seats[enter.get("_seat")].driver
+			if name_ not in ["camera", "exit"] and not driver:
+				continue
+			if name_ == "nitro" and not info.get("boost", false) or name_ == "drift" and not info.get("drift", false) \
+					or name_ == "hop" and not info.get("hop", false) or name_ == "roof" and not info.get("roof", false) \
+					or name_ == "siren" and car.kind not in ["police", "fire"] or name_ == "flip" and car.global_basis.y.y >= 0.5:
+				continue
+		elif name_ == "steal":
+			if prompt == "":
+				continue
+			var low := prompt.to_lower()
+			if "поговорить" in low:
+				label = "ГОВОРИТЬ"
+			elif "заказ" in low:
+				label = "ЗАКАЗ"
+			elif "сесть" in low or "угнать" in low:
+				label = "СЕСТЬ"
+		elif name_ == "block":
+			var combat := game.sys("combat")
+			if not (combat and combat.fighting()):
+				continue
+		elif name_ == "talk":
+			var people := game.sys("people")
+			var fight := game.sys("combat")
+			if people == null or player == null or (fight and fight.fighting()) or people.near(player.global_position, 3.0).is_empty():
+				continue
+		out[name_] = label
+	return out
+
+
+func _release(finger: int) -> void:
+	if finger == _stick_finger:
+		_stick_finger = -1
+		_move(Vector2.ZERO)
+	if not _fingers.has(finger):
+		return
+	var name_: String = _fingers[finger]
+	_fingers.erase(finger)
+	if name_ not in _fingers.values():
+		_send(ITEMS[name_][5], 0.0)
+
+
+func release_all() -> void:
+	for finger: int in _fingers.keys():
+		_release(finger)
+	_release(_stick_finger)
+
+
+func _move(v: Vector2) -> void:
+	_stick = v
+	_send("move_left", maxf(0.0, -v.x))
+	_send("move_right", maxf(0.0, v.x))
+	_send("move_forward", maxf(0.0, -v.y))
+	_send("move_back", maxf(0.0, v.y))
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or get_tree().paused:
+		return
+	if event is InputEventScreenTouch:
+		if not event.pressed:
+			_release(event.index)
+			return
+		var at: Vector2 = event.position / scale.x
+		for name_: String in _shown:
+			var r := rect(name_, _size())
+			if at.distance_to(r.get_center()) <= r.size.x / 2.0:
+				_fingers[event.index] = name_
+				_send(ITEMS[name_][5], 1.0)
+				get_viewport().set_input_as_handled()
+				return
+		var size := _size()
+		if _shown.has("jump") and _stick_finger < 0 and at.x < size.x * 0.4 and at.y > size.y * 0.4:
+			_stick_finger = event.index
+			_stick_from = at
+	elif event is InputEventScreenDrag and event.index == _stick_finger:
+		_move(((event.position / scale.x - _stick_from) / STICK).limit_length(1.0))
+
+
+func _process(_dt: float) -> void:
+	if game == null:
+		return
+	if not visible or get_tree().paused:
+		release_all()
+		return
+	var s := dp_scale(get_viewport().get_visible_rect().size)
+	scale = Vector2(s, s)
+	_shown = _current()
+	for finger: int in _fingers.keys():
+		if not _shown.has(_fingers[finger]):
+			_release(finger)
+	if _stick_finger >= 0 and not _shown.has("jump"):
+		_release(_stick_finger)
+	_ui.queue_redraw()
+
+
+func _paint() -> void:
+	var size := _size()
+	for name_: String in _shown:
+		var r := rect(name_, size)
+		var held: bool = name_ in _fingers.values()
+		_ui.draw_circle(r.get_center(), r.size.x / 2.0, Color(0.055, 0.063, 0.078, 1.0 if held else 0.7))
+		var label: String = _shown[name_]
+		var fs := 28 if label.length() <= 3 else (11 if label.length() > 7 else 13)
+		var w := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_ui.draw_string(_font, r.get_center() + Vector2(-w / 2.0, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	if _shown.has("jump"):
+		var base := _stick_from if _stick_finger >= 0 else Vector2(100, size.y - 100)
+		_ui.draw_circle(base, STICK, Color(1, 1, 1, 0.12))
+		_ui.draw_circle(base + _stick * STICK, 26.0, Color(1, 1, 1, 0.45))

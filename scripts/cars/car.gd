@@ -62,6 +62,7 @@ var wheels := {} ## "FL" -> {pivot, base: Vector3 (м), radius (м)}
 var seats: Array = [] ## {driver: bool, pos: Vector3 (м)}
 var doors := {} ## "L" | "R" | "2L" ... -> {pivot, at, size, amount, tween}
 var steering: Node3D
+var extras: CarExtras ## свет, звук, особенности
 var _steering_basis := Basis()
 
 
@@ -118,6 +119,8 @@ func _build(k: String, color: Variant) -> void:
 	for s: Dictionary in data.seats:
 		seats.append({driver = s.driver, pos = vec(s.pos) * U.STUD})
 	_add_model()
+	extras = CarExtras.new()
+	add_child(extras)
 	inertia = Vector3(box.y * box.y + box.z * box.z, box.x * box.x + box.z * box.z, box.x * box.x + box.y * box.y) * U.STUD * U.STUD * mass / 12.0
 	physics = CarPhysics.new(self)
 	if color != null:
@@ -148,7 +151,7 @@ static func _xform(node: Node, root: Node) -> Transform3D:
 static var _built := {}
 static var _shared := {}
 
-const MOVING := ["Trunk", "Hatch", "Hood", "Shutter", "Top", "Pop", "Wing", "Axle", "Flame", "Bar", "Ladder", "Sign", "Sig"]
+const MOVING := ["Trunk", "Hatch", "Hood", "Shutter", "Top", "Pop", "Wing", "Axle", "Flame", "Bar", "Ladder", "Sign", "Sig", "Tailgate"]
 const KEEP := ["Paint", "Glass", "Headlight", "Taillight", "Neon", "Screen"] ## свои материалы: их меняют
 
 
@@ -419,6 +422,8 @@ func door_transform(side: String, amount: float) -> Transform3D:
 
 
 func door(side: String, open: bool) -> void:
+	if extras and is_inside_tree() and doors.has(side):
+		extras.thud()
 	if not doors.has(side):
 		return
 	var d: Dictionary = doors[side]

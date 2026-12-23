@@ -14,6 +14,7 @@ var _bodies := {} ## ключ -> {body: RID, shapes: Array}
 var _meshes := {}
 var _material: ShaderMaterial
 var _blob: Mesh
+var hidden := {} ## id сбитых
 var _phone := false
 
 
@@ -52,6 +53,8 @@ func build(big: Vector2i, detailed: bool) -> Array:
 		var street := street_trunk(chunks[key])
 		for t: Array in chunks[key]:
 			var id := int(t[0])
+			if hidden.has(id):
+				continue
 			var kind := TreeMesh.species(id, int(t[6]), street)
 			var scale := 0.85 + 0.35 * fmod(id * 0.618, 1.0)
 			var at := Vector3(t[1], t[2], t[3])
@@ -111,6 +114,35 @@ func _process(dt: float) -> void:
 		if not _bodies.has(key):
 			_solid(key)
 			return # по куску за кадр
+
+
+## копия одного дерева в начале координат (основание в нуле)
+func piece(key: String, id: int) -> MultiMeshInstance3D:
+	var street := street_trunk(chunks.get(key, []))
+	for t: Array in chunks.get(key, []):
+		if int(t[0]) != id:
+			continue
+		var kind := TreeMesh.species(id, int(t[6]), street)
+		var scale := 0.85 + 0.35 * fmod(id * 0.618, 1.0)
+		var row := [Transform3D(Basis(Vector3.UP, float(t[4])).scaled(Vector3.ONE * scale), Vector3.ZERO), tint(id, kind)]
+		var mi := _spawn(_mesh(kind, id % 3, 0), [row], AABB(Vector3(-6, -6, -6), Vector3(12, 18, 12)), true)
+		remove_child(mi)
+		return mi
+	return null
+
+
+func set_hidden(key: String, id: int, on: bool) -> void:
+	if on:
+		hidden[id] = true
+	else:
+		hidden.erase(id)
+	var p := key.split("_")
+	var big := Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / cell).floor())
+	if _built.has(big):
+		_make(big, _built[big].detail)
+	if _bodies.has(key):
+		_free(key)
+		_solid(key)
 
 
 ## самый частый ствол куска: по нему выбирается порода всей улицы
@@ -184,7 +216,7 @@ func _solid(key: String) -> void:
 	var street := street_trunk(chunks[key])
 	for t: Array in chunks[key]:
 		var kind := TreeMesh.species(int(t[0]), int(t[6]), street)
-		if TreeMesh.TRUNK_R[kind] <= 0.0:
+		if TreeMesh.TRUNK_R[kind] <= 0.0 or hidden.has(int(t[0])):
 			continue
 		var shape := PhysicsServer3D.cylinder_shape_create()
 		PhysicsServer3D.shape_set_data(shape, {radius = TreeMesh.TRUNK_R[kind], height = 3.0})

@@ -15,6 +15,8 @@ const CAN_JACK := 15.0
 const BAIL_HOLD := 0.3
 ## фигура крупнее салона: сидя уменьшаем, иначе локоть торчит сквозь дверь
 const SIT_SCALE := 0.85
+## Gentra уже и ниже остальных: фигура меньше, ниже и ближе к середине [рост, к середине, вниз] studs
+const SIT_GENTRA := [0.72, 0.5, 0.35]
 const DRIVE_DIST := 18.0 ## studs: E за руль
 const SEAT_DIST := 10.0 ## studs: F пассажиром
 
@@ -218,8 +220,9 @@ func seat_top(car: Car, seat: int) -> Vector3:
 	var k := 6.0 / PersonMesh.BASE_HEIGHT # рост таксиста в студах на единицу фигуры
 	# 1.5k: ступни ниже точки sit, 2.2k: таз над ступнями
 	# 0.35 студа к середине, чтобы локоть не выходил за дверь; руки остаются на руле
-	var inward: float = -signf(car.seats[seat].pos.x) * 0.35
-	return car.seats[seat].pos + Vector3(inward * S, (0.11 * Car.SCALE + 0.35 + (1.5 - 2.2 * SIT_SCALE) * k) * S, -forward * S)
+	var fit: Array = SIT_GENTRA if car.kind == "gentra" else [SIT_SCALE, 0.35, 0.0]
+	var inward: float = -signf(car.seats[seat].pos.x) * fit[1]
+	return car.seats[seat].pos + Vector3(inward * S, (0.11 * Car.SCALE + 0.35 + (1.5 - 2.2 * fit[0]) * k - fit[2]) * S, -forward * S)
 
 
 func enter(car: Car, seat := -1) -> void:
@@ -330,7 +333,8 @@ func _sit() -> void:
 	_pose()
 	if _scale == Vector3.ZERO:
 		_scale = p.person.scale
-	p.person.scale = _scale * SIT_SCALE
+	p.person.scale = _scale * (SIT_GENTRA[0] if _car.kind == "gentra" else SIT_SCALE)
+	p.person.visible = not _car.kind in ["supercar", "coupe"] # HidePlayers: в низкой машине тело прячем
 	if _car.seats[_seat].driver:
 		_car.driver = "player"
 		_car.wake()
@@ -377,6 +381,7 @@ func _leave(at: Variant = null) -> void:
 	_exit_left = 0.0
 	_hold = -1.0
 	if p:
+		p.person.visible = true
 		if _scale != Vector3.ZERO:
 			p.person.scale = _scale
 		if was_seated:
@@ -394,10 +399,13 @@ func _leave(at: Variant = null) -> void:
 		p.active = true
 		if is_instance_valid(car):
 			# исключение снимаем не сразу: иначе кузов вытолкнет игрока
+			# по номеру: машину могут удалить раньше, лямбда с ней самой сыпала бы ошибку
+			var id := car.get_instance_id()
 			get_tree().create_timer(0.5).timeout.connect(func() -> void:
-				if is_instance_valid(p) and is_instance_valid(car) and _car != car:
-					p.remove_collision_exception_with(car)
-					car.ignore = [])
+				var other := instance_from_id(id) as Car
+				if is_instance_valid(p) and other and _car != other:
+					p.remove_collision_exception_with(other)
+					other.ignore = [])
 	if is_instance_valid(car):
 		if was_seated and car.driver == "player":
 			car.driver = ""
@@ -427,9 +435,11 @@ func bail() -> void:
 	var side := -1.0 if _side.ends_with("L") else 1.0
 	var p := _player()
 	car.bailed = true
+	var id := car.get_instance_id()
 	get_tree().create_timer(4.0).timeout.connect(func() -> void:
-		if is_instance_valid(car):
-			car.bailed = false)
+		var other := instance_from_id(id) as Car
+		if other:
+			other.bailed = false)
 	_leave()
 	p.velocity = velocity * 0.6 + car.global_basis.x * side * 14.0 * S
 	p.hurt(bail_damage(velocity.length() / S * 1.008), car)
@@ -548,6 +558,14 @@ func _drive(p: Node) -> void:
 	_car.boosting_wanted = Input.is_action_pressed("boost")
 	if Input.is_action_just_pressed("flip"):
 		_car.flip()
+	if Input.is_action_just_pressed("lights"):
+		_car.extras.set_lights(not _car.extras.lights)
+	if Input.is_action_just_pressed("siren"):
+		_car.extras.set_siren(not _car.extras.siren)
+	if Input.is_action_just_pressed("roof"):
+		_car.extras.toggle_roof()
+	if Input.is_action_just_pressed("hop"):
+		_car.extras.hop()
 
 
 func _leave_keys(dt: float) -> void:

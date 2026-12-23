@@ -37,6 +37,17 @@ func remove(car: Car) -> void:
 	car.queue_free()
 
 
+## подсказка E: крышка, борт, ящик ближайшей машины
+func ask(pos: Vector3) -> Dictionary:
+	var best := {}
+	for car in all:
+		if car.global_position.distance_to(pos) < car.half.z + 2.0:
+			var a := car.extras.ask(pos)
+			if not a.is_empty() and (best.is_empty() or a.dist < best.dist):
+				best = a
+	return best
+
+
 func nearest(pos: Vector3, r: float) -> Car:
 	var best: Car = null
 	for car in all:

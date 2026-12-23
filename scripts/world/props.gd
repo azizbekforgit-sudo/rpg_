@@ -1,0 +1,256 @@
+extends Node3D
+## Сбиваемые предметы (из PropKnock и PropIndex). Система "props".
+## near(pos, r) -> [{id, kind, pos, yaw, trunk}] в метрах; hit(car, velocity, mass) -> новая скорость или -1.
+## Машина зовёт hit каждый физический кадр: за AHEAD секунд до касания предмет уже перестаёт быть стеной.
+
+const FILE := "res://assets/data/prop_index.json"
+const CELL := 32.0 ## studs
+const AHEAD := 0.25
+const BACK := 90.0 ## с до возврата
+const CLEAR := 120.0 ## м: возвращаем, когда игрока рядом нет
+const FLYING := 12
+const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
+
+var game
+var _grid := {} ## Vector2i -> [запись]
+var _down := {} ## id -> {record, taken, node, left}
+var _loose := {} ## id -> до какого времени расшатан
+var _shaken := {}
+var _shaking: Array = [] ## [{record, taken, node, axis, t}]
+var _clock := 0.0
+
+
+func _ready() -> void:
+	load_index()
+
+
+## запись: at и trunk в studs (как в старой игре), pos в метрах. Деревья и фонари берём из green.json: их подвинули.
+func load_index() -> void:
+	var kinds := {} ## id -> вид из индекса
+	for row: Array in JSON.parse_string(FileAccess.get_file_as_string(FILE)):
+		var id := int(row[0])
+		kinds[id] = row[1]
+		if row[1] != "tree" and not str(row[1]).begins_with("lamp_"):
+			_add({id = id, kind = row[1], at = Vector2(row[2], row[3]), y = NAN, yaw = row[4], trunk = float(row[5]), source = "", key = ""})
+	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
+	for key: String in chunks:
+		for t: Array in chunks[key].t:
+			_add({id = int(t[0]), kind = "tree", at = Vector2(t[1], t[3]) / U.STUD, y = float(t[2]), yaw = t[4], trunk = float(t[5]), source = "Trees", key = key})
+		for l: Array in chunks[key].l:
+			var kind: String = kinds.get(int(l[0]), "")
+			if not kind.begins_with("lamp_"):
+				kind = LAMP_KIND[int(l[1])]
+			_add({id = int(l[0]), kind = kind, at = Vector2(l[2], l[4]) / U.STUD, y = float(l[3]), yaw = l[5], trunk = 0.0, source = "Lamps", key = key})
+
+
+func _add(record: Dictionary) -> void:
+	record.pos = Vector3(record.at.x * U.STUD, 0.0 if is_nan(record.y) else record.y, record.at.y * U.STUD)
+	var cell := Vector2i((record.at / CELL).floor())
+	if not _grid.has(cell):
+		_grid[cell] = []
+	_grid[cell].append(record)
+
+
+## записи в радиусе (studs)
+func _around(at: Vector2, radius: float) -> Array:
+	var found: Array = []
+	var from := Vector2i(((at - Vector2.ONE * radius) / CELL).floor())
+	var to := Vector2i(((at + Vector2.ONE * radius) / CELL).floor())
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			for p: Dictionary in _grid.get(Vector2i(x, y), []):
+				if at.distance_squared_to(p.at) <= radius * radius:
+					found.append(p)
+	return found
+
+
+func near(pos: Vector3, r: float) -> Array:
+	return _around(Vector2(pos.x, pos.z) / U.STUD, r / U.STUD).map(func(p: Dictionary) -> Dictionary:
+		return {id = p.id, kind = p.kind, pos = p.pos, yaw = p.yaw, trunk = p.trunk})
+
+
+static func half_size(car: Node3D) -> Vector2:
+	var half := Vector2.ZERO
+	for c in car.get_children():
+		if c is CollisionShape3D and c.shape is BoxShape3D:
+			half = half.max(Vector2(absf(c.position.x) + c.shape.size.x / 2, absf(c.position.z) + c.shape.size.z / 2))
+	return half if half != Vector2.ZERO else Vector2(0.9, 2.2)
+
+
+func hit(car: RigidBody3D, velocity: Vector3, mass: float) -> float:
+	var v := Vector2(velocity.x, velocity.z) / U.STUD
+	var speed := v.length()
+	var start := speed
+	if start < 1.0:
+		return -1.0
+	var at := Vector2(car.global_position.x, car.global_position.z) / U.STUD
+	var right := Vector2(car.global_basis.x.x, car.global_basis.x.z).normalized()
+	var look := Vector2(car.global_basis.z.x, car.global_basis.z.z).normalized()
+	var half := half_size(car) / U.STUD
+	for record: Dictionary in _around(at, half.y + start * AHEAD + 6.0):
+		if _down.has(record.id) or not PropStrength.KINDS.has(record.kind):
+			continue
+		var r: float = PropStrength.KINDS[record.kind].r
+		if record.kind == "tree":
+			r = maxf(r, record.trunk / 2.0)
+		if not PropStrength.touches(record.at - at, right, look, v, half, r, AHEAD):
+			continue
+		var hold := PropStrength.hold(record.kind, record.trunk)
+		if _loose.get(record.id, 0.0) > _clock:
+			hold *= PropStrength.LOOSE
+		var rest := PropStrength.after(speed, mass, hold)
+		if rest >= 0.0:
+			# пусто (предмет ещё не подгружен): об пустоту не тормозим
+			if knock(record, car, velocity):
+				speed = rest
+		elif hold < INF and _shaken.get(record.id, 0.0) < _clock:
+			# не хватило: качнулся и расшатан
+			_shaken[record.id] = _clock + 1.5
+			_loose[record.id] = _clock + PropStrength.LOOSE_TIME
+			_wobble(record, car, velocity)
+	return speed * U.STUD if speed < start else -1.0
+
+
+## снимает предмет с карты и собирает такой же из тех же деталей в его основании
+func _lift(record: Dictionary, car_y: float) -> Dictionary:
+	var city: City = game.sys("city")
+	if city == null:
+		return {}
+	var node := Node3D.new()
+	var taken: Array = []
+	var base := Vector3(record.pos.x, record.y if not is_nan(record.y) else car_y, record.pos.z)
+	if record.source == "Trees":
+		var trees: Trees = city.get_children().filter(func(c: Node) -> bool: return c is Trees)[0]
+		var piece := trees.piece(record.key, record.id)
+		if piece == null:
+			return {}
+		node.add_child(piece)
+		trees.set_hidden(record.key, record.id, true)
+	elif record.source == "Lamps":
+		var lamps: Lamps = city.get_node("Lamps")
+		var piece := lamps.piece(record.key, record.id)
+		if piece == null:
+			return {}
+		node.add_child(piece)
+		lamps.set_hidden(record.key, record.id, true)
+	else:
+		var reach: float = PropStrength.KINDS[record.kind].reach
+		var others := _around(record.at, reach * 2.0)
+		var mine := func(p: Vector3) -> bool:
+			var best: Variant = PropStrength.owner(Vector2(p.x, p.z) / U.STUD, others)
+			return best != null and best.id == record.id
+		taken = city.take(base, reach * U.STUD, mine)
+		var seen := taken.filter(func(d: Dictionary) -> bool: return not d.has("solid")) # остальное это столкновения
+		if seen.is_empty():
+			city.give_back(taken)
+			return {}
+		var low := INF
+		for part: Dictionary in seen:
+			low = minf(low, part.low)
+		base.y = low
+		for part: Dictionary in seen:
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = part.mesh
+			mesh.transform = Transform3D(part.xform.basis, part.xform.origin - base)
+			var paint := StandardMaterial3D.new()
+			paint.albedo_color = part.color.linear_to_srgb()
+			mesh.material_override = paint
+			mesh.set_meta("glass", part.glass)
+			node.add_child(mesh)
+	node.position = base
+	add_child(node)
+	return {record = record, node = node, taken = taken}
+
+
+func _put_back(lifted: Dictionary) -> void:
+	lifted.node.queue_free()
+	var city: City = game.sys("city")
+	var record: Dictionary = lifted.record
+	if record.source == "Trees":
+		(city.get_children().filter(func(c: Node) -> bool: return c is Trees)[0] as Trees).set_hidden(record.key, record.id, false)
+	elif record.source == "Lamps":
+		(city.get_node("Lamps") as Lamps).set_hidden(record.key, record.id, false)
+	else:
+		city.give_back(lifted.taken)
+
+
+func knock(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> bool:
+	var lifted := _lift(record, car.global_position.y)
+	if lifted.is_empty():
+		return false
+	var fall: String = PropStrength.KINDS[record.kind].fall
+	var dir := Vector3(velocity.x, 0, velocity.z).normalized()
+	lifted.merge({left = BACK, fall = fall, t = 0.0, axis = Vector3.UP.cross(dir).normalized(), base = lifted.node.transform})
+	if fall == "fly":
+		_throw(lifted, car, velocity)
+	elif fall == "bend":
+		for mesh: Node in lifted.node.get_children():
+			if mesh.get_meta("glass", false):
+				mesh.hide()
+	_down[record.id] = lifted
+	return true
+
+
+## урны и скамейки летят телом физики
+func _throw(lifted: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
+	var node: Node3D = lifted.node
+	var box := AABB()
+	var first := true
+	for mesh: Node in node.get_children():
+		if mesh is MeshInstance3D:
+			var b: AABB = mesh.transform * mesh.mesh.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+	var body := RigidBody3D.new()
+	body.mass = 5.0
+	body.position = node.position
+	var shape := CollisionShape3D.new()
+	var form := BoxShape3D.new()
+	form.size = box.size.max(Vector3.ONE * 0.1)
+	shape.shape = form
+	shape.position = box.get_center()
+	body.add_child(shape)
+	for mesh: Node in node.get_children():
+		mesh.reparent(body, false)
+	add_child(body)
+	body.add_collision_exception_with(car)
+	body.linear_velocity = velocity * 0.7 + Vector3(randf_range(-6, 6), randf_range(8, 18), randf_range(-6, 6)) * U.STUD
+	body.angular_velocity = Vector3(randf_range(-4, 4), randf_range(-4, 4), randf_range(-4, 4))
+	node.queue_free()
+	lifted.node = body
+	var flying := _down.values().filter(func(d: Dictionary) -> bool: return d.fall == "fly" and not (d.node as RigidBody3D).freeze)
+	if flying.size() >= FLYING:
+		(flying[0].node as RigidBody3D).freeze = true # самый старый замирает
+
+
+func _wobble(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
+	var lifted := _lift(record, car.global_position.y)
+	if lifted.is_empty():
+		return
+	lifted.merge({t = 0.0, axis = Vector3.UP.cross(Vector3(velocity.x, 0, velocity.z).normalized()).normalized(), base = lifted.node.transform})
+	_down[record.id] = lifted.merged({fall = "wobble", left = 0.7})
+
+
+func _process(dt: float) -> void:
+	_clock += dt
+	var focus: Node3D = game.focus() if game else null
+	for id: int in _down.keys():
+		var d: Dictionary = _down[id]
+		d.left -= dt
+		d.t += dt
+		var base: Transform3D = d.base
+		if d.fall == "wobble":
+			var angle := deg_to_rad(5.0) * sin(d.t * 18.0) * maxf(0.0, 1.0 - d.t / 0.7)
+			(d.node as Node3D).transform = Transform3D(Basis(d.axis, angle) * base.basis, base.origin)
+			if d.left <= 0.0:
+				_put_back(d)
+				_down.erase(id)
+			continue
+		if d.fall != "fly":
+			var time := 0.7 if d.fall == "fall" else 0.25
+			var full := 86.0 if d.fall == "fall" else (25.0 if d.fall == "tilt" else 14.0)
+			var k := minf(1.0, d.t / time)
+			(d.node as Node3D).transform = Transform3D(Basis(d.axis, deg_to_rad(full) * k * k) * base.basis, base.origin)
+		if d.left <= 0.0 and (focus == null or focus.global_position.distance_to(base.origin) > CLEAR):
+			_put_back(d)
+			_down.erase(id)

@@ -9,6 +9,7 @@ const FAR_CELL := 128.0
 var far_from := 120.0
 var chunks := {} ## ключ куска -> Array записей [id, вид, x, y, z, yaw]
 var material: ShaderMaterial
+var hidden := {} ## id сбитых
 var _bodies := {}
 var _full: Array[ArrayMesh] = []
 var _simple: Array[ArrayMesh] = []
@@ -41,6 +42,8 @@ func build(big: Vector2i, detailed: bool) -> Array:
 	for key: String in _cells[big]:
 		var kinds := {}
 		for l: Array in chunks[key]:
+			if hidden.has(int(l[0])):
+				continue
 			var at := Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4]))
 			Trees._push(all, int(l[1]), at)
 			if detailed:
@@ -93,6 +96,34 @@ func _process(dt: float) -> void:
 			return
 
 
+## копия одного фонаря в начале координат; сбитый гаснет
+func piece(key: String, id: int) -> MeshInstance3D:
+	for l: Array in chunks.get(key, []):
+		if int(l[0]) == id:
+			var mi := MeshInstance3D.new()
+			mi.mesh = _full[int(l[1])]
+			var dead := material.duplicate() as ShaderMaterial
+			dead.set_shader_parameter("glow", 0.0)
+			mi.material_override = dead
+			mi.basis = Basis(Vector3.UP, float(l[5]))
+			return mi
+	return null
+
+
+func set_hidden(key: String, id: int, on: bool) -> void:
+	if on:
+		hidden[id] = true
+	else:
+		hidden.erase(id)
+	var p := key.split("_")
+	var big := Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / cell).floor())
+	if _built.has(big):
+		_make(big, _built[big].detail)
+	if _bodies.has(key):
+		_free(key)
+		_solid(key)
+
+
 func set_glow(value: float) -> void:
 	material.set_shader_parameter("glow", value)
 
@@ -118,6 +149,8 @@ func _solid(key: String) -> void:
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 	var shapes: Array = []
 	for l: Array in chunks[key]:
+		if hidden.has(int(l[0])):
+			continue
 		var shape := PhysicsServer3D.cylinder_shape_create()
 		PhysicsServer3D.shape_set_data(shape, {radius = 0.12, height = 4.0})
 		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis.IDENTITY, Vector3(l[2], float(l[3]) + 2.0, l[4])))
