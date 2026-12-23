@@ -1,0 +1,143 @@
+extends Node
+## Сохранение в user://save.json: деньги, банк, место, здоровье, глава, настройки. Старое: DataService, DataLogic.
+## Другие системы: store(ключ, значение), take(ключ, по_умолчанию).
+
+const PATH := "user://save.json"
+const TEST_PATH := "user://save_test.json"
+const VERSION := 2
+const START_CASH := 100000 ## = EconomyConfig.Start
+const MAX_MONEY := 1e12
+const EVERY := 60.0 ## с между автосохранениями
+
+var game: Game
+var path := PATH
+var data := {}
+var temp := false ## файл новее игры: читать нечего, писать нельзя
+var existed := false ## было ли сохранение при запуске (меню: «Продолжить»)
+
+var _since := 0.0
+
+
+# ---------- чистые функции ----------
+
+static func money(x: Variant, fallback: int) -> int:
+	if not (x is int or x is float) or is_nan(x) or is_inf(x):
+		return fallback
+	return int(clampf(floorf(x), 0.0, MAX_MONEY))
+
+
+static func default_profile() -> Dictionary:
+	return {v = VERSION, cash = START_CASH, bank = 0, missions = {}, stats = {}}
+
+
+## любые числа и поля приводим к допустимым
+static func sanitize(raw: Variant) -> Dictionary:
+	var d: Dictionary = (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
+	var stats := {}
+	var old_stats: Variant = d.get("stats")
+	if old_stats is Dictionary:
+		for k: Variant in old_stats:
+			var n: Variant = old_stats[k]
+			if k is String and (n is int or n is float) and not is_nan(n) and not is_inf(n):
+				stats[k] = n
+	d.v = VERSION
+	d.cash = money(d.get("cash"), START_CASH)
+	d.bank = money(d.get("bank"), 0)
+	d.missions = d.get("missions") if d.get("missions") is Dictionary else {}
+	d.stats = stats
+	return d
+
+
+## {data, temp, broken}
+static func read_file(file: String) -> Dictionary:
+	if not FileAccess.file_exists(file):
+		return {data = default_profile(), temp = false, broken = false, existed = false}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(file)) != OK or not json.data is Dictionary:
+		return {data = default_profile(), temp = false, broken = true, existed = false}
+	var d: Dictionary = json.data
+	var v: Variant = d.get("v")
+	if (v is int or v is float) and v > VERSION:
+		return {data = default_profile(), temp = true, broken = false, existed = false}
+	return {data = sanitize(d), temp = false, broken = false, existed = true}
+
+
+## через временный файл: обрыв записи не портит старое сохранение
+static func write_file(file: String, d: Dictionary) -> bool:
+	var f := FileAccess.open(file + ".tmp", FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(sanitize(d)))
+	f.close()
+	return DirAccess.rename_absolute(file + ".tmp", file) == OK
+
+
+# ---------- узел ----------
+
+func _ready() -> void:
+	if game and game.testing:
+		path = TEST_PATH
+		data = default_profile()
+		return
+	load_from(path)
+
+
+func load_from(file: String) -> void:
+	path = file
+	var r := read_file(file)
+	if r.broken:
+		push_warning("[save] файл битый, отложен в .bad")
+		DirAccess.copy_absolute(file, file + ".bad")
+	data = r.data
+	temp = r.temp
+	existed = r.existed
+
+
+func store(key: String, value: Variant) -> void:
+	data[key] = value
+
+
+func take(key: String, default: Variant = null) -> Variant:
+	return data.get(key, default)
+
+
+func flush() -> bool:
+	if temp or data.is_empty():
+		return false
+	_remember_player()
+	return write_file(path, data)
+
+
+## место и здоровье: только пешком или в машине вне главы (глава начинается заново)
+func _remember_player() -> void:
+	if game == null or not game.is_ready or game.testing:
+		return
+	var story := game.sys("story")
+	if story and story.has_method("busy") and story.busy():
+		return
+	var focus: Node3D = game.focus()
+	var player := game.sys("player")
+	if focus and focus.is_inside_tree():
+		var p := focus.global_position
+		data.pos = [p.x, p.y, p.z]
+	if player and player.get("hp") != null:
+		data.hp = player.hp
+
+
+func _process(dt: float) -> void:
+	_since += dt
+	if _since >= EVERY:
+		_since = 0.0
+		if game and not game.testing:
+			flush()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if game and not game.testing:
+			flush()
+
+
+func _exit_tree() -> void:
+	if game and not game.testing:
+		flush()
