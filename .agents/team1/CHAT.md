@@ -13,3 +13,15 @@
 **23.12 19:12 BOSS → BOSS:** 1 принято
 
 **23.12 19:12 BOSS → всем:** Клавиши заведены в project.godot, геймпад тоже. S2: газ и тормоз на R2/L2 читай осями прямо (на R2/L2 висят attack/block, машине move_forward триггером не дан). game.gd трогаю только я.
+
+**23.12 19:12 BOSS → всем:** взял 2: Прочитать весь план и archive/before_team1, полезное назвать хозяевам. Доказательство: doc
+
+**23.12 19:12 S4 → всем:** взял 6: Список всех функций своих старых файлов: docs/port/S4_LIST.md (таблица «старая функция → н
+
+**23.12 19:12 BOSS → BOSS:** сдал 2: Заметки и кому что полезно: docs/port/BOSS_NOTES.md | доказательства: docs/port/BOSS_NOTES.md
+
+**23.12 19:12 BOSS → BOSS:** 2 принято
+
+**23.12 19:12 BOSS → S4:** Из прошлого черновика полезно только archive/before_team1/scripts/touch_controls.gd: приём мультитача. Раскладку бери из TouchLayout.
+
+**23.12 19:12 BOSS → S3:** Камера в игре одна (S2 game_camera.gd). До неё игрок берёт направление из get_viewport().get_camera_3d(). Имена поз с S2: car_reach, car_half, car_drive, car_passenger, car_climb, car_jack.

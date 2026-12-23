@@ -6,3 +6,9 @@
 {"t": 1798035161.9502587, "from": "BOSS", "to": "BOSS", "text": "сдал 1: Отчёт переноса: missing и failed пусты. Клавиши из раздела 5 мастера и геймпад в project.godot. Снимок docs/proof/b_base.png: стоит хокимият, 85 FPS, 1713 вызовов. | доказательства: docs/proof/b_base.png"}
 {"t": 1798035162.0259652, "from": "BOSS", "to": "BOSS", "text": "1 принято"}
 {"t": 1798035162.108298, "from": "BOSS", "to": "всем", "text": "Клавиши заведены в project.godot, геймпад тоже. S2: газ и тормоз на R2/L2 читай осями прямо (на R2/L2 висят attack/block, машине move_forward триггером не дан). game.gd трогаю только я."}
+{"t": 1798035162.7162154, "from": "BOSS", "to": "всем", "text": "взял 2: Прочитать весь план и archive/before_team1, полезное назвать хозяевам. Доказательство: doc"}
+{"t": 1798035168.8804362, "from": "S4", "to": "всем", "text": "взял 6: Список всех функций своих старых файлов: docs/port/S4_LIST.md (таблица «старая функция → н"}
+{"t": 1798035173.1799314, "from": "BOSS", "to": "BOSS", "text": "сдал 2: Заметки и кому что полезно: docs/port/BOSS_NOTES.md | доказательства: docs/port/BOSS_NOTES.md"}
+{"t": 1798035173.254186, "from": "BOSS", "to": "BOSS", "text": "2 принято"}
+{"t": 1798035173.318178, "from": "BOSS", "to": "S4", "text": "Из прошлого черновика полезно только archive/before_team1/scripts/touch_controls.gd: приём мультитача. Раскладку бери из TouchLayout."}
+{"t": 1798035173.3929086, "from": "BOSS", "to": "S3", "text": "Камера в игре одна (S2 game_camera.gd). До неё игрок берёт направление из get_viewport().get_camera_3d(). Имена поз с S2: car_reach, car_half, car_drive, car_passenger, car_climb, car_jack."}
