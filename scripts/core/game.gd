@@ -15,6 +15,7 @@ const SYSTEMS := {
 	player = "res://scripts/people/player.gd",
 	people = "res://scripts/people/people.gd",
 	combat = "res://scripts/people/combat.gd",
+	brain = "res://scripts/people/npc_brain.gd",
 	cars = "res://scripts/cars/cars.gd",
 	enter = "res://scripts/cars/enter.gd",
 	traffic = "res://scripts/cars/traffic.gd",
