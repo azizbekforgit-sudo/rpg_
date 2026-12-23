@@ -1,0 +1,279 @@
+class_name CombatRules
+extends RefCounted
+## Правила драки (server/Services/CombatService.luau). Бойцы: "p1" игрок, "n<id>" житель. Метры.
+## Мир подаётся объектом world: now(), body(key) -> {pos (грудь), look, hp, seated, running, weakness, stat} или {},
+## near(pos, r) -> ключи, blocked(a, b), push(key, dir, dist) -> bool (впечатался), hurt(key, dmg, from), emit(fx).
+
+const S := U.STUD
+const STEP := 2.5 * S ## подшаг
+const TURN := 60.0 ## доворот, градусы
+const SECTOR := 0.6427876 ## cos 50°: сектор удара 100°
+const MEMORY := 3.0 ## сколько держим цель и обидчика
+const BUSY := 5.0 ## «в драке» после последнего удара
+const WALL_DAMAGE := 8.0
+const HIGH := 3.0 * S ## разница высот, при которой не достать
+## расстояние, на котором кулак достаёт (gap в Clips), studs
+const GAP := {jab = 3.1, cross = 2.8, hook = 2.8, heavy = 3.4, kick = 2.6, counter = 2.7}
+const CLIP := {jab = "Jab", cross = "Cross", hook = "Hook", heavy = "Heavy", kick = "Kick", counter = "Counter"}
+const GUARD_CHANCE := {tough = 0.4, cop = 0.4, guard = 0.4}
+const DODGE_CHANCE := {sport = 0.25}
+
+var world: Object
+var recs := {}
+var random := func() -> float: return randf()
+
+
+func _init(w: Object) -> void:
+	world = w
+
+
+func rec(key: String) -> Dictionary:
+	if not recs.has(key):
+		recs[key] = {f = FightModel.fighter(), swing = {}, target = "", target_until = 0.0, queued = "", hit_by = "", hit_by_until = 0.0,
+			busy_until = 0.0, taken = 0, taken_at = 0.0, guard_until = 0.0, heavy = false}
+	return recs[key]
+
+
+func reset(key: String) -> void:
+	recs.erase(key)
+
+
+static func flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0, v.z)
+
+
+## кого бить: обидчик, потом прежняя цель, потом ближайший впереди. targets: [{pos, key}]
+static func pick(from: Vector3, look: Vector3, targets: Array, reach: float, hit_by: String, held: String) -> Dictionary:
+	var best := {}
+	var best_score := INF
+	var ahead := flat(look).normalized()
+	for t: Dictionary in targets:
+		var d := flat(t.pos - from)
+		var distance := d.length()
+		if distance <= reach and absf(t.pos.y - from.y) <= HIGH and (distance < 0.5 * S or d.normalized().dot(ahead) > 0.3):
+			var score := distance - (100.0 if t.key == hit_by else (50.0 if t.key == held else 0.0))
+			if score < best_score:
+				best = t
+				best_score = score
+	return best
+
+
+func _emit(fx: Dictionary) -> void:
+	if recs.has(fx.key):
+		fx.stamina = FightModel.stamina(recs[fx.key].f, world.now())
+	world.emit(fx)
+
+
+## на нас замахнулись: крепкие после двух пропущенных ставят блок, спортсмен уходит
+func _defend(key: String, now: float) -> void:
+	var body: Dictionary = world.body(key)
+	if not key.begins_with("n") or body.is_empty() or body.get("stat", "") == "":
+		return
+	var r := rec(key)
+	if not FightModel.ready(r.f, now):
+		return
+	var dodge: float = DODGE_CHANCE.get(body.stat, 0.0)
+	var guard: float = GUARD_CHANCE.get(body.stat, 0.0)
+	if dodge > 0 and random.call() < dodge:
+		if FightModel.dodge(r.f, now):
+			_emit({key = key, what = "dodge", at = now, dir = "Back"})
+	elif guard > 0 and r.taken >= 2 and now - r.taken_at <= FightModel.FLINCH_SPAN and random.call() < guard:
+		FightModel.block(r.f, true, now - FightModel.PERFECT - 0.01) # не точный: житель не ас
+		r.guard_until = now + 1
+		_emit({key = key, what = "block", on = true, at = now})
+
+
+func _begin(key: String, r: Dictionary, want: String, now: float) -> void:
+	var body: Dictionary = world.body(key)
+	if body.is_empty() or body.hp <= 0 or body.seated:
+		return
+	var swing := FightModel.swing(r.f, want, body.running, now)
+	if swing.is_empty():
+		return
+	var targets := []
+	var reach: float = swing.strike.range * S + STEP
+	for other: String in world.near(body.pos, reach):
+		var b: Dictionary = world.body(other)
+		if other != key and not b.is_empty() and b.hp > 0 and not b.seated:
+			targets.append({pos = b.pos, key = other})
+	var hit_by: String = r.hit_by if now <= r.hit_by_until else ""
+	var held: String = r.target if now <= r.target_until else ""
+	var target := pick(body.pos, body.look, targets, reach, hit_by, held)
+	var turn: Variant = null
+	var step := 0.0
+	if not target.is_empty():
+		r.target = target.key
+		r.target_until = now + MEMORY
+		var d := flat(target.pos - body.pos)
+		turn = target.pos
+		var gap: float = GAP[swing.name] * S
+		if d.length() > gap and not world.blocked(body.pos, target.pos):
+			step = minf(STEP, d.length() - gap)
+	r.swing = {swing = swing, target = target.get("key", "")}
+	r.busy_until = now + BUSY
+	if not target.is_empty():
+		_defend(target.key, now)
+	_emit({key = key, what = "swing", clip = CLIP[swing.name], at = now, speed = swing.strike.len / (swing.end_at - swing.at),
+		turn = turn, step = step, target = target.get("key", "")})
+
+
+static func _strike_name(strike: Dictionary) -> String:
+	for n: String in FightModel.STRIKES:
+		if is_same(FightModel.STRIKES[n], strike):
+			return n
+	return ""
+
+
+## урон дошёл: damage до слабости жителя
+func _land(from_key: String, key: String, strike: Dictionary, damage: float, now: float) -> Dictionary:
+	var from: Dictionary = world.body(from_key)
+	var to: Dictionary = world.body(key)
+	var r := rec(key)
+	var back_to: Vector3 = from.pos - to.pos
+	var side := FightModel.side(to.look.x, to.look.z, back_to.x, back_to.z)
+	var result := FightModel.contact(r.f, strike, damage * to.weakness, to.hp, side[0], side[1], now)
+	if result.kind == "hit":
+		r.taken = r.taken + 1 if now - r.taken_at <= FightModel.FLINCH_SPAN else 1
+		r.taken_at = now
+	r.hit_by = from_key
+	r.hit_by_until = now + MEMORY
+	r.busy_until = now + BUSY
+	if result.react != "":
+		r.swing = {}
+		r.queued = ""
+	var dir := flat(to.pos - from.pos)
+	dir = dir.normalized() if dir.length() > 0.001 else flat(from.look).normalized()
+	var amount: float = result.damage
+	var push: float = result.push * S
+	if amount > 0:
+		if push > 0 and world.push(key, dir, push):
+			amount += WALL_DAMAGE * to.weakness
+		world.hurt(key, amount / to.weakness, from_key)
+	var after: Dictionary = world.body(key)
+	if result.kind == "perfect":
+		var a := rec(from_key)
+		a.f.busy_until = now + result.stun
+		a.swing = {}
+		a.queued = ""
+		_emit({key = from_key, what = "react", react = "stagger", at = now, stun = result.stun})
+	var fx := {key = key, what = "react", react = result.react, kind = result.kind, back = side[1], by = from_key,
+		at = now, stun = result.stun, push = push, dir = dir, damage = amount, hp = after.get("hp", 0.0)}
+	fx["with"] = _strike_name(strike)
+	_emit(fx)
+	return result
+
+
+## доходит ли удар: цель жива, рядом, в секторе и не за стеной
+func _connects(key: String, target: String, strike: Dictionary) -> bool:
+	var from: Dictionary = world.body(key)
+	var to: Dictionary = world.body(target)
+	if from.is_empty() or to.is_empty() or from.hp <= 0 or to.hp <= 0 or to.seated or from.seated:
+		return false
+	var d := flat(to.pos - from.pos)
+	if d.length() > (strike.range + 1.0) * S or absf(to.pos.y - from.pos.y) > HIGH:
+		return false # отошёл во время замаха
+	if d.length() > 0.5 * S:
+		# бьющий уже повёрнут к цели на величину до TURN
+		var angle := rad_to_deg(flat(from.look).normalized().angle_to(d.normalized()))
+		if maxf(0.0, angle - TURN) > rad_to_deg(acos(SECTOR)):
+			return false
+	return not world.blocked(from.pos, to.pos)
+
+
+func _contact(key: String, r: Dictionary, now: float) -> void:
+	var pending: Dictionary = r.swing
+	r.swing = {}
+	var strike: Dictionary = pending.swing.strike
+	if pending.target != "" and _connects(key, pending.target, strike):
+		_land(key, pending.target, strike, strike.damage * pending.swing.scale, now)
+	elif pending.swing.name == "heavy":
+		r.f.open_until = now + 0.6 # промахнулся сильным: открыт
+
+
+## want: light | heavy | block | unblock | dodge; dir для уклона: L | R | Back
+func request(key: String, want: String, dir := "Back") -> void:
+	var now: float = world.now()
+	var r := rec(key)
+	var body: Dictionary = world.body(key)
+	if body.is_empty() or body.hp <= 0 or body.seated:
+		return
+	match want:
+		"light", "heavy":
+			if FightModel.ready(r.f, now):
+				_begin(key, r, want, now)
+			elif maxf(r.f.busy_until, r.f.open_until) - now <= FightModel.BUFFER:
+				r.queued = want
+		"block", "unblock":
+			FightModel.block(r.f, want == "block", now)
+			_emit({key = key, what = "block", on = want == "block", at = now})
+		"dodge":
+			if FightModel.dodge(r.f, now):
+				r.swing = {}
+				r.queued = ""
+				_emit({key = key, what = "dodge", at = now, dir = dir if dir in ["L", "R"] else "Back"})
+
+
+## удар жителя в миг касания (замах он уже показал сам)
+func npc_strike(npc_id: int, amount: float, to := "p1") -> bool:
+	var from := "n%d" % npc_id
+	var a: Dictionary = world.body(from)
+	var b: Dictionary = world.body(to)
+	if a.is_empty() or b.is_empty():
+		return false
+	var now: float = world.now()
+	var r := rec(from)
+	if b.hp <= 0 or flat(b.pos - a.pos).length() > 6.0 * S or world.blocked(a.pos, b.pos):
+		if r.heavy:
+			r.f.open_until = now + 0.6
+		return true # промах
+	if not FightModel.ready(r.f, now):
+		return true # жителя как раз качнуло
+	_land(from, to, FightModel.STRIKES.heavy if r.heavy else FightModel.STRIKES.jab, amount, now)
+	return true
+
+
+## житель начал замах: все видят клип, касание через windup секунд
+func npc_swing(npc_id: int, heavy: bool, windup: float) -> void:
+	var key := "n%d" % npc_id
+	rec(key).heavy = heavy
+	var n: String = "heavy" if heavy else ("jab" if random.call() < 0.5 else "cross")
+	_emit({key = key, what = "swing", clip = CLIP[n], at = world.now(), speed = FightModel.STRIKES[n].contact / windup})
+
+
+## житель может действовать: не лежит, не оглушён
+func npc_ready(npc_id: int) -> bool:
+	return FightModel.ready(rec("n%d" % npc_id).f, world.now())
+
+
+## дразнит, сдаётся, отдыхает
+func npc_show(npc_id: int, clip: String) -> void:
+	_emit({key = "n%d" % npc_id, what = "show", clip = clip, at = world.now()})
+
+
+func npc_guard(npc_id: int, on: bool) -> void:
+	var key := "n%d" % npc_id
+	FightModel.block(rec(key).f, on, world.now())
+	_emit({key = key, what = "block", on = on, at = world.now()})
+
+
+## в драке: магазин и угон не открывать
+func busy(key := "p1") -> bool:
+	return recs.has(key) and world.now() < recs[key].busy_until
+
+
+func tick() -> void:
+	var now: float = world.now()
+	for key: String in recs.keys():
+		var r: Dictionary = recs[key]
+		if r.guard_until > 0 and now >= r.guard_until:
+			r.guard_until = 0.0
+			FightModel.block(r.f, false, now)
+			_emit({key = key, what = "block", on = false, at = now})
+		if not r.swing.is_empty() and now >= r.swing.swing.contact_at:
+			_contact(key, r, r.swing.swing.contact_at)
+		if r.queued != "" and FightModel.ready(r.f, now):
+			var want: String = r.queued
+			r.queued = ""
+			_begin(key, r, want, now)
+		if key.begins_with("n") and world.body(key).is_empty():
+			recs.erase(key) # исчезнувшие жители не копятся

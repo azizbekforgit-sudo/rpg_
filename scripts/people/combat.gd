@@ -1,0 +1,315 @@
+extends Node3D
+## Драка: управление и движения игрока (client/Combat.client.luau) и настоящий мир для CombatRules.
+## Клик/R2: удар, удержать 0,3 с: сильный. Правая кнопка/L2: блок. Q/B: уклон.
+
+signal npc_down(id: int, by_player: bool)
+signal player_down
+signal effect(fx: Dictionary) ## всё, что произошло: ощущениям и мозгу
+
+const Feel := preload("res://scripts/people/feel.gd")
+const TAP_RANGE := 3.5 ## тап бьёт, если кто-то ближе
+const TAP_MOVE := 12.0
+const TAP_TIME := 0.2
+const FIGHT_HOLD := 5.0 ## с после последнего удара стойка и кнопки
+const STEPS := ["Step_F", "Step_B", "Step_L", "Step_R"]
+
+var game: Game
+var rules: CombatRules
+var clips: ClipPlayer ## клипы игрока
+var feel: Node
+var _player: CharacterBody3D
+var _people: Node
+var _pressed_at := -1.0
+var _blocking := false
+var _guard := false ## блок игрока виден
+var _fight_until := 0.0
+var _down_until := 0.0
+var _slide := Vector3.ZERO
+var _slide_left := 0.0
+var _slide_time := 0.0
+var _touches := {}
+
+
+func _init() -> void:
+	rules = CombatRules.new(self)
+
+
+func start() -> void:
+	_player = game.sys("player")
+	_people = game.sys("people")
+	if _player:
+		clips = ClipPlayer.new(_player.person)
+		_player.died.connect(_on_died)
+	feel = Feel.new()
+	feel.combat = self
+	add_child(feel)
+
+
+func busy() -> bool:
+	return rules.busy()
+
+
+## идёт драка: кнопки «блок» и «уклон» на телефоне показывать
+func fighting() -> bool:
+	return now() <= _fight_until
+
+
+func npc_swing(id: int, heavy: bool, windup: float) -> void:
+	rules.npc_swing(id, heavy, windup)
+
+
+func npc_strike(id: int, amount: float) -> bool:
+	return rules.npc_strike(id, amount)
+
+
+func npc_ready(id: int) -> bool:
+	return rules.npc_ready(id)
+
+
+func npc_show(id: int, clip: String) -> void:
+	rules.npc_show(id, clip)
+
+
+func npc_guard(id: int, on: bool) -> void:
+	rules.npc_guard(id, on)
+
+
+# ---------- мир для правил ----------
+
+func now() -> float:
+	return ClipPlayer.now()
+
+
+static func _npc_id(key: String) -> int:
+	return int(key.substr(1))
+
+
+func body(key: String) -> Dictionary:
+	if key.begins_with("n"):
+		var n: Variant = _people.get_npc(_npc_id(key)) if _people else null
+		if n == null:
+			return {}
+		var stat: Dictionary = NpcStats.LIST.get(n.stat, {})
+		return {pos = n.pos + Vector3.UP * 3.0 * U.STUD, look = Vector3(-sin(n.yaw), 0, -cos(n.yaw)), hp = 0.0 if n.state == "Down" else n.hp,
+			seated = false, running = false, weakness = stat.get("weakness", 1.0), stat = n.stat}
+	if not _player:
+		return {}
+	return {pos = _player.global_position + Vector3.UP * 3.0 * U.STUD, look = Vector3(-sin(_player.yaw), 0, -cos(_player.yaw)), hp = _player.hp,
+		seated = _player.seated(), running = Vector2(_player.velocity.x, _player.velocity.z).length() > 14.0 * U.STUD, weakness = 1.0, stat = ""}
+
+
+func near(pos: Vector3, r: float) -> Array:
+	var out := []
+	if _people:
+		for n: Variant in _people.near(pos - Vector3.UP * 3.0 * U.STUD, r):
+			out.append("n%d" % n.id)
+	if _player and body("p1").pos.distance_to(pos) <= r:
+		out.append("p1")
+	return out
+
+
+func blocked(from: Vector3, to: Vector3) -> bool:
+	if not is_inside_tree():
+		return false
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	if _player:
+		q.exclude = [_player.get_rid()]
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## отлёт; true: впечатался в стену. Игрока двигаем по событию
+func push(key: String, dir: Vector3, dist: float) -> bool:
+	var b := body(key)
+	if b.is_empty():
+		return false
+	var wall := blocked(b.pos, b.pos + dir * (dist + U.STUD))
+	if key.begins_with("n") and not wall:
+		var n: Variant = _people.get_npc(_npc_id(key))
+		_people.stop(n.id)
+		n.base += dir * dist
+		n.pos += dir * dist
+	return wall
+
+
+func hurt(key: String, dmg: float, from_key: String) -> void:
+	var from := {kind = "npc" if from_key.begins_with("n") else "player", id = _npc_id(from_key)}
+	if key.begins_with("n"):
+		var id := _npc_id(key)
+		var was: String = _people.get_npc(id).state
+		_people.hit(id, dmg, from) # событие "hit" шлёт сам people
+		if _player and from.kind == "player":
+			_player.landed_hit.emit(id)
+		if was != "Down" and _people.get_npc(id).state == "Down":
+			npc_down.emit(id, from.kind == "player")
+		return
+	_player.hurt(dmg, from)
+	# удар человека главы прохожие и полиция не слышат
+	if _people and not (from.kind == "npc" and _people.is_story(from.id)):
+		_people.stimulus.emit("hit", _player.global_position, {source = from, victim = {kind = "player", id = 1}, power = dmg})
+
+
+func emit(fx: Dictionary) -> void:
+	if fx.key == "p1":
+		_play_mine(fx)
+	elif _people and _people.view:
+		_people.view.fx(_npc_id(fx.key), fx)
+	if fx.get("by", "") == "p1":
+		_fight_until = now() + FIGHT_HOLD
+	effect.emit(fx)
+
+
+# ---------- игрок ----------
+
+func _play_mine(fx: Dictionary) -> void:
+	_fight_until = now() + FIGHT_HOLD
+	if not clips:
+		return
+	match fx.what:
+		"swing":
+			clips.play(fx.clip, 2, fx.at, 0.06, fx.speed)
+			var ahead := CombatRules.flat(fx.turn - _player.global_position) if fx.turn != null else Vector3.ZERO
+			slide(ahead.normalized() * fx.step if ahead.length() > 0.5 * U.STUD else Vector3.ZERO, 0.12, fx.turn)
+		"block":
+			_guard = fx.on
+		"dodge":
+			clips.play("Dodge_" + fx.dir, 2, fx.at, 0.05)
+			var basis := Basis(Vector3.UP, _player.yaw)
+			var dir: Vector3 = -basis.x if fx.dir == "L" else (basis.x if fx.dir == "R" else basis.z)
+			slide(dir * FightModel.DODGE_STEP * U.STUD, FightModel.DODGE_TIME)
+		"react":
+			var clip := ReactClip.pick(fx, fx.get("back", false))
+			if clip != "":
+				clips.play(clip, 2, fx.at, 0.05)
+				if fx.react == "fall":
+					_down_until = fx.at + FightModel.DOWN_TIME
+			if fx.get("push", 0.0) > 0:
+				slide(fx.dir * fx.push, 0.2)
+
+
+## своё тело: доворот до 60°, подшаг, отлёт, уклон (сквозь стену не идёт)
+func slide(offset: Vector3, time: float, face: Variant = null) -> void:
+	if not _on_foot():
+		return
+	if face != null:
+		var to := CombatRules.flat(face - _player.global_position)
+		if to.length() > 0.5 * U.STUD:
+			var turn := clampf(angle_difference(_player.yaw, atan2(-to.x, -to.z)), -PI / 3, PI / 3)
+			_player.yaw += turn
+			_player.rotation.y = _player.yaw
+	_slide = offset if offset.length() > 0.05 * U.STUD else Vector3.ZERO
+	_slide_left = time
+	_slide_time = time
+
+
+func _on_foot() -> bool:
+	return _player != null and _player.hp > 0 and not _player.seated()
+
+
+func _want_stance() -> String:
+	if not _on_foot() or now() > _fight_until:
+		return ""
+	var v := Vector3(_player.velocity.x, 0, _player.velocity.z) / U.STUD
+	if v.length() > 14:
+		return "" # бежит: обычный бег
+	if _guard:
+		return "Block"
+	if v.length() < 1.5:
+		return "Stance"
+	var basis := Basis(Vector3.UP, _player.yaw)
+	var f := (-basis.z).dot(v.normalized())
+	var r := basis.x.dot(v.normalized())
+	return STEPS[(0 if f >= 0 else 1) if absf(f) >= absf(r) else (2 if r < 0 else 3)]
+
+
+func _on_died() -> void:
+	rules.reset("p1")
+	_guard = false
+	_blocking = false
+	_down_until = 0.0
+	if clips:
+		clips.clear()
+	player_down.emit()
+
+
+func _physics_process(dt: float) -> void:
+	rules.tick()
+	if not _player:
+		return
+	var t := now()
+	# удержали 0,3 с: сильный
+	if _pressed_at >= 0 and t - _pressed_at >= FightModel.HOLD_HEAVY:
+		_pressed_at = -1.0
+		rules.request("p1", "heavy")
+	if _blocking and not _on_foot():
+		_set_block(false)
+	if _slide_left > 0:
+		var part := minf(1.0, dt / _slide_left)
+		_player.move_and_collide(_slide * (dt / _slide_time) if part < 1.0 else _slide * (_slide_left / _slide_time))
+		_slide_left -= dt
+	# поза драки ложится поверх ходьбы: этот узел идёт после игрока
+	if t > _fight_until and _down_until == 0 and not clips.busy():
+		return
+	if _down_until > 0 and t >= _down_until:
+		_down_until = 0.0
+		clips.play("GetUp_Fast", 2, -1.0, 0.1)
+	var want := _want_stance()
+	if want != "":
+		clips.play(want, 1, -1.0, 0.15)
+	else:
+		clips.stop(1, 0.2)
+	clips.step()
+
+
+# ---------- кнопки ----------
+
+func press() -> void:
+	if _on_foot() and _player.active:
+		_pressed_at = now()
+
+
+func release() -> void:
+	if _pressed_at >= 0:
+		_pressed_at = -1.0
+		rules.request("p1", "light")
+
+
+func _set_block(on: bool) -> void:
+	if on != _blocking and (not on or _on_foot()):
+		_blocking = on
+		rules.request("p1", "block" if on else "unblock")
+
+
+func dodge() -> void:
+	if not _on_foot() or not _player.active:
+		return
+	var side := Basis(Vector3.UP, _player.yaw).x.dot(Vector3(_player.velocity.x, 0, _player.velocity.z).normalized())
+	rules.request("p1", "dodge", "R" if side > 0.5 else ("L" if side < -0.5 else "Back"))
+
+
+func _enemy_near() -> bool:
+	return _people != null and not _people.near(_player.global_position, TAP_RANGE).is_empty()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# палец по экрану Godot повторяет мышью: камеру двигаем без удара, тап разбираем ниже
+	if event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = {at = now(), pos = event.position}
+		elif _touches.has(event.index):
+			var begin: Dictionary = _touches[event.index]
+			_touches.erase(event.index)
+			if now() - begin.at <= TAP_TIME and event.position.distance_to(begin.pos) <= TAP_MOVE and _on_foot() and _enemy_near():
+				rules.request("p1", "light")
+		return
+	if event.is_action_pressed("attack"):
+		press()
+	elif event.is_action_released("attack"):
+		release()
+	elif event.is_action_pressed("block"):
+		_set_block(true)
+	elif event.is_action_released("block"):
+		_set_block(false)
+	elif event.is_action_pressed("dodge"):
+		dodge()
