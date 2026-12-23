@@ -3,3 +3,5 @@
 /android/
 addons/godot_mcp/cache/
 __pycache__/
+assets/map/
+assets/story/*.ogv

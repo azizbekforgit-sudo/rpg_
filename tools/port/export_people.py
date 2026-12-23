@@ -2,6 +2,7 @@
 """92 жителя из src/shared/Npc в assets/people/people.json.
   python tools/port/export_people.py <navoi-gta> <проект Godot>"""
 import json, pathlib, re, sys
+for _s in (sys.stdout, sys.stderr): _s.reconfigure(encoding='utf-8', errors='replace')
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from lua2json import load
 src, out = pathlib.Path(sys.argv[1]) / 'src/shared/Npc', pathlib.Path(sys.argv[2]) / 'assets/people'

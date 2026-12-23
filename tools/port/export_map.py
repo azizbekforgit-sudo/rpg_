@@ -4,6 +4,7 @@
 Пишет assets/map/*.nvm (куски 64 м), index.json и report.json (сверка: сколько деталей было и сколько ушло)."""
 import json, pathlib, struct, sys, collections, time
 import numpy as np
+for _s in (sys.stdout, sys.stderr): _s.reconfigure(encoding='utf-8', errors='replace')
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from rbxl import Place
 
@@ -100,12 +101,12 @@ def main(src, out):
         s[:, 12:15] = size[k]; s[:, 15] = sh[k]; col += len(k)
         (out / f'{name}.nvm').write_bytes(b'NVM1' + struct.pack('<2I', groups, len(k)) + bytes(body) + s.tobytes())
         index[name] = len(part)
-    json.dump({'chunk': CHUNK, 'classes': CLASSES, 'chunks': index}, open(out / 'index.json', 'w'))
-    json.dump(extra, open(out / 'extra.json', 'w'), ensure_ascii=False)
+    json.dump({'chunk': CHUNK, 'classes': CLASSES, 'chunks': index}, open(out / 'index.json', 'w', encoding='utf-8'))
+    json.dump(extra, open(out / 'extra.json', 'w', encoding='utf-8'), ensure_ascii=False)
     rep.update(total=n, replaced=0, visible=vis, invisible=int((d['tr'] >= .99).sum()), solid=col, chunks=len(index), big=int(big.sum()), lights=sum(len(x['lights']) for x in extra.values()),
                signs=sum(len(x['signs']) for x in extra.values()), megabytes=round(sum(f.stat().st_size for f in out.glob('*.nvm')) / 1e6, 1), seconds=round(time.time() - t0, 1),
                ok=bool(vis + int((d['tr'] >= .99).sum()) == n == sum(index.values())))
-    json.dump(rep, open(out / 'report.json', 'w'), ensure_ascii=False, indent=1); print(json.dumps(rep, ensure_ascii=False, indent=1))
+    json.dump(rep, open(out / 'report.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print(json.dumps(rep, ensure_ascii=False, indent=1))
     if not rep['ok']: raise SystemExit('ОШИБКА: часть деталей потерялась')
 
 if __name__ == '__main__':

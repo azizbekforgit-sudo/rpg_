@@ -78,6 +78,11 @@ def prepare():
     if not (ROOT / ".git").exists():
         subprocess.run(["git", "init", "-q"], cwd=ROOT)
     if not (ROOT / "docs/port/PORT_REPORT.json").exists():
+        ig = ROOT / ".gitignore"  # карта и видео в git не нужны: их всегда можно выгрузить заново
+        have = ig.read_text(encoding="utf-8") if ig.exists() else ""
+        add = [x for x in (".godot/", "assets/map/", "assets/story/*.ogv", "__pycache__/") if x not in have]
+        if add:
+            ig.write_text(have.rstrip() + "\n" + "\n".join(add) + "\n", encoding="utf-8")
         subprocess.run(["git", "add", "-A"], cwd=ROOT, capture_output=True)
         subprocess.run(["git", "commit", "-q", "-m", "до команды 1: что было"], cwd=ROOT, capture_output=True)
         clear_old()

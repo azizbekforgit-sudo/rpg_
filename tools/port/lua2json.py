@@ -49,7 +49,8 @@ def parse(text):
         return arr
     return value()
 
-def load(path): return parse(open(path, encoding='utf-8-sig').read())
+def load(path):
+    with open(path, encoding='utf-8-sig') as f: return parse(f.read())
 if __name__ == '__main__':
     if len(sys.argv) != 3: raise SystemExit(__doc__)
     json.dump(load(sys.argv[1]), open(sys.argv[2], 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
