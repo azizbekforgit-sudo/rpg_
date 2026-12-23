@@ -6,6 +6,11 @@ const MATERIAL := {"p": "plastic", "g": "glass", "n": "neon", "w": "wood", "m": 
 const MESH := {"Block": 0, "Cylinder": 1, "Sphere": 2, "Wedge": 3}
 
 
+## участки мойки без деталей, но нужны как узлы (по ним вода, щётки и счёт); один раз, в начинке
+static func keeps_empty(set_data: Variant, shell: bool) -> bool:
+	return not shell and set_data is Dictionary and set_data.has("Station")
+
+
 ## половина заведения (shell = коробка, иначе начинка) в root; возвращает имя группы -> узел
 static func half(data: Dictionary, place: Dictionary, city: City, root: Node3D, shell: bool) -> Dictionary:
 	var made := {}
@@ -40,7 +45,7 @@ static func half(data: Dictionary, place: Dictionary, city: City, root: Node3D, 
 			batches[key].append([Transform3D(turn * Basis.from_scale(size * U.STUD), at), color])
 			if k[2] and not small:
 				solids.append([Transform3D(turn, at), shape, size * U.STUD])
-		if batches.is_empty():
+		if batches.is_empty() and not keeps_empty(g.set, shell):
 			continue
 		var node := Node3D.new()
 		node.name = g.name

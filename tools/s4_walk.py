@@ -13,7 +13,7 @@ def keep_lock():  # прогон длиннее 400 с: не даём замку
 
 with Lock():
     threading.Thread(target=keep_lock, daemon=True).start()
-    code, out = run(['--windowed', '--resolution', '1280x720', '-s', 'res://tools/s4_walk.gd'], 900)
+    code, out = run(['--windowed', '--resolution', '1280x720', '-s', 'res://tools/%s.gd' % (sys.argv[1] if len(sys.argv) > 1 else 's4_walk'), '--', *sys.argv[2:]], 900)
     done.set()
 print('\n'.join([l for l in out if 'ERROR' in l or 'at:' in l][:20]))
 print('код', code)

@@ -14,7 +14,7 @@ var story: Node
 func _initialize() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(LOG))
 	Game.testing = true
-	Game.quality = "pc"
+	Game.quality = "phone" if OS.get_cmdline_user_args().has("--phone") else "pc"
 	game = load("res://scenes/navoi.tscn").instantiate()
 	root.add_child(game)
 	if not game.is_ready:
@@ -29,7 +29,10 @@ func _initialize() -> void:
 	Engine.physics_ticks_per_second = int(60 * SCALE)
 	Engine.max_physics_steps_per_frame = 32
 	await _wait(2.0)
-	await _chapter()
+	if OS.get_cmdline_user_args().has("walk2"): # старая docs/WALK.md
+		await load("res://tools/s4_walk2.gd").new().run(self)
+	else:
+		await _chapter()
 	quit()
 
 

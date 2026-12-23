@@ -27,3 +27,10 @@ func test_prompts(t: Object) -> void:
 		for p: Dictionary in list:
 			if p.kind == "tool":
 				t.near(float(RoomLogic.GOODS.has(p.arg)), 1, 0, "товар " + p.arg)
+
+
+func test_wash_stations(t: Object) -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/rooms/CarWash.json"))
+	var kept: Array = data.GROUPS.filter(func(g: Dictionary) -> bool: return RoomBuild.keeps_empty(g.set, false))
+	t.near(kept.size(), 4, 0, "участков мойки: пена, щётки, ополаскивание, сушка")
+	t.near(float(data.GROUPS.any(func(g: Dictionary) -> bool: return RoomBuild.keeps_empty(g.set, true))), 0, 0, "в коробке их не повторяем")
