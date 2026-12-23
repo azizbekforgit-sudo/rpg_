@@ -22,6 +22,7 @@ const LOOK := { # класс: шероховатость, металл, свеч
 @export var solid := 90.0 ## м: столкновения
 @export var per_frame := 3 ## кусков за кадр
 
+var signs: Signs
 var chunk := 64.0
 var classes: Array = []
 var chunks := {} ## имя -> true
@@ -71,7 +72,8 @@ func _ready() -> void:
 	lamps.name = "Lamps"
 	lamps.city = self
 	add_child(lamps)
-	add_child(Signs.new())
+	signs = Signs.new()
+	add_child(signs)
 
 
 func _exit_tree() -> void:

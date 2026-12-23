@@ -77,6 +77,7 @@ def main(src, out):
             dirv = (a[0] @ np.array(FACE[int(face[k])])).round(3).tolist() if face is not None else None
             extra[ck(a[1])]['lights'].append({'kind': cn, 'pos': a[1].round(3).tolist(), 'dir': dirv, 'color': col[k].round(3).tolist(), 'energy': round(float(br[k]), 2), 'range': round(float(rg[k]) * STUD, 2)})
     tx, tc = p.get('TextLabel', 'Text'), p.get('TextLabel', 'TextColor3')
+    bg, bt = p.get('TextLabel', 'BackgroundColor3'), p.get('TextLabel', 'BackgroundTransparency')
     for k, ref in enumerate(p.refs('TextLabel').tolist()):
         a = place(ref); g = int(p.par[ref])
         while g != -1 and p.kind[g] != 'SurfaceGui': g = int(p.par[g])
@@ -86,6 +87,7 @@ def main(src, out):
         up = a[0] @ (np.array([0, 1, 0]) if ax != 1 else np.array([0, 0, -1]))
         extra[ck(a[1])]['signs'].append({'text': tx[k].decode('utf8', 'replace'), 'pos': (a[1] + nrm * (a[2][ax] / 2 + 0.01)).round(3).tolist(), 'normal': nrm.round(4).tolist(), 'up': up.round(4).tolist(),
             'w': round(float(w), 3), 'h': round(float(h), 3), 'color': tc[k].round(3).tolist()})
+        if bt[k] < 0.5: extra[ck(a[1])]['signs'][-1]['bg'] = bg[k].round(3).tolist()   # фон щита
     # куски
     ko = key[order]; cut = np.flatnonzero(np.any(ko[1:] != ko[:-1], 1)) + 1; index, vis, col = {}, 0, 0
     for part in np.split(order, cut):

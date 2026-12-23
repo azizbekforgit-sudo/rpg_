@@ -22,6 +22,9 @@ var _clock := 0.0
 
 func _ready() -> void:
 	load_index()
+	var signals := SignalLamps.new()
+	signals.name = "SignalLamps"
+	add_child(signals)
 
 
 ## запись: at и trunk в studs (как в старой игре), pos в метрах. Деревья и фонари берём из green.json: их подвинули.
@@ -43,25 +46,32 @@ func load_index() -> void:
 			_add({id = int(l[0]), kind = kind, at = Vector2(l[2], l[4]) / U.STUD, y = float(l[3]), yaw = l[5], trunk = 0.0, source = "Lamps", key = key})
 
 
-func _add(record: Dictionary) -> void:
-	record.pos = Vector3(record.at.x * U.STUD, 0.0 if is_nan(record.y) else record.y, record.at.y * U.STUD)
-	var cell := Vector2i((record.at / CELL).floor())
+## в клетке лежат короткие массивы: словарь на каждый из тысяч предметов занимал лишние мегабайты
+func _add(r: Dictionary) -> void:
+	var cell := Vector2i((r.at / CELL).floor())
 	if not _grid.has(cell):
 		_grid[cell] = []
-	_grid[cell].append(record)
+	_grid[cell].append([r.id, r.kind, r.at, r.y, r.yaw, r.trunk, r.source, r.key])
 
 
-## записи в радиусе (studs)
+## записи в радиусе (studs), каждый раз новые словари
 func _around(at: Vector2, radius: float) -> Array:
 	var found: Array = []
 	var from := Vector2i(((at - Vector2.ONE * radius) / CELL).floor())
 	var to := Vector2i(((at + Vector2.ONE * radius) / CELL).floor())
 	for x in range(from.x, to.x + 1):
 		for y in range(from.y, to.y + 1):
-			for p: Dictionary in _grid.get(Vector2i(x, y), []):
-				if at.distance_squared_to(p.at) <= radius * radius:
-					found.append(p)
+			for row: Array in _grid.get(Vector2i(x, y), []):
+				if at.distance_squared_to(row[2]) <= radius * radius:
+					found.append(record(row))
 	return found
+
+
+static func record(row: Array) -> Dictionary:
+	var at: Vector2 = row[2]
+	var y: float = row[3]
+	return {id = row[0], kind = row[1], at = at, y = y, yaw = row[4], trunk = row[5], source = row[6], key = row[7],
+		pos = Vector3(at.x * U.STUD, 0.0 if is_nan(y) else y, at.y * U.STUD)}
 
 
 func near(pos: Vector3, r: float) -> Array:
@@ -159,6 +169,8 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 			node.add_child(mesh)
 	node.position = base
 	add_child(node)
+	if record.kind == "billboard":
+		city.signs.set_hidden(base, PropStrength.KINDS.billboard.reach * U.STUD, true)
 	return {record = record, node = node, taken = taken}
 
 
@@ -172,6 +184,8 @@ func _put_back(lifted: Dictionary) -> void:
 		(city.get_node("Lamps") as Lamps).set_hidden(record.key, record.id, false)
 	else:
 		city.give_back(lifted.taken)
+		if record.kind == "billboard":
+			city.signs.set_hidden(lifted.node.position, PropStrength.KINDS.billboard.reach * U.STUD, false)
 
 
 func knock(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> bool:

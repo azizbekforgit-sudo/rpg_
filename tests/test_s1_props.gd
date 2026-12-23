@@ -26,9 +26,17 @@ func test_index(t: Object) -> void:
 	var all := 0
 	var lamps := 0
 	for cell: Vector2i in props._grid:
-		for p: Dictionary in props._grid[cell]:
+		for row: Array in props._grid[cell]:
+			var p := Props.record(row)
 			all += 1
 			lamps += int(p.source == "Lamps")
 	t.near(lamps, 7414, 0, "фонарей как на карте")
 	t.near(float(all > 41000), 1, 0, "предметов " + str(all))
 	props.free()
+
+
+func test_signal_lamps(t: Object) -> void:
+	t.near(float(SignalLamps.section(Color8(200, 50, 40))), 0, 0, "красная секция")
+	t.near(float(SignalLamps.section(Color8(90, 76, 30))), 1, 0, "жёлтая секция")
+	t.near(float(SignalLamps.section(Color8(30, 80, 45))), 2, 0, "зелёная секция")
+	t.near(float(SignalLamps.phase_of(Vector3(0.1, 0, 0.9)) == "NS" and SignalLamps.phase_of(Vector3(-1, 0, 0.2)) == "EW"), 1, 0, "фаза по взгляду лампы")

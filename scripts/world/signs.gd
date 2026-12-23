@@ -4,12 +4,13 @@ extends Streamed
 
 const FILE := "res://assets/map/extra.json"
 const SHOW := 120.0
+const BOARD := 250.0 ## щит с фоном виден дальше букв, иначе вдали он белый
 
 
 func _ready() -> void:
 	cell = 64.0
 	detail = SHOW
-	reach = SHOW
+	reach = BOARD
 	var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	for key: String in extra:
 		for s: Dictionary in extra[key].signs:
@@ -22,10 +23,46 @@ func _ready() -> void:
 func build(key: Vector2i, _detailed: bool) -> Array:
 	var made: Array = []
 	for s: Dictionary in _cells[key]:
+		if s.get("off", false):
+			continue
 		var out := label(s)
 		add_child(out)
 		made.append(out)
+		if s.has("bg"):
+			var back := board(s)
+			add_child(back)
+			made.append(back)
 	return [made, []]
+
+
+## щит сбит или вернулся: его надписи ближе r метров по земле
+func set_hidden(at: Vector3, r: float, on: bool) -> void:
+	for key: Vector2i in _cells:
+		var changed := false
+		for s: Dictionary in _cells[key]:
+			if Vector2(s.pos[0] - at.x, s.pos[2] - at.z).length() <= r:
+				s["off"] = on
+				changed = true
+		if changed and _built.has(key):
+			_make(key, _built[key].detail)
+
+
+## цветной фон под буквами
+static func board(s: Dictionary) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(s.w, s.h)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(s.bg[0], s.bg[1], s.bg[2])
+	quad.material = material
+	out.mesh = quad
+	var text := label(s)
+	out.transform = text.transform
+	text.free()
+	out.position -= Vector3(s.normal[0], s.normal[1], s.normal[2]).normalized() * 0.015
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.visibility_range_end = BOARD
+	return out
 
 
 ## вывеска карты: {text, pos, normal, up, w, h, color}, метры
