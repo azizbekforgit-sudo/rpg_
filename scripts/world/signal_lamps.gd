@@ -39,7 +39,7 @@ static func phase_of(normal: Vector3) -> String:
 	return "NS" if absf(normal.z) >= absf(normal.x) else "EW"
 
 
-func _process(dt: float) -> void:
+func _physics_process(dt: float) -> void: # city.take двигает MultiMesh: только из физики
 	_wait -= dt
 	if _wait > 0.0:
 		return

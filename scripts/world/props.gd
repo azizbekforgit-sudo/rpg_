@@ -13,6 +13,8 @@ const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
 
 var game
 var _grid := {} ## Vector2i -> [запись]
+var _words: Array[String] = []
+var _numbers := {} ## слово -> номер в _words
 var _down := {} ## id -> {record, taken, node, left}
 var _loose := {} ## id -> до какого времени расшатан
 var _shaken := {}
@@ -46,12 +48,20 @@ func load_index() -> void:
 			_add({id = int(l[0]), kind = kind, at = Vector2(l[2], l[4]) / U.STUD, y = float(l[3]), yaw = l[5], trunk = 0.0, source = "Lamps", key = key})
 
 
-## в клетке лежат короткие массивы: словарь на каждый из тысяч предметов занимал лишние мегабайты
+## в клетке лежат плотные массивы чисел: словарь на каждый из тысяч предметов занимал лишние мегабайты
 func _add(r: Dictionary) -> void:
 	var cell := Vector2i((r.at / CELL).floor())
 	if not _grid.has(cell):
 		_grid[cell] = []
-	_grid[cell].append([r.id, r.kind, r.at, r.y, r.yaw, r.trunk, r.source, r.key])
+	_grid[cell].append(PackedFloat64Array([r.id, _word(r.kind), r.at.x, r.at.y, r.y, r.yaw, r.trunk, _word(r.source), _word(r.key)]))
+
+
+## номер слова в общем списке (вид, источник, клетка)
+func _word(text: String) -> int:
+	if not _numbers.has(text):
+		_numbers[text] = _words.size()
+		_words.append(text)
+	return _numbers[text]
 
 
 ## записи в радиусе (studs), каждый раз новые словари
@@ -61,16 +71,16 @@ func _around(at: Vector2, radius: float) -> Array:
 	var to := Vector2i(((at + Vector2.ONE * radius) / CELL).floor())
 	for x in range(from.x, to.x + 1):
 		for y in range(from.y, to.y + 1):
-			for row: Array in _grid.get(Vector2i(x, y), []):
-				if at.distance_squared_to(row[2]) <= radius * radius:
+			for row: PackedFloat64Array in _grid.get(Vector2i(x, y), []):
+				if at.distance_squared_to(Vector2(row[2], row[3])) <= radius * radius:
 					found.append(record(row))
 	return found
 
 
-static func record(row: Array) -> Dictionary:
-	var at: Vector2 = row[2]
-	var y: float = row[3]
-	return {id = row[0], kind = row[1], at = at, y = y, yaw = row[4], trunk = row[5], source = row[6], key = row[7],
+func record(row: PackedFloat64Array) -> Dictionary:
+	var at := Vector2(row[2], row[3])
+	var y := row[4]
+	return {id = int(row[0]), kind = _words[int(row[1])], at = at, y = y, yaw = row[5], trunk = row[6], source = _words[int(row[7])], key = _words[int(row[8])],
 		pos = Vector3(at.x * U.STUD, 0.0 if is_nan(y) else y, at.y * U.STUD)}
 
 

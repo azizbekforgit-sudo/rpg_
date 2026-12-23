@@ -30,7 +30,7 @@ func _ready() -> void:
 	for key: String in raw:
 		if (raw[key].l as Array).is_empty():
 			continue
-		chunks[key] = raw[key].l
+		chunks[key] = Trees.pack(raw[key].l)
 		var p := key.split("_")
 		Trees._push(_cells, Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / FAR_CELL).floor()), key)
 
@@ -41,7 +41,7 @@ func build(big: Vector2i, detailed: bool) -> Array:
 	var close: Array = []
 	for key: String in _cells[big]:
 		var kinds := {}
-		for l: Array in chunks[key]:
+		for l: PackedFloat64Array in chunks[key]:
 			if hidden.has(int(l[0])):
 				continue
 			var at := Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4]))
@@ -148,7 +148,7 @@ func _solid(key: String) -> void:
 	var body := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 	var shapes: Array = []
-	for l: Array in chunks[key]:
+	for l: PackedFloat64Array in chunks[key]:
 		if hidden.has(int(l[0])):
 			continue
 		var shape := PhysicsServer3D.cylinder_shape_create()

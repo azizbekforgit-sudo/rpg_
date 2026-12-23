@@ -91,6 +91,7 @@ func _process(dt: float) -> void:
 			room.inside = null
 			room.furniture = {}
 			room.sprays = []
+			room.prompts = []
 
 
 func _furnish(room: Dictionary) -> void:

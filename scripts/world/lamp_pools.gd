@@ -43,7 +43,7 @@ func _process(dt: float) -> void:
 func build(big: Vector2i, _detailed: bool) -> Array:
 	var spots: Array[Vector3] = []
 	for key: String in _cells[big]:
-		for l: Array in lamps.chunks[key]:
+		for l: PackedFloat64Array in lamps.chunks[key]:
 			for head: Vector3 in LampMesh.HEADS[int(l[1])]:
 				var off := Basis(Vector3.UP, float(l[5])) * head
 				spots.append(Vector3(l[2] + off.x, l[3] + 0.12, l[4] + off.z))

@@ -35,10 +35,15 @@ func _ready() -> void:
 	for key: String in raw:
 		if (raw[key].t as Array).is_empty():
 			continue
-		chunks[key] = raw[key].t
+		chunks[key] = pack(raw[key].t)
 		var p := key.split("_")
 		var big := Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / FAR_CELL).floor())
 		_push(_cells, big, key)
+
+
+## записи green.json плотными массивами: обычные Array на десятки тысяч деревьев и фонарей лишние мегабайты
+static func pack(rows: Array) -> Array:
+	return rows.map(func(r: Array) -> PackedFloat64Array: return PackedFloat64Array(r))
 
 
 ## дальняя модель клетки и, если близко, ближние и средние по кускам
@@ -51,7 +56,7 @@ func build(big: Vector2i, detailed: bool) -> Array:
 		var groups := {} ## [порода, вариант] -> [[Transform3D, Color]]
 		var simple := {} ## порода -> то же
 		var street := street_trunk(chunks[key])
-		for t: Array in chunks[key]:
+		for t: PackedFloat64Array in chunks[key]:
 			var id := int(t[0])
 			if hidden.has(id):
 				continue
@@ -149,7 +154,7 @@ func set_hidden(key: String, id: int, on: bool) -> void:
 static func street_trunk(rows: Array) -> float:
 	var count := {}
 	var best := 1.2
-	for t: Array in rows:
+	for t in rows:
 		var thick := float(t[5])
 		count[thick] = count.get(thick, 0) + 1
 		if count[thick] > count.get(best, 0):
@@ -214,7 +219,7 @@ func _solid(key: String) -> void:
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 	var shapes: Array = []
 	var street := street_trunk(chunks[key])
-	for t: Array in chunks[key]:
+	for t: PackedFloat64Array in chunks[key]:
 		var kind := TreeMesh.species(int(t[0]), int(t[6]), street)
 		if TreeMesh.TRUNK_R[kind] <= 0.0 or hidden.has(int(t[0])):
 			continue

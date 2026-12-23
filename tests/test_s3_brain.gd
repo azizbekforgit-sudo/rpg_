@@ -276,6 +276,11 @@ func test_source_without_id(t) -> void:
 	town.free()
 
 
+func test_hint_text(t) -> void:
+	t.ok(preload("res://scripts/people/npc_brain.gd").hint_text(true, false) == "T — поговорить", "на ПК с клавишей")
+	t.ok(preload("res://scripts/people/npc_brain.gd").hint_text(true, true) == "Поговорить" and preload("res://scripts/people/npc_brain.gd").hint_text(false, true) == "Gaplashish", "на телефоне без клавиши")
+
+
 class Traffic:
 	var stolen := 0
 	var at := Vector3(3, 0, 0)

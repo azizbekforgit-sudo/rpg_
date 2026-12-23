@@ -193,7 +193,7 @@ func _do_car() -> void:
 		enter.enter(car)
 		await _wait(4.0)
 	if enter.car_of_player() == null:
-		print("  в машину не сел: ", car.kind)
+		_why(enter, car)
 		return
 	for i in 6:
 		_release()
@@ -210,6 +210,15 @@ func _do_car() -> void:
 	if randf() < 0.7:
 		enter.exit()
 		await _wait(3.0)
+
+
+## почему посадка не вышла
+func _why(enter: Node, car: Node3D) -> void:
+	var seat: int = car.driver_seat()
+	var spots := [enter.door_spot(car, seat, -1.0), enter.door_spot(car, seat, 1.0)]
+	print("  в машину не сел: ", car.kind, " состояние=", enter._state.get("name", "") if enter._car else "нет", " скорость=", snappedf(car.linear_velocity.length() / U.STUD, 0.1),
+		" до сиденья=", snappedf(player.global_position.distance_to(car.seat_position(seat)) / U.STUD, 0.1), " двери=", spots.map(func(v: Variant) -> bool: return v != null),
+		" hp=", player.hp, " active=", player.active, " драка=", enter._fighting(), " наклон=", snappedf(car.global_basis.y.y, 0.01), " водитель=", car.driver, " y игрока-машины=", snappedf(player.global_position.y - car.global_position.y, 0.1))
 
 
 func _foot() -> void:

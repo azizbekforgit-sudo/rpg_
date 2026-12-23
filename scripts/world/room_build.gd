@@ -96,29 +96,43 @@ static func _batch(city: City, mesh: int, material: String, rows: Array) -> Mult
 static func _shape(at: Transform3D, shape: String, size: Vector3) -> CollisionShape3D:
 	var c := CollisionShape3D.new()
 	c.transform = at
+	if shape == "Cylinder": # цилиндр Roblox лежит вдоль X
+		c.basis = c.basis * Basis(Vector3.BACK, PI / 2)
+	c.shape = _solid(shape, size)
+	return c
+
+
+static var _solids := {} ## [форма, размер] -> Shape3D: одинаковые доски и стулья делят одну форму
+
+
+static func _solid(shape: String, size: Vector3) -> Shape3D:
+	var key := [shape, size.snapped(Vector3.ONE * 0.001)]
+	if _solids.has(key):
+		return _solids[key]
+	var out: Shape3D
 	match shape:
-		"Cylinder": # цилиндр Roblox лежит вдоль X
+		"Cylinder":
 			var s := CylinderShape3D.new()
 			s.radius = minf(size.y, size.z) / 2
 			s.height = size.x
-			c.shape = s
-			c.basis = c.basis * Basis(Vector3.BACK, PI / 2)
+			out = s
 		"Sphere":
 			var s := SphereShape3D.new()
 			s.radius = minf(size.x, minf(size.y, size.z)) / 2
-			c.shape = s
+			out = s
 		"Wedge":
 			var s := ConvexPolygonShape3D.new()
 			var points := PackedVector3Array()
 			for q: Vector3 in City.WEDGE:
 				points.append(q * size)
 			s.points = points
-			c.shape = s
+			out = s
 		_:
 			var s := BoxShape3D.new()
 			s.size = size
-			c.shape = s
-	return c
+			out = s
+	_solids[key] = out
+	return out
 
 
 ## вывеска: [x, y, z, yaw, ширина, высота, текст, цвет, светится]

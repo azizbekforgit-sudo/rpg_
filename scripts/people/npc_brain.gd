@@ -716,8 +716,14 @@ func _physics_process(_dt: float) -> void:
 	if target != null:
 		var menu: Node = game.sys("menu")
 		var russian: bool = menu != null and menu.settings.get("lang", "uz") == "ru"
-		_hint.text = "T — поговорить" if russian else "T — gaplashish"
+		_hint.text = hint_text(russian, game.quality == "phone" or DisplayServer.is_touchscreen_available())
 		_hint.global_position = target.pos + Vector3.UP * 2.1
+
+
+## на телефоне клавиши T нет: там кнопка «ГОВОРИТЬ»
+static func hint_text(russian: bool, touch: bool) -> String:
+	var word := "поговорить" if russian else "gaplashish"
+	return word.capitalize() if touch else "T — " + word
 
 
 func _unhandled_input(event: InputEvent) -> void:

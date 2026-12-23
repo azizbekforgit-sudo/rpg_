@@ -298,6 +298,56 @@ func _case_carjack() -> void:
 	print("угон: ", done, " снимок ", shot)
 
 
+## телефон: подпись без клавиши, кнопка «ГОВОРИТЬ» начинает разговор
+func _case_phone() -> void:
+	player.teleport(home, 0.0)
+	await _wait(1.0)
+	_clean()
+	Game.quality = "phone"
+	var touch: Node = game.sys("touch")
+	touch.visible = true
+	var n: Variant = _resident(5, player.global_position + Vector3(0, 0, -1.4))
+	await _wait(0.8)
+	_look(n.pos, Vector3(3.5, 1.8, 1.5))
+	await _wait(0.3)
+	print("подпись: ", brain._hint.text, ", кнопка на экране: ", touch._current().has("talk"))
+	await _shot("phone_hint")
+	touch._send("talk", 1.0)
+	await _wait(0.3)
+	touch._send("talk", 0.0)
+	print("после кнопки состояние жителя: ", n.state)
+	Game.quality = "pc"
+	people.despawn(n.id)
+
+
+## задача 65: сесть в каждую машину так же, как долгий прогон; где не вышло, почему
+func _case_board() -> void:
+	var enter: Node = game.sys("enter")
+	var cars: Array = game.sys("cars").all.filter(func(c: Node3D) -> bool: return not c.has_meta("story_locked"))
+	var bad := 0
+	print("машин ", cars.size())
+	for car: Node3D in cars:
+		if not is_instance_valid(car):
+			continue
+		if enter.car_of_player() != null or enter.busy():
+			enter.eject()
+			await _wait(0.6)
+		player.teleport(car.to_global(Vector3(-2.2, 0.3, 0)), 0.0)
+		await _wait(0.8)
+		enter.enter(car)
+		var started: bool = enter.busy() or enter.car_of_player() != null
+		await _wait(4.0)
+		if enter.car_of_player() != null:
+			continue
+		bad += 1
+		var seat: int = car.driver_seat()
+		print("  не сел: ", car.kind, " начал=", started, " всё ещё идёт=", enter.busy(), " до сиденья=", snappedf(player.global_position.distance_to(car.seat_position(seat)) / U.STUD, 0.1),
+			" двери=", [enter.door_spot(car, seat, -1.0) != null, enter.door_spot(car, seat, 1.0) != null], " половина=", snappedf(car.half.x, 0.1), "x", snappedf(car.half.z, 0.1),
+			" скорость=", snappedf(car.linear_velocity.length() / U.STUD, 0.1), " наклон=", snappedf(car.global_basis.y.y, 0.01), " водитель=", car.driver, " hp=", player.hp)
+		await _shot("board_%d" % bad)
+	print("не сел в ", bad, " из ", cars.size())
+
+
 func _street(i: int) -> Vector3:
 	var node := 1 + (i * 37) % (FootGraph.pos.size() - 1)
 	return FootGraph.pos[node]

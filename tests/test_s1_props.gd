@@ -26,8 +26,8 @@ func test_index(t: Object) -> void:
 	var all := 0
 	var lamps := 0
 	for cell: Vector2i in props._grid:
-		for row: Array in props._grid[cell]:
-			var p := Props.record(row)
+		for row: PackedFloat64Array in props._grid[cell]:
+			var p: Dictionary = props.record(row)
 			all += 1
 			lamps += int(p.source == "Lamps")
 	t.near(lamps, 7414, 0, "фонарей как на карте")

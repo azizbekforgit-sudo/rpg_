@@ -101,7 +101,7 @@ func _place() -> void:
 		var cz := floori(at.z / 64.0)
 		for x in range(cx - 1, cx + 2):
 			for z in range(cz - 1, cz + 2):
-				for l: Array in _pools.lamps.chunks.get("%d_%d" % [x, z], []):
+				for l: PackedFloat64Array in _pools.lamps.chunks.get("%d_%d" % [x, z], []):
 					if _pools.lamps.hidden.has(int(l[0])):
 						continue
 					for head: Vector3 in LampMesh.HEADS[int(l[1])]:
