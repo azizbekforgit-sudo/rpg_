@@ -4,25 +4,27 @@ extends Node3D
 ## Свет ламп делает night.gd: места в chunks, яркость стекла set_glow().
 
 const CHUNK := 64.0
-const FAR_CELL := 192.0
+const FAR_CELL := 128.0
 
 var city: City
-var near := 70.0
-var far_from := 200.0
+var far_from := 120.0
 var chunks := {} ## ключ куска -> Array записей [id, вид, x, y, z, yaw]
 var material: ShaderMaterial
 var _bodies := {}
+var _full := {} ## вид -> подробная сетка
 
 
 func _ready() -> void:
 	if Game.quality == "phone":
-		near = 40.0
-		far_from = 150.0
+		far_from = 90.0
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/lamp.gdshader")
-	var far := {} ## [клетка, вид] -> [Transform3D]
-	var close := [] ## [MultiMeshInstance3D, клетка, вид]
+	var simple: Array[ArrayMesh] = []
+	for kind in 4:
+		simple.append(LampMesh.build(kind, 1))
+	var far := {} ## клетка -> SurfaceTool: все дальние фонари клетки это один вызов отрисовки
+	var close := [] ## [MultiMeshInstance3D, клетка]
 	for key: String in raw:
 		if (raw[key].l as Array).is_empty():
 			continue
@@ -30,23 +32,32 @@ func _ready() -> void:
 		var p := key.split("_")
 		var corner := Vector2(p[0].to_int(), p[1].to_int()) * CHUNK
 		var big := Vector2i((corner / FAR_CELL).floor())
+		if not far.has(big):
+			far[big] = SurfaceTool.new()
 		var kinds := {}
 		for l: Array in chunks[key]:
 			var at := Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4]))
 			Trees._push(kinds, int(l[1]), at)
-			Trees._push(far, [big, int(l[1])], at)
+			(far[big] as SurfaceTool).append_from(simple[int(l[1])], 0, at)
 		for kind: int in kinds:
-			var mi := _spawn(LampMesh.build(kind, 0), kinds[kind], AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 12, CHUNK)))
-			close.append([mi, big, kind])
+			var mi := _spawn(LampMesh.build(kind, 0) if not _full.has(kind) else _full[kind], kinds[kind], AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 12, CHUNK)))
+			_full[kind] = mi.multimesh.mesh
+			close.append([mi, big])
 	var parents := {}
-	for g: Array in far:
-		var corner := Vector2(g[0]) * FAR_CELL
-		var mi := _spawn(LampMesh.build(g[1], 1), far[g], AABB(Vector3(corner.x, 0, corner.y), Vector3(FAR_CELL, 12, FAR_CELL)))
+	for big: Vector2i in far:
+		var corner := Vector2(big) * FAR_CELL
+		var mi := MeshInstance3D.new()
+		mi.mesh = (far[big] as SurfaceTool).commit()
+		mi.material_override = material
+		mi.custom_aabb = AABB(Vector3(corner.x, 0, corner.y), Vector3(FAR_CELL, 12, FAR_CELL))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_begin = far_from
-		parents[g] = mi
+		mi.visibility_range_end = city.far
+		add_child(mi)
+		parents[big] = mi
 	for c: Array in close: # пока дальняя модель скрыта (близко), видна подробная
 		var mi: MultiMeshInstance3D = c[0]
-		mi.visibility_parent = mi.get_path_to(parents[[c[1], c[2]]])
+		mi.visibility_parent = mi.get_path_to(parents[c[1]])
 
 
 func _exit_tree() -> void:

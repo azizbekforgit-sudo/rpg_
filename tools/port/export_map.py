@@ -46,6 +46,9 @@ def main(src, out):
     pos = d['pos'] * STUD; size = d['size'].astype(np.float64) * STUD; R = d['R']; sh = d['shape']
     size[sh == BALL] = size[sh == BALL].min(1, keepdims=True)
     c = sh == CYL; size[c, 1:] = size[c, 1:].min(1, keepdims=True)
+    # под центром лежат плиты земли и бетона на одной высоте: мерцают. Бетон на 3 см ниже, подложку на 6
+    slab = (d['mat'] == 816) & (d['size'][:, 0] > 900) & (d['size'][:, 2] > 900)
+    pos[slab, 1] -= np.where(d['size'][slab, 0] > 1500, 0.06, 0.03)
     mx = size.max(1); srgb = d['rgb'] / 255.0
     lin = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
     cls = np.array([CLASSES.index(CLASS.get(int(x), 'plastic')) for x in range(2400)])[d['mat']]

@@ -1,0 +1,348 @@
+class_name CarPhysics
+extends RefCounted
+## Езда на 4 лучах: перенос VehiclePhysics + Suspension + Handling.
+## Чистые функции считают в studs, как раньше. Метры и ньютоны только на входе и выходе.
+
+const G := 196.2 ## studs/с²
+const RAYS: Array[float] = [0.0, 0.6, -0.6] ## где лучи вдоль колеса, в радиусах
+const WALL := 0.9
+const TYRE := 0.04
+const STOP_FROM := 0.75
+const STOP_STIFF := 4.0
+const DRIFT := 0.6
+const PARK := 0.8
+const PARK_BRAKE := 45.0
+const MAX_UP := 60.0
+const STABLE := 1.12
+const PEAK := deg_to_rad(8.0)
+const FALL := deg_to_rad(12.0)
+const SLID := 0.85
+const LOAD_POWER := 0.8
+const DIVE := 3.0
+const ROLL := 4.0
+
+## Handling.luau: maxSpeed, maxReverse, accel, brake, gripFront, gripRear, drive, steerMax, mass
+const TABLE := {
+	gentra = [140, 32, 26, 46, 62, 58, "F", 34, 1.0], sedan = [135, 28, 26, 44, 58, 56, "F", 32, 1.0],
+	city = [125, 25, 25, 44, 58, 56, "F", 36, 0.8], van = [115, 25, 20, 38, 50, 48, "F", 33, 1.3],
+	beach = [150, 28, 32, 46, 60, 54, "R", 34, 1.0], coupe = [175, 30, 40, 52, 66, 60, "R", 34, 0.95],
+	supercar = [205, 35, 50, 56, 74, 70, "4", 32, 1.0], police = [170, 32, 38, 52, 66, 62, "4", 35, 1.1],
+	monster = [115, 30, 32, 42, 52, 50, "4", 30, 2.2], truck = [90, 16, 14, 32, 42, 42, "R", 30, 3.5],
+	fire = [120, 18, 20, 36, 44, 42, "R", 28, 4.0], taxi = [140, 30, 28, 48, 62, 60, "F", 35, 1.05],
+	hill_suv = [120, 26, 23, 44, 52, 50, "4", 33, 1.45], pickup = [112, 25, 24, 42, 54, 44, "R", 34, 1.4],
+	tiny_car = [85, 20, 26, 44, 56, 54, "F", 40, 0.6],
+}
+## подвеска по видам: x0, rest, zc, zr
+const SOFT := {
+	coupe = [0.65, 1.5, 0.38, 0.60], supercar = [0.65, 1.5, 0.38, 0.60], van = [1.1, 2.5, 0.30, 0.50],
+	truck = [0.9, 2.0, 0.40, 0.60], fire = [0.9, 2.0, 0.40, 0.60], monster = [1.6, 3.6, 0.25, 0.40],
+	hill_suv = [1.1, 2.5, 0.30, 0.50], pickup = [1.1, 2.5, 0.30, 0.50],
+}
+
+static var _cfg := {}
+
+var car: Car
+var cfg: Dictionary
+var steer := 0.0
+var shown := 0.0
+var calm_left := 0.0
+var calm_all := 0.0
+var pull := 0.0 ## рад: мятую машину тянет в сторону удара
+var comp := {FL = 0.0, FR = 0.0, RL = 0.0, RR = 0.0}
+var hit := {} ## тег -> {normal} колёс на земле
+var spin := 0.0
+var _road := {}
+var _wheelbase := 0.0 ## studs
+var _track := 0.0
+
+
+static func config(kind: String) -> Dictionary:
+	if not _cfg.has(kind):
+		var t: Array = TABLE[kind]
+		var soft: Array = SOFT.get(kind, [1.0, 2.2, 0.30, 0.50])
+		var slow := kind in ["truck", "fire"]
+		_cfg[kind] = {
+			mass = t[8], gripFront = float(t[4]), gripRear = float(t[5]), handbrakeGripRear = t[5] * 0.65,
+			slip = 0.25, maxSpeed = float(t[0]), maxReverse = float(t[1]), accel = float(t[2]), accelTop = t[2] * 0.2,
+			drive = t[6], brake = float(t[3]), brakeBias = 0.55, coast = 5.0,
+			steerMax = float(t[7]), steerMin = 8.0 if slow else 7.0, steerFade = 120.0, steerSpeed = 3.5 if slow else 4.5,
+			x0 = soft[0], rest = soft[1], zc = soft[2], zr = soft[3], antiRoll = 0.2 if kind == "hill_suv" else 0.35,
+		}
+	return _cfg[kind]
+
+
+# ===== чистые функции =====
+
+## доля ошибки, гасимая за dt: одинакова при любом FPS
+static func share(slip: float, dt: float) -> float:
+	return 1.0 - pow(1.0 - slip, dt * 60.0)
+
+
+static func oppose(v: float, a: float, k: float, dt: float) -> float:
+	return clampf(-v / dt * k, -a, a)
+
+
+static func steer_target(c: Dictionary, input: float, forward: float, wheelbase := 0.0) -> float:
+	var v := absf(forward)
+	var fade := clampf(v / c.steerFade, 0.0, 1.0)
+	var angle := deg_to_rad(c.steerMax + (c.steerMin - c.steerMax) * fade)
+	if wheelbase > 0.0 and v > 1.0:
+		angle = minf(angle, atan(1.2 * c.gripFront * wheelbase / (v * v)))
+	return input * angle
+
+
+static func spring(stiff: float, x: float, rest: float) -> float:
+	var from := rest * STOP_FROM
+	var over := maxf(0.0, x - from)
+	return stiff * (x + (STOP_STIFF - 1.0) * over * over / (2.0 * (rest - from)))
+
+
+static func spring_force(c: Dictionary, stiff: float, damp: float, x: float, other: float, up_speed: float) -> float:
+	var zeta: float = c.zc if up_speed < 0.0 else c.zr
+	return maxf(0.0, spring(stiff, x, c.rest) - up_speed * damp * zeta + (x - other) * stiff * c.antiRoll)
+
+
+## ускорения колеса [вдоль, поперёк]. input: throttle, handbrake, park, drift, boost
+static func wheel_accel(c: Dictionary, front: bool, input: Dictionary, forward: float, long_v: float,
+		lat_v: float, dt: float, hold := 1.0, calm := 1.0) -> Array:
+	var park: bool = input.get("park", false)
+	var hand: bool = input.get("handbrake", false)
+	var drift: bool = input.get("drift", false)
+	var throttle: float = input.get("throttle", 0.0)
+	var boost: float = input.get("boost", 0.0)
+	var k := share(PARK if park else c.slip, dt)
+	var grip: float
+	if front:
+		grip = c.gripFront
+	elif hand and not park:
+		grip = c.handbrakeGripRear
+	else:
+		grip = c.gripRear * (DRIFT if drift else STABLE)
+	grip *= hold
+	var driven: bool = c.drive == "4" or (c.drive == "F") == front
+	var per_wheel := 1.0 if c.drive == "4" else 2.0
+	var brake: float = c.brake * 2.0 * (c.brakeBias if front else 1.0 - c.brakeBias)
+	var top: float = c.maxSpeed * (1.25 if boost > 0.0 else 1.0)
+
+	var long_a := 0.0
+	var pulling := false
+	if park:
+		long_a = oppose(long_v, maxf(c.brake, PARK_BRAKE), k, dt)
+	elif hand:
+		if not front:
+			long_a = oppose(long_v, c.brake, k, dt)
+	elif throttle > 0.0:
+		if forward < -1.0:
+			long_a = oppose(long_v, brake, k, dt)
+		elif driven and forward < top:
+			var t := clampf(forward / top, 0.0, 1.0)
+			long_a = per_wheel * throttle * (c.accel + (c.accelTop - c.accel) * t + boost)
+			pulling = true
+	elif throttle < 0.0:
+		if forward > 1.0:
+			long_a = oppose(long_v, brake * -throttle, k, dt)
+		elif driven and forward > -c.maxReverse:
+			long_a = per_wheel * throttle * c.accel
+			pulling = true
+	else:
+		long_a = oppose(long_v, c.coast, k, dt)
+
+	var side := grip * calm
+	if not park:
+		var angle := atan2(absf(lat_v), maxf(absf(long_v), 8.0))
+		side *= 1.0 - (1.0 - SLID) * clampf((angle - PEAK) / FALL, 0.0, 1.0)
+	var lat_a := oppose(lat_v, side, k, dt)
+	if pulling:
+		long_a *= calm
+	if pulling and not drift:
+		var room := maxf(sqrt(maxf(0.0, grip * grip - lat_a * lat_a)), 0.35 * grip)
+		long_a = clampf(long_a, -room, room)
+	var total := sqrt(lat_a * lat_a + long_a * long_a)
+	if total > grip:
+		lat_a *= grip / total
+		long_a *= grip / total
+	return [long_a, lat_a]
+
+
+static func load_hold(load_: float) -> float:
+	return pow(clampf(load_, 0.3, 1.6), LOAD_POWER)
+
+
+static func calm_share(left: float, all: float) -> float:
+	return 1.0 - 0.7 * minf(1.0, left / all) if left > 0.0 and all > 0.0 else 1.0
+
+
+static func lean_arm(c: Dictionary, half_base: float, accel: float, degrees: float, gravity: float, stiffen: float) -> float:
+	return gravity * half_base * half_base * deg_to_rad(degrees) * stiffen / (c.x0 * accel)
+
+
+## сжатие колеса по лучам (dists в порядке RAYS, -1 = мимо): [сжатие, номер луча или -1]
+static func reach(dists: Array, radius: float, rest: float, last: float) -> Array:
+	var bottom := rest + radius - last
+	var best := -1
+	var under := INF
+	for i in dists.size():
+		var at: float = RAYS[i]
+		var d: float = dists[i]
+		if d < 0.0 or (at != 0.0 and bottom - d > WALL * radius):
+			continue
+		var below := d - radius * sqrt(1.0 - at * at)
+		if below < under:
+			under = below
+			best = i
+	var x := 0.0
+	if best >= 0:
+		x = clampf(rest - under, 0.0, rest)
+		if x == 0.0 and rest - under < 0.0:
+			best = -1
+	return [x, best]
+
+
+static func tyre(last: float, now: float, drift: float, dt: float) -> float:
+	var from := last + drift
+	return from + (now - from) * (1.0 - exp(-dt / TYRE))
+
+
+# ===== машина =====
+
+func _init(owner: Car) -> void:
+	car = owner
+	cfg = config(owner.kind)
+	_wheelbase = absf(owner.wheels.RL.base.z - owner.wheels.FL.base.z) / U.STUD
+	_track = absf(owner.wheels.FR.base.x - owner.wheels.FL.base.x) / 2.0 / U.STUD
+
+
+func calm(seconds: float) -> void:
+	calm_left = seconds
+	calm_all = seconds
+
+
+func grounded() -> int:
+	return hit.size()
+
+
+## на сколько колесо смещено по высоте от исходного места, м
+func lift(tag: String) -> float:
+	return ((comp[tag] if hit.has(tag) else 0.0) - cfg.x0) * U.STUD
+
+
+func _velocity_at(point: Vector3) -> Vector3:
+	var com := car.global_transform * car.center_of_mass
+	return car.linear_velocity + car.angular_velocity.cross(point - com)
+
+
+func _mount(tag: String) -> Vector3:
+	return car.global_transform * (car.wheels[tag].base + Vector3(0, (cfg.rest - cfg.x0) * U.STUD, 0))
+
+
+## round: три луча на колесо, иначе один (чужие машины на экране)
+func cast(dt: float, exclude: Array[RID], round_wheel := true) -> void:
+	var space := car.get_world_3d().direct_space_state
+	var up := car.global_basis.y
+	var ahead := -car.global_basis.z
+	var velocity := car.linear_velocity
+	for tag: String in comp:
+		var radius: float = car.wheels[tag].radius
+		var length: float = cfg.rest * U.STUD + radius
+		var origin := _mount(tag)
+		var hits: Array = []
+		var dists: Array = []
+		for i in (3 if round_wheel else 1):
+			var from := origin + ahead * (RAYS[i] * radius)
+			var q := PhysicsRayQueryParameters3D.create(from, from - up * length)
+			q.exclude = exclude
+			var h := space.intersect_ray(q)
+			hits.append(h)
+			dists.append(from.distance_to(h.position) / U.STUD if h else -1.0)
+		var r := reach(dists, radius / U.STUD, cfg.rest, comp[tag])
+		var x: float = r[0]
+		var best: int = r[1]
+		if best < 0 or up.y < 0.5:
+			_road.erase(tag)
+			hit.erase(tag)
+			comp[tag] = x
+			continue
+		# шина: сглаживаем высоту опоры в мире, на уклоне она едет вместе с машиной
+		var now: float = origin.y / U.STUD - up.y * (cfg.rest - x)
+		var n: Vector3 = hits[best].normal
+		var drift := -(velocity.x * n.x + velocity.z * n.z) / n.y * dt / U.STUD if n.y > 0.5 else 0.0
+		var road: float = tyre(_road[tag], now, drift, dt) if _road.has(tag) else now
+		_road[tag] = road
+		comp[tag] = clampf(cfg.rest - (origin.y / U.STUD - road) / up.y, 0.0, cfg.rest)
+		hit[tag] = {normal = n}
+
+
+func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
+	dt = minf(dt, 1.0 / 30.0)
+	var up := car.global_basis.y
+	var look := -car.global_basis.z
+	var mass := car.mass
+	var stiff: float = mass * G / (4.0 * cfg.x0)
+	var damp: float = 2.0 * sqrt(stiff * mass / 4.0)
+	var forward := car.linear_velocity.dot(look) / U.STUD
+	if car.linear_velocity.y > MAX_UP * U.STUD:
+		car.linear_velocity.y = MAX_UP * U.STUD
+
+	var target := steer_target(cfg, input.get("steer", 0.0), forward, 0.0 if input.get("handbrake", false) else _wheelbase)
+	if absf(forward) > 5.0:
+		target += pull
+	steer += (target - steer) * (1.0 - exp(-cfg.steerSpeed * dt))
+
+	cast(dt, exclude, true)
+	var com := car.global_transform * car.center_of_mass
+	var soft := calm_share(calm_left, calm_all)
+	calm_left = maxf(0.0, calm_left - dt)
+	var along := 0.0
+	var across := 0.0
+	var on_ground := 0
+	var lowest := 0.0 # studs: высота центра масс над дорогой
+	for tag: String in comp:
+		if not hit.has(tag):
+			continue
+		var origin := _mount(tag)
+		var other: String = tag[0] + ("R" if tag[1] == "L" else "L")
+		var force := spring_force(cfg, stiff, damp, comp[tag], comp[other], _velocity_at(origin).dot(up) / U.STUD)
+		var normal: Vector3 = hit[tag].normal
+		# пружина толкает по нормали дороги, а не по «верху» кузова, как в Roblox: кузов клюёт носом,
+		# и горизонтальная доля пружины съедала четверть разгона (замер: 82 вместо 102 studs/с за 6 с)
+		car.apply_impulse(normal * force * U.STUD * dt, origin - car.global_position)
+		var ahead := look - normal * look.dot(normal)
+		if ahead.length() < 0.1:
+			continue
+		ahead = ahead.normalized()
+		var front: bool = tag[0] == "F"
+		if front:
+			ahead = ahead.rotated(normal.normalized(), -steer)
+		var right := ahead.cross(normal)
+		var v := _velocity_at(origin) / U.STUD
+		var hold := load_hold(force / (mass * G / 4.0))
+		var a := wheel_accel(cfg, front, input, forward, v.dot(ahead), v.dot(right), dt, hold, soft)
+		along += a[0] / 4.0
+		across += a[1] / 4.0
+		on_ground += 1
+		var contact: Vector3 = origin - up * (cfg.rest * U.STUD + car.wheels[tag].radius - comp[tag] * U.STUD)
+		var height := (com - contact).dot(up)
+		car.apply_impulse((right * a[1] + ahead * a[0]) * U.STUD * mass / 4.0 * dt, contact + up * height * 0.75 - car.global_position)
+		lowest = height / U.STUD
+
+	# клевок и крен: добавляем момент до нужного наклона
+	if on_ground >= 3:
+		var arm := lowest * 0.25
+		var pitch := lean_arm(cfg, _wheelbase / 2.0, cfg.brake, DIVE, G, 1.0) - arm
+		var roll := lean_arm(cfg, _track, cfg.gripFront, ROLL, G, 1.0 + 2.0 * cfg.antiRoll) - arm
+		var push := look * (along * maxf(0.0, pitch)) + car.global_basis.x * (across * maxf(0.0, roll))
+		car.apply_torque_impulse((-up).cross(push) * mass * dt * U.STUD * U.STUD)
+
+
+## колёса и руль: сжатие, поворот, вращение. input_steer -1..1
+func animate(input_steer: float, dt: float) -> void:
+	var forward := 0.0 if car.freeze else car.linear_velocity.dot(-car.global_basis.z) / U.STUD
+	var target := steer_target(cfg, input_steer, forward, _wheelbase)
+	shown += (target - shown) * (1.0 - exp(-10.0 * dt))
+	for tag: String in car.wheels:
+		var w: Dictionary = car.wheels[tag]
+		var front: bool = tag[0] == "F"
+		var like: String = tag if comp.has(tag) else "R" + tag[1]
+		w.spin = fmod(w.get("spin", 0.0) - forward * U.STUD * dt / w.radius, TAU)
+		car.set_wheel(tag, lift(like) if not car.freeze else 0.0, shown if front else 0.0, w.spin, w.get("camber", 0.0))
+	car.set_steering(shown)
