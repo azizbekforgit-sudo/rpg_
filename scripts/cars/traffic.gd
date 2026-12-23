@@ -4,7 +4,6 @@ extends Node3D
 
 const Core := preload("res://scripts/cars/traffic_core.gd")
 const G := preload("res://scripts/cars/road_graph.gd")
-const PropStrength := preload("res://scripts/world/prop_strength.gd")
 const Night := preload("res://scripts/world/night.gd")
 const Quality := preload("res://scripts/world/quality.gd")
 const S := U.STUD
@@ -28,6 +27,7 @@ const SOLID := 25.0 ## м: ближе копия твёрдая
 const DRIVER_IN := 70.0 ## м
 const DRIVER_OUT := 80.0
 const JACK := 18.0 ## studs
+const POOL := 2 ## копий одного вида про запас
 const WEIGHTS := {sedan = 17, city = 14, coupe = 11, van = 9, truck = 6, taxi = 12, hill_suv = 10, pickup = 9, tiny_car = 12}
 
 var game: Game
@@ -53,7 +53,6 @@ var _posts: Array = []
 var _shown := {} ## номер столба -> {node, phase, lamps}
 var _lamp: Array = [] ## материалы [цвет][горит]
 var _night := false
-var _map := {} ## id светофора карты -> {node, phase} ({} если лампы нет)
 
 
 func start() -> void:
@@ -156,7 +155,19 @@ func remove(id: int) -> void:
 		_drop_driver(car)
 		car.extras.set_siren(false)
 		remove_child(car)
-		_pool.get_or_add(car.kind, []).append(car)
+		var free: Array = _pool.get_or_add(car.kind, [])
+		if free.size() < POOL:
+			free.append(car)
+		else:
+			car.queue_free()
+
+
+## копии вне дерева сами не освободятся
+func _exit_tree() -> void:
+	for free: Array in _pool.values():
+		for car: Car in free:
+			car.free()
+	_pool.clear()
 
 
 ## угонщик-житель: водителя выкинули, машина уезжает на газу
@@ -184,6 +195,11 @@ func quiet(pos: Vector3, radius: float, seconds: float) -> void:
 
 func is_quiet(at: Vector3) -> bool:
 	return _quiet.any(func(q: Dictionary) -> bool: return _clock < q.until and _flat(at - q.pos) < q.r)
+
+
+## цвет светофора сейчас: "green" | "yellow" | "red"; phase "NS" | "EW"
+func light(phase: String) -> String:
+	return Core.light(phase, _clock)
 
 
 ## можно ли жителю начать переход: по фазе или если 4 секунды никто не подъедет
@@ -485,7 +501,6 @@ func _physics_process(dt: float) -> void:
 		if game.sys("cars"):
 			_clean_promoted(_slow)
 		_build_posts()
-		_find_map_lamps()
 		_headlights()
 		_slow = 0.0
 	_show(dt)
@@ -526,60 +541,6 @@ func _headlights() -> void:
 		list[i].extras.set_lights(_night and i < 4)
 
 
-## у светофоров карты одна зелёная лампа: кладём поверх свою и гасим по фазе.
-## city.take сразу с give_back: только узнать, где она, город не меняется
-func _find_map_lamps() -> void:
-	var props := game.sys("props")
-	var city := game.sys("city")
-	if props == null or city == null:
-		return
-	var built := 0
-	for rec: Dictionary in props.near(_viewer.pos * S, 100.0):
-		if rec.kind != "traffic_light" or _map.has(rec.id):
-			continue
-		var at := Vector2(rec.pos.x, rec.pos.z) / S
-		var reach: float = PropStrength.KINDS.traffic_light.reach
-		var others: Array = props._around(at, reach * 2.0)
-		var taken: Array = city.take(rec.pos, reach * S, func(p: Vector3) -> bool:
-			var best: Variant = PropStrength.owner(Vector2(p.x, p.z) / S, others)
-			return best != null and best.id == rec.id)
-		city.give_back(taken)
-		if taken.is_empty():
-			continue # кусок города ещё не загружен
-		var lamp := {}
-		var housing := Vector3.INF
-		for d: Dictionary in taken:
-			if d.has("solid"):
-				continue
-			var colour: Color = (d.color as Color).linear_to_srgb()
-			if colour.g > colour.r * 1.5:
-				lamp = d
-			elif colour.r < 0.3:
-				housing = d.xform.origin
-		if lamp.is_empty():
-			_map[rec.id] = {}
-			continue
-		var out: Vector3 = lamp.xform.origin - (housing if housing != Vector3.INF else rec.pos)
-		out.y = 0
-		var mi := MeshInstance3D.new()
-		mi.mesh = lamp.mesh
-		mi.transform = lamp.xform
-		mi.position += out.normalized() * 0.08 * S
-		mi.visibility_range_end = 150.0
-		add_child(mi)
-		var look := Vector3(-sin(rec.yaw), 0, -cos(rec.yaw))
-		var link: Dictionary = G.nearest_link(rec.pos / S + look * 10.0)
-		var phase := "NS"
-		if not link.is_empty():
-			var l: Dictionary = G.links[link.link]
-			var along: Vector3 = G.nodes[l.b].pos - G.nodes[l.a].pos
-			phase = "NS" if absf(along.z) >= absf(along.x) else "EW"
-		_map[rec.id] = {node = mi, phase = phase}
-		built += 1
-		if built >= 2: # не всё в один кадр
-			return
-
-
 # ===== светофоры: свои столбы там, где в карте нет моделей =====
 
 func _part(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
@@ -596,10 +557,16 @@ func _part(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> Me
 
 
 func _build_posts() -> void:
+	# где стоит светофор карты (S1), своего столба нет
+	var props := game.sys("props")
+	var taken: Array = []
+	if props:
+		taken = props.near(_viewer.pos * S, 180.0).filter(func(p: Dictionary) -> bool: return p.kind == "traffic_light")
 	var want := []
 	for i in _posts.size():
 		var d := Vector2(_posts[i][0] - _viewer.pos.x, _posts[i][1] - _viewer.pos.z).length()
-		if d <= 150.0 / S:
+		var at := Vector2(_posts[i][0], _posts[i][1]) * S
+		if d <= 150.0 / S and not taken.any(func(p: Dictionary) -> bool: return Vector2(p.pos.x, p.pos.z).distance_to(at) < 40.0 * S):
 			want.append([d, i])
 	want.sort()
 	var keep := {}
@@ -628,13 +595,6 @@ func _build_posts() -> void:
 
 
 func _light() -> void:
-	var props := game.sys("props")
-	for id: int in _map:
-		var m: Dictionary = _map[id]
-		if m.is_empty():
-			continue
-		(m.node as MeshInstance3D).visible = not (props and props._down.has(id)) # сбитый уехал вместе с лампой
-		(m.node as MeshInstance3D).material_override = _lamp[2][1 if Core.light(m.phase, _clock) == "green" else 0]
 	for s: Dictionary in _shown.values():
 		var now: int = {red = 0, yellow = 1, green = 2}[Core.light(s.phase, _clock)]
 		for k in 3:

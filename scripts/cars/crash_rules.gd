@@ -270,6 +270,13 @@ static func lid(hits: Array, finish: String) -> float:
 	return 0.0 if d < 0.6 else 8 + 17 * clampf((d - 0.6) / 1.4, 0, 1)
 
 
+## удар в угол уводит капот или багажник вбок: [насколько вбок, насколько просел]
+static func corner(hits: Array, finish: String) -> Vector2:
+	var left := depth_of(hits, finish + "L")
+	var right := depth_of(hits, finish + "R")
+	return Vector2(clampf(right - left, -2, 2), minf(0.2, maxf(left, right) * 0.1))
+
+
 static func glass(d: float) -> String:
 	return "gone" if d >= 1.3 else ("crack" if d >= 0.5 else "")
 
