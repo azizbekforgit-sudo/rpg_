@@ -38,6 +38,7 @@ var _prompt := ""
 var _title := ["", "", Color.WHITE, 0.0] ## крупно, мелко, цвет, осталось секунд
 var _busted := 0.0
 var _toast := ""
+var _info := ""
 var _toast_left := 0.0
 var _bars: Array = [] ## [{name, k, own}]
 var _money := -1
@@ -133,6 +134,11 @@ func busted() -> void:
 func toast(text: String) -> void:
 	_toast = text
 	_toast_left = 2.0
+
+
+## строка под деньгами (заказ курьера); "" убрать
+func info(text: String) -> void:
+	_info = text
 
 
 ## полоски здоровья такси и врагов: [{name, k 0..1, own}]
@@ -266,7 +272,8 @@ func _process(dt: float) -> void:
 	if _demo == "car":
 		_kmh = 66.0
 	if _beam:
-		_beam.visible = visible and _marker != null
+		# вблизи луч закрывает обзор: внутри него прячем
+		_beam.visible = visible and _marker != null and game.focus().global_position.distance_to(_marker) > 9.0
 		if _marker != null:
 			_beam.global_position = (_marker as Vector3) + Vector3.UP * 2.0
 	_redraw += dt
@@ -301,8 +308,10 @@ func _text(pos: Vector2, text: String, size: int, color: Color = Color.WHITE, al
 func _paint() -> void:
 	if game == null:
 		return
-	var v := _ui.size
 	var phone := _phone()
+	var s: float = preload("res://scripts/game/touch.gd").dp_scale(_ui.size) if phone else 1.0
+	scale = Vector2(s, s)
+	var v := _ui.size / s
 	var car := _car()
 	var driving := car != null or _demo == "car"
 	_paint_goal(v, phone)
@@ -336,7 +345,7 @@ func _paint_marker(v: Vector2) -> void:
 		return
 	var target: Vector3 = _marker
 	var world := target + Vector3.UP * 4.5
-	var p := cam.unproject_position(world)
+	var p := cam.unproject_position(world) / scale.x
 	var behind := cam.is_position_behind(world)
 	var edge := Rect2(Vector2(40, 60), v - Vector2(80, 130))
 	if behind or not edge.has_point(p):
@@ -386,6 +395,10 @@ func _paint_status(v: Vector2, phone: bool) -> void:
 		if _gain_left > 0.0:
 			_text(Vector2(right, y + size * 0.7), "+" + money_text(_gain), int(size * 0.8), ACCENT, 1, true)
 			y += size
+	if _info != "":
+		var fs := 14 if phone else 20
+		_text(Vector2(right, y + fs), _info, fs, Color.WHITE, 1, true)
+		y += fs + 8
 	var hp: float = _value("player", "hp", 100.0)
 	var max_hp: float = _value("player", "max_hp", 100.0)
 	var w := 110.0 if phone else 190.0
@@ -428,7 +441,8 @@ func _map_marks() -> Array: ## [текст, позиция в метрах (x, z
 		if node and node.has_method("map_marks"):
 			for m: Dictionary in node.map_marks():
 				out.append([m.text, Vector2(m.pos.x, m.pos.z), m.color, 8.0])
-	if _marker != null:
+	var at := Vector2(_marker.x, _marker.z) if _marker != null else Vector2.INF
+	if _marker != null and not out.any(func(m: Array) -> bool: return m[1].distance_to(at) < 2.0):
 		out.append(["!", Vector2(_marker.x, _marker.z), Color(1.0, 0.31, 0.63), 10.0])
 	return out
 

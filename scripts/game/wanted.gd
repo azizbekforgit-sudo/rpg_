@@ -1,0 +1,498 @@
+extends Node
+## Розыск и службы 102/103. Старое: CrimeConfig, WantedService, DispatchService. Расстояния в метрах.
+## Полицейских и медиков водит мозг жителей (people.duty), машины служб водит поток (traffic.dispatch).
+
+signal changed(n: int)
+signal busted(stars: int)
+
+const POINTS := {"hit": 10, "carjack": 20, "runOver": 25, "weapon": 30, "knockout": 40, "hitCop": 60, "downCop": 100}
+const STARS := [20, 60, 140, 260, 420]
+const DECAY_PER_STAR := 20.0
+const RESPONSE := [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4]] ## пеших, машин
+const ID_TIME := 300.0
+const COP_RANGE := 300.0
+const SIGHT := 40.0
+const CALL_TIME := 60.0
+const MEDIC_DELAY := [20.0, 40.0]
+const MAX_MEDIC_CALLS := 2
+const DANGER_DIST := 30.0
+const DANGER_TIME := 5.0
+const SPAWN_GAP := 30.0
+const CAR_GAP := 15.0
+const STORY_GAP := 3.0
+const RETARGET := 3.0
+const FREE := ["Walk", "Job", "Duty", "Watch"]
+
+var game: Game
+var stars: int:
+	get:
+		return stars_for(_rec.points)
+
+var _rec := new_record()
+var _shown := 0
+var _clock := 0.0
+var _tick := 0.0
+var _slow := 0.0
+var _tasks := {} ## npc id -> {type, player, npc, pos}
+var _cars := {} ## id машины потока -> вышли ли
+var _calls: Array = []
+var _medics := {} ## npc id лежачего -> {pos, at, sent}
+var _dangers: Array = []
+var _spawned := {} ## роль -> когда
+var _guards := {}
+var _last_car := -INF
+var _plan := {} ## этап police: {cars, retarget_at}
+var _freeze := 0.0
+
+
+# ---------- чистые функции ----------
+
+static func new_record() -> Dictionary:
+	return {points = 0, unseen_from = 0.0, last_seen = null, ids = {}, story = {}}
+
+
+static func stars_for(points: int) -> int:
+	var n := 0
+	for i in STARS.size():
+		if points >= STARS[i]:
+			n = i + 1
+	return n
+
+
+static func add_record(r: Dictionary, crime_name: String, id: String, now: float, pos: Variant) -> bool:
+	if not POINTS.has(crime_name):
+		return false
+	if id != "":
+		for k: String in r.ids.keys():
+			if now - r.ids[k] > ID_TIME:
+				r.ids.erase(k)
+		if r.ids.has(id):
+			return false
+		r.ids[id] = now
+	r.points += POINTS[crime_name]
+	r.unseen_from = now
+	if pos != null:
+		r.last_seen = pos
+	return true
+
+
+## звезда гаснет через 20 с × число звёзд без видимости; очки без звезды гаснут через 20 с
+static func decay(r: Dictionary, now: float) -> void:
+	var story: Dictionary = r.story
+	if not story.is_empty():
+		if now - r.unseen_from >= story.hide:
+			r.points = 0
+		elif r.points > 0 and now >= story.off_at:
+			story.off_at += story.every
+			var n := stars_for(r.points)
+			r.points = STARS[n - 2] if n >= 2 else 0
+		if r.points <= 0:
+			r.last_seen = null
+		return
+	while r.points > 0:
+		var n := stars_for(r.points)
+		var wait: float = DECAY_PER_STAR * maxi(n, 1)
+		if now - r.unseen_from < wait:
+			return
+		r.unseen_from += wait
+		r.points = STARS[n - 2] if n >= 2 else 0
+	r.last_seen = null
+
+
+static func crime_of(kind: String, victim_stat: String) -> String:
+	var cop := victim_stat == "cop"
+	match kind:
+		"hit", "fight":
+			return "hitCop" if cop else "hit"
+		"down":
+			return "downCop" if cop else "knockout"
+		"carHit":
+			return "runOver"
+		"carjack":
+			return "carjack"
+		"shot", "aim":
+			return "weapon"
+	return ""
+
+
+# ---------- договор ----------
+
+func seen(pos: Vector3) -> void:
+	if _rec.points > 0:
+		_rec.last_seen = pos
+		_rec.unseen_from = _clock
+
+
+func last_seen() -> Variant:
+	return _rec.last_seen
+
+
+func clear() -> void:
+	_rec = new_record()
+	_publish()
+
+
+## глава: свой розыск со своими правилами; {} снять. Пока идёт, обычные преступления не копятся
+func story(rules: Dictionary, pos: Variant = null) -> void:
+	if rules.is_empty():
+		_rec = new_record()
+		_end_story()
+	else:
+		_rec = new_record()
+		_rec.points = STARS[clampi(rules.stars, 1, STARS.size()) - 1]
+		_rec.unseen_from = _clock
+		_rec.last_seen = pos
+		_rec.story = {every = float(rules.star_off_every), hide = float(rules.hidden_for), off_at = _clock + float(rules.star_off_every)}
+		_plan = {cars = int(rules.get("cars", 0)), retarget_at = 0.0}
+		_last_car = -INF
+	_publish()
+
+
+func report(crime_name: String, pos: Variant = null, crime_id: String = "") -> bool:
+	var chapter := game.sys("story") if game else null
+	if not _rec.story.is_empty() or (chapter and chapter.busy()):
+		return false
+	var added := add_record(_rec, crime_name, crime_id, _clock, pos)
+	if added:
+		_publish()
+	return added
+
+
+## преступление игрока, увиденное свидетелем
+func crime(kind: String, victim_stat: String, pos: Vector3, crime_id: String = "") -> bool:
+	var what := crime_of(kind, victim_stat)
+	return what != "" and report(what, pos, crime_id)
+
+
+## что увидел сам полицейский или охранник
+func witness(npc_id: int, stat: String, s: Dictionary) -> void:
+	if stat != "cop" and stat != "guard":
+		return
+	var by_player: bool = s.get("player", true)
+	var id := "%s/%s/%s" % [s.kind, s.get("victim", 0), s.get("time", 0)]
+	if stat == "guard":
+		if (s.kind == "fight" or s.kind == "hit") and _clock - _guards.get(npc_id, -INF) > 30.0:
+			_guards[npc_id] = _clock
+			call_service("102", s.pos)
+			if by_player:
+				crime(s.kind, str(s.get("victim_stat", "")), s.pos, id)
+		return
+	if not s.get("seen", false) or float(s.get("dist", 0.0)) > SIGHT:
+		return
+	if by_player:
+		crime(s.kind, str(s.get("victim_stat", "")), s.pos, id)
+		if stars > 0:
+			seen(s.pos)
+			if not _tasks.has(npc_id) and _chasers() < 2:
+				_assign(npc_id, {type = "police", player = true, npc = -1, pos = s.pos})
+	elif s.get("criminal", false) and crime_of(s.kind, "") != "" and not _tasks.has(npc_id):
+		_assign(npc_id, {type = "police", player = false, npc = int(s.get("source", -1)), pos = s.pos})
+
+
+func call_service(service: String, pos: Vector3, offender: int = -1) -> bool:
+	if service == "102":
+		var chapter := game.sys("story")
+		if chapter and chapter.busy() and game.focus().global_position.distance_to(pos) < 300 * U.STUD:
+			return true
+		_calls.append({pos = pos, npc = offender, at = _clock})
+		return true
+	if service == "103":
+		var people := game.sys("people")
+		if people == null:
+			return false
+		var victim := -1
+		var best := 10.0
+		for npc: Variant in people.near(pos, 10.0):
+			var d: Dictionary = _npc(npc if npc is int else npc.id)
+			if d.get("state") == "Down" and d.pos.distance_to(pos) <= best:
+				victim = npc if npc is int else npc.id
+				best = d.pos.distance_to(pos)
+		if victim < 0 or _medics.has(victim) or _medics.size() >= MAX_MEDIC_CALLS:
+			return false
+		_medics[victim] = {pos = pos, at = _clock + randf_range(MEDIC_DELAY[0], MEDIC_DELAY[1]), sent = false}
+		return true
+	return false
+
+
+## стрельба, драка: медики ждут в стороне
+func danger_at(pos: Vector3) -> void:
+	_dangers.append({pos = pos, at = _clock})
+
+
+func danger(pos: Vector3) -> bool:
+	for d: Dictionary in _dangers:
+		if _clock - d.at < DANGER_TIME and d.pos.distance_to(pos) < DANGER_DIST:
+			return true
+	return false
+
+
+func finish(npc_id: int) -> void:
+	var task: Variant = _tasks.get(npc_id)
+	_tasks.erase(npc_id)
+	if task != null and task.type == "medic":
+		for other: Dictionary in _tasks.values():
+			if other.type == "medic" and other.npc == task.npc:
+				return
+		_medics.erase(task.npc)
+
+
+func arrest(npc_id: int) -> void:
+	var task: Variant = _tasks.get(npc_id)
+	if task == null:
+		return
+	var people := game.sys("people")
+	if not task.player:
+		if people:
+			people.despawn(task.npc)
+		_tasks.erase(npc_id)
+		return
+	var n := stars
+	clear()
+	_drop_tasks()
+	_freeze = 2.0
+	var player := game.sys("player")
+	if player:
+		player.active = false
+	var hud := game.sys("hud")
+	if hud:
+		hud.busted()
+	var economy := game.sys("economy")
+	if economy:
+		economy.busted(n)
+	busted.emit(n)
+
+
+## полицейский просит машину (долго бежит за машиной)
+func car(pos: Vector3) -> void:
+	var traffic := game.sys("traffic")
+	if traffic:
+		traffic.dispatch("police", pos)
+
+
+func map_marks() -> Array:
+	var out := []
+	var traffic := game.sys("traffic")
+	if traffic:
+		for id: Variant in _cars:
+			var info: Dictionary = traffic.get_car(id)
+			if not info.is_empty():
+				out.append({text = "П", pos = info.pos, color = Color(0.35, 0.59, 1.0)})
+	return out
+
+
+func start() -> void:
+	var player := game.sys("player")
+	if player and player.has_signal("died"):
+		player.died.connect(clear)
+
+
+# ---------- наряды ----------
+
+func _npc(id: int) -> Dictionary:
+	var people := game.sys("people")
+	var info: Variant = people.get_npc(id) if people else null
+	return info if info is Dictionary else {}
+
+
+func _publish() -> void:
+	var n := stars
+	if n != _shown:
+		_shown = n
+		changed.emit(n)
+
+
+func _assign(npc_id: int, task: Dictionary) -> void:
+	_tasks[npc_id] = task
+	var people := game.sys("people")
+	if people and people.has_method("duty"):
+		people.duty(npc_id, task)
+
+
+func _drop_tasks() -> void:
+	var people := game.sys("people")
+	for id: int in _tasks.keys():
+		if _tasks[id].player:
+			_tasks.erase(id)
+			if people and people.has_method("duty"):
+				people.duty(id, {})
+
+
+func _end_story() -> void:
+	var traffic := game.sys("traffic") if game else null
+	if traffic:
+		for id: Variant in _cars:
+			traffic.remove(id)
+	_cars.clear()
+	_plan = {}
+	if game:
+		_drop_tasks()
+
+
+func _chasers() -> int:
+	var n := 0
+	for t: Dictionary in _tasks.values():
+		if t.player:
+			n += 1
+	return n
+
+
+func _spawn_service(role: String, pos: Vector3) -> int:
+	var people := game.sys("people")
+	if people == null:
+		return -1
+	if people.has_method("spawn_service"):
+		return people.spawn_service(role, pos)
+	var models: Array = people.service_models(role) if people.has_method("service_models") else []
+	if models.is_empty():
+		return -1
+	return people.spawn(models.pick_random(), pos, {role = role, ejected = true})
+
+
+## ближайшие свободные этой службы; не хватает — новые выходят из-за угла
+func _units(stat: String, role: String, pos: Vector3, n: int) -> Array:
+	var people := game.sys("people")
+	if people == null:
+		return []
+	var list := []
+	for npc: Variant in people.near(pos, COP_RANGE):
+		var id: int = npc if npc is int else npc.id
+		var d := _npc(id)
+		if d.get("stat") == stat and not _tasks.has(id) and d.get("state") in FREE:
+			list.append([d.pos.distance_to(pos), id])
+	list.sort()
+	var out := []
+	for item: Array in list.slice(0, n):
+		out.append(item[1])
+	if out.size() < n and _clock - _spawned.get(role, -INF) >= SPAWN_GAP:
+		_spawned[role] = _clock
+		for i in n - out.size():
+			var at := pos + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(45.0, 70.0)
+			var id := _spawn_service(role, at)
+			if id >= 0:
+				out.append(id)
+	return out
+
+
+func _dispatch_car(pos: Vector3) -> void:
+	var traffic := game.sys("traffic")
+	if traffic == null:
+		return
+	_last_car = _clock
+	var id: int = traffic.dispatch("police", pos)
+	if id >= 0:
+		_cars[id] = false
+
+
+## экипаж в машине видит: 40 м и прямой луч
+func _sees(from: Vector3) -> bool:
+	var focus: Node3D = game.focus()
+	var to := focus.global_position + Vector3.UP
+	if to.distance_to(from) > SIGHT:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP, to, 1)
+	if focus is CollisionObject3D:
+		query.exclude = [(focus as CollisionObject3D).get_rid()]
+	var hit := focus.get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.is_empty() or hit.collider == focus
+
+
+func _story_police() -> void:
+	var pos: Variant = _rec.last_seen
+	if stars == 0 or pos == null:
+		return
+	var traffic := game.sys("traffic")
+	if traffic == null:
+		return
+	var move: bool = _clock >= _plan.retarget_at
+	if move:
+		_plan.retarget_at = _clock + RETARGET
+	for id: int in _cars:
+		var info: Dictionary = traffic.get_car(id)
+		if not info.is_empty() and _sees(info.pos):
+			seen(game.focus().global_position)
+		if move and not _cars[id]:
+			traffic.retarget(id, _rec.last_seen)
+	if _cars.size() < _plan.cars and _clock - _last_car >= STORY_GAP:
+		_dispatch_car(pos)
+
+
+func _want_police() -> void:
+	if not _plan.is_empty():
+		_story_police()
+		return
+	if stars == 0 or _rec.last_seen == null:
+		return
+	var pos: Vector3 = _rec.last_seen
+	var response: Array = RESPONSE[stars - 1]
+	if _clock - _last_car >= CAR_GAP and _cars.size() < response[1]:
+		_dispatch_car(pos)
+	var need: int = response[0] - _chasers()
+	if need > 0:
+		for id: int in _units("cop", "police", pos, need):
+			_assign(id, {type = "police", player = true, npc = -1, pos = pos})
+
+
+## машина доехала: выходят двое и получают наряд
+func _unload() -> void:
+	var traffic := game.sys("traffic")
+	if traffic == null:
+		return
+	for id: int in _cars.keys():
+		var info: Dictionary = traffic.get_car(id)
+		if info.is_empty():
+			_cars.erase(id)
+		elif info.arrived and not _cars[id]:
+			_cars[id] = true
+			if stars == 0:
+				continue
+			var pos: Vector3 = _rec.last_seen if _rec.last_seen != null else info.pos
+			for side: int in [-1, 1]:
+				var npc := _spawn_service("police", info.pos + Vector3(side * 7 * U.STUD, 0, 0))
+				if npc >= 0:
+					_assign(npc, {type = "police", player = true, npc = -1, pos = pos})
+
+
+func _step() -> void:
+	_dangers = _dangers.filter(func(d: Dictionary) -> bool: return _clock - d.at < DANGER_TIME)
+	for id: int in _tasks.keys():
+		var d := _npc(id)
+		if d.is_empty() or d.get("state") == "Down":
+			finish(id)
+	_unload()
+	_want_police()
+	for i in range(_calls.size() - 1, -1, -1):
+		var c: Dictionary = _calls[i]
+		var list := _units("cop", "police", c.pos, 1)
+		if not list.is_empty():
+			_assign(list[0], {type = "police", player = false, npc = c.npc, pos = c.pos})
+			_calls.remove_at(i)
+		elif _clock - c.at > CALL_TIME:
+			_calls.remove_at(i)
+	for victim: int in _medics.keys():
+		var c: Dictionary = _medics[victim]
+		if _npc(victim).get("state") != "Down":
+			_medics.erase(victim)
+		elif not c.sent and _clock >= c.at:
+			for id: int in _units("medic", "medic", c.pos, 2):
+				c.sent = true
+				_assign(id, {type = "medic", player = false, npc = victim, pos = c.pos})
+		elif c.sent:
+			c.sent = _tasks.values().any(func(t: Dictionary) -> bool: return t.type == "medic" and t.npc == victim)
+
+
+func _physics_process(dt: float) -> void:
+	_clock += dt
+	if _freeze > 0.0:
+		_freeze -= dt
+		var player := game.sys("player")
+		if _freeze <= 0.0 and player:
+			player.active = true
+	_tick += dt
+	if _tick >= 0.5:
+		_tick = 0.0
+		decay(_rec, _clock)
+		_publish()
+	_slow += dt
+	if _slow >= 1.0:
+		_slow = 0.0
+		_step()

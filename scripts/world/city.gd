@@ -198,6 +198,72 @@ func set_glow(title: String, value: float) -> void:
 		_mats[i].set_shader_parameter("glow", value)
 
 
+## убрать с карты детали предмета (props.gd): mine(точка) говорит, его ли деталь. Возвращает, что вернуть.
+func take(at: Vector3, reach: float, mine: Callable) -> Array:
+	var out: Array = []
+	for n: String in _live:
+		if n == "big" or _dist(n, at) > reach:
+			continue
+		var c: Dictionary = _live[n]
+		var origin: Vector3 = c.node.position
+		for mi: MultiMeshInstance3D in c.node.get_children():
+			var mm := mi.multimesh
+			for i in mm.instance_count:
+				var t := mm.get_instance_transform(i)
+				var p := origin + t.origin
+				if absf(p.x - at.x) > reach or absf(p.z - at.z) > reach:
+					continue
+				if not _loose_part(t.basis, p, at.y, reach) or not mine.call(p):
+					continue
+				var height := absf(t.basis.x.y) + absf(t.basis.y.y) + absf(t.basis.z.y)
+				var material := mi.material_override
+				out.append({chunk = n, node = c.node, mi = mi, index = i, local = t, mesh = mm.mesh, xform = Transform3D(t.basis, p),
+					low = p.y - height / 2, color = mm.get_instance_color(i),
+					glass = _mats.find(material) >= 0 and classes[_mats.find(material)] == "glass"})
+				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), t.origin))
+		var keep := PackedFloat32Array()
+		var removed := PackedFloat32Array()
+		var s: PackedFloat32Array = c.solid
+		for o in range(0, s.size(), 16):
+			var p := origin + Vector3(s[o + 3], s[o + 7], s[o + 11])
+			var b := Basis.from_scale(Vector3(s[o + 12], s[o + 13], s[o + 14]))
+			if absf(p.x - at.x) <= reach and absf(p.z - at.z) <= reach and _loose_part(b, p, at.y, reach) and mine.call(p):
+				removed.append_array(s.slice(o, o + 16))
+			else:
+				keep.append_array(s.slice(o, o + 16))
+		if not removed.is_empty():
+			c.solid = keep
+			out.append({chunk = n, node = c.node, solid = removed})
+			_rebuild_solid(n)
+	return out
+
+
+## не земля, не стена дома и не плитка под колёсами
+func _loose_part(b: Basis, p: Vector3, ground: float, reach: float) -> bool:
+	var size := Vector3(b.x.length(), b.y.length(), b.z.length())
+	var height := absf(b.x.y) + absf(b.y.y) + absf(b.z.y)
+	return maxf(size.x, maxf(size.y, size.z)) <= 26.0 * U.STUD and minf(size.x, size.z) <= reach * 2 and not (height < 0.35 * U.STUD and p.y < ground)
+
+
+func give_back(taken: Array) -> void:
+	for d: Dictionary in taken:
+		if not _live.has(d.chunk) or _live[d.chunk].node != d.node:
+			continue # кусок перезагружен и уже целый
+		if d.has("solid"):
+			var solids: PackedFloat32Array = _live[d.chunk].solid
+			solids.append_array(d.solid)
+			_live[d.chunk].solid = solids
+			_rebuild_solid(d.chunk)
+		else:
+			(d.mi as MultiMeshInstance3D).multimesh.set_instance_transform(d.index, d.local)
+
+
+func _rebuild_solid(n: String) -> void:
+	if _live[n].body.is_valid():
+		_free_body(_live[n])
+		_solid(n, true)
+
+
 func _accept(n: String, data: Dictionary) -> void:
 	var node := Node3D.new()
 	node.name = "c" + n

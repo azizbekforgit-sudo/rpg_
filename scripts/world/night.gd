@@ -1,0 +1,117 @@
+extends Node3D
+## Время суток (из CityClock: то же время, что у жителей, сутки 40 минут, шаг 2 с). Система "night".
+## Вечером: солнце и небо темнеют, фонари и неон ярче, ближние фонари светят по-настоящему.
+
+signal hour_changed(h: float)
+
+const STEP := 2.0
+const EVENING := 16.6 ## 16:36, как стояло солнце в карте
+
+var game
+var hour := EVENING
+var forced := -1.0 ## час вручную (снимки)
+var _lights: Array[OmniLight3D] = []
+var _pools := LampPools.new()
+var _wait := 0.0
+var _near := 0.0
+var _clock := 0.0
+var _shown := -1.0
+
+
+## 0 днём, 1 ночью: сумерки 17:30-19:30, рассвет 5:30-7:00
+static func dark(h: float) -> float:
+	return maxf(smoothstep(17.5, 19.5, h), 1.0 - smoothstep(5.5, 7.0, h))
+
+
+## наклон и поворот солнца, градусы; в 16:36 как было (-27, 128). Ночью это луна.
+static func sun_angle(h: float) -> Vector2:
+	if h < 6.0 or h > 19.0:
+		return Vector2(-40.0, 128.0)
+	return Vector2(-maxf(6.0, 50.0 * sin(PI * (h - 6.0) / 13.0)), 128.0 + (h - EVENING) * 12.0)
+
+
+func start() -> void:
+	add_child(_pools)
+	for i in (4 if Game.quality == "phone" else 12):
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.82, 0.55)
+		light.omni_range = 22.0
+		light.shadow_enabled = false
+		light.visible = false
+		add_child(light)
+		_lights.append(light)
+
+
+func _process(dt: float) -> void:
+	_clock += dt
+	_wait -= dt
+	_near -= dt
+	if _wait <= 0.0 or (forced >= 0.0 and forced != hour):
+		_wait = STEP
+		var people: Node = game.sys("people")
+		var h: float = forced if forced >= 0.0 else (EVENING if Game.testing else (people.hour() if people else NpcZones.hour_at(_clock)))
+		if h != _shown:
+			_shown = h
+			hour = h
+			apply(h)
+			hour_changed.emit(h)
+			_near = 0.0
+	if _near <= 0.0:
+		_near = 0.5
+		_place()
+
+
+func apply(h: float) -> void:
+	var k := dark(h)
+	var look: Node = game.sys("look")
+	if look:
+		var sun: DirectionalLight3D = look.sun
+		var angle := sun_angle(h)
+		sun.rotation_degrees = Vector3(angle.x, angle.y, 0)
+		sun.light_color = Color(1.0, 0.86, 0.66).lerp(Color(0.55, 0.65, 1.0), k)
+		sun.light_energy = lerpf(1.55, 0.18, k)
+		var env: Environment = look.env
+		var sky := env.sky.sky_material as ProceduralSkyMaterial
+		var horizon := Color(0.93, 0.8, 0.62).lerp(Color(0.09, 0.1, 0.2), k)
+		sky.sky_top_color = Color(0.2, 0.42, 0.72).lerp(Color(0.015, 0.025, 0.08), k)
+		sky.sky_horizon_color = horizon
+		sky.ground_horizon_color = horizon
+		sky.ground_bottom_color = Color(0.45, 0.4, 0.34).lerp(Color(0.04, 0.04, 0.06), k)
+		env.fog_light_color = Color(0.9, 0.78, 0.62).lerp(Color(0.08, 0.09, 0.17), k)
+		env.ambient_light_color = Color(0.66, 0.68, 0.76).lerp(Color(0.28, 0.34, 0.6), k)
+		env.ambient_light_energy = lerpf(0.75, 0.55, k)
+	var city: City = game.sys("city")
+	if city:
+		city.set_glow("neon", lerpf(0.25, 2.0, k)) # окна и вывески из неона
+		var lamps: Node = city.get_node_or_null("Lamps")
+		if lamps:
+			lamps.set_glow(lerpf(0.25, 2.5, k))
+			_pools.lamps = lamps
+	_pools.strength(k)
+
+
+## ближние к игроку головы фонарей получают настоящий свет из пула
+func _place() -> void:
+	var k := dark(hour)
+	var found: Array = [] ## [расстояние^2, где]
+	var focus: Node3D = game.focus()
+	if k > 0.05 and _pools.lamps and focus:
+		var at := focus.global_position
+		var cx := floori(at.x / 64.0)
+		var cz := floori(at.z / 64.0)
+		for x in range(cx - 1, cx + 2):
+			for z in range(cz - 1, cz + 2):
+				for l: Array in _pools.lamps.chunks.get("%d_%d" % [x, z], []):
+					if _pools.lamps.hidden.has(int(l[0])):
+						continue
+					for head: Vector3 in LampMesh.HEADS[int(l[1])]:
+						var p := Vector3(l[2], l[3], l[4]) + Basis(Vector3.UP, float(l[5])) * head
+						found.append([at.distance_squared_to(p), p])
+		found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var allowed := mini(_lights.size(), int(Quality.value("lamps")))
+	for i in _lights.size():
+		var on := i < allowed and i < found.size()
+		_lights[i].visible = on
+		if on:
+			_lights[i].global_position = (found[i][1] as Vector3) - Vector3(0, 0.4, 0)
+			_lights[i].light_energy = 5.0 * k
