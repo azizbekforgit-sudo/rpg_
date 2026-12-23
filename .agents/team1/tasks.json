@@ -77,289 +77,510 @@
    "id": 7,
    "who": "S1",
    "text": "Деревья: новые модели вместо шаров и досок (docs/plan1/S1_GREEN.md, задача 7)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035306.4993467,
+   "proof": [
+    "docs/proof/s1_7_chinar.png",
+    "docs/proof/s1_7_poplar.png",
+    "docs/proof/s1_7_yard.png",
+    "docs/proof/s1_7_top.png",
+    "docs/proof/s1_7_m_avenue.png",
+    "tests/test_s1_trees.gd"
+   ]
   },
   {
    "id": 8,
    "who": "S1",
    "text": "Фонари: новые модели, свет из плафонов (docs/plan1/S1_GREEN.md, задача 8)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035940.09743,
+   "proof": [
+    "docs/proof/s1_8_double.png",
+    "docs/proof/s1_8_palm.png",
+    "docs/proof/s1_8_post.png",
+    "docs/proof/s1_8_tall.png",
+    "docs/proof/s1_7_m_avenue.png",
+    "tests/test_s1_lamps.gd"
+   ]
   },
   {
    "id": 9,
    "who": "S1",
    "text": "Ёлка на площади ПЕРЕД хокимиятом (docs/plan1/S1_GREEN.md, задача 9)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798036860.6284926,
+   "proof": [
+    "docs/proof/s1_9_front.png",
+    "docs/proof/s1_9_side.png",
+    "docs/proof/s1_9_top.png",
+    "tests/test_s1_square.gd"
+   ]
   },
   {
    "id": 10,
    "who": "S1",
    "text": "Вид мира (docs/plan1/S1_WORLD.md, задача 10)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798037163.07174,
+   "proof": [
+    "docs/proof/s1_10_avenue.png",
+    "docs/proof/s1_10_hokim.png",
+    "docs/proof/s1_10_p02.png",
+    "docs/proof/s1_10_board.png",
+    "docs/proof/s1_10_top.png",
+    "tests/test_s1_look.gd"
+   ]
   },
   {
    "id": 11,
    "who": "S1",
    "text": "Скорость (docs/plan1/S1_WORLD.md, задача 11)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798037960.5520082,
+   "proof": [
+    "docs/proof/s1_11_ph_avenue.png",
+    "docs/proof/s1_11_ph_hokim.png",
+    "docs/proof/s1_11_ph_cafe.png",
+    "tests/test_s1_speed.gd"
+   ]
   },
   {
    "id": 12,
    "who": "S1",
    "text": "Ночь и фонари (`night.gd`) (docs/plan1/S1_WORLD.md, задача 12)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798040436.6559873,
+   "proof": [
+    "docs/proof/s1_12_day.png",
+    "docs/proof/s1_12_night.png",
+    "docs/proof/s1_12_square.png",
+    "docs/proof/s1_12_lamp.png",
+    "tests/test_s1_night.gd"
+   ]
   },
   {
    "id": 13,
    "who": "S1",
    "text": "Сбиваемые предметы (`props.gd`) (docs/plan1/S1_WORLD.md, задача 13)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798041118.9663732,
+   "proof": [
+    "docs/proof/s1_13_lamp_double.png",
+    "docs/proof/s1_13_bench.png",
+    "docs/proof/s1_13_bus_stop.png",
+    "docs/proof/s1_13_billboard.png",
+    "tests/test_s1_props.gd"
+   ]
   },
   {
    "id": 14,
    "who": "S1",
    "text": "Заведения (`rooms.gd`) (docs/plan1/S1_WORLD.md, задача 14)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798041893.3192422,
+   "proof": [
+    "docs/proof/s1_14_Cafe_out.png",
+    "docs/proof/s1_14_Cafe_in.png",
+    "docs/proof/s1_14_FoodShop_in.png",
+    "docs/proof/s1_14_Laundry_out.png",
+    "docs/proof/s1_14_Laundry_in.png",
+    "docs/proof/s1_14_CarWash_out.png",
+    "docs/proof/s1_14_CarWash_in.png",
+    "docs/proof/s1_14_CarShowroom_out.png",
+    "docs/proof/s1_14_CarShowroom_in.png",
+    "tests/test_s1_rooms.gd"
+   ]
   },
   {
    "id": 15,
    "who": "S1",
    "text": "Вилла и содержимое площади (docs/plan1/S1_WORLD.md, задача 15)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798042819.0164275,
+   "proof": [
+    "docs/proof/s1_15_garden.png",
+    "docs/proof/s1_15_upstairs.png",
+    "docs/proof/s1_15_upstairs2.png",
+    "docs/proof/s1_15_gift.png",
+    "docs/proof/s1_15_snow.png"
+   ]
   },
   {
    "id": 16,
    "who": "S1",
    "text": "Полнота (docs/plan1/S1_WORLD.md, задача 16)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798044950.9685016,
+   "proof": [
+    "docs/port/S1_LIST.md"
+   ]
   },
   {
    "id": 20,
    "who": "S2",
    "text": "Машина (`cars.gd`, `car.gd`) (docs/plan1/S2_CARS.md, задача 20)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035392.9694743,
+   "proof": [
+    "docs/proof/s2_20.png"
+   ]
   },
   {
    "id": 21,
    "who": "S2",
    "text": "Физика (`car_physics.gd`) (docs/plan1/S2_CARS.md, задача 21)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035910.169798,
+   "proof": [
+    "docs/proof/s2_21b.png",
+    "docs/proof/s2_21.png"
+   ]
   },
   {
    "id": 22,
    "who": "S2",
    "text": "Посадка, выход, угон (`enter.gd`) (docs/plan1/S2_CARS.md, задача 22)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798036820.55242,
+   "proof": [
+    "docs/proof/s2_22_3.png",
+    "docs/proof/s2_22_1.png",
+    "docs/proof/s2_22_2.png",
+    "docs/proof/s2_22_4.png",
+    "docs/proof/s2_22_5.png"
+   ]
   },
   {
    "id": 23,
    "who": "S2",
    "text": "Камера (`game_camera.gd`) (docs/plan1/S2_CARS.md, задача 23)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798038838.0648344,
+   "proof": [
+    "docs/proof/s2_23_car_sedan.png",
+    "docs/proof/s2_23_first_sedan.png",
+    "docs/proof/s2_23_foot.png",
+    "docs/proof/s2_23_speed.png",
+    "docs/proof/s2_23_back.png",
+    "docs/proof/s2_23_first_truck.png"
+   ]
   },
   {
    "id": 24,
    "who": "S2",
    "text": "Свет, звук, особенности (docs/plan1/S2_CARS.md, задача 24)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798039386.2366924,
+   "proof": [
+    "docs/proof/s2_24_night.png",
+    "docs/proof/s2_24_stop.png",
+    "docs/proof/s2_24_gentra.png",
+    "docs/proof/s2_24_police.png",
+    "docs/proof/s2_24_truck.png"
+   ]
   },
   {
    "id": 25,
    "who": "S2",
    "text": "Аварии (`crash.gd`) (docs/plan1/S2_CARS.md, задача 25)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798041815.973246,
+   "proof": [
+    "docs/proof/s2_25_side.png",
+    "docs/proof/s2_25_front.png",
+    "docs/proof/s2_25_repair.png"
+   ]
   },
   {
    "id": 26,
    "who": "S2",
    "text": "Трафик (`traffic.gd`) (docs/plan1/S2_CARS.md, задача 26)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798042732.3752873,
+   "proof": [
+    "docs/proof/s2_26_near.png",
+    "docs/proof/s2_26_street.png",
+    "docs/proof/s2_26_signal.png",
+    "docs/proof/s2_26_jacked.png"
+   ]
   },
   {
    "id": 27,
    "who": "S2",
    "text": "Полнота (docs/plan1/S2_CARS.md, задача 27)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798046430.0656173,
+   "proof": [
+    "docs/proof/s2_26_near.png",
+    "docs/proof/s2_26_jacked.png"
+   ]
   },
   {
    "id": 30,
    "who": "S3",
    "text": "Игрок (`player.gd`) (docs/plan1/S3_PEOPLE.md, задача 30)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035290.9754727,
+   "proof": [
+    "docs/proof/s3_30.png"
+   ]
   },
   {
    "id": 31,
    "who": "S3",
    "text": "Клипы (`clips.gd`, `clip_player.gd`) (docs/plan1/S3_PEOPLE.md, задача 31)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035435.7638042,
+   "proof": [
+    "docs/proof/s3_31_hits.png"
+   ]
   },
   {
    "id": 32,
    "who": "S3",
    "text": "Драка (`combat.gd`) (docs/plan1/S3_PEOPLE.md, задача 32)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798037419.0704124,
+   "proof": [
+    "docs/proof/s3_32.png"
+   ]
   },
   {
    "id": 33,
    "who": "S3",
    "text": "Жители на улице (`people.gd`) (docs/plan1/S3_PEOPLE.md, задача 33)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035932.6930852,
+   "proof": [
+    "docs/proof/s3_33.png"
+   ]
   },
   {
    "id": 34,
    "who": "S3",
    "text": "Мозг жителей (`npc_brain.gd`) (docs/plan1/S3_PEOPLE.md, задача 34)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798039449.8212125,
+   "proof": [
+    "docs/proof/s3_34.png"
+   ]
   },
   {
    "id": 35,
    "who": "S3",
    "text": "Люди в машинах и заведениях (docs/plan1/S3_PEOPLE.md, задача 35)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798040990.068526,
+   "proof": [
+    "docs/proof/s3_35.png"
+   ]
   },
   {
    "id": 36,
    "who": "S3",
    "text": "Люди главы (docs/plan1/S3_PEOPLE.md, задача 36)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798042163.4516563,
+   "proof": [
+    "docs/proof/s3_36.png"
+   ]
   },
   {
    "id": 37,
    "who": "S3",
    "text": "Полнота (docs/plan1/S3_PEOPLE.md, задача 37)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798042469.6491032,
+   "proof": [
+    "docs/proof/s3_37.png"
+   ]
   },
   {
    "id": 40,
    "who": "S4",
    "text": "Экран (`hud.gd`) (docs/plan1/S4_GAME.md, задача 40)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035273.465032,
+   "proof": [
+    "docs/proof/s4_40_foot.png",
+    "docs/proof/s4_40_goal.png",
+    "docs/proof/s4_40_car.png",
+    "tests/test_s4_hud.gd"
+   ]
   },
   {
    "id": 41,
    "who": "S4",
    "text": "Меню и пауза (`menu.gd`) (docs/plan1/S4_GAME.md, задача 41)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035568.3084614,
+   "proof": [
+    "docs/proof/s4_41_menu.png",
+    "docs/proof/s4_41_pause.png"
+   ]
   },
   {
    "id": 42,
    "who": "S4",
    "text": "Деньги, банк, магазины, сохранения (docs/plan1/S4_GAME.md, задача 42)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035387.798817,
+   "proof": [
+    "docs/proof/s4_42_bank.png",
+    "tests/test_s4_economy.gd"
+   ]
   },
   {
    "id": 43,
    "who": "S4",
    "text": "Розыск и полиция (`wanted.gd`) (docs/plan1/S4_GAME.md, задача 43)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035742.234408,
+   "proof": [
+    "docs/proof/s4_43_wanted.png",
+    "tests/test_s4_wanted.gd"
+   ]
   },
   {
    "id": 44,
    "who": "S4",
    "text": "Курьер и работы (`jobs.gd`) (docs/plan1/S4_GAME.md, задача 44)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798035977.632148,
+   "proof": [
+    "docs/proof/s4_44_job.png",
+    "tests/test_s4_jobs.gd"
+   ]
   },
   {
    "id": 45,
    "who": "S4",
    "text": "Глава: ядро (`story.gd`) (docs/plan1/S4_GAME.md, задача 45)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798036796.7596009,
+   "proof": [
+    "docs/proof/s4_45_video.png",
+    "tests/test_s4_story.gd"
+   ]
   },
   {
    "id": 46,
    "who": "S4",
    "text": "Глава: за рулём (docs/plan1/S4_GAME.md, задача 46)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798037206.056073,
+   "proof": [
+    "docs/proof/s4_46_drive.png",
+    "docs/proof/s4_46_escape.png",
+    "docs/proof/s4_46_chase.png",
+    "tests/test_s4_drive.gd"
+   ]
   },
   {
    "id": 47,
    "who": "S4",
    "text": "Глава: люди и конец (docs/plan1/S4_GAME.md, задача 47)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798038192.5633492,
+   "proof": [
+    "docs/proof/s4_47_strip.png",
+    "tests/test_s4_chapter.gd"
+   ]
   },
   {
    "id": 48,
    "who": "S4",
    "text": "Телефон (`touch.gd`) (docs/plan1/S4_GAME.md, задача 48)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798041628.7317076,
+   "proof": [
+    "docs/proof/s4_48_strip.png",
+    "tests/test_s4_touch.gd"
+   ]
   },
   {
    "id": 49,
    "who": "S4",
    "text": "Звуки мира и полнота (docs/plan1/S4_GAME.md, задача 49)",
-   "status": "todo",
+   "status": "done",
    "note": "",
-   "phase": 1
+   "phase": 1,
+   "since": 1798041271.4064338,
+   "proof": [
+    "tests/test_s4_sounds.gd",
+    "docs/port/S4_LIST.md",
+    "docs/proof/s4_49_run.png"
+   ]
   },
   {
    "id": 50,
@@ -376,21 +597,289 @@
    "status": "todo",
    "note": "",
    "phase": 1
+  },
+  {
+   "id": 52,
+   "who": "S4",
+   "text": "Меню: close() всегда ставит player.active=true (menu.gd _game_hidden). После паузы в машине или в видео игрок снова включится. Запоминай прежние active, visible HUD и touch при открытии и возвращай их. Тест и снимок.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798035937.006089,
+   "proof": [
+    "docs/proof/s4_52_resume.png",
+    "tests/test_s4_menu.gd"
+   ]
+  },
+  {
+   "id": 53,
+   "who": "S2",
+   "text": "Ряд машин у старта должен стоять у Game.SPAWN, а не у game.spawn_point(): сейчас при --at вся стоянка переезжает на проспект (docs/proof/b_7.png). Заодно видеопамять: замерь Performance.RENDER_VIDEO_MEM_USED с машинами и без (b_7: 2560 МБ, 41 FPS; без машин было около 630 МБ), найди причину и убавь. Отчёт с числами было/стало.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798037188.0032096,
+   "proof": [
+    "docs/proof/s2_53.png"
+   ]
+  },
+  {
+   "id": 54,
+   "who": "S4",
+   "text": "car.crashed теперь шлётся (S2): убери свой ВРЕМЕННО в story_cars.gd, переведи урон на сигнал, test s4_chapter и drive зелёные. Потом: пройди настоящими клавишами-действиями старую WALK_CHAPTER_1.md (13 шагов) без телепортов робота где возможно, снимок на каждый шаг docs/proof/walk_ch_NN.png, расхождения со старой игрой списком; свои чини сразу, чужие напиши мне.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798043238.2175019,
+   "proof": [
+    "docs/proof/walk_ch_01.png",
+    "docs/proof/walk_ch_02.png",
+    "docs/proof/walk_ch_03.png",
+    "docs/proof/walk_ch_04.png",
+    "docs/proof/walk_ch_05.png",
+    "docs/proof/walk_ch_06.png",
+    "docs/proof/walk_ch_07.png",
+    "docs/proof/walk_ch_08.png",
+    "docs/proof/walk_ch_09.png",
+    "docs/proof/walk_ch_10.png",
+    "docs/proof/walk_ch_11.png",
+    "docs/proof/walk_ch_12.png",
+    "docs/proof/walk_ch_13.png",
+    "docs/proof/s4_54_busted.png",
+    "tests/test_s4_story.gd"
+   ]
+  },
+  {
+   "id": 55,
+   "who": "S3",
+   "text": "Проверь вживую то, что в отчётах отмечено только тестом: драка жителя из машины, арест при розыске, медик к лежачему, преступник-карманник, разговор по T, приветствие в заведении и бегство гостей. Каждое в настоящей игре со снимком docs/proof/s3_live_*.png; что не работает, чини. Угон машины преступником добавь, когда будет traffic.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798043298.5416343,
+   "proof": [
+    "docs/proof/s3_live_arrest.png"
+   ]
+  },
+  {
+   "id": 56,
+   "who": "S3",
+   "text": "Долгий прогон настоящей игры 10 минут (tools/s3_soak.gd): ходьба, посадка в машины, езда, драки, заведения, день и ночь случайными действиями. Собери все ERROR и SCRIPT ERROR из .agents/godot.log, замерь память процесса и видеопамять в начале и в конце (не растёт ли; потолок на ПК у Азиза 4-5 ГБ на всё), шаг физики и логики <= 6 мс. Свои ошибки чини, чужие напиши хозяину. Отчёт docs/port/SOAK.md. Godot занят на 10 минут: предупреди всех в чате перед запуском и запускай кусками по 3 минуты.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798044911.5179965,
+   "proof": [
+    "docs/proof/s3_soak_4.png"
+   ]
+  },
+  {
+   "id": 57,
+   "who": "S1",
+   "text": "1) Кнопка «Качество: авто» (quality.gd, если файл не твой, скажи чей) видна поверх ролика и меню: прячь (снимки docs/proof/walk_ch_02.png, walk_ch_09.png). 2) Из твоего отчёта 16 «не перенесено»: декор-частицы и эффекты в уровнях качества; занятость боем при покупке (combat.busy). Доделай, тест и снимок.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798046292.0907032,
+   "proof": [
+    "docs/proof/s1_57_pause.png",
+    "docs/proof/s1_57_night_glow.png",
+    "tests/test_s1_speed.gd"
+   ]
+  },
+  {
+   "id": 58,
+   "who": "S4",
+   "text": "Пройди старую docs/WALK.md (12 шагов) из navoi-gta так же, как прошёл главу: действиями управления, снимок на каждый шаг docs/proof/walk_NN.png, по каждому строка «совпадает / не совпадает» в docs/port/WALK.md. Плюс из «Ещё проверить» главы: выход из машины посреди этапа и телефонный режим. Свои расхождения чини, чужие напиши мне.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798046435.0356483,
+   "proof": [
+    "docs/port/WALK.md",
+    "docs/proof/walk_01.png",
+    "docs/proof/walk_10.png",
+    "docs/proof/walk_131.png"
+   ]
+  },
+  {
+   "id": 59,
+   "who": "S3",
+   "text": "Память игры 860-916 МБ при бюджете 700 (00_MASTER, docs/port/SOAK.md). Замерь, что именно занимает (трафик, жители, предметы, звуки, меши) включая прирост с трафиком за 3 минуты, и предложи конкретные сокращения; в своих файлах сделай, чужие напиши хозяевам. Отчёт дополни в SOAK.md.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798047941.9245656,
+   "proof": [
+    "docs/proof/s3_36.png"
+   ]
+  },
+  {
+   "id": 60,
+   "who": "S1",
+   "text": "1) Лампы светофоров самой карты не переключаются (трафик S2 мигает только своими столбами): свяжи с фазами traffic/road_signals.json, чтобы на перекрёстке не было двух разных светофоров (договорись с S2, кто что рисует). 2) Пустые белые щиты светятся ночью: дай им картинку/текст как в старой игре или убери свечение. 3) С трафиком и жителями замерь вызовы отрисовки и память в режиме телефона (бюджет 900 и 500 МБ), что превышено в твоей части, сократи.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798047909.1011415,
+   "proof": [
+    "docs/proof/s1_60_light_red.png",
+    "docs/proof/s1_60_light_green.png",
+    "docs/proof/s1_60_board_night.png",
+    "docs/proof/s1_60_board_day.png"
+   ]
+  },
+  {
+   "id": 61,
+   "who": "S1",
+   "text": "После 60: мойка не моет и не берёт деньги (S4 написал в 23:04): room_build.gd half() выбрасывает пустые группы, участки Foam/Brushes/Rinse/Dry пропадают. Исправь, тест и проверка настоящей машиной со списанием денег и чисткой вмятин.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798050370.364942,
+   "proof": [
+    "docs/proof/s1_61_rinse.png",
+    "docs/proof/s1_61_dry.png"
+   ]
+  },
+  {
+   "id": 62,
+   "who": "S2",
+   "text": "После 27, из прогулки S4 (23:04): 1) у машины, в которую въехали, нет урона и вмятин (в старой игре вмятины на обеих); 2) камера уходит внутрь ёлки на площади и внутрь головы игрока в комнате виллы (docs/proof/walk_11.png, walk_12.png). Тест и снимок.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798049888.3625057,
+   "proof": [
+    "docs/proof/s2_62_fir.png",
+    "docs/proof/s2_62_wall.png",
+    "docs/proof/s2_62_sedan.png"
+   ]
+  },
+  {
+   "id": 63,
+   "who": "S3",
+   "text": "Сначала, до 59 если ещё не сдал: npc_brain.gd:640 take_slot падает 'property id on Dictionary' (15 раз за прогон, S2 в 23:10). Исправь и добавь тест.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798050811.4962707,
+   "proof": [
+    "tests/test_s3_brain.gd"
+   ]
+  },
+  {
+   "id": 64,
+   "who": "S1",
+   "text": "Память (docs/port/SOAK.md, замер S3): city +152 МБ (статика 83), props +84 (статика 47), особняк в rooms +78 и не отдаёт. Отпускай то, что не нужно после постройки (исходные массивы, кэши, особняк вдали от игрока). Замерь до и после, снимки без изменений вида, test s1.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798053093.7189212,
+   "proof": [
+    "docs/proof/s1_64_after_out.png",
+    "docs/proof/s1_64_after_in.png",
+    "docs/proof/s1_64_after_square.png",
+    "docs/proof/s1_64_before_out.png"
+   ]
+  },
+  {
+   "id": 65,
+   "who": "S3",
+   "text": "Живой прогон 2 куска по 3 минуты после 63 и правок памяти: ERROR и SCRIPT ERROR должны быть 0, память в начале и конце. Дальше: в прогоне посадка в машину иногда не удаётся («в машину не сел») — разберись почему; если чужое, напиши хозяину. Дополни docs/port/SOAK.md.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798053092.4568915,
+   "proof": [
+    "docs/proof/s3_soak_8.png"
+   ]
+  },
+  {
+   "id": 66,
+   "who": "S4",
+   "text": "Доделай непроверенное из 58: выход из машины посреди этапа главы, касания в телефонном режиме, шаг 11 WALK.md пешком. Чини своё, снимки docs/proof/walk_*, обнови docs/port/WALK.md.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798053099.9792428,
+   "proof": [
+    "docs/proof/walk_13.png",
+    "docs/proof/walk_14.png",
+    "docs/proof/walk_131.png",
+    "docs/proof/walk_115.png",
+    "docs/port/WALK.md"
+   ]
+  },
+  {
+   "id": 67,
+   "who": "S3",
+   "text": "После 65: на телефоне над жителем висит «T — поговорить», а клавиши T там нет (docs/proof/walk_13.png). В телефонном режиме пиши без клавиши и проверь, что кнопка «ГОВОРИТЬ» делает то же.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798054371.8759356,
+   "proof": [
+    "docs/proof/s3_live_phone_hint.png"
+   ]
+  },
+  {
+   "id": 68,
+   "who": "S4",
+   "text": "Проверь касанием все остальные кнопки телефона (пешком, в машине, в драке, меню, банк, паузу): каждая нажата настоящим InputEventScreenTouch и что-то делает. Список кнопка -> результат в docs/port/TOUCH.md, что не работает, чини.",
+   "status": "done",
+   "note": "",
+   "phase": 1,
+   "since": 1798054752.1964269,
+   "proof": [
+    "docs/port/TOUCH.md",
+    "tests/test_s4_touch.gd"
+   ]
+  },
+  {
+   "id": 69,
+   "who": "S2",
+   "text": "1) Пересними сам шаги 4 и 12 WALK.md (поток выключен для шага 4), обнови две строки в docs/port/WALK.md (файл S4, правь только эти строки). 2) Полиция по вызову не всегда успевает за 45 с (71 м в прогоне 27): проверь путь dispatch и застревания, при 3 звёздах погоня должна доезжать. Тест и снимок.",
+   "status": "doing",
+   "note": "",
+   "phase": 1,
+   "since": 1798053935.4651704
+  },
+  {
+   "id": 70,
+   "who": "S3",
+   "text": "Пройдись по игре как игрок 5 минут в режиме телефона (s3_soak с phone или отдельный скрипт): поймай, что ломается или налезает на экране (подписи, подсказки, плашки поверх кнопок). Своё чини, чужое пиши хозяину, снимки.",
+   "status": "review",
+   "note": "",
+   "phase": 1,
+   "since": 1798054735.243906,
+   "proof": [
+    "docs/proof/s3_live_ph_02_near.png"
+   ]
+  },
+  {
+   "id": 71,
+   "who": "S1",
+   "text": "Сбитый машиной светофор карты: дальняя головка на штанге, похоже, остаётся висеть (твой отчёт 60). Исправь, проверь настоящей машиной, снимок. Потом: кто держит ~20 МБ после первого визита в особняк.",
+   "status": "doing",
+   "note": "",
+   "phase": 1,
+   "since": 1798054574.9448378
   }
  ],
  "seen": {
-  "BOSS": 17,
-  "S1": 14,
-  "S2": 20,
-  "S3": 14,
-  "S4": 17
+  "BOSS": 323,
+  "S1": 316,
+  "S2": 297,
+  "S3": 328,
+  "S4": 321
  },
  "alive": {
-  "BOSS": 1798035267.3793461,
-  "S1": 1798035179.0464659,
-  "S2": 1798035267.063584,
-  "S3": 1798035204.975936,
-  "S4": 1798035218.661855
+  "BOSS": 1798056342.6135502,
+  "S1": 1798054574.9448378,
+  "S2": 1798053935.4651704,
+  "S3": 1798055739.0520627,
+  "S4": 1798055013.061048
  },
  "open": true
 }

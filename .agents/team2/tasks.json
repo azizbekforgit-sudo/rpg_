@@ -1,0 +1,90 @@
+{
+ "tasks": [
+  {
+   "id": 1,
+   "who": "A1",
+   "text": "Старт: 5 снимков из раздела «Камеры», коммит (docs/plan2/A1.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 2,
+   "who": "A1",
+   "text": "Входы и точки жителей, пешие дорожки (docs/plan2/A1.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 3,
+   "who": "A1",
+   "text": "Призраки в prop_index: 30 записей под зданиями (docs/plan2/A1.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 4,
+   "who": "A1",
+   "text": "Проезд перед спортом и край площади (docs/plan2/A1.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 5,
+   "who": "A1",
+   "text": "Сверка с жизнью: где стоит и куда смотрит, docs/plan2/CHECK.md (docs/plan2/A1.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 6,
+   "who": "A1",
+   "text": "Обход вокруг: ничего не торчит, не висит, не мерцает (docs/plan2/A1.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 10,
+   "who": "A2",
+   "text": "Загрузка зданий: ни одной потерянной детали, без рывков (docs/plan2/A2.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 11,
+   "who": "A2",
+   "text": "Двери, лестницы и проходы: игрок сам проходит все маршруты (docs/plan2/A2.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 12,
+   "who": "A2",
+   "text": "Памятник Фарходу и вода (docs/plan2/A2.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 13,
+   "who": "A2",
+   "text": "«Внутри» только внутри, кнопки и вывески (docs/plan2/A2.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 14,
+   "who": "A2",
+   "text": "Ночь, телефон, скорость (docs/plan2/A2.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 20,
+   "who": "A1",
+   "text": "Конец: все тесты, прогулка по трём местам, docs/plan2/REPORT.md, коммит (docs/plan2/A1.md)",
+   "status": "todo",
+   "note": ""
+  }
+ ],
+ "seen": {},
+ "alive": {}
+}

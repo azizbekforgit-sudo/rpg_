@@ -4,11 +4,14 @@ class_name RoomLogic
 const HALF := { # половина ширины (x) и глубины (z) вместе с крыльцом, вход = +Z
 	"FoodShop": Vector2(28, 22), "Cafe": Vector2(25, 20), "Laundry": Vector2(25, 18), "CarWash": Vector2(26, 43),
 	"CarShowroom": Vector2(45, 31), "Mansion": Vector2(58, 75), "NewYearSquare": Vector2(46, 48),
+	"Farhod": Vector2(180, 230), "SportPalace": Vector2(139, 165), "SportSquare": Vector2(443, 233), "Tsum": Vector2(276, 90),
 }
 const INNER := { # внутренняя половина стен: что доходит до неё, видно снаружи
 	"FoodShop": Vector2(27, 21), "Cafe": Vector2(24, 19), "Laundry": Vector2(24, 17), "CarWash": Vector2(23.4, 38),
 	"CarShowroom": Vector2(44, 30), "Mansion": Vector2(42, 28),
+	"Farhod": Vector2(148, 76), "SportPalace": Vector2(118, 105), "SportSquare": Vector2.ZERO, "Tsum": Vector2(268, 78),
 }
+const OPEN := ["Plaza", "Wing"] ## группы под открытым небом: стоят всегда
 const M := 1.0 / 0.28 ## studs в метре, как в старом коде
 const SLEEP := 60.0 * M
 const FURNISH_NEAR := 80.0 * M
@@ -79,6 +82,8 @@ static func shell(place_kind: String, group: String, d: Array) -> bool:
 		var stall := absf(absf(float(d[3])) - 28) <= 7 and absf(float(d[5]) + 13) <= 7 and float(d[4]) >= 6.5 and biggest >= 2
 		return group == "Star" or group == "Room" and (middle >= 5 or float(d[4]) >= 22 or portal or mass or pine or stall)
 	if group == "Roof" or (group.begins_with("Door") and group.length() == 5) or group.begins_with("FrontDoor"):
+		return true
+	elif group in OPEN:
 		return true
 	elif group != "Room" and not (place_kind == "Mansion" and group == "Upper"):
 		return false

@@ -2,7 +2,7 @@
 param([switch]$List, [int]$Keep = 0)
 $agent = '-n (A[1-7]|S[1-4]|BOSS)\s.*\.agents/team'
 $awake = '-File\s+"?\.agents\\team[1234]?\\keep-awake\.ps1'
-$board = 'team[134][\\/]launch\.py'
+$board = 'team[1234][\\/]launch\.py'
 function Find-Team {
     @(Get-CimInstance Win32_Process | Where-Object {
         $_.ProcessId -ne $PID -and $_.ProcessId -ne $Keep -and $_.CommandLine -and

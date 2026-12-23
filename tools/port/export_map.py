@@ -7,7 +7,7 @@ import numpy as np
 for _s in (sys.stdout, sys.stderr): _s.reconfigure(encoding='utf-8', errors='replace')
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from rbxl import Place
-import green
+import green, landmarks
 
 STUD = 1 / 3.571          # метров в одном studs
 CHUNK = 64.0              # метров
@@ -43,6 +43,7 @@ def main(src, out):
     for i, a in enumerate(names): rep['areas'][a] = int((area[d['ref']] == i).sum())
     removed = green.build(p, d['ref'], d['shape'], d['mat'], d['rgb'], d['size'].astype(np.float64), d['R'], d['pos'].astype(np.float64),
                           pathlib.Path(__file__).resolve().parents[2] / 'assets' / 'data', out)   # деревья рисуем новыми моделями
+    removed |= landmarks.mask(p, d['ref'], d['pos']); landmarks.trim(out)   # старые ЦУМ, Фарход и спорт: вместо них новые модели
     pos = d['pos'] * STUD; size = d['size'].astype(np.float64) * STUD; R = d['R']; sh = d['shape']
     size[sh == BALL] = size[sh == BALL].min(1, keepdims=True)
     c = sh == CYL; size[c, 1:] = size[c, 1:].min(1, keepdims=True)
@@ -81,7 +82,7 @@ def main(src, out):
     for k, ref in enumerate(p.refs('TextLabel').tolist()):
         a = place(ref); g = int(p.par[ref])
         while g != -1 and p.kind[g] != 'SurfaceGui': g = int(p.par[g])
-        if a is None or g == -1: continue
+        if a is None or g == -1 or landmarks.old(p, ref): continue
         f = np.array(FACE[int(p.get('SurfaceGui', 'Face')[p.idx[g]])]) ; nrm = a[0] @ f; ax = int(np.abs(f).argmax())
         w, h = (a[2][2], a[2][1]) if ax == 0 else (a[2][0], a[2][2]) if ax == 1 else (a[2][0], a[2][1])
         up = a[0] @ (np.array([0, 1, 0]) if ax != 1 else np.array([0, 0, -1]))
