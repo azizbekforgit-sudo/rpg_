@@ -1,0 +1,190 @@
+class_name Trees
+extends Node3D
+## Все деревья из assets/map/green.json. Ближе near модель целиком, дальше проще, совсем далеко одна на 192 м.
+## Твёрдое только у ствола и только рядом с city.target.
+
+const FILE := "res://assets/map/green.json"
+const CHUNK := 64.0
+const FAR_CELL := 192.0
+
+var city: City
+var near := 80.0 ## м до середины куска: ближе 45 м у соседнего куска всегда целая модель
+var far_from := 260.0
+var chunks := {} ## ключ куска -> Array записей [id, x, y, z, yaw, ствол, вид]
+var _bodies := {} ## ключ -> {body: RID, shapes: Array}
+var _meshes := {}
+var _material: ShaderMaterial
+
+
+func _ready() -> void:
+	var phone := Game.quality == "phone"
+	if phone:
+		near = 45.0
+		far_from = 180.0
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE)).chunks
+	for key: String in raw:
+		chunks[key] = raw[key].t
+	_material = ShaderMaterial.new()
+	_material.shader = preload("res://shaders/tree.gdshader")
+	if phone:
+		_material.set_shader_parameter("wind", 0.0)
+	var far := {} ## ключ крупной клетки -> [[Transform3D, Color]]
+	for key: String in chunks:
+		var p := key.split("_")
+		var corner := Vector2(p[0].to_int(), p[1].to_int()) * CHUNK
+		var big := Vector2i((corner / FAR_CELL).floor())
+		if not far.has(big):
+			far[big] = []
+		var groups := {} ## [порода, вариант] -> [[Transform3D, Color]]
+		var simple := {} ## порода -> то же
+		var street := street_trunk(chunks[key])
+		for t: Array in chunks[key]:
+			var id := int(t[0])
+			var kind := TreeMesh.species(id, int(t[6]), street)
+			var scale := 0.85 + 0.35 * fmod(id * 0.618, 1.0)
+			var at := Vector3(t[1], t[2], t[3])
+			var turn := Basis(Vector3.UP, float(t[4]))
+			var color := tint(id, kind)
+			var row := [Transform3D(turn.scaled(Vector3.ONE * scale), at), color]
+			_push(groups, [kind, id % 3], row)
+			_push(simple, kind, row)
+			var size := Vector3(TreeMesh.WIDTH[kind], TreeMesh.HEIGHT[kind], TreeMesh.WIDTH[kind]) * scale
+			far[big].append([Transform3D(turn.scaled_local(size), at), color * (Color(0.6, 0.65, 0.8) if kind == TreeMesh.SPRUCE else Color.WHITE)])
+		var box := AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 14, CHUNK))
+		for g: Array in groups:
+			var mi := _spawn(_mesh(g[0], g[1], 0), groups[g], box, true)
+			mi.visibility_range_end = near
+			_fade(mi, phone)
+			mi.set_meta("far", big)
+		for kind: int in simple:
+			var mi := _spawn(_mesh(kind, 0, 1), simple[kind], box, false)
+			mi.visibility_range_begin = near
+			_fade(mi, phone)
+			mi.set_meta("far", big)
+	var blob := TreeMesh.build_far()
+	var parents := {}
+	for big: Vector2i in far:
+		var corner := Vector2(big) * FAR_CELL
+		var mi := _spawn(blob, far[big], AABB(Vector3(corner.x, 0, corner.y), Vector3(FAR_CELL, 14, FAR_CELL)), false)
+		mi.visibility_range_begin = far_from
+		parents[big] = mi
+	for mi: Node in get_children(): # пока виден дальний, ближние этой клетки скрыты
+		if mi.has_meta("far"):
+			(mi as MultiMeshInstance3D).visibility_parent = mi.get_path_to(parents[mi.get_meta("far")])
+
+
+func _exit_tree() -> void:
+	for key: String in _bodies.keys():
+		_free(key)
+
+
+func _process(_dt: float) -> void:
+	if city == null or city.target == null:
+		return
+	var at := city.target.global_position
+	var centre := Vector2i(floori(at.x / CHUNK), floori(at.z / CHUNK))
+	var want := {}
+	var r := ceili(city.solid / CHUNK)
+	for x in range(centre.x - r, centre.x + r + 1):
+		for z in range(centre.y - r, centre.y + r + 1):
+			var q := Vector2(at.x, at.z)
+			var a := Vector2(x, z) * CHUNK
+			var key := "%d_%d" % [x, z]
+			if chunks.has(key) and q.distance_to(q.clamp(a, a + Vector2.ONE * CHUNK)) < city.solid:
+				want[key] = true
+	for key: String in _bodies.keys():
+		if not want.has(key):
+			_free(key)
+	for key: String in want:
+		if not _bodies.has(key):
+			_solid(key)
+			return # по куску за кадр
+
+
+## самый частый ствол куска: по нему выбирается порода всей улицы
+static func street_trunk(rows: Array) -> float:
+	var count := {}
+	var best := 1.2
+	for t: Array in rows:
+		var thick := float(t[5])
+		count[thick] = count.get(thick, 0) + 1
+		if count[thick] > count.get(best, 0):
+			best = thick
+	return best
+
+
+## оттенок листвы: разброс ±6 %, у 1 из 14 золотая осень
+static func tint(id: int, kind: int) -> Color:
+	var k := 0.94 + 0.12 * fmod(id * 0.7548, 1.0)
+	if id % 14 == 9 and kind != TreeMesh.SPRUCE and kind != TreeMesh.BUSH:
+		var gold := Color8(190, 140, 50).srgb_to_linear()
+		var mid := TreeMesh.MID.srgb_to_linear()
+		return Color(gold.r / mid.r, gold.g / mid.g, gold.b / mid.b) * k
+	return Color(k, k, 2.0 - k)
+
+
+static func _push(into: Dictionary, key: Variant, row: Variant) -> void:
+	if not into.has(key):
+		into[key] = []
+	into[key].append(row)
+
+
+func _mesh(kind: int, variant: int, lod: int) -> Mesh:
+	var key := kind * 100 + variant * 10 + lod
+	if not _meshes.has(key):
+		_meshes[key] = TreeMesh.build(kind, variant, lod)
+	return _meshes[key]
+
+
+func _spawn(mesh: Mesh, rows: Array, box: AABB, shadow: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = rows.size()
+	for i in rows.size():
+		mm.set_instance_transform(i, rows[i][0])
+		mm.set_instance_custom_data(i, rows[i][1])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = _material
+	mi.custom_aabb = box # одна середина у ближней и средней модели: переключаются вместе
+	if not shadow:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+func _fade(mi: MultiMeshInstance3D, phone: bool) -> void:
+	if phone:
+		return
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if mi.visibility_range_begin > 0:
+		mi.visibility_range_begin_margin = 5.0
+	else:
+		mi.visibility_range_end_margin = 5.0
+
+
+func _solid(key: String) -> void:
+	var body := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+	var shapes: Array = []
+	var street := street_trunk(chunks[key])
+	for t: Array in chunks[key]:
+		var kind := TreeMesh.species(int(t[0]), int(t[6]), street)
+		if TreeMesh.TRUNK_R[kind] <= 0.0:
+			continue
+		var shape := PhysicsServer3D.cylinder_shape_create()
+		PhysicsServer3D.shape_set_data(shape, {radius = TreeMesh.TRUNK_R[kind], height = 3.0})
+		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis.IDENTITY, Vector3(t[1], float(t[2]) + 1.5, t[3])))
+		shapes.append(shape)
+	PhysicsServer3D.body_attach_object_instance_id(body, city.get_instance_id())
+	PhysicsServer3D.body_set_space(body, get_world_3d().space)
+	_bodies[key] = {body = body, shapes = shapes}
+
+
+func _free(key: String) -> void:
+	PhysicsServer3D.free_rid(_bodies[key].body)
+	for s: RID in _bodies[key].shapes:
+		PhysicsServer3D.free_rid(s)
+	_bodies.erase(key)

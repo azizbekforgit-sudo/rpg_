@@ -7,6 +7,7 @@ import numpy as np
 for _s in (sys.stdout, sys.stderr): _s.reconfigure(encoding='utf-8', errors='replace')
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from rbxl import Place
+import green
 
 STUD = 1 / 3.571          # метров в одном studs
 CHUNK = 64.0              # метров
@@ -40,6 +41,8 @@ def main(src, out):
         rep['source'][cn] = int(m.sum())
     d = {k: np.concatenate(v) for k, v in cols.items()}; n = len(d['pos'])
     for i, a in enumerate(names): rep['areas'][a] = int((area[d['ref']] == i).sum())
+    removed = green.build(p, d['ref'], d['shape'], d['mat'], d['rgb'], d['size'].astype(np.float64), d['R'], d['pos'].astype(np.float64),
+                          pathlib.Path(__file__).resolve().parents[2] / 'assets' / 'data', out)   # деревья рисуем новыми моделями
     pos = d['pos'] * STUD; size = d['size'].astype(np.float64) * STUD; R = d['R']; sh = d['shape']
     size[sh == BALL] = size[sh == BALL].min(1, keepdims=True)
     c = sh == CYL; size[c, 1:] = size[c, 1:].min(1, keepdims=True)
@@ -83,6 +86,8 @@ def main(src, out):
     # куски
     ko = key[order]; cut = np.flatnonzero(np.any(ko[1:] != ko[:-1], 1)) + 1; index, vis, col = {}, 0, 0
     for part in np.split(order, cut):
+        part = part[~removed[part]]
+        if not len(part): continue
         kx, kz = key[part[0]]; name = 'big' if kx == 9999 else '%d_%d' % (kx, kz)
         org = np.zeros(3) if name == 'big' else np.array([kx * CHUNK, 0, kz * CHUNK])
         body = bytearray(); groups = 0
@@ -102,10 +107,11 @@ def main(src, out):
         (out / f'{name}.nvm').write_bytes(b'NVM1' + struct.pack('<2I', groups, len(k)) + bytes(body) + s.tobytes())
         index[name] = len(part)
     json.dump({'chunk': CHUNK, 'classes': CLASSES, 'chunks': index}, open(out / 'index.json', 'w', encoding='utf-8'))
+    green.relamp(extra)   # свет фонарей переносим в новые плафоны
     json.dump(extra, open(out / 'extra.json', 'w', encoding='utf-8'), ensure_ascii=False)
-    rep.update(total=n, replaced=0, visible=vis, invisible=int((d['tr'] >= .99).sum()), solid=col, chunks=len(index), big=int(big.sum()), lights=sum(len(x['lights']) for x in extra.values()),
+    rep.update(total=n, replaced=int(removed.sum()), visible=vis, invisible=int(((d['tr'] >= .99) & ~removed).sum()), solid=col, chunks=len(index), big=int(big.sum()), lights=sum(len(x['lights']) for x in extra.values()),
                signs=sum(len(x['signs']) for x in extra.values()), megabytes=round(sum(f.stat().st_size for f in out.glob('*.nvm')) / 1e6, 1), seconds=round(time.time() - t0, 1),
-               ok=bool(vis + int((d['tr'] >= .99).sum()) == n == sum(index.values())))
+               ok=bool(vis + int(((d['tr'] >= .99) & ~removed).sum()) + int(removed.sum()) == n == sum(index.values()) + int(removed.sum())))
     json.dump(rep, open(out / 'report.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print(json.dumps(rep, ensure_ascii=False, indent=1))
     if not rep['ok']: raise SystemExit('ОШИБКА: часть деталей потерялась')
 

@@ -53,6 +53,13 @@ func _ready() -> void:
 		m.set_shader_parameter("noise_tex", noise)
 		_mats.append(m)
 	_accept("big", _read("big"))
+	var trees := Trees.new() # старые деревья из карты убраны, ставим новые модели
+	trees.city = self
+	add_child(trees)
+	var lamps := Lamps.new()
+	lamps.name = "Lamps"
+	lamps.city = self
+	add_child(lamps)
 
 
 func _exit_tree() -> void:

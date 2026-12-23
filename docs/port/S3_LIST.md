@@ -86,3 +86,12 @@
 | DriverPose: jointsOf, blend | `player.gd` | план 30 |
 | FleetPoses: pose, 6 машин | `car_poses.gd` | план 35 |
 | RoomPeople: calm, new, spawn, populate, clear, live, greet, tick | `room_people.gd` (данные Staff, RoomLogic у S1) | план 35 |
+
+## Дополнено по замечанию BOSS
+| Старая функция | Новая | Статус |
+| --- | --- | --- |
+| CrimeDirector: admin, refresh | — | не нужно: отладка Studio |
+| CrimeDirector: need, joined, addSpawn | `crime_director.gd` (системы через `game.sys`, точки появления из мира) | план 34 |
+| CombatService: soft, event, quiet, added | `combat.gd` (`game.sys`, сигналы; quiet: у игрока своё лечение) | план 30, 32 |
+| RoomPeople: world, ahead | `room_people.gd` | план 35 |
+| FootGraph.path: push, pop | `foot_graph.gd` (куча A*) | план 33 |

@@ -1,0 +1,117 @@
+class_name Lamps
+extends Node3D
+## Все фонари из assets/map/green.json: ближние целиком по кускам 64 м, дальние простые по клеткам 192 м.
+## Свет ламп делает night.gd: места в chunks, яркость стекла set_glow().
+
+const CHUNK := 64.0
+const FAR_CELL := 192.0
+
+var city: City
+var near := 70.0
+var far_from := 200.0
+var chunks := {} ## ключ куска -> Array записей [id, вид, x, y, z, yaw]
+var material: ShaderMaterial
+var _bodies := {}
+
+
+func _ready() -> void:
+	if Game.quality == "phone":
+		near = 40.0
+		far_from = 150.0
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
+	material = ShaderMaterial.new()
+	material.shader = preload("res://shaders/lamp.gdshader")
+	var far := {} ## [клетка, вид] -> [Transform3D]
+	var close := [] ## [MultiMeshInstance3D, клетка, вид]
+	for key: String in raw:
+		if (raw[key].l as Array).is_empty():
+			continue
+		chunks[key] = raw[key].l
+		var p := key.split("_")
+		var corner := Vector2(p[0].to_int(), p[1].to_int()) * CHUNK
+		var big := Vector2i((corner / FAR_CELL).floor())
+		var kinds := {}
+		for l: Array in chunks[key]:
+			var at := Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4]))
+			Trees._push(kinds, int(l[1]), at)
+			Trees._push(far, [big, int(l[1])], at)
+		for kind: int in kinds:
+			var mi := _spawn(LampMesh.build(kind, 0), kinds[kind], AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 12, CHUNK)))
+			close.append([mi, big, kind])
+	var parents := {}
+	for g: Array in far:
+		var corner := Vector2(g[0]) * FAR_CELL
+		var mi := _spawn(LampMesh.build(g[1], 1), far[g], AABB(Vector3(corner.x, 0, corner.y), Vector3(FAR_CELL, 12, FAR_CELL)))
+		mi.visibility_range_begin = far_from
+		parents[g] = mi
+	for c: Array in close: # пока дальняя модель скрыта (близко), видна подробная
+		var mi: MultiMeshInstance3D = c[0]
+		mi.visibility_parent = mi.get_path_to(parents[[c[1], c[2]]])
+
+
+func _exit_tree() -> void:
+	for key: String in _bodies.keys():
+		_free(key)
+
+
+func _process(_dt: float) -> void:
+	if city == null or city.target == null:
+		return
+	var at := Vector2(city.target.global_position.x, city.target.global_position.z)
+	var centre := Vector2i((at / CHUNK).floor())
+	var r := ceili(city.solid / CHUNK)
+	var want := {}
+	for x in range(centre.x - r, centre.x + r + 1):
+		for z in range(centre.y - r, centre.y + r + 1):
+			var a := Vector2(x, z) * CHUNK
+			var key := "%d_%d" % [x, z]
+			if chunks.has(key) and at.distance_to(at.clamp(a, a + Vector2.ONE * CHUNK)) < city.solid:
+				want[key] = true
+	for key: String in _bodies.keys():
+		if not want.has(key):
+			_free(key)
+	for key: String in want:
+		if not _bodies.has(key):
+			_solid(key)
+			return
+
+
+func set_glow(value: float) -> void:
+	material.set_shader_parameter("glow", value)
+
+
+func _spawn(mesh: Mesh, rows: Array, box: AABB) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = rows.size()
+	for i in rows.size():
+		mm.set_instance_transform(i, rows[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = material
+	mi.custom_aabb = box
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+func _solid(key: String) -> void:
+	var body := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+	var shapes: Array = []
+	for l: Array in chunks[key]:
+		var shape := PhysicsServer3D.cylinder_shape_create()
+		PhysicsServer3D.shape_set_data(shape, {radius = 0.12, height = 4.0})
+		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis.IDENTITY, Vector3(l[2], float(l[3]) + 2.0, l[4])))
+		shapes.append(shape)
+	PhysicsServer3D.body_attach_object_instance_id(body, city.get_instance_id())
+	PhysicsServer3D.body_set_space(body, get_world_3d().space)
+	_bodies[key] = {body = body, shapes = shapes}
+
+
+func _free(key: String) -> void:
+	PhysicsServer3D.free_rid(_bodies[key].body)
+	for s: RID in _bodies[key].shapes:
+		PhysicsServer3D.free_rid(s)
+	_bodies.erase(key)
