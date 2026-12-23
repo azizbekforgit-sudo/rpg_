@@ -14,6 +14,9 @@ func _initialize() -> void:
 	root.add_child(game)
 	if not game.is_ready:
 		await game.started
+	# настоящая клавиатура не должна двигать игрока во время снимка; --do жмёт действия сам
+	for act in InputMap.get_actions():
+		InputMap.action_erase_events(act)
 	for i in 20:
 		await process_frame
 	for step: String in opt.get("do", "").split(" ", false):
