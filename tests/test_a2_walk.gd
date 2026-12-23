@@ -52,8 +52,65 @@ func test_routes(t: Object) -> void:
 			var far := Vector2(door.global_position.x - player.global_position.x, door.global_position.z - player.global_position.z).length() > 5.0
 			if far:
 				t.ok(not door.get_meta("Open", false), title + ": дверь не закрылась " + door.name)
+	await _pool(t, player, cam, rooms)
+	await _seats(t, player, cam, rooms)
 	Input.action_release("move_forward")
 	game.queue_free()
+
+
+## A2-12: в бассейн у Фархода можно войти и выйти (бортик 0.45 м, прыжком), здоровье не убывает
+func _pool(t: Object, player: CharacterBody3D, cam: Camera3D, rooms: Rooms) -> void:
+	var node: Node3D = rooms.live.filter(func(r: Dictionary) -> bool: return r.place.id == "farhod")[0].node
+	player.teleport(node.global_transform * (Vector3(0, 0, 245) * U.STUD) + Vector3.UP * 0.3)
+	await _wait(1.0)
+	var hp: float = player.hp
+	for p: Array in [[210.0, "вошёл"], [245.0, "вышел"]]:
+		Input.action_press("jump")
+		var ok := await _go(player, cam, node.global_transform * (Vector3(0, 0, p[0]) * U.STUD))
+		Input.action_release("jump")
+		await _wait(1.0)
+		var local: Vector3 = node.global_transform.affine_inverse() * player.global_position
+		print("      бассейн: ", p[1] if ok else "НЕ " + p[1], " z %.1f studs, высота %.2f м" % [local.z / U.STUD, player.global_position.y])
+		t.ok(ok and player.global_position.y < 0.5, "бассейн: не " + p[1])
+	t.near(player.hp, hp, 0, "в воде не тонут")
+
+
+## A2-13: на каждом месте сесть кнопкой «Сесть», встать и отойти
+func _seats(t: Object, player: CharacterBody3D, cam: Camera3D, rooms: Rooms) -> void:
+	for id: String in ["farhod", "sport"]:
+		var room: Dictionary = rooms.live.filter(func(r: Dictionary) -> bool: return r.place.id == id)[0]
+		player.teleport(room.node.global_position)
+		await _wait(1.5)
+		var seats: Array = room.prompts.filter(func(p: Dictionary) -> bool: return p.kind == "sit")
+		var done := 0
+		var texts := {}
+		for p: Dictionary in seats:
+			var at: Vector3 = room.node.global_transform * (p.local as Vector3)
+			player.teleport(at + Vector3.DOWN * 3.0 * U.STUD)
+			await _wait(0.2)
+			var ask: Dictionary = rooms.ask(player.global_position)
+			if not str(ask.get("text", "")).begins_with("Сесть"):
+				t.ok(false, "%s: у места нет кнопки «Сесть», а %s" % [id, ask.get("text", "ничего")])
+				continue
+			texts[ask.text] = true
+			ask.call.call()
+			await _wait(0.4)
+			var sat: bool = player.seated()
+			var up: Dictionary = rooms.ask(player.global_position)
+			if up.get("text", "") == "Встать":
+				up.call.call()
+			await _wait(0.8)
+			var from := player.global_position
+			var moved := 0.0
+			for dir: Vector3 in [room.node.global_basis.x, -room.node.global_basis.x, room.node.global_basis.z, -room.node.global_basis.z]:
+				await _go(player, cam, from + dir * 1.2)
+				moved = maxf(moved, from.distance_to(player.global_position))
+				if moved > 0.7:
+					break
+			var fine: bool = sat and not player.seated() and moved > 0.7 and absf(from.y - at.y) < 2.0
+			t.ok(fine, "%s место %s: сел %s, отошёл %.1f м, высота %.1f / %.1f" % [id, p.local, sat, moved, from.y, at.y])
+			done += int(fine)
+		print("      ", id, ": мест ", seats.size(), ", сел и встал ", done, " ", texts.keys())
 
 
 func _go(player: CharacterBody3D, cam: Camera3D, goal: Vector3) -> bool:

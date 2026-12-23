@@ -2,6 +2,7 @@ class_name RoomText
 ## Русские слова вместо английских и расцветки копий: перенос shared/Rooms/RoomText.luau.
 
 const RU := {
+	"O'tirish": "Сесть", "Kursi": "Стул", "Tribuna": "Трибуна",
 	"Order": "Заказать", "Take one": "Взять", "Pay": "Оплатить", "Sit": "Сесть", "Start": "Запустить",
 	"Read": "Читать", "Buy": "Купить", "Take": "Взять", "Make": "Сделать", "Look": "Посмотреть",
 	"Open or close": "Открыть или закрыть", "Stop or start": "Стоп или пуск", "Ring the bell": "Позвонить",

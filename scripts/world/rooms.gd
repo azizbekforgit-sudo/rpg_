@@ -33,6 +33,8 @@ func start() -> void:
 		_watch(groups)
 		if place.kind == "NewYearSquare":
 			_fir(node)
+		if place.kind == "Farhod":
+			_monument(node)
 		live.append({place = place, data = cache[place.kind], node = node, inside = null, shell = groups, furniture = {}, sprays = [], prompts = []})
 	_use.rooms = self
 	add_child(_use)
@@ -154,6 +156,23 @@ func _show_cars(room: Dictionary, inside: Node3D) -> void:
 		if cover:
 			cover.queue_free()
 			room.furniture.erase(d[0])
+
+
+## памятник Фарходу у бассейна (inbox/props/farhod_haykali, место из паспорта, метры здания)
+func _monument(at: Node3D) -> void:
+	var statue: Node3D = load("res://assets/props/farhod_haykali.glb").instantiate()
+	statue.name = "Monument"
+	statue.position = Vector3(24.2, 2.15, 54.0)
+	statue.rotation.y = PI / 2 # перёд модели -Z: смотрит вдоль воды
+	var body := StaticBody3D.new()
+	var rock := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.2, 1.5, 2.8)
+	rock.shape = box
+	rock.position.y = 0.75
+	body.add_child(rock)
+	statue.add_child(body)
+	at.add_child(statue)
 
 
 func _fir(at: Node3D) -> void:

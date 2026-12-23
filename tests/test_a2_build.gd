@@ -46,3 +46,33 @@ func test_build_time(t: Object) -> void:
 		print("   ", kind, ": коробка %.1f мс, начинка %.1f мс" % [ms[true], ms[false]])
 	city.free()
 	t.ok(shells < 1000.0, "коробки четырёх зданий %.0f мс" % shells)
+
+
+## A2-13: «внутри» только за стенами, площадь это улица
+func test_inside(t: Object) -> void:
+	var places: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/places.json"))
+	for row: Array in [["farhod", -76.8, 50.0, true], ["farhod", -76.8, 150.0, false], ["farhod", 30.0, 200.0, false],
+			["sport", -7.3, 50.0, true], ["sport", -7.3, 140.0, false], ["sport_square", 0.0, 0.0, false], ["tsum", 50.0, 0.0, true], ["tsum", 0.0, 100.0, false]]:
+		var place: Dictionary = places.filter(func(p: Dictionary) -> bool: return p.id == row[0])[0]
+		var a := deg_to_rad(float(place.yaw))
+		var x: float = float(place.x) + row[1] * cos(a) + row[2] * sin(a)
+		var z: float = float(place.z) - row[1] * sin(a) + row[2] * cos(a)
+		var got := RoomLogic.at(places, x, float(place.y) + 4.0, z)
+		if row[0] != "sport_square":
+			t.ok((got == row[0]) == row[3], "%s %.0f,%.0f: at() = '%s'" % [row[0], row[1], row[2], got])
+		else:
+			t.ok(got != "sport_square", "площадь спорта: не заведение")
+
+
+## A2-13: надпись не шире и не выше своего щита
+func test_signs(t: Object) -> void:
+	for kind: String in WANT:
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/rooms/%s.json" % kind))
+		for d: Array in data.SIGNS:
+			var label := RoomBuild._sign(data, {kind = kind, name = ""}, d)
+			var lines := label.text.split("\n")
+			for line: String in lines:
+				var size := ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size) * label.pixel_size
+				t.ok(size.x <= float(d[4]) * U.STUD + 0.01, "%s «%s»: ширина %.2f, щит %.2f м" % [kind, line, size.x, float(d[4]) * U.STUD])
+				t.ok(size.y * lines.size() <= float(d[5]) * U.STUD * 1.15, "%s «%s»: высота %.2f, щит %.2f м" % [kind, line, size.y, float(d[5]) * U.STUD])
+			label.free()

@@ -104,6 +104,13 @@ def people(data):
     json.dump(g, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
 
+def props(data):
+    """предметы старой карты под новыми зданиями: самих их там уже нет"""
+    f = data / 'prop_index.json'; rows = json.load(open(f, encoding='utf-8'))
+    keep = [r for r in rows if not inside(np.array(r[2] * STUD), np.array(r[3] * STUD))]
+    json.dump(keep, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('Убрано записей prop_index:', len(rows) - len(keep))
+
+
 def local(pid, x, z):
     """точка мира (м) -> оси здания (м)"""
     q = next(q for q in PLACES if q['id'] == pid)
@@ -169,7 +176,7 @@ def install(root):
                     if g['name'] == 'Plaza' and r[2] > 60 and r[1] < 1: z0 = r[5] - r[2] / 2; r[2] = round(60 / STUD - z0, 3); r[5] = round(z0 + r[2] / 2, 3)
         json.dump(data, open(root / f"assets/data/rooms/{q['kind']}.json", 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     json.dump(d, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print('Мест стало:', len(rows))
-    people(root / 'assets/data')
+    people(root / 'assets/data'); props(root / 'assets/data')
 
 
 if __name__ == '__main__':

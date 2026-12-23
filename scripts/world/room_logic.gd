@@ -11,6 +11,9 @@ const INNER := { # внутренняя половина стен: что дох
 	"CarShowroom": Vector2(44, 30), "Mansion": Vector2(42, 28),
 	"Farhod": Vector2(148, 76), "SportPalace": Vector2(118, 105), "SportSquare": Vector2.ZERO, "Tsum": Vector2(268, 78),
 }
+const WALLS := { ## где человек «внутри» (at): только стены, без крыльца и площади; ZERO = внутри не бывает
+	"Farhod": Vector2(148, 78), "SportPalace": Vector2(118, 108), "SportSquare": Vector2.ZERO, "Tsum": Vector2(268, 82),
+}
 const OPEN := ["Plaza", "Wing"] ## группы под открытым небом: стоят всегда
 const M := 1.0 / 0.28 ## studs в метре, как в старом коде
 const SLEEP := 60.0 * M
@@ -42,10 +45,10 @@ static func kind(code: String) -> Array:
 
 
 ## расстояние по земле от точки до стен, 0 внутри. place: {kind, x, z, yaw} в studs и градусах
-static func gap(place: Dictionary, x: float, z: float) -> float:
-	if not HALF.has(place.kind):
+static func gap(place: Dictionary, x: float, z: float, sizes := HALF) -> float:
+	if not sizes.has(place.kind):
 		return INF
-	var half: Vector2 = HALF[place.kind]
+	var half: Vector2 = sizes[place.kind]
 	var a := deg_to_rad(float(place.yaw))
 	var dx := x - float(place.x)
 	var dz := z - float(place.z)
@@ -135,6 +138,9 @@ static func wash_step(seen: Dictionary, station: String) -> bool:
 ## id места, внутри которого точка (studs), или ""
 static func at(places: Array, x: float, y: float, z: float) -> String:
 	for place: Dictionary in places:
-		if y > float(place.y) - 2 and y < float(place.y) + 22 and gap(place, x, z) == 0.0:
+		var sizes: Dictionary = WALLS if WALLS.has(place.kind) else HALF
+		if sizes.get(place.kind) == Vector2.ZERO:
+			continue
+		if y > float(place.y) - 2 and y < float(place.y) + 22 and gap(place, x, z, sizes) == 0.0:
 			return place.id
 	return ""

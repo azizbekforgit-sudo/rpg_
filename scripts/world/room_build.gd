@@ -4,6 +4,7 @@ class_name RoomBuild
 
 const MATERIAL := {"p": "plastic", "g": "glass", "n": "neon", "w": "wood", "m": "metal", "b": "stone", "f": "fabric", "c": "stone"}
 const FAR_SIGNS := ["Farhod", "SportPalace", "SportSquare", "Tsum"]
+const WATER := {"Farhod": [[64, 140, 156], [226, 240, 246]]} ## цвета деталей, которые текут: бассейн и струя
 const MESH := {"Block": 0, "Cylinder": 1, "Sphere": 2, "Wedge": 3}
 
 
@@ -32,6 +33,7 @@ static func half(data: Dictionary, place: Dictionary, city: City, root: Node3D, 
 			var size := Vector3(d[0], d[1], d[2])
 			var small := maxf(size.x, maxf(size.y, size.z)) < 1.3
 			var rgb: Array = data.COLORS[int(d[6]) - 1]
+			var wet: bool = WATER.get(place.kind, []).any(func(c: Array) -> bool: return c[0] == int(rgb[0]) and c[1] == int(rgb[1]) and c[2] == int(rgb[2]))
 			var paint := RoomText.paint(place.kind, int(place.palette), g.name, rgb, float(d[5]), look)
 			if not paint.is_empty():
 				rgb = paint
@@ -40,7 +42,7 @@ static func half(data: Dictionary, place: Dictionary, city: City, root: Node3D, 
 			if d.size() > 8:
 				turn = Basis.from_euler(Vector3(deg_to_rad(d[8]), deg_to_rad(d[9]), deg_to_rad(d[10])), EULER_ORDER_XYZ)
 			var at := (Vector3(d[3], d[4], d[5]) - pivot) * U.STUD
-			var key := [MESH[shape], MATERIAL[look], maxf(size.x, maxf(size.y, size.z)) >= 4.0] # тень только от крупного
+			var key := [MESH[shape], "water" if wet else MATERIAL[look], maxf(size.x, maxf(size.y, size.z)) >= 4.0] # тень только от крупного
 			if not batches.has(key):
 				batches[key] = []
 			batches[key].append([Transform3D(turn * Basis.from_scale(size * U.STUD), at), color])
@@ -92,6 +94,16 @@ static func _batch(city: City, mesh: int, material: String, rows: Array) -> Mult
 	if material == "glass" or material == "neon":
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+
+static var _wet: ShaderMaterial
+
+
+static func _water() -> ShaderMaterial:
+	if _wet == null:
+		_wet = ShaderMaterial.new()
+		_wet.shader = load("res://assets/props/water.gdshader")
+	return _wet
 
 
 static func _shape(at: Transform3D, shape: String, size: Vector3) -> CollisionShape3D:
