@@ -1,0 +1,81 @@
+[gd_scene format=3 uid="uid://cy7ceo28st1jh"]
+
+[ext_resource type="Script" uid="uid://bjhce1t66brfq" path="res://scripts/main.gd" id="1_tbgi4"]
+[ext_resource type="Script" uid="uid://c5f57ummppt8u" path="res://scripts/player.gd" id="2_tefeu"]
+[ext_resource type="Script" uid="uid://blymayvrfu0q6" path="res://scripts/car.gd" id="3_o6xl0"]
+[ext_resource type="Script" uid="uid://ddi87gn4lfce2" path="res://scripts/camera_rig.gd" id="4_tipki"]
+[ext_resource type="Script" uid="uid://ciirdv403gpg4" path="res://scripts/touch_controls.gd" id="5_85g3d"]
+
+[node name="Main" type="Node3D" unique_id=2057389729]
+script = ExtResource("1_tbgi4")
+
+[node name="Environment" type="WorldEnvironment" parent="." unique_id=205060609]
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1837965116]
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="." unique_id=891453953]
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground" unique_id=822387669]
+
+[node name="Collision" type="CollisionShape3D" parent="Ground" unique_id=2013388028]
+
+[node name="BlockA" type="StaticBody3D" parent="." unique_id=308899921]
+
+[node name="Mesh" type="MeshInstance3D" parent="BlockA" unique_id=1744554210]
+
+[node name="Collision" type="CollisionShape3D" parent="BlockA" unique_id=150678208]
+
+[node name="BlockB" type="StaticBody3D" parent="." unique_id=612614467]
+
+[node name="Mesh" type="MeshInstance3D" parent="BlockB" unique_id=464576503]
+
+[node name="Collision" type="CollisionShape3D" parent="BlockB" unique_id=1151667701]
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=423632573]
+script = ExtResource("2_tefeu")
+
+[node name="Mesh" type="MeshInstance3D" parent="Player" unique_id=2101356161]
+
+[node name="Face" type="MeshInstance3D" parent="Player" unique_id=1067133964]
+
+[node name="Collision" type="CollisionShape3D" parent="Player" unique_id=194829395]
+
+[node name="Car" type="CharacterBody3D" parent="." unique_id=1904062870]
+script = ExtResource("3_o6xl0")
+
+[node name="Body" type="MeshInstance3D" parent="Car" unique_id=324709614]
+
+[node name="Cabin" type="MeshInstance3D" parent="Car" unique_id=1005848067]
+
+[node name="WheelFL" type="MeshInstance3D" parent="Car" unique_id=391774952]
+
+[node name="WheelFR" type="MeshInstance3D" parent="Car" unique_id=750668072]
+
+[node name="WheelRL" type="MeshInstance3D" parent="Car" unique_id=574617571]
+
+[node name="WheelRR" type="MeshInstance3D" parent="Car" unique_id=1223314198]
+
+[node name="Collision" type="CollisionShape3D" parent="Car" unique_id=597532371]
+
+[node name="CameraRig" type="Node3D" parent="." unique_id=1674047392]
+script = ExtResource("4_tipki")
+
+[node name="Arm" type="SpringArm3D" parent="CameraRig" unique_id=932122895]
+spring_length = 6.0
+margin = 0.2
+
+[node name="Camera" type="Camera3D" parent="CameraRig/Arm" unique_id=296700966]
+current = true
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=1051861345]
+
+[node name="Hint" type="Label" parent="UI" unique_id=1410028664]
+
+[node name="Touch" type="Control" parent="UI" unique_id=753480651]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("5_85g3d")
