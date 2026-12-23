@@ -62,6 +62,9 @@ func emit(kind: String, pos: Vector3, data := {}) -> bool:
 	var t: float = clock.call()
 	var s := {kind = kind, pos = pos, source = data.get("source", {}), victim = data.get("victim", {}), power = data.get("power", 0.0), time = t}
 	var src: Dictionary = s.source
+	if src.get("kind") == "player" and not src.has("id"): # посадка и аварии шлют игрока без номера
+		src = src.merged({id = 1})
+		s.source = src
 	if kind == "bump" and not src.is_empty():
 		var key := "%s%s" % [src.kind, src.id]
 		if t - _last_bump.get(key, -INF) < BUMP_GAP:

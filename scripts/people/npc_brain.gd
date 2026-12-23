@@ -51,6 +51,7 @@ func start() -> void:
 	combat = game.sys("combat")
 	wanted = game.sys("wanted")
 	setup(game.sys("people"))
+	director.traffic = game.sys("traffic")
 	_hint = Label3D.new()
 	_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_hint.no_depth_test = true
@@ -299,6 +300,9 @@ func _witness(n: Variant, s: Dictionary) -> void:
 
 
 func _on_raw(s: Dictionary) -> void:
+	var traffic: Node = game.sys("traffic") if game else null
+	if traffic and s.kind in ["shot", "explosion"]:
+		traffic.panic_near(s.pos) # выстрелы пугают поток
 	if wanted and s.kind in ["shot", "fight", "hit", "explosion", "aim"]:
 		wanted.danger_at(s.pos)
 
@@ -633,7 +637,7 @@ func route(n: Variant, target: Vector3) -> Array:
 
 
 func take_slot(n: Variant, enemy: Dictionary) -> bool:
-	var key := "%s%s" % [enemy.kind, enemy.id]
+	var key := "%s%s" % [enemy.get("kind", "player"), enemy.get("id", 1)] # у игрока номера может не быть
 	if _slot_of.get(n.id) == key:
 		return true
 	free_slot(n)
@@ -706,7 +710,9 @@ func _physics_process(_dt: float) -> void:
 		return
 	sweep()
 	var target: Variant = _talk_target()
-	_hint.visible = target != null and target.state != "Talk" # пока говорит, не налезаем на реплику
+	var hud: Node = game.sys("hud") # и на плашку награды или BUSTED тоже
+	var covered: bool = hud != null and (hud._title[3] > 0.0 or hud._busted > 0.0)
+	_hint.visible = target != null and target.state != "Talk" and not covered # пока говорит, не налезаем на реплику
 	if target != null:
 		var menu: Node = game.sys("menu")
 		var russian: bool = menu != null and menu.settings.get("lang", "uz") == "ru"

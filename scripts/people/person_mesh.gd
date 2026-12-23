@@ -84,9 +84,7 @@ static func _mesh(d: Dictionary, wear := "") -> ArrayMesh:
 		_plain.roughness = 0.75
 		_glow = _plain.duplicate()
 		_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var st := [SurfaceTool.new(), SurfaceTool.new()]
-	for s: SurfaceTool in st:
-		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := [Part.new(), Part.new()] # обычные детали и светящиеся
 	var used := [false, false]
 	var center := {}
 	for i in RIG.size():
@@ -158,16 +156,41 @@ static func _prim(shape: String) -> Array:
 	return _prims[shape]
 
 
-static func _add(st: SurfaceTool, a: Array, t: Transform3D, rgb: Array, bone: int) -> void:
+## вершины с номерами: общие углы не дублируются, сетка в полтора раза меньше
+class Part:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	var index := PackedInt32Array()
+
+	func commit(mesh: ArrayMesh) -> void:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_NORMAL] = n
+		a[Mesh.ARRAY_COLOR] = c
+		a[Mesh.ARRAY_BONES] = bones
+		a[Mesh.ARRAY_WEIGHTS] = weights
+		a[Mesh.ARRAY_INDEX] = index
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+
+
+static func _add(st: Part, a: Array, t: Transform3D, rgb: Array, bone: int) -> void:
 	var color := Color8(int(rgb[0]), int(rgb[1]), int(rgb[2]))
 	var nb := t.basis.inverse().transposed()
+	var base := st.v.size()
+	var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i in points.size():
+		st.v.append(t * points[i])
+		st.n.append((nb * normals[i]).normalized())
+		st.c.append(color)
+		st.bones.append_array(PackedInt32Array([bone, 0, 0, 0]))
+		st.weights.append_array(PackedFloat32Array([1, 0, 0, 0]))
 	for i: int in a[Mesh.ARRAY_INDEX]:
-		st.set_normal((nb * a[Mesh.ARRAY_NORMAL][i]).normalized())
-		st.set_color(color)
-		st.set_bones(PackedInt32Array([bone, 0, 0, 0]))
-		st.set_weights(PackedFloat32Array([1, 0, 0, 0]))
-		st.add_vertex(t * a[Mesh.ARRAY_VERTEX][i])
-
+		st.index.append(base + i)
 
 ## голова Roblox: цилиндр со скруглёнными краями
 static func _round_head() -> Mesh:

@@ -11,11 +11,15 @@ const VICTIM_DIST := 30.0
 const GRAB_DIST := 1.5
 const FOLLOW := [5.0, 8.0]
 const FOLLOW_LIMIT := 30.0
+const CAR_DIST := 30.0
+const CAR_SLOW := 15.0 / 3.6 ## угнать можно машину медленнее 15 км/ч
 const CHASE_TIME := 60.0
 const GONE_AFTER := 25.0
 
 var enabled := true
 var brain: Object
+var traffic: Object ## поток S2: nearest, get_car, steal; без него только карманники
+var allowed := _allowed ## можно ли здесь красть (тест подменяет: без дерева игрока нет)
 var jobs := {} ## criminal id -> дело
 var outlaws := {} ## кто схватил и убегает: полиция гонится
 var _next := 0.0
@@ -55,17 +59,28 @@ func _release(id: int) -> void:
 		outlaws.erase(id)
 
 
+## позиция машины потока, если она есть и едет медленно; иначе null
+func _car_at(id: int) -> Variant:
+	var info: Dictionary = traffic.get_car(id) if traffic and id >= 0 else {}
+	return info.pos if not info.is_empty() and info.speed < CAR_SLOW else null
+
+
 func _begin() -> bool:
 	if not brain.player or brain.now() < NEWBIE:
 		return false
-	var victim: Variant = _victim_for(brain.player.global_position)
-	if victim == null:
+	var here: Vector3 = brain.player.global_position
+	var victim: Variant = _victim_for(here)
+	var car: int = traffic.nearest(here, CAR_DIST) if traffic else -1
+	var car_pos: Variant = _car_at(car)
+	var use_car: bool = car_pos != null and _allowed(car_pos) and (victim == null or brain.random() < 0.5)
+	if victim == null and not use_car:
 		return false
-	var id: int = _spawn_criminal(victim.pos)
+	var id: int = _spawn_criminal(car_pos if use_car else victim.pos)
 	if not id:
 		return false
 	brain.direct(id, true)
-	jobs[id] = {victim = victim.id, from = brain.now(), follow = _between(FOLLOW), stage = "follow", move_at = 0.0, rewarded = false}
+	jobs[id] = {kind = "carjack" if use_car else "pickpocket", victim = -1 if use_car else victim.id, car = car if use_car else -1,
+		from = brain.now(), follow = _between(FOLLOW), stage = "follow", move_at = 0.0, rewarded = false}
 	return true
 
 
@@ -97,22 +112,32 @@ func _step_job(id: int, job: Dictionary) -> void:
 			_release(id)
 		return
 	# ударили или напугали до кражи: передумал
-	var victim: Variant = brain.people.get_npc(job.victim)
-	if n.state != "Walk" or t - job.from > FOLLOW_LIMIT or victim == null or victim.state == "Down":
+	var carjack: bool = job.get("kind", "") == "carjack"
+	var victim: Variant = null if carjack else brain.people.get_npc(job.victim)
+	var target: Variant = _car_at(job.car) if carjack else (victim.pos if victim != null and victim.state != "Down" else null)
+	if n.state != "Walk" or t - job.from > FOLLOW_LIMIT or target == null:
 		_release(id)
 		return
-	if victim.pos.distance_to(n.pos) <= GRAB_DIST and t - job.from >= job.follow:
+	if target.distance_to(n.pos) <= GRAB_DIST and t - job.from >= job.follow:
+		if carjack:
+			if allowed.call(target) and traffic.steal(job.car):
+				brain.bus.emit("carjack", target, {source = {kind = "npc", id = id}})
+				_release(id)
+				brain.despawn(n) # уехал
+			else:
+				_release(id)
+			return
 		outlaws[id] = true
 		job.grabbed = t
 		job.stage = "escape"
 		job.at = t
 		# кража: та же обида, что за угон; жертва гонится или зовёт по характеру
-		brain.bus.emit("carjack", victim.pos, {source = {kind = "npc", id = id}, victim = {kind = "npc", id = job.victim}})
-		brain.force(n, "Flee", {pos = victim.pos})
+		brain.bus.emit("carjack", target, {source = {kind = "npc", id = id}, victim = {kind = "npc", id = job.victim}})
+		brain.force(n, "Flee", {pos = target})
 	elif t >= job.move_at:
 		job.move_at = t + 0.5
-		var path: Array = brain.route(n, victim.pos)
-		brain.move(n, path if not path.is_empty() else [victim.pos], 7.0 * U.STUD)
+		var path: Array = brain.route(n, target)
+		brain.move(n, path if not path.is_empty() else [target], 7.0 * U.STUD)
 
 
 ## игрок остановил убегающего кулаками: награда один раз за преступника

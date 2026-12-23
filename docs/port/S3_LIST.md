@@ -97,4 +97,4 @@
 | FootGraph.path: push, pop | `foot_graph.gd` (куча A*) | есть |
 
 ## Не перенесено
-- CrimeDirector: угонщик машин (карманник есть) и отладочная команда /npc.
+- CrimeDirector: отладочная команда /npc (карманник и угонщик есть).

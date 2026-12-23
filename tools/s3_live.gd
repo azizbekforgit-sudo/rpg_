@@ -221,3 +221,83 @@ func _case_shop() -> void:
 		var n: Variant = people.get_npc(p.id)
 		if n:
 			print("  ", "работник" if p.worker else "гость", " ", n.state, " от центра ", snappedf(n.pos.distance_to(RoomPeople.point(room.place, 0, 0)), 0.1), " м, внутри ", RoomLogic.gap(room.place, n.pos.x / U.STUD, n.pos.z / U.STUD) == 0.0)
+
+
+## плашка награды: подсказки «T» под ней нет
+func _case_banner() -> void:
+	player.teleport(home, 0.0)
+	await _wait(1.0)
+	_clean()
+	var n: Variant = _resident(5, player.global_position + Vector3(0, 0, -1.4))
+	await _wait(0.6)
+	_look(n.pos, Vector3(3.5, 1.8, 1.5))
+	await _wait(0.2)
+	print("подсказка до плашки: ", brain._hint.visible)
+	game.sys("hud").done("Седьмой пассажир", 500000)
+	await _wait(0.6)
+	print("подсказка под плашкой: ", brain._hint.visible)
+	await _shot("banner")
+	people.despawn(n.id)
+
+
+## угонщик: идёт к медленной машине потока и уезжает
+func _case_carjack() -> void:
+	var traffic: Node = game.sys("traffic")
+	var director: CrimeDirector = brain.director
+	people._clock += 130.0
+	var done := false
+	var shot := false
+	for attempt in 8:
+		var slow := -1
+		for i in 360:
+			for c: Variant in traffic.core.cars.values():
+				var at: Vector3 = c.pos * U.STUD
+				if c.speed * U.STUD < 1.0 and at.distance_to(Game.SPAWN) > 25.0:
+					slow = c.id
+					break
+			if slow >= 0:
+				break
+			if i % 120 == 0:
+				player.teleport((home if i == 0 else _street(i)) + Vector3.UP * 0.3, 0.0)
+			if i % 40 == 39:
+				print("  ждём: машин в потоке ", traffic.core.cars.size(), ", самая медленная ", traffic.core.cars.values().map(func(c: Variant) -> float: return snappedf(c.speed * U.STUD, 0.1)).min())
+			await _wait(0.5)
+		if slow < 0:
+			print("  медленной машины нет")
+			return
+		var car_pos: Vector3 = traffic.get_car(slow).pos
+		var node := FootGraph.nearest(car_pos + Vector3(12, 0, 0))
+		player.teleport(FootGraph.pos[node] + Vector3.UP * 0.3, 0.0)
+		await _wait(0.5)
+		_clean()
+		var id: int = director._spawn_criminal(car_pos)
+		if not id or traffic.get_car(slow).is_empty():
+			continue
+		brain.direct(id, true)
+		director.jobs[id] = {kind = "carjack", victim = -1, car = slow, from = brain.now(), follow = 1.0, stage = "follow", move_at = 0.0, rewarded = false}
+		director.enabled = true
+		director._next = INF
+		for i in 100:
+			await _wait(0.25)
+			var thief: Variant = people.get_npc(id)
+			if thief == null:
+				done = true
+				break
+			var info: Dictionary = traffic.get_car(slow)
+			if info.is_empty() or not director.jobs.has(id):
+				break
+			var gap: float = thief.pos.distance_to(info.pos)
+			_look(thief.pos, Vector3(4, 4, 4))
+			if gap < 4.0 and not shot:
+				shot = true
+				await _shot("carjack")
+		print("  попытка ", attempt + 1, ": машина ", slow, " угнана: ", done)
+		director.enabled = false
+		if done:
+			break
+	print("угон: ", done, " снимок ", shot)
+
+
+func _street(i: int) -> Vector3:
+	var node := 1 + (i * 37) % (FootGraph.pos.size() - 1)
+	return FootGraph.pos[node]

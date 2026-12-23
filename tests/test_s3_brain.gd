@@ -264,3 +264,45 @@ func test_real_town(t) -> void:
 	t.ok(calm >= p.all().size() - 3, "успокоились: %d из %d" % [calm, p.all().size()])
 	brain.free()
 	p.free()
+
+
+## игрок без номера (посадка, аварии) не должен ронять выбор места у врага
+func test_source_without_id(t) -> void:
+	var town := Town.new()
+	var brain := _brain(town)
+	var man: Variant = town.add("tough", Vector3.ZERO)
+	t.ok(brain.take_slot(man, {kind = "player"}), "место у врага занято без ошибки")
+	brain.free()
+	town.free()
+
+
+class Traffic:
+	var stolen := 0
+	var at := Vector3(3, 0, 0)
+
+	func nearest(_pos: Vector3, _r: float) -> int:
+		return 5
+
+	func get_car(_id: int) -> Dictionary:
+		return {pos = at, speed = 1.0}
+
+	func steal(_id: int) -> bool:
+		stolen += 1
+		return true
+
+
+## угонщик дошёл до медленной машины: угнал и уехал
+func test_carjack(t) -> void:
+	var town := Town.new()
+	var brain := _brain(town)
+	var traffic := Traffic.new()
+	brain.director.traffic = traffic
+	var thief: Variant = town.add("criminal", Vector3(3, 0, 1), "criminal")
+	var gone := [0]
+	town.despawned.connect(func(id: int) -> void: gone[0] = id)
+	brain.director.jobs[thief.id] = {kind = "carjack", victim = -1, car = 5, from = -10.0, follow = 5.0, stage = "follow", move_at = 0.0, rewarded = false}
+	brain.director.allowed = func(_p: Vector3) -> bool: return true
+	brain.director._step_job(thief.id, brain.director.jobs[thief.id])
+	t.ok(traffic.stolen == 1 and gone[0] == thief.id and brain.director.jobs.is_empty(), "угнал и уехал: %d" % traffic.stolen)
+	brain.free()
+	town.free()

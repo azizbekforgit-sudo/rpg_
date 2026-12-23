@@ -9,6 +9,7 @@ const HIDE_FROM := 120.0
 const BODY_DIST := 3.0 ## тело включаем чуть раньше, чем до него 2 м
 const BUBBLE_TIME := 3.5
 const STEPS := "Step_F"
+const POOL_MAX := 16 ## скрытых видов в запасе, остальные освобождаем
 
 var people: Node
 var _shown := {} ## id -> Shown
@@ -111,6 +112,12 @@ func _release(id: int) -> void:
 	s.floored = false
 	s.hands_until = 0.0
 	s.hidden = false
+	var spare := 0
+	for list: Array in _pool.values():
+		spare += list.size()
+	if spare >= POOL_MAX: # иначе за долгую игру накопятся виды всех 92 моделей
+		s.root.queue_free()
+		return
 	_pool.get_or_add("%d%s" % [s.model, s.wear], []).append(s)
 
 

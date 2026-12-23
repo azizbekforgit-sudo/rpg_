@@ -89,6 +89,7 @@ func _initialize() -> void:
 		meter.label = what
 		await call("_do_" + what)
 		_release()
+		_memory("после " + what)
 		clock = (Time.get_ticks_msec() - start) / 1000.0
 		if clock >= next_report:
 			next_report += 60.0
