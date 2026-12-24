@@ -15,6 +15,7 @@ const SIGHT := 40.0
 const CALL_TIME := 60.0
 const MEDIC_DELAY := [20.0, 40.0]
 const MAX_MEDIC_CALLS := 2
+const AMBULANCE_WAIT := 45.0 ## с: машина скорой не доехала, медики приходят пешком
 const DANGER_DIST := 30.0
 const DANGER_TIME := 5.0
 const SPAWN_GAP := 30.0
@@ -36,7 +37,7 @@ var _slow := 0.0
 var _tasks := {} ## npc id -> {type, player, npc, pos}
 var _cars := {} ## id машины потока -> вышли ли
 var _calls: Array = []
-var _medics := {} ## npc id лежачего -> {pos, at, sent}
+var _medics := {} ## npc id лежачего -> {pos, at, sent, car (номер машины скорой, -1 нет, -2 не звали), car_at}
 var _dangers: Array = []
 var _spawned := {} ## роль -> когда
 var _guards := {}
@@ -208,7 +209,7 @@ func call_service(service: String, pos: Vector3, offender: int = -1) -> bool:
 				best = d.pos.distance_to(pos)
 		if victim < 0 or _medics.has(victim) or _medics.size() >= MAX_MEDIC_CALLS:
 			return false
-		_medics[victim] = {pos = pos, at = _clock + randf_range(MEDIC_DELAY[0], MEDIC_DELAY[1]), sent = false}
+		_medics[victim] = {pos = pos, at = _clock + randf_range(MEDIC_DELAY[0], MEDIC_DELAY[1]), sent = false, car = -2, car_at = 0.0}
 		return true
 	return false
 
@@ -461,6 +462,28 @@ func _unload() -> void:
 					_assign(npc, {type = "police", player = true, npc = -1, pos = pos})
 
 
+## скорая: машина едет к лежащему, у места выходят двое. Не проехать: медики приходят пешком
+func _ambulance(c: Dictionary) -> Array:
+	var traffic := game.sys("traffic")
+	if c.car == -2:
+		c.car = traffic.dispatch("ambulance", c.pos) if traffic else -1
+		c.car_at = _clock
+	if c.car >= 0 and _clock - c.car_at < AMBULANCE_WAIT:
+		var info: Dictionary = traffic.get_car(c.car)
+		if not info.is_empty():
+			if not info.arrived:
+				return []
+			c.car = -1 # эта машина свою пару уже высадила
+			var out := []
+			for side: int in [-1, 1]:
+				var id := _spawn_service("medic", info.pos + Vector3(side * 7 * U.STUD, 0, 0))
+				if id > 0:
+					out.append(id)
+			return out
+	c.car = -1
+	return _units("medic", "medic", c.pos, 2)
+
+
 func _step() -> void:
 	_dangers = _dangers.filter(func(d: Dictionary) -> bool: return _clock - d.at < DANGER_TIME)
 	for id: int in _tasks.keys():
@@ -482,7 +505,7 @@ func _step() -> void:
 		if _npc(victim).get("state") != "Down":
 			_medics.erase(victim)
 		elif not c.sent and _clock >= c.at:
-			for id: int in _units("medic", "medic", c.pos, 2):
+			for id: int in _ambulance(c):
 				c.sent = true
 				_assign(id, {type = "medic", player = false, npc = victim, pos = c.pos})
 		elif c.sent:

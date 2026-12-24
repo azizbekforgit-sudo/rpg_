@@ -142,7 +142,7 @@ static func compute(state: String, speed: float, phase: float, t: float, anim :=
 			f.LeftAnkle = Vector3(30, 0, 0); f.RightAnkle = Vector3(30, 0, 0)
 			f.Waist = Vector3(-35, 0, 0); f.Neck = Vector3(-15, 0, 0)
 			_arms(f, 135, 135, 95, 95)
-		"Down":
+		"Down", "Fall":
 			y = -1.5
 			f = {Root = Vector3(90, 0, 0), LeftShoulder = Vector3(0, 0, -20), RightShoulder = Vector3(0, 0, 20), LeftHip = Vector3(0, 0, -6), RightHip = Vector3(8, 0, 6)}
 		"Stagger":
@@ -171,6 +171,6 @@ static func compute(state: String, speed: float, phase: float, t: float, anim :=
 				var w := sin(t * 3)
 				_arms(f, 45 + w * 15, 45 - w * 15, 55, 55)
 				f.Waist = Vector3(-14, w * 8, 0)
-	if anim != "" and still and state != "Down":
+	if anim != "" and still and state not in ["Down", "Fall"]:
 		y += _act(f, anim, t)
 	return [f, y]

@@ -5,8 +5,8 @@ extends Node3D
 const S := U.STUD
 ## предел состояния, с; дольше предела × 2 завершается само
 const LIMIT := {Job = 300, Talk = 20, Watch = 8, Argue = 3, Report = 10, Duty = 180, Cower = 30, Fight = 12, Flee = 60,
-	HandsUp = 60, Dodge = 0.8, Stagger = 0.8, Down = 60}
-const ALARM := ["Down", "Stagger", "Dodge", "HandsUp", "Flee", "Fight", "Cower"]
+	HandsUp = 60, Dodge = 0.8, Stagger = 0.8, Fall = 5, Down = 60}
+const ALARM := ["Down", "Fall", "Stagger", "Dodge", "HandsUp", "Flee", "Fight", "Cower"]
 const SCARY := ["Flee", "Fight", "Cower", "HandsUp"]
 const CALM := ["Walk", "Job"]
 const RECALL_GAP := 60.0
@@ -130,7 +130,7 @@ func _finish(n: Variant) -> void:
 
 ## перебить можно тем, что важнее, либо через 2 с
 func _may_change(n: Variant, name: String) -> bool:
-	if n.state == "Down":
+	if n.state in ["Down", "Fall"]:
 		return false
 	return n.state in CALM or people.PRIORITY[name] > people.PRIORITY[n.state] or now() - n.state_since >= 2
 
@@ -221,7 +221,7 @@ func react(n: Variant, s: Dictionary) -> void:
 	if people.get_npc(n.id) != n or _held.has(n.id) or n.get("ride") != null:
 		return
 	_rec(n)
-	if n.state == "Down":
+	if n.state in ["Down", "Fall"]: # лежит: встанет и убежит сам
 		return
 	if s.kind == "fight" and n.state == "Fight": # не отвлекается на шум своей же драки
 		return
@@ -342,7 +342,7 @@ func duty(id: int, task: Dictionary) -> void:
 	_tasks[id] = task
 	n.objective = {kind = "duty"} # служба на вызове не исчезает за спиной
 	_rec(n)
-	if n.state != "Down":
+	if n.state not in ["Down", "Fall"]: # встанет и сам вернётся к наряду
 		change(n, "Duty", {pos = task.pos})
 
 

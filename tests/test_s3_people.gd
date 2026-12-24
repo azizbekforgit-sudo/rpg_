@@ -95,6 +95,21 @@ func test_hit_down_and_story(t: Object) -> void:
 	p.free()
 
 
+## машина: до 10 км/ч отталкивает, до 40 роняет, быстрее лежит. Едет по X, человек чуть сбоку
+func test_run_over(t: Object) -> void:
+	for c: Array in [[5.0, "Walk"], [25.0, "Fall"], [60.0, "Down"]]:
+		var p: Node = PeopleScript.new()
+		var id: int = p.spawn(1, Vector3(3, 0, 0.3))
+		var step: float = c[0] / 3.6 * 0.05
+		for i in int(3.0 / step):
+			p._traffic(0.05, [], [{key = 1, pos = Vector3(step * i, 0, 0), driver = {}}])
+		var n: Variant = p.get_npc(id)
+		t.ok(n.state == c[1], "%d км/ч: %s, ждали %s" % [c[0], n.state, c[1]])
+		t.ok(n.pos.z > 0.9, "%d км/ч: убран с пути, z %s" % [c[0], n.pos.z])
+		t.ok((n.hp == 0.0) == (c[1] == "Down"), "%d км/ч: здоровье %s" % [c[0], n.hp])
+		p.free()
+
+
 func test_say_once(t: Object) -> void:
 	var p: Node = PeopleScript.new()
 	var a: int = p.spawn(1, Game.SPAWN)

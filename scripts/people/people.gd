@@ -30,15 +30,20 @@ const BODY_HALF := 0.3 * S ## м: на столько человек шире т
 const CARS_NEAR := 120.0 ## м: дальше этого от игрока жителей нет, машины не смотрим
 const RUSH_TIME := 1.2 ## предупреждаем за 1,2 с, если машина быстрее RUSH_SPEED
 const RUSH_SPEED := 8.0 * S
-const HIT_SPEED := 4.0 * S
-const HIT_DAMAGE := 1.5 ## урон за каждый stud/s сверх порога
+const PUSH_MIN := 0.3 ## м/с: медленнее машина считается стоящей
+const FALL_SPEED := 10.0 / 3.6 ## м/с: до 10 км/ч машина отталкивает, быстрее человек падает
+const DOWN_SPEED := 40.0 / 3.6 ## м/с: быстрее 40 км/ч лежит, пока не приедет скорая
+const FALL_HURT := 15.0 ## здоровья теряет упавший; от падения не умирает
+const PUSH_ASIDE := 3.0 ## м/с: как быстро медленная машина сдвигает вбок
+const THROW := 0.13 ## с: на столько секунд хода машины отлетает вперёд
+const THROW_MAX := 2.6 ## м: дальше 3 м показ людей переставил бы рывком
 const BUMP_DIST := 2.0 * S
 const BUMP_SPEED := 9.0 * S
 const MAX_HP := 100.0
 const STEP := 0.05 ## шаг расчёта
-const PRIORITY := {Down = 100, Stagger = 90, Dodge = 85, HandsUp = 80, Flee = 70, Fight = 60, Cower = 55,
+const PRIORITY := {Down = 100, Fall = 95, Stagger = 90, Dodge = 85, HandsUp = 80, Flee = 70, Fight = 60, Cower = 55,
 	Duty = 50, Report = 40, Argue = 35, Watch = 30, Talk = 20, Job = 10, Walk = 5}
-const KEEP := ["Fight", "Talk", "Down"] ## дерётся, говорит, лежит: не убираем
+const KEEP := ["Fight", "Talk", "Down", "Fall"] ## дерётся, говорит, лежит: не убираем
 
 
 class Npc extends RefCounted:
@@ -84,6 +89,7 @@ class Npc extends RefCounted:
 	var ride: Node3D = null ## сидит в машине: мозг и шаг его не трогают
 	var seat := -1
 	var afraid_until := 0.0 ## после испуга настороже (мозг)
+	var scare := Vector3.INF ## где была машина, которая сбила: от неё убегает
 
 	func shown_anim(now: float) -> String:
 		return anim if anim != "" and anim_state == state and anim_until > now else ""
@@ -324,7 +330,7 @@ func hit(id: int, dmg: float, from := {}, kind := "hit") -> bool:
 
 # ---------- машины и толчки ----------
 
-## путь машины за шаг prev → cur против точки p: {hit}, или {time: через сколько доедет, line: ближняя точка её пути}, или {}
+## путь машины за шаг prev → cur против точки p: {hit, dir, aside: от линии машины к человеку, front: человек перед серединой кузова}, или {time: через сколько доедет, line: ближняя точка её пути}, или {}
 static func car_path(prev: Vector3, cur: Vector3, p: Vector3, dt: float, half := CAR_HALF) -> Dictionary:
 	var move := Vector3(cur.x - prev.x, 0, cur.z - prev.z)
 	var length := move.length()
@@ -335,9 +341,9 @@ static func car_path(prev: Vector3, cur: Vector3, p: Vector3, dt: float, half :=
 	# от заднего бампера в начале шага до переднего в конце: быстрая машина не проскочит
 	var rel := Vector3(p.x - prev.x, 0, p.z - prev.z)
 	var along := clampf(rel.dot(dir), -half.z, length + half.z)
-	if (rel - dir * along).length() <= wide:
-		return {hit = true}
 	var ahead := Vector3(p.x - cur.x, 0, p.z - cur.z)
+	if (rel - dir * along).length() <= wide:
+		return {hit = true, dir = dir, aside = rel - dir * rel.dot(dir), front = ahead.dot(dir) > 0.0}
 	var front := ahead.dot(dir) - half.z
 	var speed := length / dt
 	var aside := ahead - dir * ahead.dot(dir)
@@ -367,11 +373,20 @@ func _traffic(dt: float, viewers: Array, cars: Array) -> void:
 		for n: Npc in _npcs.values():
 			if n.state == "Down" or n.story or n.seat >= 0:
 				continue
-			var got := car_path(prev, car.pos, n.pos, dt, car.get("half", CAR_HALF))
-			if got.has("hit") and speed > HIT_SPEED and _clock - marks.get(n.id, -INF) >= 1.0:
-				marks[n.id] = _clock
-				hit(n.id, (speed - HIT_SPEED) / S * HIT_DAMAGE, car.get("driver", {}), "carHit")
-			elif got.has("time") and _clock - marks.get(-n.id, -INF) >= 1.5:
+			var half: Vector3 = car.get("half", CAR_HALF)
+			var got := car_path(prev, car.pos, n.pos, dt, half)
+			if got.has("hit"):
+				if n.safe or speed < PUSH_MIN:
+					continue
+				if speed < FALL_SPEED:
+					_push_aside(n, got, half, speed, dt)
+					if n.state != "Fall" and _clock - marks.get("push%d" % n.id, -INF) >= 3.0: # раз в 3 с возмущается
+						marks["push%d" % n.id] = _clock
+						stimulus.emit("bump", car.pos, {source = car.get("driver", {}), victim = {kind = "npc", id = n.id}})
+				elif _clock - marks.get(n.id, -INF) >= 1.0 and (n.state != "Fall" or speed >= DOWN_SPEED):
+					marks[n.id] = _clock
+					_run_over(n, got, half, speed, car)
+			elif got.has("time") and n.state != "Fall" and _clock - marks.get(-n.id, -INF) >= 1.5:
 				marks[-n.id] = _clock
 				stimulus.emit("carRush", got.line, {source = car.get("driver", {}), victim = {kind = "npc", id = n.id}, power = got.time})
 	for key: Variant in _car_last.keys():
@@ -383,8 +398,57 @@ func _traffic(dt: float, viewers: Array, cars: Array) -> void:
 		if v.get("speed", 0.0) < BUMP_SPEED:
 			continue
 		for n: Npc in _npcs.values():
-			if n.state != "Down" and absf(n.pos.y - v.pos.y) <= 1.5 * S + BUMP_DIST and Vector2(n.pos.x - v.pos.x, n.pos.z - v.pos.z).length() <= BUMP_DIST:
+			if n.state not in ["Down", "Fall"] and absf(n.pos.y - v.pos.y) <= 1.5 * S + BUMP_DIST and Vector2(n.pos.x - v.pos.x, n.pos.z - v.pos.z).length() <= BUMP_DIST:
 				stimulus.emit("bump", n.pos, {source = {kind = "player", id = 1}, victim = {kind = "npc", id = n.id}})
+
+
+## в какую сторону от машины; ровно посередине: вправо
+static func _side_of(got: Dictionary) -> Vector3:
+	var aside: Vector3 = got.aside
+	return aside.normalized() if aside.length() > 0.05 else Vector3(-got.dir.z, 0, got.dir.x)
+
+
+## машина ползёт: человека сдвигает с дороги, он остаётся на ногах
+func _push_aside(n: Npc, got: Dictionary, half: Vector3, speed: float, dt: float) -> void:
+	var left := maxf(0.0, half.x + BODY_HALF + 0.05 - (got.aside as Vector3).length())
+	var move := _side_of(got) * minf(left, PUSH_ASIDE * dt)
+	if got.front:
+		move += got.dir * speed * dt
+	_shift(n, move)
+
+
+## сбила: от 10 км/ч падает и сам встаёт, от 40 лежит до скорой. Одинаково для машин игрока, потока и полиции
+func _run_over(n: Npc, got: Dictionary, half: Vector3, speed: float, car: Dictionary) -> void:
+	var from: Dictionary = car.get("driver", {})
+	var victim := {kind = "npc", id = n.id}
+	var hard := speed >= DOWN_SPEED
+	n.scare = car.pos
+	stop(n.id)
+	# отлетает вперёд и с пути колёс
+	var left := maxf(0.0, half.x + BODY_HALF + 0.2 - (got.aside as Vector3).length())
+	_shift(n, (got.dir * speed * THROW + _side_of(got) * left).limit_length(THROW_MAX))
+	n.hp = 0.0 if hard else maxf(10.0, n.hp - FALL_HURT)
+	set_state(n.id, "Down" if hard else "Fall")
+	if view:
+		view.fx(n.id, {"what": "react", "react": "fall", "at": ClipPlayer.now(), "with": "hook" if hard else "kick"})
+	stimulus.emit("carHit", n.pos, {source = from, victim = victim, power = speed / S})
+	if hard:
+		stimulus.emit("down", n.pos, {source = from, victim = victim})
+		var wanted: Node = game.sys("wanted") if game else null
+		if wanted:
+			wanted.call_service("103", n.pos)
+
+
+## сдвинуть, но не сквозь дом
+func _shift(n: Npc, move: Vector3) -> void:
+	if is_inside_tree() and move.length() > 0.001:
+		var from := n.pos + Vector3.UP * 0.9
+		var q := PhysicsRayQueryParameters3D.create(from, from + move + move.normalized() * 0.4, Layers.CITY)
+		var wall := get_world_3d().direct_space_state.intersect_ray(q)
+		if not wall.is_empty():
+			move = move.normalized() * maxf(0.0, from.distance_to(wall.position) - 0.4)
+	n.base += move
+	n.pos += move
 
 
 # ---------- движение ----------
@@ -412,7 +476,7 @@ func _walk_allowed(phase: String, pos: Vector3) -> bool:
 func _advance(n: Npc, dt: float) -> void:
 	n.moved = 0.0
 	n.waiting = false
-	if n.at >= n.path.size() or n.state == "Down":
+	if n.at >= n.path.size() or n.state in ["Down", "Fall"]:
 		return
 	var target: Vector3 = n.path[n.at]
 	# перед переходом ждём свой свет; начавший переход идёт до конца

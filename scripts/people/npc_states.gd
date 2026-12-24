@@ -1,5 +1,5 @@
 class_name NpcStates
-## 14 состояний жителя (server/Npc/States). b: мозг (мир и помощники), n: житель, d: данные состояния.
+## 15 состояний жителя (server/Npc/States). b: мозг (мир и помощники), n: житель, d: данные состояния.
 ## step возвращает "", "done" или имя следующего состояния.
 
 const S := U.STUD
@@ -41,6 +41,16 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 			b.stop(n)
 			d.t = 0.0
 			NpcDuty.enter(b, n, d)
+		"Fall": # сбила машина: 2–3 с лежит, встаёт и убегает от места удара (служба возвращается к наряду)
+			b.stop(n)
+			b.play(n, "down")
+			d.t = 0.0
+			d.time = 2.0 + 0.6 * b.random()
+			var rise := {}
+			if not b.stat(n).flags.has("duty"):
+				var scare: Variant = n.get("scare")
+				rise.next = {state = "Flee", data = {pos = scare if scare != null and scare != Vector3.INF else n.pos}}
+			d.next = {state = "Stagger", data = rise}
 		"Fight":
 			d.t = 0.0
 			d.wind = -1.0
@@ -108,6 +118,9 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 		"Duty":
 			d.t += dt
 			return NpcDuty.step(b, n, d, dt)
+		"Fall":
+			d.t += dt
+			return "done" if d.t >= d.time else ""
 		"Fight":
 			return _fight(b, n, d, dt)
 		"Flee":

@@ -13,6 +13,7 @@ const HIDE_FROM := 120.0
 const BODY_DIST := 3.0 ## тело включаем чуть раньше, чем до него 2 м
 const BUBBLE_TIME := 3.5
 const STEPS := "Step_F"
+const LYING := ["Down", "Fall"]
 const POOL_MAX := 16 ## скрытых видов в запасе, остальные освобождаем
 
 var people: Node
@@ -213,7 +214,7 @@ func _process(dt: float) -> void:
 			s.root.position = was.lerp(want, 1.0 - exp(-MOVE_SOFT * dt))
 		s.yaw += clampf(angle_difference(s.yaw, npc.yaw) * (1.0 - exp(-TURN_SOFT * dt)), -TURN * dt, TURN * dt)
 		s.root.rotation.y = s.yaw
-		s.shape.disabled = npc.state == "Down" or not focus or focus.global_position.distance_to(s.root.position) > BODY_DIST
+		s.shape.disabled = npc.state in LYING or not focus or focus.global_position.distance_to(s.root.position) > BODY_DIST
 		if s.bubble.visible:
 			s.bubble_left -= dt
 			s.bubble.visible = s.bubble_left > 0
@@ -222,12 +223,12 @@ func _process(dt: float) -> void:
 		var walked := vel.length() / U.STUD
 		s.pace = lerpf(s.pace, walked, 1.0 - exp(-PACE_SOFT * dt))
 		var smooth_vel := s.vel.lerp(vel, 1.0 - exp(-PACE_SOFT * dt))
-		var push := (smooth_vel - s.vel) / maxf(dt, 0.001) if npc.state != "Down" else Vector3.ZERO
+		var push := (smooth_vel - s.vel) / maxf(dt, 0.001) if npc.state not in LYING else Vector3.ZERO
 		s.vel = smooth_vel
 		s.skeleton.rotation = s.skeleton.rotation.lerp(Pose.lean(Basis(Vector3.UP, -s.yaw) * push), 1.0 - exp(-LEAN_SOFT * dt))
 		var before := s.phase
 		s.phase += walked * dt / Pose.cycle_length(s.pace) * TAU
-		if walked > 1.0 and far < SHADOW_DIST and npc.state != "Down" and Pose.contact(before, s.phase):
+		if walked > 1.0 and far < SHADOW_DIST and npc.state not in LYING and Pose.contact(before, s.phase):
 			stepped.emit(s.root.position, walked * U.STUD)
 		var speed := s.pace
 		s.pose_left -= dt
@@ -318,7 +319,7 @@ func _fight(s: Shown, npc: Variant, speed: float) -> void:
 	if npc.state != "Fight" and not s.guard and not s.floored and s.hands_until == 0 and not s.clips.busy():
 		return # мирный житель
 	var t := ClipPlayer.now()
-	if s.floored and npc.state != "Down" and t >= s.down_until:
+	if s.floored and npc.state not in LYING and t >= s.down_until:
 		s.floored = false
 		s.clips.play("GetUp_Fast", 2, -1.0, 0.2)
 	if s.hands_until > 0 and t >= s.hands_until:
@@ -327,7 +328,7 @@ func _fight(s: Shown, npc: Variant, speed: float) -> void:
 	var want := ""
 	if npc.state == "Fight" and speed < 14:
 		want = "Block" if s.guard else ("Stance" if speed < 1.5 else STEPS)
-	elif s.guard and npc.state != "Down":
+	elif s.guard and npc.state not in LYING:
 		want = "Block"
 	if want != "":
 		s.clips.play(want, 1, -1.0, 0.15)
