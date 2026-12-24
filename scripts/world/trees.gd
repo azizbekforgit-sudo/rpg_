@@ -6,6 +6,7 @@ extends Streamed
 const FILE := "res://assets/map/green.json"
 const CHUNK := 64.0
 const FAR_CELL := 192.0
+const WIND := 0.09 ## м, размах кроны на ветру
 
 var near := 80.0 ## м до середины куска: ближе 45 м у соседнего куска всегда целая модель
 var far_from := 220.0
@@ -29,8 +30,7 @@ func _ready() -> void:
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE)).chunks
 	_material = ShaderMaterial.new()
 	_material.shader = preload("res://shaders/tree.gdshader")
-	if _phone:
-		_material.set_shader_parameter("wind", 0.0)
+	_material.set_shader_parameter("wind", 0.0 if _phone else WIND)
 	_blob = TreeMesh.build_far()
 	for key: String in raw:
 		if (raw[key].t as Array).is_empty():

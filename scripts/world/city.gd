@@ -100,8 +100,13 @@ func _ready() -> void:
 	_shared = shared
 	_accept("big", _read("big"))
 	var trees := Trees.new() # старые деревья из карты убраны, ставим новые модели
+	trees.name = "Trees"
 	trees.city = self
 	add_child(trees)
+	var meadow := Meadow.new() # рельеф, трава и листья рядом с камерой
+	meadow.name = "Meadow"
+	meadow.city = self
+	add_child(meadow)
 	var lamps := Lamps.new()
 	lamps.name = "Lamps"
 	lamps.city = self

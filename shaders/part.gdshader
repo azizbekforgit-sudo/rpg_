@@ -21,8 +21,8 @@ varying vec2 face;        // метры от угла грани
 varying vec3 wpos;
 varying vec3 wnorm;
 
-const float BUMP_SIZE[9] = { 1.2, 0.5, 0.25, 0.7, 0.45, 1.3, 0.9, 1.5, 1.0 }; // м
-const float BUMP_FORCE[9] = { 0.06, 0.15, 0.2, 0.14, 0.35, 0.7, 0.6, 0.05, 0.0 };
+const float BUMP_SIZE[9] = float[9](1.2, 0.5, 0.25, 0.7, 0.45, 1.3, 0.9, 1.5, 1.0); // м
+const float BUMP_FORCE[9] = float[9](0.06, 0.15, 0.2, 0.14, 0.35, 0.7, 0.6, 0.05, 0.0);
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
