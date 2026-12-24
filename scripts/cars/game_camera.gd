@@ -12,6 +12,7 @@ const BLEND := 0.25 ## переход между видами, с
 const GENTRA_EYE := Vector3(-1.43, 2.36, 0.31) ## studs, CarConfig.EyePoint
 
 var game: Game
+var _snap_left := 0.0
 var mode := "foot" ## "foot" | "car" | "first" | "taken"
 var first_person := false
 var camera: Camera3D
@@ -74,6 +75,11 @@ func give_back() -> void:
 	_taker = null
 	mode = "foot"
 	camera.make_current()
+
+
+## сразу за машину, без плавного перелёта: место сменилось под роликом
+func snap() -> void:
+	_snap_left = 0.4
 
 
 func toggle() -> void:
@@ -308,6 +314,8 @@ func _in_car(player: Node3D, dt: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _heading == Vector3.ZERO:
 		_heading = flat
+	if _snap_left > 0.0:
+		_heading = flat
 	var next := _heading.lerp(flat, 1.0 - exp(-5.0 * dt))
 	_heading = next.normalized() if next.length() > 0.01 else flat
 	var t := speed_t(speed)
@@ -324,6 +332,9 @@ func _in_car(player: Node3D, dt: float) -> void:
 
 func _after(dt: float) -> void:
 	_look_left = maxf(0.0, _look_left - dt)
+	if _snap_left > 0.0:
+		_snap_left -= dt
+		_blend = 1.0
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + dt / _blend_time)
 		camera.global_transform = _from.interpolate_with(camera.global_transform, _blend)

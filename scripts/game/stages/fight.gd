@@ -59,6 +59,7 @@ func prepare(ctx: Object) -> void:
 		ctx.cars.put("taxi", ctx.places.offset(_zero, TAXI.x, TAXI.y, deg_to_rad(TAXI.z)))
 		if ctx.cars.put("red", ctx.places.offset(_zero, RED.x, RED.y, deg_to_rad(RED.z))):
 			ctx.cars.wreck("red")
+			ctx.cars.burn("red", "fire") # как в ролике: на колёсах и горит
 	var player: Node = ctx.game.sys("player")
 	if player:
 		var from: Vector3 = ctx.places.offset(_zero, PLAYER.x, PLAYER.y).pos

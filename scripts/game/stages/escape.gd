@@ -1,13 +1,19 @@
 extends RefCounted
-## Этап escape: нападение чёрных машин. Тарань или оторвись. Старое: Stages/escape.
+## Этап escape: чёрные машины таранят по очереди. Разбей обе или оторвись (но не раньше from_second).
+## Длиной управляет сама погоня: до from_second отставшие догоняют, после ease_second едут медленнее.
 
 const Logic := preload("res://scripts/game/drive_logic.gd")
 const Pilot := preload("res://scripts/game/pilot.gd")
+const Drive := preload("res://scripts/game/stages/drive_to.gd")
+const TURN := 9.0 ## с: столько таранит одна, потом другая
+const KEEP := 70.0 ## studs: вторая держится сзади
+const EASE := 0.62
 
 var _ctx: Object
 var _pilot: Node
 var _held := 0.0
 var _since := 0.0
+var _elapsed := 0.0
 var _over := false
 
 
@@ -30,12 +36,28 @@ static func make_pilot(ctx: Object) -> Node:
 	return pilot
 
 
+## полоски такси и врагов: одна строка для всех этапов
+static func bars(ctx: Object, enemies: Array) -> void:
+	var hud: Node = ctx.game.sys("hud")
+	if hud == null:
+		return
+	var list := [{name = "Такси", k = ctx.cars.health("taxi") / maxf(1.0, ctx.cars.top("taxi")), own = true}]
+	for e: Array in enemies:
+		if ctx.cars.get_car(e[0]) and ctx.cars.top(e[0]) > 0:
+			list.append({name = e[1], k = ctx.cars.health(e[0]) / ctx.cars.top(e[0]), own = false})
+	hud.bars(list)
+
+
+static func no_bars(ctx: Object) -> void:
+	var hud: Node = ctx.game.sys("hud")
+	if hud:
+		hud.bars([])
+
+
 func prepare(ctx: Object) -> void:
-	var taxi: Object = ctx.cars.ready_taxi(ctx)
+	var taxi: Object = Drive.splice(ctx)
 	if taxi == null:
 		return
-	if ctx.crew:
-		ctx.crew.seat("aziz", taxi)
 	var pilot := make_pilot(ctx)
 	for e: Dictionary in ctx.stage.enemies:
 		if ctx.cars.put(e.car, ahead_of(ctx, pilot, taxi, -e.behind)):
@@ -51,13 +73,13 @@ func run(ctx: Object) -> void:
 		ready = ready and ctx.cars.get_car(e.car) != null and not ctx.cars.broken(e.car)
 	if not ready:
 		prepare(ctx)
-	ctx.cars.repair("taxi")
-	ctx.cars.remember(ctx)
+	Drive.go(ctx)
 	_pilot = make_pilot(ctx)
 	ctx.story.add_child(_pilot)
 	for e: Dictionary in ctx.stage.enemies:
 		ctx.cars.hold(e.car, false)
 		_pilot.hunt(e.car, Logic.enemy_speed(e.speed, ctx.try_n))
+		ctx.cars.launch(e.car, ctx.stage.get("launch", {}).get("kmh", 0.0) + 6.0)
 	ctx.say(ctx.stage.lines)
 
 
@@ -67,28 +89,38 @@ func step(dt: float) -> void:
 		return
 	var passed := _since
 	_since = 0.0
+	_elapsed += passed
 	var taxi: Object = _ctx.cars.get_car("taxi")
 	if taxi == null or _ctx.cars.health("taxi") <= 0:
 		_over = true
 		_ctx.fail("car_destroyed")
 		return
-	_ctx.goal(_ctx.stage.goal)
+	var rule: Dictionary = _ctx.stage.lost_when
+	var early: bool = _elapsed < rule.from_second
+	_ctx.goal(_ctx.stage.goal if early else _ctx.stage.goal_late)
 	var list := []
-	var dead_count := 0
+	var alive := []
 	for e: Dictionary in _ctx.stage.enemies:
 		var car: Object = _ctx.cars.get_car(e.car)
 		var dead: bool = car == null or _ctx.cars.broken(e.car)
-		if dead:
-			dead_count += 1
+		if not dead:
+			alive.append(e)
 		list.append({broken = dead, distance = car.global_position.distance_to(taxi.global_position) / U.STUD if car else INF})
-	_held = Logic.lost(_held, _ctx.stage.lost_when.studs, list, passed)
-	if dead_count == list.size() or _held >= _ctx.stage.lost_when.seconds:
+	for i in alive.size():
+		var e: Dictionary = alive[i]
+		var speed: float = Logic.enemy_speed(e.speed, _ctx.try_n) * (EASE if _elapsed > rule.ease_second else 1.0)
+		var attacks: bool = alive.size() == 1 or int(_elapsed / TURN) % 2 == i
+		_pilot.tune(e.car, speed, 0.0 if attacks else KEEP, early)
+	bars(_ctx, [["black_1", "Чёрная 1"], ["black_2", "Чёрная 2"]])
+	_held = Logic.lost(_held, rule.studs, list, passed) if not early else 0.0
+	if alive.is_empty() or _held >= rule.seconds:
 		_over = true
 		_ctx.say(_ctx.stage.lines_end)
 		_ctx.done()
 
 
 func cleanup() -> void:
+	no_bars(_ctx)
 	if _pilot:
 		_pilot.clear()
 		_pilot.queue_free()

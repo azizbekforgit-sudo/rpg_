@@ -12,4 +12,10 @@ with Lock():
     if bad: print('\n'.join(bad)); done.set()
     else:
         c, o = run(['--windowed', '--resolution', '1280x720', '-s', f'res://tools/{sys.argv[1]}.gd', '--', *sys.argv[3:]], int(sys.argv[2])); done.set()
-        print('\n'.join(o[-120:])); print('код', c)
+        seen, out = set(), []
+        for l in o:  # одинаковые ошибки один раз, без стека
+            if l.lstrip().startswith(('GDScript backtrace', '[', 'at:')) and not l.startswith('['): 
+                if 'at:' not in l or l in seen: continue
+            if ('ERROR' in l or 'at:' in l or 'WARNING' in l) and l in seen: continue
+            seen.add(l); out.append(l)
+        print('\n'.join(out[-150:])); print('код', c)

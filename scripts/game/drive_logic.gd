@@ -11,7 +11,7 @@ const NEAR := 40.0 ## ближе этого едем прямо на цель
 const LOST := 200.0 ## дальше: переставить за спину игрока
 const STUCK := 2.0
 const BACK := 1.0
-const LOOP := 500.0 ## дальше от центра погони поворачиваем обратно
+const LOOP := 1100.0 ## дальше от центра погони поворачиваем обратно
 
 
 static func player_rammed(taxi_toward: float, enemy_toward: float) -> bool:
@@ -20,7 +20,7 @@ static func player_rammed(taxi_toward: float, enemy_toward: float) -> bool:
 
 ## [урон врагу, урон такси]
 static func car_damage(mine: bool, dv: float) -> Array:
-	return [minf(60.0, dv * (1.1 if mine else 0.5)), minf(16.0, dv * (0.1 if mine else 0.24))]
+	return [minf(60.0, dv * (1.5 if mine else 0.7)), minf(16.0, dv * (0.1 if mine else 0.24))]
 
 
 static func wall_damage(dv: float) -> float:
@@ -68,6 +68,37 @@ static func stuck(state: Dictionary, speed: float, dt: float) -> bool:
 	return false
 
 
+## езда без тупиков: цель сзади - разворот в три приёма, упёрлись - назад с рулём, каждый раз дольше.
+## state: {slow, back, turn, jams, side}; машина и робот-игрок ездят этим же
+static func maneuver(state: Dictionary, x: float, z: float, forward: float, speed: float, real: float, dt: float) -> Array:
+	var angle := atan2(x, -z)
+	var out := drive(x, z, forward, speed)
+	if state.back > 0.0:
+		state.back -= dt
+		return [-1.0, state.side]
+	if real > 40.0:
+		state.jams = 0
+	if absf(angle) > 1.9 and absf(forward) < 45.0:
+		state.turn += dt
+		if state.turn > 1.7: # вперёд уже повернули, теперь назад с обратным рулём
+			state.turn = 0.0
+			state.back = 1.3
+			state.side = -signf(x)
+		return [0.75, signf(x) if x != 0.0 else 1.0]
+	state.turn = 0.0
+	state.slow = state.slow + dt if absf(real) < 4.0 and speed > 6.0 else 0.0
+	if state.slow >= STUCK:
+		state.slow = 0.0
+		state.jams = mini(state.jams + 1, 4)
+		state.back = 0.8 + 0.6 * state.jams
+		state.side = -out[1] if state.jams % 2 else signf(out[1]) * 0.6
+	return out
+
+
+static func new_state() -> Dictionary:
+	return {slow = 0.0, back = 0.0, turn = 0.0, jams = 0, side = 0.0}
+
+
 static func far_node(graph: Variant, link: int, dir: int) -> int:
 	var l: Variant = graph.links[link]
 	return l.b if dir > 0 else l.a
@@ -96,15 +127,15 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3) -> 
 	var start := {link = first.link, dir = heading(graph, first.link, look), d = 0.0, f = 0.0, up = null}
 	var open := [start]
 	var cost := {start.link * start.dir: 0.0}
+	if graph.lane_count(start.link, -start.dir) > 0: # развернуться на месте часто короче, чем ехать вокруг
+		cost[-start.link * start.dir] = 260.0
+		open.push_front({link = start.link, dir = -start.dir, d = 260.0, f = 260.0, up = null})
 	for i in 3000:
 		if open.is_empty():
 			break
-		var best := 0
-		for k in range(1, open.size()):
-			if open[k].f < open[best].f:
-				best = k
-		var cur: Dictionary = open[best]
-		open.remove_at(best)
+		var cur: Dictionary = open.pop_back() # список по убыванию f: ближайший в конце
+		if cur.d > cost[cur.link * cur.dir]:
+			continue
 		if cur.link == goal.link:
 			var path := []
 			var at: Variant = cur
@@ -124,13 +155,34 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3) -> 
 		if exits.is_empty():
 			exits = graph.exits(node, 0) # тупик: разворот
 		for e: Dictionary in exits:
+			var flags: Variant = graph.links[e.link].get("flags")
+			if flags != null and int(flags) & 16 and e.link != goal.link: # дорогу перекрыло здание
+				continue
 			var key: int = e.link * e.dir
-			var d: float = cur.d + graph.links[e.link].len
+			# дворы дороже, крутой поворот тоже: едем по улицам, как люди
+			var turn := absf(_course(graph, cur.link, cur.dir).angle_to(_course(graph, e.link, e.dir)))
+			var d: float = cur.d + graph.links[e.link].len * (3.0 if narrow(graph, e.link) else 1.0) + (120.0 if turn > 1.2 else 0.0) + (400.0 if turn > 2.3 else 0.0)
 			if not cost.has(key) or d < cost[key]:
 				cost[key] = d
 				var far: Vector3 = graph.nodes[far_node(graph, e.link, e.dir)].pos
-				open.append({link = e.link, dir = e.dir, d = d, f = d + far.distance_to(to), up = cur})
+				var next := {link = e.link, dir = e.dir, d = d, f = d + far.distance_to(to), up = cur}
+				open.insert(open.bsearch_custom(next, _farther), next)
 	return [to]
+
+
+static func narrow(graph: Variant, link: int) -> bool:
+	var kind: Variant = graph.links[link].get("speed") # 0: дворовый проезд
+	return kind != null and int(kind) == 0
+
+
+static func _course(graph: Variant, link: int, dir: int) -> Vector2:
+	var l: Variant = graph.links[link]
+	var d: Vector3 = (graph.nodes[l.b].pos - graph.nodes[l.a].pos) * dir
+	return Vector2(d.x, d.z)
+
+
+static func _farther(a: Dictionary, b: Dictionary) -> bool:
+	return a.f > b.f
 
 
 ## точка пройдена: рядом, или чуть позади
@@ -176,6 +228,8 @@ static func flee_exit(graph: Variant, link: int, dir: int, player: Vector3, cent
 			s -= 10000.0 # тупик
 		if graph.links[e.link].get("flags") != null and int(graph.links[e.link].flags) & (2 + 16):
 			s -= 10000.0 # перекрыто или помеха: там вязнет (в старом коде нет, сделал так)
+		if narrow(graph, e.link):
+			s -= 70.0 # узкий проезд во двор: погоня там вязнет
 		if s > score:
 			best = e
 			score = s

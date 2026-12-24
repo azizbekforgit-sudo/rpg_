@@ -5,10 +5,13 @@ extends Node
 ##   run(ctx)       начать; step(dt)? каждый кадр; cleanup()? убрать за собой; finish()? расстановка после главы
 ## go_to ещё умеет stand(story) / unstand() / ask(pos): профессор ждёт вне главы.
 
-const ORDER_TYPES := ["go_to", "video", "drive_to", "escape", "chase", "police", "fight", "pickup"]
+const ORDER_TYPES := ["go_to", "video", "drive_to", "escape", "chase", "police", "fight", "pickup",
+	"scene", "talk", "choice", "race", "firefight"]
+const SHOWS := ["video", "scene"] ## ролик и сценка: под ними расставляется следующий этап
+const CONTENT := ["res://assets/data/chapter_one.json", "res://assets/data/missions.json"]
 const RETRY := 2.0 ## с перед повтором этапа
 const BROKEN := 1.5 ## с: этапа нет, идём дальше
-const STAND_AGAIN := 60.0 ## с после конца главы профессор снова у start
+const STAND_AGAIN := 12.0 ## с после конца главы на карте снова метки
 
 
 class Ctx extends RefCounted:
@@ -46,7 +49,10 @@ class Ctx extends RefCounted:
 
 
 var game: Game
-var data := {} ## chapter_one.json
+var data := {} ## глава, которая идёт (или первая, пока никакая не идёт)
+var chapters := {} ## id -> глава или миссия, по порядку показа
+var facts := {} ## что случилось в этой главе: выборы, груз, время
+var bonus := 0
 var target: Variant = null ## где цель этапа
 var modules := {} ## type -> скрипт этапа
 var stage_id := ""
@@ -54,7 +60,7 @@ var stage_id := ""
 var _by_id := {}
 var _run := {} ## {try, errors, crew, cars, places, prepared}
 var _attempt := {} ## {module, ctx, closed, result, reason}
-var _stand: Object
+var _stands: Array = [] ## ждут игрока вне главы: [модуль]
 var _later: Array = [] ## [[осталось, поколение, что]]
 var _generation := 0
 
@@ -64,30 +70,52 @@ func _init() -> void:
 
 
 func start() -> void:
-	var chapter: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/chapter_one.json"))
+	var list := []
+	for file: String in CONTENT:
+		var got: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
+		list.append_array(got if got is Array else ([got] if got is Dictionary else []))
 	var found := {}
 	for type: String in ORDER_TYPES:
 		var path := "res://scripts/game/stages/%s.gd" % type
 		if ResourceLoader.exists(path):
 			found[type] = load(path)
-	if chapter is Dictionary:
-		init(chapter, found)
+	if not list.is_empty():
+		init(list[0], found, list)
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--stage") # только для снимков: сразу нужный этап
 	if game.testing and at >= 0 and at + 1 < args.size():
 		if not game.is_ready:
 			await game.started
-		if begin():
-			stage_id = args[at + 1]
+		var want := args[at + 1].split(":") # этап главы 1 или «миссия:этап»
+		if begin(want[0] if want.size() > 1 else ""):
+			stage_id = want[-1]
 
 
-func init(chapter: Dictionary, stage_modules: Dictionary) -> void:
-	data = chapter
+func init(chapter: Dictionary, stage_modules: Dictionary, all := []) -> void:
 	modules = stage_modules
+	chapters = {}
+	for c: Dictionary in (all if not all.is_empty() else [chapter]):
+		chapters[c.id] = c
+	_choose(chapter)
+	_stand_up()
+
+
+func _choose(chapter: Dictionary) -> void:
+	data = chapter
 	_by_id = {}
 	for stage: Dictionary in data.stages:
 		_by_id[stage.id] = stage
-	_stand_up()
+
+
+## пройдена ли глава или миссия
+func passed(id: String) -> bool:
+	var economy := game.sys("economy") if game else null
+	return economy != null and economy.chapter_done(id)
+
+
+## миссии открывает глава 1 (в данных after)
+func opened(chapter: Dictionary) -> bool:
+	return not chapter.has("after") or passed(str(chapter.after))
 
 
 func busy() -> bool:
@@ -96,7 +124,25 @@ func busy() -> bool:
 
 ## подсказка E у профессора (вне главы)
 func ask(pos: Vector3) -> Dictionary:
-	return _stand.ask(pos) if _stand and not busy() and _stand.has_method("ask") else {}
+	var best := {}
+	if not busy():
+		for s: Object in _stands:
+			var a: Dictionary = s.ask(pos) if s.has_method("ask") else {}
+			if not a.is_empty() and (best.is_empty() or a.dist < best.dist):
+				best = a
+	return best
+
+
+## метки на мини-карте: где начинается сюжет и миссии
+func map_marks() -> Array:
+	var out := []
+	if busy():
+		var module: Object = _attempt.get("module")
+		return module.map_marks() if module and module.has_method("map_marks") else out
+	for s: Object in _stands:
+		if s.has_method("mark"):
+			out.append(s.mark())
+	return out
 
 
 func say(ids: Array) -> void:
@@ -113,24 +159,31 @@ func say(ids: Array) -> void:
 			hud.say(line.who, line.get("uz" if lang == "uz" else "text", line.text))
 
 
-## E «Поговорить» у профессора: первый этап пройден, дальше по next
-func begin() -> bool:
-	if busy() or data.is_empty() or not _by_id.has(data.stages[0].next):
+## E «Начать сюжет» у такси или разговор с тем, кто даёт миссию: первый этап пройден, дальше по next
+func begin(id := "") -> bool:
+	if busy() or data.is_empty():
+		return false
+	_choose(chapters.get(id, chapters.values()[0]))
+	if not _by_id.has(data.stages[0].next):
 		return false
 	_unstand()
 	_generation += 1
 	_run = {try = 1, errors = 0, prepared = "", crew = _part("crew"), cars = _part("story_cars"), places = _part("places")}
 	stage_id = data.stages[0].next
+	facts = {}
+	bonus = 0
 	var hud := game.sys("hud")
 	if hud:
-		hud.title("Глава 1. " + data.title, 3.0)
+		if hud.has_method("cast"):
+			hud.cast(data.get("cast", {}))
+		hud.title(("Миссия. " if data.has("after") else "Глава 1. ") + data.title, 3.0)
 	_after(0.0, _play) # после ответа на E
 	return true
 
 
 ## игрока вырубили (player.gd зовёт после смерти)
 func player_down() -> void:
-	if _attempt.is_empty() or _by_id[stage_id].type == "video":
+	if _attempt.is_empty() or _by_id[stage_id].type in SHOWS:
 		return
 	_finish(_attempt, "fail", "knocked_out")
 
@@ -145,7 +198,7 @@ func abort() -> void:
 	_stand_up()
 
 
-func _part(name_: String) -> Object:
+func _part(name_: String, chapter: Dictionary = data) -> Object:
 	var path := "res://scripts/game/%s.gd" % name_
 	if not ResourceLoader.exists(path):
 		return null
@@ -153,7 +206,7 @@ func _part(name_: String) -> Object:
 	if "game" in part:
 		part.game = game
 	if part.has_method("init"):
-		part.init(data)
+		part.init(chapter)
 	if part is Node:
 		add_child(part as Node)
 	return part
@@ -200,11 +253,11 @@ func _play() -> void:
 	var module: Object = modules[stage.type].new()
 	_attempt.module = module
 	_attempt.ctx = _context(stage)
-	if stage.type != "video" and (_run.try > 1 or _run.prepared != stage.id) and module.has_method("prepare") and _run.try > 1:
+	if stage.type not in SHOWS and (_run.try > 1 or _run.prepared != stage.id) and module.has_method("prepare") and _run.try > 1:
 		module.prepare(_attempt.ctx)
 	var mine := _attempt
 	module.run(_attempt.ctx)
-	if stage.type == "video" and not mine.closed and mine.result == "":
+	if stage.type in SHOWS and not mine.closed and mine.result == "":
 		_prepare_next(stage)
 
 
@@ -284,12 +337,17 @@ func _complete() -> void:
 	var run := _free()
 	var paid := 0
 	var economy := game.sys("economy")
+	var sum := int(data.reward) + bonus
 	if economy:
-		paid = economy.chapter(data.id, int(data.reward))
+		paid = economy.chapter(data.id, sum)
 	_screen_clear()
 	var hud := game.sys("hud")
 	if hud:
-		hud.done(data.title, paid if paid > 0 else int(data.reward))
+		hud.done(data.title, paid if paid > 0 else sum)
+	if data.has("after"):
+		_remember_facts()
+		if chapters.values().all(func(c: Dictionary) -> bool: return passed(c.id)):
+			_after(7.0, _to_be_continued)
 	if modules.has("go_to"):
 		var ending: Object = modules.go_to.new()
 		if ending.has_method("finish"):
@@ -297,29 +355,49 @@ func _complete() -> void:
 	_after(STAND_AGAIN, _retire.bind(run))
 
 
+## глав 2-6 ещё нет: честно говорим об этом
+func _to_be_continued() -> void:
+	var hud := game.sys("hud")
+	if hud:
+		hud.title("Продолжение следует", 6.0, "Davomi bor")
+
+
+## что миссия велит запомнить (щенок, помощники): лежит в сохранении
+func _remember_facts() -> void:
+	var save := game.sys("save")
+	if save == null:
+		return
+	var flags: Dictionary = save.take("story_flags", {})
+	for key: String in facts.get("remember", []):
+		flags[key] = true
+	save.store("story_flags", flags)
+
+
 ## машины прошлой главы убираем, только когда игрок вышел из такси
 func _retire(run: Dictionary) -> void:
 	var cars: Object = run.get("cars")
 	if cars and cars.has_method("player_in_taxi") and cars.player_in_taxi():
-		_after(STAND_AGAIN, _retire.bind(run))
-		return
+		cars.release("taxi") # игрок уехал на такси: оно теперь обычная машина
 	_clear_world(run)
 	_stand_up()
 
 
 func _stand_up() -> void:
-	if _stand or busy() or not modules.has("go_to"):
+	if not _stands.is_empty() or busy() or not modules.has("go_to"):
 		return
-	var module: Object = modules.go_to.new()
-	if module.has_method("stand"):
-		module.stand(self)
-		_stand = module
+	for chapter: Dictionary in chapters.values():
+		if not opened(chapter):
+			continue
+		var module: Object = modules.go_to.new()
+		if module.has_method("stand"):
+			module.stand(self, chapter)
+			_stands.append(module)
 
 
 func _unstand() -> void:
-	if _stand:
-		_stand.unstand()
-		_stand = null
+	for s: Object in _stands:
+		s.unstand()
+	_stands = []
 
 
 func _process(dt: float) -> void:
@@ -343,8 +421,9 @@ func step(dt: float) -> void:
 	for item: Array in due:
 		if item[1] == _generation:
 			item[2].call()
-	if _stand and _stand.has_method("step"):
-		_stand.step(dt)
+	for s: Object in _stands:
+		if s.has_method("step"):
+			s.step(dt)
 	var module: Object = _attempt.get("module")
 	if module and not _attempt.closed and module.has_method("step"):
 		module.step(dt)

@@ -67,9 +67,9 @@ func test_fail_repeats_only_stage(t: Object) -> void:
 	Fake.log_.clear()
 	story.begin()
 	story.step(0.1)
-	Fake.last.done()
-	story.step(0.1)
-	t.ok(story.stage_id == "drive", "на этапе drive")
+	while story.stage_id != "drive":
+		Fake.last.done()
+		story.step(0.1)
 	var old: RefCounted = Fake.last
 	old.fail("car_destroyed")
 	story.step(0.1)
@@ -107,5 +107,6 @@ func test_video_logic(t: Object) -> void:
 
 func test_replay_prompt(t: Object) -> void:
 	var go_to := load("res://scripts/game/stages/go_to.gd")
-	t.ok(go_to.prompt_text(false) == "E — поговорить (Профессор Азиз)", "первый раз")
-	t.ok(go_to.prompt_text(true) == "E — пройти ещё раз (Профессор Азиз)", "повтор")
+	t.ok(go_to.prompt_text(false) == "E — Начать сюжет", "первый раз")
+	t.ok(go_to.prompt_text(true) == "E — начать сюжет заново", "повтор")
+	t.ok(go_to.prompt_text(false, "Лола") == "E — помочь (Лола)", "миссия")

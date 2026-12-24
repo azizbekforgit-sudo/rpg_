@@ -101,6 +101,8 @@ func _current() -> Dictionary:
 			var low := prompt.to_lower()
 			if "поговорить" in low or "пройти ещё" in low:
 				label = "ГОВОРИТЬ"
+			elif "начать" in low or "помочь" in low:
+				label = "НАЧАТЬ"
 			elif "заказ" in low:
 				label = "ЗАКАЗ"
 			elif "сесть" in low or "угнать" in low:

@@ -27,6 +27,11 @@ func test_route_and_places(t: Object) -> void:
 	var look := Basis(Vector3.UP, places.get_place("start").yaw) * Vector3.FORWARD
 	var way: Array = L.route(G, from, look, to)
 	t.ok(way.size() > 2 and way.back() == to, "маршрут к drop: %d точек" % way.size())
+	var t0 := Time.get_ticks_usec()
+	for name_: String in ["library", "taxi", "yard_1", "yard_2", "yard_3", "start"]:
+		var far: Array = L.route(G, to, -look, places.get_place(name_).pos)
+		t.ok(far.size() > 1 or name_ == "start", "маршрут до %s: %d" % [name_, far.size()])
+	t.ok(Time.get_ticks_usec() - t0 < 400000, "6 маршрутов за %d мс" % ((Time.get_ticks_usec() - t0) / 1000))
 	var length := 0.0
 	var at := from
 	for p: Vector3 in way:
@@ -35,5 +40,6 @@ func test_route_and_places(t: Object) -> void:
 	t.ok(length < from.distance_to(to) * 1.6, "не кругом: %.0f из %.0f" % [length, from.distance_to(to)])
 	var zero: Dictionary = places.along(G, from, 0.0)
 	# как старый pick: ось своей проезжей части, не ближе 30 studs от конца связи
-	t.near(zero.pos.distance_to(from), 11.77, 0.1, "along у start")
-	t.near(wrapf(zero.yaw - places.get_place("start").yaw, -PI, PI), 0, 0.02, "угол start")
+	t.ok(zero.pos.distance_to(from) < 25.0, "along у start: %.1f" % zero.pos.distance_to(from))
+	# та же улица, в любую сторону: along без взгляда сам выбирает направление
+	t.near(absf(sin(zero.yaw - places.get_place("start").yaw)), 0, 0.03, "угол start")

@@ -16,7 +16,7 @@ func test_reference(t: Object) -> void:
 		var out: Array = L.drive(row[0], row[1], row[2], row[3])
 		t.near(out[0], row[4], 0.001, "газ %s" % [row])
 		t.near(out[1], row[5], 0.001, "руль %s" % [row])
-	for row: Array in [[true, 30, 33, 3], [false, 30, 15, 7.2], [true, 200, 60, 16], [false, 200, 60, 16]]:
+	for row: Array in [[true, 30, 45, 3], [false, 30, 21, 7.2], [true, 200, 60, 16], [false, 200, 60, 16]]:
 		var dmg: Array = L.car_damage(row[0], row[1])
 		t.near(dmg[0], row[2], 0.001, "урон врагу %s" % [row])
 		t.near(dmg[1], row[3], 0.001, "урон такси %s" % [row])
@@ -48,11 +48,11 @@ func test_crash(t: Object) -> void:
 	var off: Callable = cars.on_hit(func(n: String, _a: float) -> void: hits.append(n))
 	cars._clock = 10.0
 	cars._crash(cars.cars.taxi.car, cars.cars.red.car, "front", 30.0 * U.STUD)
-	t.near(cars.health("red"), 137, 0.01, "урон врагу")
+	t.near(cars.health("red"), 125, 0.01, "урон врагу")
 	t.near(cars.health("taxi"), 97, 0.01, "урон такси")
 	t.ok(hits == ["red", "taxi"], "слушатели: " + str(hits))
 	cars._crash(cars.cars.red.car, cars.cars.taxi.car, "back", 30.0 * U.STUD)
-	t.near(cars.health("red"), 137, 0.01, "не чаще раза в 0.7 с")
+	t.near(cars.health("red"), 125, 0.01, "не чаще раза в 0.7 с")
 	cars._crash(cars.cars.taxi.car, null, "front", 40.0 * U.STUD)
 	t.near(cars.health("taxi"), 91, 0.01, "о стену")
 	off.call()

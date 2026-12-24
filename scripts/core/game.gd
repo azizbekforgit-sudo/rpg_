@@ -10,6 +10,7 @@ const SYSTEMS := {
 	look = "res://scripts/world/world_look.gd",
 	city = "res://scripts/world/city.gd",
 	props = "res://scripts/world/props.gd",
+	film = "res://scripts/world/film_street.gd",
 	rooms = "res://scripts/world/rooms.gd",
 	objects = "res://scripts/world/objects.gd",
 	night = "res://scripts/world/night.gd",

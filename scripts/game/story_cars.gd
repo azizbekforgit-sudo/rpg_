@@ -3,7 +3,7 @@ extends Node
 ## Чужие ведёт pilot.gd, сесть в них нельзя (мета story_locked). Здоровье своё: у Car только 0..100.
 
 const Logic := preload("res://scripts/game/drive_logic.gd")
-const KINDS := {Taxi = "taxi", HillSUV = "hill_suv", CityCar = "city", SportsCoupe = "coupe", PoliceCar = "police"}
+const KINDS := {Taxi = "taxi", HillSUV = "hill_suv", CityCar = "city", SportsCoupe = "coupe", PoliceCar = "police", FireEngine = "fire"}
 
 var game: Game
 var cars := {} ## name -> {car, health, top, hurt_at, bank, vel, was}
@@ -24,7 +24,7 @@ func init(chapter: Dictionary) -> void:
 ## ставит машину колёсами на place {pos (studs), yaw}; старая с тем же именем убирается
 func put(name_: String, place: Dictionary) -> Object:
 	var system := game.sys("cars")
-	var def: Dictionary = _defs.get(name_, {})
+	var def: Dictionary = _defs.get(name_, _defs.get(name_.get_slice("_", 0), {})) # police_2 -> police
 	if system == null or def.is_empty() or place.is_empty():
 		push_warning("[story_cars] не поставить " + name_)
 		return null
@@ -105,6 +105,113 @@ func move(name_: String, place: Dictionary) -> void:
 	car.angular_velocity = Vector3.ZERO
 	car.reset_physics_interpolation()
 	car.wake()
+
+
+## склейка с роликом: машина уже едет. Звать, когда ролик кончился
+func launch(name_: String, kmh: float) -> void:
+	var car := get_car(name_)
+	if car == null or broken(name_):
+		return
+	car.wake()
+	car.linear_velocity = -car.global_basis.z * kmh / 3.6
+	car.angular_velocity = Vector3.ZERO
+
+
+## отдать машину городу: главе она больше не нужна
+func release(name_: String) -> void:
+	var car := get_car(name_)
+	cars.erase(name_)
+	if car:
+		car.remove_meta("story_car")
+		if car.crashed.is_connected(_crash):
+			car.crashed.disconnect(_crash)
+
+
+## вспышка искр из места удара
+func sparks(name_: String) -> void:
+	var car := get_car(name_)
+	if not car is Node3D:
+		return
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = 40
+	p.lifetime = 0.7
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 8.0
+	p.position = Vector3(0, 0.3, car.half.z if "half" in car else 2.0)
+	var bit := BoxMesh.new()
+	bit.size = Vector3(0.05, 0.05, 0.16)
+	bit.material = _glow(Color(1.0, 0.75, 0.25))
+	p.mesh = bit
+	p.finished.connect(p.queue_free)
+	car.add_child(p)
+	p.restart()
+
+
+## дым и огонь из капота: "" убрать, "smoke", "fire"
+func burn(name_: String, what: String) -> void:
+	var car := get_car(name_)
+	if not car is Node3D:
+		return
+	var old: Node = car.get_node_or_null("StoryFire")
+	if old:
+		old.name = "Old"
+		old.queue_free()
+	if what == "":
+		return
+	var root := Node3D.new()
+	root.name = "StoryFire"
+	root.position = Vector3(0, 0.45, -(car.half.z if "half" in car else 2.0) * 0.72)
+	car.add_child(root)
+	root.add_child(_puffs(Color(0.12, 0.12, 0.13, 0.55), 22, 2.2, 0.55, 2.2, false))
+	if what == "fire":
+		root.add_child(_puffs(Color(1.0, 0.55, 0.12, 0.85), 26, 0.6, 0.34, 2.6, true))
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.6, 0.25)
+		light.omni_range = 7.0
+		light.light_energy = 2.0
+		root.add_child(light)
+
+
+static func _glow(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if color.a < 1.0:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return mat
+
+
+## клубы: дым или пламя из шариков. Берут и пожар, и казан
+static func _puffs(color: Color, amount: int, life: float, size: float, rise: float, shrink: bool) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = life
+	p.gravity = Vector3(0, rise, 0)
+	p.direction = Vector3.UP
+	p.spread = 25.0
+	p.initial_velocity_min = 0.4
+	p.initial_velocity_max = 1.4
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.8
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 1.0 if shrink else 0.4))
+	curve.add_point(Vector2(1, 0.1 if shrink else 1.6))
+	curve.max_value = 2.0
+	p.scale_amount_curve = curve
+	var ball := SphereMesh.new()
+	ball.radius = size
+	ball.height = size * 2.0
+	ball.radial_segments = 8
+	ball.rings = 4
+	ball.material = _glow(color)
+	p.mesh = ball
+	return p
 
 
 func player_in_taxi() -> bool:

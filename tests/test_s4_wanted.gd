@@ -32,13 +32,9 @@ func test_decay(t: Object) -> void:
 func test_story_decay(t: Object) -> void:
 	var r: Dictionary = W.new_record()
 	r.points = 140
-	r.story = {every = 45.0, hide = 7.0, off_at = 45.0}
-	for step: Array in [[5, 0, 140, 45], [45, 44, 60, 90], [90, 89, 20, 135], [135, 134, 0, 180]]:
+	r.story = {first = 90.0, hide = 10.0, off_at = 0.0}
+	# [сейчас, когда видели, очки]: до 90-й секунды ничего, дальше звезда за каждые 10 с без полиции
+	for step: Array in [[80, 5, 140], [90, 85, 140], [95, 85, 60], [104, 85, 60], [105, 85, 20], [112, 110, 20], [120, 110, 0]]:
 		r.unseen_from = step[1]
 		W.decay(r, step[0])
 		t.near(r.points, step[2], 0, "глава: очки на %d" % step[0])
-		t.near(r.story.off_at, step[3], 0, "глава: следующая на %d" % step[0])
-	r.points = 140
-	r.unseen_from = 100.0
-	W.decay(r, 107)
-	t.near(r.points, 0, 0, "спрятался 7 с")

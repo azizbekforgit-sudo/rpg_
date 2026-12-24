@@ -1,62 +1,193 @@
 extends RefCounted
-## Этап police: уйти от полиции. Старое: Stages/police.
+## Этап police: уйти от полиции за 2-4 минуты. Машины ведёт pilot.gd, звёзды считает wanted.gd.
+## Волны: press секунд давят, rest секунд передышка, потом новая машина спереди или сбоку.
+## Полиция знает только место, где видела игрока. Дворы из данных отмечены на карте.
 
-const Fight := preload("res://scripts/game/stages/fight.gd")
+const Escape := preload("res://scripts/game/stages/escape.gd")
+const Drive := preload("res://scripts/game/stages/drive_to.gd")
+const SIGHT := 75.0 ## м
+const SPEED := 112.0 ## studs/с
+const REST := 62.0
+const BUST_DIST := 9.0 ## м
+const BUST_TIME := 5.0
+const FAR := 170.0 ## м: дальше и не видно: эту машину переставит следующая волна
 
 var _ctx: Object
+var _pilot: Node
 var _since := 0.0
+var _elapsed := 0.0
+var _caught := 0.0
 var _over := false
+var _wave := -1
+var _say_at := 0
+var _names: Array = []
+var _seen_now := false
 
 
 func prepare(ctx: Object) -> void:
-	ctx.cars.ready_taxi(ctx, ctx.places.offset(Fight.zero_of(ctx), 5.5, 0))
+	var taxi: Object = Drive.splice(ctx)
+	if taxi == null:
+		return
+	var pilot := Escape.make_pilot(ctx)
+	var i := 0
+	for behind: float in ctx.stage.behind:
+		i += 1
+		_put(ctx, pilot, "police_%d" % i, Escape.ahead_of(ctx, pilot, taxi, -behind / U.STUD))
+		ctx.cars.hold("police_%d" % i, true)
+	pilot.free()
+
+
+static func _put(ctx: Object, _pilot_: Node, name_: String, place: Dictionary) -> void:
+	var car: Object = ctx.cars.put(name_, place)
+	if car:
+		ctx.cars.set_health(name_, ctx.stage.health)
+		if "extras" in car and car.extras:
+			car.extras.set_siren(true)
 
 
 func run(ctx: Object) -> void:
 	_ctx = ctx
-	if ctx.cars.get_car("taxi") == null:
+	if ctx.cars.get_car("taxi") == null or ctx.cars.get_car("police_1") == null:
 		prepare(ctx)
-	ctx.cars.repair("taxi")
-	ctx.cars.remember(ctx)
+	Drive.go(ctx)
+	_pilot = Escape.make_pilot(ctx)
+	ctx.story.add_child(_pilot)
 	var wanted: Node = ctx.game.sys("wanted")
 	var taxi: Object = ctx.cars.get_car("taxi")
+	var at: Vector3 = taxi.global_position if taxi else Vector3.ZERO
 	if wanted:
-		var stage: Dictionary = ctx.stage
-		wanted.story({stars = int(stage.stars), star_off_every = stage.star_off_every, hidden_for = stage.hidden_for, cars = int(stage.cars)},
-			taxi.global_position if taxi else Vector3.ZERO)
-		wanted.busted.connect(_on_busted)
+		wanted.story({stars = int(ctx.stage.stars), first = ctx.stage.first_star_off, hidden_for = ctx.stage.hidden_for, cars = 0}, at)
+	for i in ctx.stage.behind.size():
+		var name_ := "police_%d" % (i + 1)
+		_names.append(name_)
+		ctx.cars.hold(name_, false)
+		_pilot.police(name_, SPEED, at / U.STUD, true)
+		ctx.cars.launch(name_, 45.0)
 	ctx.say(ctx.stage.lines)
 
 
-func _on_busted(_stars: int) -> void:
-	if not _over:
-		_over = true
-		_ctx.fail("busted")
+func _sees(car: Object, taxi: Object) -> bool:
+	var from: Vector3 = car.global_position + Vector3.UP * 1.2
+	var to: Vector3 = taxi.global_position + Vector3.UP * 0.9
+	if from.distance_to(to) > SIGHT:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	q.exclude = [(car as CollisionObject3D).get_rid(), (taxi as CollisionObject3D).get_rid()]
+	return taxi.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## новая машина спереди или сбоку: берём ту, что отстала или разбита
+func _reinforce(taxi: Object) -> void:
+	var name_ := ""
+	for n: String in _names:
+		var car: Object = _ctx.cars.get_car(n)
+		if car == null or _ctx.cars.broken(n) or (car.global_position.distance_to(taxi.global_position) > 90.0 and not _pilot.seen(car.global_position / U.STUD)):
+			name_ = n
+			break
+	if name_ == "":
+		if _names.size() >= int(_ctx.stage.most):
+			return
+		name_ = "police_%d" % (_names.size() + 1)
+		_names.append(name_)
+	for studs: float in [420.0, -420.0]:
+		var place := Escape.ahead_of(_ctx, _pilot, taxi, studs)
+		var far: float = (place.pos * U.STUD).distance_to(taxi.global_position)
+		if far > 60.0 and not _pilot.seen(place.pos):
+			place.yaw += PI if studs > 0 else 0.0
+			_put(_ctx, _pilot, name_, place)
+			_ctx.cars.launch(name_, 40.0) # новая машина стоит замороженной, пока не толкнёшь
+			_pilot.police(name_, SPEED, taxi.global_position / U.STUD, false)
+			return
 
 
 func step(dt: float) -> void:
 	_since += dt
 	if _since < 0.2 or _over:
 		return
+	var passed := _since
+	_elapsed += passed
 	_since = 0.0
 	var player: Node = _ctx.game.sys("player")
 	if player and player.hp <= 0:
 		return # смерть сбрасывает звёзды, но это провал, а не отрыв
-	if _ctx.cars.get_car("taxi") == null or _ctx.cars.health("taxi") <= 0:
+	var taxi: Object = _ctx.cars.get_car("taxi")
+	if taxi == null or _ctx.cars.health("taxi") <= 0:
 		_over = true
 		_ctx.fail("car_destroyed")
 		return
-	_ctx.goal(_ctx.stage.goal)
 	var wanted: Node = _ctx.game.sys("wanted")
 	if wanted == null or wanted.stars == 0:
 		_over = true
 		_ctx.say(_ctx.stage.lines_end)
 		_ctx.done()
+		return
+	var cycle: float = _ctx.stage.press + _ctx.stage.rest
+	var wave := int(_elapsed / cycle)
+	var pressing: bool = fmod(_elapsed, cycle) < _ctx.stage.press
+	if wave != _wave:
+		if _wave >= 0 and _elapsed < _ctx.stage.reinforce_until:
+			_reinforce(taxi)
+		_wave = wave
+	var by_seen := false
+	var close := false
+	for n: String in _names:
+		var car: Object = _ctx.cars.get_car(n)
+		if car and not _ctx.cars.broken(n) and _sees(car, taxi):
+			by_seen = true
+			close = close or car.global_position.distance_to(taxi.global_position) < BUST_DIST
+	_seen_now = by_seen
+	if by_seen:
+		wanted.seen(taxi.global_position)
+	var spot: Variant = wanted.last_seen()
+	for n: String in _names:
+		_pilot.police(n, SPEED if pressing else REST, (spot if spot != null else taxi.global_position) / U.STUD, by_seen)
+	_caught = _caught + passed if close and taxi.linear_velocity.length() < 1.6 else 0.0
+	if _caught >= BUST_TIME:
+		_over = true
+		var hud: Node = _ctx.game.sys("hud")
+		if hud:
+			hud.busted()
+		_ctx.fail("busted")
+		return
+	# рация и герой говорят репликами по ходу
+	var talk: Array = _ctx.stage.get("talk", [])
+	if _say_at < talk.size() and _elapsed >= talk[_say_at][0]:
+		_ctx.say([talk[_say_at][1]])
+		_say_at += 1
+	var left: float = _ctx.stage.first_star_off - _elapsed
+	_ctx.goal(_ctx.stage.goal if left > 0 else (_ctx.stage.goal_seen if by_seen else _ctx.stage.goal_hidden), _yard(taxi))
+	Escape.bars(_ctx, [])
+
+
+## ближайший двор: туда ведёт метка
+func _yard(taxi: Object) -> Variant:
+	var best: Variant = null
+	for name_: String in _ctx.stage.yards:
+		var at: Vector3 = _ctx.places.get_place(name_).pos * U.STUD
+		if best == null or at.distance_to(taxi.global_position) < best.distance_to(taxi.global_position):
+			best = at
+	return best
+
+
+func map_marks() -> Array:
+	var out := []
+	for name_: String in _ctx.stage.yards:
+		out.append({text = "Д", pos = _ctx.places.get_place(name_).pos * U.STUD, color = Color(0.45, 0.86, 0.5)})
+	for n: String in _names:
+		var car: Object = _ctx.cars.get_car(n)
+		if car and not _ctx.cars.broken(n):
+			out.append({text = "П", pos = car.global_position, color = Color(0.35, 0.59, 1.0)})
+	return out
 
 
 func cleanup() -> void:
+	Escape.no_bars(_ctx)
+	if _pilot:
+		_pilot.clear()
+		_pilot.queue_free()
+		_pilot = null
+	for n: String in _names:
+		_ctx.cars.remove(n)
 	var wanted: Node = _ctx.game.sys("wanted")
 	if wanted:
-		if wanted.busted.is_connected(_on_busted):
-			wanted.busted.disconnect(_on_busted)
 		wanted.story({}, Vector3.ZERO)

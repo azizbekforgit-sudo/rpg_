@@ -80,10 +80,9 @@ static func add_record(r: Dictionary, crime_name: String, id: String, now: float
 static func decay(r: Dictionary, now: float) -> void:
 	var story: Dictionary = r.story
 	if not story.is_empty():
-		if now - r.unseen_from >= story.hide:
-			r.points = 0
-		elif r.points > 0 and now >= story.off_at:
-			story.off_at += story.every
+		# не раньше first; каждая звезда после hide секунд вне глаз полиции
+		if r.points > 0 and now >= story.first and now - maxf(r.unseen_from, story.off_at) >= story.hide:
+			story.off_at = now
 			var n := stars_for(r.points)
 			r.points = STARS[n - 2] if n >= 2 else 0
 		if r.points <= 0:
@@ -142,7 +141,7 @@ func story(rules: Dictionary, pos: Variant = null) -> void:
 		_rec.points = STARS[clampi(rules.stars, 1, STARS.size()) - 1]
 		_rec.unseen_from = _clock
 		_rec.last_seen = pos
-		_rec.story = {every = float(rules.star_off_every), hide = float(rules.hidden_for), off_at = _clock + float(rules.star_off_every)}
+		_rec.story = {first = _clock + float(rules.first), hide = float(rules.hidden_for), off_at = 0.0}
 		_plan = {cars = int(rules.get("cars", 0)), retarget_at = 0.0}
 		_last_car = -INF
 	_publish()

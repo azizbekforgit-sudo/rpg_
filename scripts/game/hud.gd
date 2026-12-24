@@ -13,7 +13,7 @@ const NAMES_COLOR := {
 }
 const FAIL_TEXT := {
 	"car_destroyed": "Машина разбита", "knocked_out": "Вас вырубили", "busted": "Вас поймали",
-	"time": "Время вышло", "target_lost": "Упустили",
+	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Вас обогнали",
 }
 const HINTS := [["W / S", "газ / тормоз и назад"], ["A / D", "руль"], ["Пробел", "ручник"], ["V", "камера: 1-е / 3-е лицо"],
 	["C", "взгляд назад"], ["E", "выйти"], ["L", "фары"], ["R", "на колёса"], ["H", "скрыть подсказки"]]
@@ -101,6 +101,11 @@ func say(who: String, text: String, sec: float = 0.0) -> void:
 	var name_text: String = "Вы" if who == "player" else str(entry.get("name", who))
 	var color := Color.html(NAMES_COLOR.get(who, "#ffc42e"))
 	_queue.append([name_text, color, text, sec if sec > 0.0 else say_time(text)])
+
+
+## имена людей текущей главы или миссии
+func cast(list: Dictionary) -> void:
+	_cast = list
 
 
 func hush() -> void:
@@ -443,13 +448,7 @@ func _map_marks() -> Array: ## [текст, позиция в метрах (x, z
 		out.append([m[0], m[1] * U.STUD, ACCENT, 9.0])
 	var story := game.sys("story")
 	var busy: bool = story != null and story.has_method("busy") and story.busy()
-	if not busy:
-		var places: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/story_places.json")) if _start_pos == Vector2.INF else null
-		if places is Dictionary:
-			_start_pos = Vector2(places.start.x, places.start.z) * U.STUD
-		if _start_pos != Vector2.INF:
-			out.append(["1", _start_pos, Color(0.75, 0.51, 1.0), 9.0])
-	for source: String in ["jobs", "wanted"]:
+	for source: String in (["story", "wanted"] if busy else ["story", "jobs", "wanted"]):
 		var node := game.sys(source)
 		if node and node.has_method("map_marks"):
 			for m: Dictionary in node.map_marks():
@@ -458,9 +457,6 @@ func _map_marks() -> Array: ## [текст, позиция в метрах (x, z
 	if _marker != null and not out.any(func(m: Array) -> bool: return m[1].distance_to(at) < 2.0):
 		out.append(["!", Vector2(_marker.x, _marker.z), Color(1.0, 0.31, 0.63), 10.0])
 	return out
-
-
-var _start_pos := Vector2.INF
 
 
 func _paint_map(v: Vector2, phone: bool) -> void:
