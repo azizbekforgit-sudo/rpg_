@@ -143,7 +143,7 @@ func _rotate(delta: Vector2) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if mode == "taken" or get_tree().paused:
+	if mode == "taken" or not game.sys("state").mode() in ["PLAY", "ARREST", "DEAD"]:
 		return
 	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
 		# пешком поворот с зажатой правой кнопкой (как в Roblox), в машине обычным движением
@@ -200,8 +200,7 @@ func _process(dt: float) -> void:
 		else:
 			_show_head()
 			_foot_yaw = atan2(camera.global_basis.z.x, camera.global_basis.z.z)
-			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			game.sys("state").grab_mouse(false)
 	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if stick.length() > 0.2:
 		_rotate(stick * 600.0 * dt)
@@ -284,6 +283,7 @@ func _free(target: Vector3, dir: Vector3, want: float, player: Node3D, car: Car)
 	q.shape = shape
 	q.transform = Transform3D(Basis(), target)
 	q.motion = dir * want
+	q.collision_mask = Layers.CAMERA_MASK
 	var skip: Array[RID] = []
 	if player is CollisionObject3D:
 		skip.append(player.get_rid())
@@ -322,8 +322,7 @@ func _in_car(player: Node3D, dt: float) -> void:
 	var turned := _yaw + PI * _back
 	if first_person:
 		mode = "first"
-		if not get_tree().paused:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		game.sys("state").grab_mouse(true)
 		_yaw = clampf(_yaw, deg_to_rad(-130), deg_to_rad(130))
 		# крен и тангаж берём на 60 %, чтобы не укачивало
 		var level := Basis.looking_at(flat)
@@ -336,8 +335,7 @@ func _in_car(player: Node3D, dt: float) -> void:
 		return
 	mode = "car"
 	_show_head()
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	game.sys("state").grab_mouse(false)
 	if _heading == Vector3.ZERO:
 		_heading = flat
 	if _snap_left > 0.0:

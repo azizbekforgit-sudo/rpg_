@@ -249,9 +249,7 @@ func arrest(npc_id: int) -> void:
 	clear()
 	_drop_tasks()
 	_freeze = 2.0
-	var player := game.sys("player")
-	if player:
-		player.active = false
+	game.sys("state").hold("arrest", "ARREST")
 	var hud := game.sys("hud")
 	if hud:
 		hud.busted()
@@ -400,7 +398,7 @@ func _sees(from: Vector3) -> bool:
 	var to := focus.global_position + Vector3.UP
 	if to.distance_to(from) > SIGHT:
 		return false
-	var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP, to, 1)
+	var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP, to, Layers.SIGHT_MASK)
 	if focus is CollisionObject3D:
 		query.exclude = [(focus as CollisionObject3D).get_rid()]
 	var hit := focus.get_world_3d().direct_space_state.intersect_ray(query)
@@ -495,9 +493,8 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	if _freeze > 0.0:
 		_freeze -= dt
-		var player := game.sys("player")
-		if _freeze <= 0.0 and player:
-			player.active = true
+		if _freeze <= 0.0:
+			game.sys("state").release("arrest")
 	_tick += dt
 	if _tick >= 0.5:
 		_tick = 0.0

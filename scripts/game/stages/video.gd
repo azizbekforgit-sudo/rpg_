@@ -18,7 +18,6 @@ var _state := {}
 var _time := 0.0
 var _skipped := false
 var _skip_was := true
-var _saved := {}
 
 
 # ---------- чистый ход раздела ----------
@@ -120,28 +119,16 @@ func _label(parent: Control, top: float, bottom: float) -> Label:
 	return l
 
 
-## мир на паузе, экран игры спрятан, из машины не выйти; off вернуть как было
+## мир на паузе, экран игры спрятан, из машины не выйти (core/state.gd)
 func _quiet(on: bool) -> void:
 	var game: Game = _ctx.game
-	var tree: SceneTree = _ctx.story.get_tree()
 	var hud := game.sys("hud")
-	var enter := game.sys("enter")
-	var touch := game.sys("touch")
-	if on:
-		_saved = {paused = tree.paused, mouse = Input.mouse_mode, locked = enter.get("locked") if enter else false,
-			touch = touch.visible if touch else false}
-		tree.paused = true
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	else:
-		tree.paused = _saved.paused
-		Input.mouse_mode = _saved.mouse
 	if hud:
 		hud.hush()
-		hud.visible_all(not on)
-	if enter:
-		enter.set("locked", true if on else _saved.locked)
-	if touch:
-		touch.visible = false if on else _saved.touch
+	if on:
+		game.sys("state").hold("video", "SHOW", true)
+	else:
+		game.sys("state").release("video")
 
 
 ## открыто меню: ролик ждёт

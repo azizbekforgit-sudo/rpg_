@@ -28,7 +28,6 @@ var _skip: Button
 var _voice: AudioStreamPlayer
 var _skipped := false
 var _skip_was := true
-var _saved := {}
 var _props: Array = []
 var _over := false
 
@@ -69,8 +68,7 @@ func run(ctx: Object) -> void:
 	_put_cars()
 	var player: Node3D = ctx.game.sys("player")
 	var enter: Node = ctx.game.sys("enter")
-	_saved = {locked = enter.get("locked"), hud = true}
-	enter.set("locked", true)
+	ctx.game.sys("state").hold("scene", "SHOW")
 	if enter.car_of_player():
 		enter.eject()
 	for who: String in stage.actors:
@@ -86,7 +84,6 @@ func run(ctx: Object) -> void:
 			ctx.game.sys("people").move_to(ctx.crew.npc_id(who), [_marks[who]], RUN if from.distance_to(_marks[who]) > 5.0 else 1.6)
 	if player:
 		player.teleport(_marks.get("hero", _zero.pos * U.STUD) + Vector3(0, 0.15, 0), 0.0)
-		player.active = false
 		player.visible = false
 	for p: Array in stage.get("props", []):
 		_prop(p)
@@ -95,13 +92,6 @@ func run(ctx: Object) -> void:
 	var hud: Node = ctx.game.sys("hud")
 	if hud:
 		hud.hush()
-		hud.visible_all(false)
-	var touch: Node = ctx.game.sys("touch")
-	if touch:
-		_saved.touch = touch.visible
-		touch.visible = false
-	_saved.mouse = Input.mouse_mode
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_cam = Camera3D.new()
 	_cam.far = 1500.0
 	story.add_child(_cam)
@@ -136,7 +126,7 @@ func _put_cars() -> void:
 
 ## земля под точкой: тротуар выше дороги
 func _ground(at: Vector3) -> Vector3:
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.2, at + Vector3.DOWN * 3.0, 1)
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.2, at + Vector3.DOWN * 3.0, Layers.CITY)
 	var hit: Dictionary = _ctx.game.sys("player").get_world_3d().direct_space_state.intersect_ray(q)
 	return hit.position if not hit.is_empty() and hit.normal.y > 0.7 else at
 
@@ -241,7 +231,7 @@ func _listener(who: String, ids: Array, i: int) -> String:
 
 ## камера не в стене и не за деревом: иначе ближе к лицу
 func _clear(from: Vector3, to: Vector3) -> Vector3:
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.CITY | Layers.CARS)
 	var skip: Array[RID] = []
 	var own: Object = _ctx.cars.get_car("taxi") # чужие машины камеру загораживают, своя в кадре
 	if own is CollisionObject3D:
@@ -399,19 +389,11 @@ func cleanup() -> void:
 			game.sys("people").set_state(id, "Idle")
 	if player:
 		player.visible = true
-		player.active = true
 		if _marks.has("hero"):
 			var look := _middle("hero") - _marks.hero as Vector3
 			player.teleport(_marks.hero + Vector3(0, 0.15, 0), atan2(-look.x, -look.z))
-	game.sys("enter").set("locked", _saved.locked)
 	for name_: String in _ctx.stage.get("cars", {taxi = 0}):
 		_ctx.cars.hold(name_, false)
-	Input.mouse_mode = _saved.mouse
-	var hud: Node = game.sys("hud")
-	if hud:
-		hud.visible_all(true)
-	var touch: Node = game.sys("touch")
-	if touch:
-		touch.visible = _saved.touch
+	game.sys("state").release("scene")
 	game.sys("camera").snap()
 	_ctx.story.after_scene()

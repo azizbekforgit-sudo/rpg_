@@ -7,11 +7,11 @@ var _open := {} ## "shop"/"bank" -> Button
 var _panel := {} ## "shop"/"bank" -> Control
 var _balance: Label
 var _was := {}
-var _mouse := Input.MOUSE_MODE_VISIBLE
 
 
 func _ready() -> void:
 	layer = 25
+	add_to_group("windows") # menu.gd закрывает по Esc
 	var keys := not DisplayServer.is_touchscreen_available()
 	_open.shop = _button("МАГАЗИН (B)" if keys else "МАГАЗИН", Vector2(150, 52))
 	_open.bank = _button("БАНК (N)" if keys else "БАНК", Vector2(150, 52))
@@ -104,20 +104,22 @@ func _near(name_: String) -> bool:
 
 func toggle(name_: String) -> void:
 	var panel: Control = _panel[name_]
-	var show_it: bool = not panel.visible and _near(name_)
+	var state: Node = economy.game.sys("state")
+	var show_it: bool = not panel.visible and _near(name_) and state.mode() in ["PLAY", "SHOP"]
+	close_window()
 	if show_it:
-		if not (_panel.shop.visible or _panel.bank.visible):
-			_mouse = Input.mouse_mode
-		for p: Control in _panel.values():
-			p.visible = false
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif panel.visible:
-		Input.mouse_mode = _mouse
+		state.hold("shop", "SHOP")
 	panel.visible = show_it
 	if show_it and not Input.get_connected_joypads().is_empty():
 		var first := panel.find_children("*", "Button", true, false)
 		if not first.is_empty():
 			(first[0] as Button).grab_focus()
+
+
+func close_window() -> void:
+	for p: Control in _panel.values():
+		p.visible = false
+	economy.game.sys("state").release("shop")
 
 
 func _process(_dt: float) -> void:
@@ -129,8 +131,7 @@ func _process(_dt: float) -> void:
 	for name_: String in _open:
 		var panel: Control = _panel[name_]
 		if panel.visible and not _near(name_):
-			panel.visible = false
-			Input.mouse_mode = _mouse
+			close_window()
 		_open[name_].visible = _near(name_) and not panel.visible
 	if _panel.bank.visible:
 		_balance.text = "Наличные %s · В банке %s" % [economy.format_sum(economy.money, true), economy.format_sum(economy.bank, true)]

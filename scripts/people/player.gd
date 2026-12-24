@@ -29,7 +29,7 @@ const LAND_TIME := 0.3 ## с
 const DEAD_TIME := 3.0
 
 var game: Game
-var active := true ## false: видео, меню
+var active := true ## false: видео, меню, посадка. Меняет только core/state.gd
 var hp := FightModel.HP
 var person: Skeleton3D
 var yaw := 0.0
@@ -56,6 +56,8 @@ var _fade: ColorRect
 
 
 func _ready() -> void:
+	collision_layer = Layers.PLAYER
+	collision_mask = Layers.PLAYER_MASK
 	_shape = CollisionShape3D.new()
 	var c := CapsuleShape3D.new()
 	c.radius = RADIUS
@@ -129,6 +131,8 @@ func hurt(dmg: float, _from_who: Variant = null) -> void:
 	if hp <= 0:
 		_dead = DEAD_TIME
 		velocity = Vector3.ZERO
+		if game and game.sys("state"):
+			game.sys("state").hold("dead", "DEAD")
 		died.emit() # штраф за больницу берёт economy по этому сигналу
 
 
@@ -248,6 +252,8 @@ func _die(dt: float) -> void:
 		return
 	_fade.color.a = 0
 	hp = FightModel.HP
+	if game and game.sys("state"):
+		game.sys("state").release("dead")
 	var story: Node = game.sys("story") if game else null
 	if story and story.has_method("player_down") and story.busy():
 		story.player_down() # во время главы решает сюжет

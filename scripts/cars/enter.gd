@@ -22,7 +22,7 @@ const DRIVE_DIST := 18.0 ## studs: E за руль
 const SEAT_DIST := 10.0 ## studs: F пассажиром
 
 var game: Game
-var locked := false ## во время видео из машины не выйти
+var locked := false ## во время видео из машины не выйти. Меняет только core/state.gd
 var _car: Car
 var _seat := -1
 var _side := "L"
@@ -192,7 +192,7 @@ func _exclude(car: Car) -> Array[RID]:
 
 
 func _ray(from: Vector3, to: Vector3, car: Car) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(from, to)
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.SOLID_MASK)
 	q.exclude = _exclude(car)
 	return car.get_world_3d().direct_space_state.intersect_ray(q)
 
@@ -261,7 +261,7 @@ func enter(car: Car, seat := -1) -> void:
 		_side = "2" + _side
 	_spot = spot
 	_route = points
-	p.active = false
+	game.sys("state").hold("enter", "PLAY")
 	p.add_collision_exception_with(car)
 	car.ignore = [(p as CollisionObject3D).get_rid()]
 	var climb: bool = car.seat_position(seat).y - _spot.y > 1.5 * S
@@ -354,7 +354,7 @@ func _sit() -> void:
 	var p := _player()
 	_seated = true
 	_move_left = 0.0
-	p.active = true
+	game.sys("state").release("enter")
 	p.sit(_car, seat_top(_car, _seat))
 	_pose()
 	if _scale == Vector3.ZERO:
@@ -426,7 +426,7 @@ func _leave(at: Variant = null) -> void:
 			p.stand(spot if spot != null else p.global_position)
 		else:
 			p.stop_pose()
-		p.active = true
+		game.sys("state").release("enter")
 		if is_instance_valid(car):
 			# исключение снимаем не сразу: иначе кузов вытолкнет игрока
 			# по номеру: машину могут удалить раньше, лямбда с ней самой сыпала бы ошибку
@@ -474,11 +474,11 @@ func bail() -> void:
 	p.velocity = velocity * 0.6 + car.global_basis.x * side * 14.0 * S
 	p.hurt(bail_damage(velocity.length() / S * 1.008), car)
 	p.show_pose("Down")
-	p.active = false
+	game.sys("state").hold("bail", "PLAY")
 	get_tree().create_timer(1.0).timeout.connect(func() -> void:
+		game.sys("state").release("bail")
 		if is_instance_valid(p) and _car == null:
-			p.stop_pose()
-			p.active = true)
+			p.stop_pose())
 
 
 ## сразу высадить без двери (глава, полиция)
@@ -506,7 +506,7 @@ func _physics_process(dt: float) -> void:
 		_car = null
 		_seated = false
 		p.stand(p.global_position)
-		p.active = true
+		game.sys("state").release("enter")
 		game.set_focus(p)
 	_prompts(p)
 	if _out_left > 0.0:

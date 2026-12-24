@@ -6,8 +6,6 @@ const Hud := preload("res://scripts/game/hud.gd")
 var _ctx: Object
 var _layer: CanvasLayer
 var _buttons: Array = []
-var _was_paused := false
-var _mouse := 0
 var _picked := -1
 var _wait := 0.0
 
@@ -47,11 +45,7 @@ func run(ctx: Object) -> void:
 		box.add_child(b)
 		_buttons.append(b)
 	_buttons[0].grab_focus()
-	var tree: SceneTree = ctx.story.get_tree()
-	_was_paused = tree.paused
-	_mouse = Input.mouse_mode
-	tree.paused = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	ctx.game.sys("state").hold("choice", "CHOICE", true)
 
 
 func _pick(i: int) -> void:
@@ -66,15 +60,10 @@ func _pick(i: int) -> void:
 		_ctx.story.bonus += int(_ctx.data.get("bonus", {}).get("per_right", 0))
 	if o.has("remember"):
 		facts.get_or_add("remember", []).append(o.remember)
-	_free_world()
+	_ctx.game.sys("state").release("choice")
 	for id: String in o.get("lines", []):
 		_wait += _ctx.story.line_time(id)
 	_ctx.say(o.get("lines", []))
-
-
-func _free_world() -> void:
-	_ctx.story.get_tree().paused = _was_paused
-	Input.mouse_mode = _mouse
 
 
 func hold(on: bool) -> void:
@@ -96,6 +85,5 @@ func step(dt: float) -> void:
 
 
 func cleanup() -> void:
-	if _picked < 0:
-		_free_world()
+	_ctx.game.sys("state").release("choice")
 	_layer.queue_free()

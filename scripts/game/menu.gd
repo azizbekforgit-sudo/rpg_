@@ -20,7 +20,6 @@ var _play: Button
 var _bar: ProgressBar
 var _loading: Label
 var _was_pause := false
-var _before := {}
 var _in_settings := false
 
 
@@ -70,7 +69,7 @@ func _change(key: String, value: Variant) -> void:
 
 func open_main() -> void:
 	mode = "main"
-	_game_hidden(true)
+	game.sys("state").hold("menu", "MENU")
 	_cam = Camera3D.new()
 	_cam.far = 1500
 	game.add_child(_cam)
@@ -82,43 +81,19 @@ func open_main() -> void:
 
 func open_pause() -> void:
 	mode = "pause"
-	_game_hidden(true)
-	get_tree().paused = true
+	game.sys("state").hold("menu", "MENU", true)
 	_build()
 
 
 func close() -> void:
-	var was := mode
 	mode = ""
 	_in_settings = false
-	if was == "pause":
-		get_tree().paused = false
 	if _cam:
 		_cam.clear_current()
 		_cam.queue_free()
 		_cam = null
 	_clear()
-	_game_hidden(false)
-
-
-## прячет игру под меню и потом возвращает как было: в машине и в видео игрок остаётся выключенным
-func _game_hidden(on: bool) -> void:
-	if on:
-		_before = {mouse = Input.mouse_mode}
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	else:
-		Input.mouse_mode = _before.get("mouse", Input.MOUSE_MODE_VISIBLE)
-	for part: Array in [["hud", "visible"], ["touch", "visible"], ["player", "active"]]:
-		var node := game.sys(part[0])
-		if node == null:
-			continue
-		if on:
-			_before[part[0]] = node.get(part[1])
-		var value: bool = false if on else _before.get(part[0], true)
-		if part[0] == "hud":
-			node.visible_all(value)
-		else:
-			node.set(part[1], value)
+	game.sys("state").release("menu") # под меню мог быть ролик: тогда мир ещё стоит
 
 
 func play() -> void:
@@ -275,6 +250,8 @@ func _process(dt: float) -> void:
 			_show_settings(false)
 		elif mode == "pause":
 			close()
+		elif mode == "" and game.sys("state").mode() == "SHOP": # Esc сначала закрывает окно магазина
+			get_tree().call_group("windows", "close_window")
 		elif mode == "":
 			open_pause()
 	_was_pause = down
