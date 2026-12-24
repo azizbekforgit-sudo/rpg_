@@ -1,0 +1,70 @@
+class_name Keys
+extends RefCounted
+## Одна таблица кнопок: что нажать пешком, в машине и в меню. Отсюда берут подсказки экрана и заданий.
+## Сами клавиши записаны в project.godot, раздел [input]: название клавиши читаем оттуда, второй раз его не пишем.
+## В одном режиме клавиша делает одно дело (проверяет tests/test_a2_keys.gd).
+## Пробел и Shift нарочно разные: пешком прыжок и бег, в машине тормоз и занос.
+
+const BUFFER := 0.25 ## с: нажал чуть раньше, чем можно, всё равно сработает
+
+## режим -> [[действия, что делает, что должна уметь машина (Car.INFO) или ""]]
+const TABLE := {
+	foot = [
+		[["move_forward", "move_left", "move_back", "move_right"], "идти", ""], [["sprint"], "бег", ""], [["jump"], "прыжок", ""],
+		[["interact"], "сесть, взять, помочь", ""], [["passenger"], "сесть пассажиром", ""], [["talk"], "поговорить", ""],
+		[["shop"], "магазин", ""], [["bank"], "банк", ""], [["hints"], "скрыть подсказки", ""],
+	],
+	fight = [ ## пешком в драке, вместе с foot
+		[["attack"], "удар, держать: сильный", ""], [["block"], "блок", ""], [["dodge"], "уклон", ""],
+	],
+	car = [
+		[["move_forward", "move_back"], "газ / тормоз и назад", ""], [["move_left", "move_right"], "руль", ""],
+		[["handbrake"], "сильный тормоз", ""], [["drift"], "занос", "drift"], [["boost"], "нитро", "boost"], [["hop"], "прыжок", "hop"],
+		[["roof"], "крыша", "roof"], [["siren"], "сирена", "siren"], [["horn"], "гудок", ""], [["camera"], "камера: 1-е / 3-е лицо", ""],
+		[["look_back"], "взгляд назад", ""], [["interact"], "выйти", ""], [["lights"], "фары", ""], [["flip"], "на колёса", ""],
+		[["hints"], "скрыть подсказки", ""],
+	],
+	menu = [[["pause"], "пауза, назад", ""], [["skip"], "пропустить", ""]],
+}
+## метка в тексте задания -> [действия, между ними, кнопка телефона]
+const TAGS := {
+	gas = [["move_forward"], "", "ГАЗ"], brake = [["move_back"], "", "ТОРМ"], turn = [["move_left", "move_right"], " и ", "◄ ►"],
+	hand = [["handbrake"], "", "РУЧНИК"], move = [["move_forward", "move_left", "move_back", "move_right"], " ", "джойстик"],
+	act = [["interact"], "", "E"], exit = [["interact"], "", "ВЫЙТИ"], hit = [["attack"], "", "УДАР"], block = [["block"], "", "БЛОК"],
+	water = [["attack"], "", "ВОДА"], run = [["sprint"], "", "БЕГ"],
+}
+const NAMES := {"Space": "Пробел", "Escape": "Esc"}
+const MOUSE := {MOUSE_BUTTON_LEFT: "ЛКМ", MOUSE_BUTTON_RIGHT: "ПКМ"}
+
+static var _at := {} ## действие -> когда нажали, мс
+
+
+## название первой клавиши или кнопки мыши действия
+static func label(action: String) -> String:
+	if InputMap.has_action(action):
+		for e: InputEvent in InputMap.action_get_events(action):
+			if e is InputEventKey:
+				var text := OS.get_keycode_string(e.physical_keycode)
+				return NAMES.get(text, text)
+			if e is InputEventMouseButton:
+				return MOUSE.get(e.button_index, "")
+	return ""
+
+
+static func labels(actions: Array, between: String) -> String:
+	return between.join(PackedStringArray(actions.map(label)))
+
+
+## запомнить нажатие. Звать каждый шаг физики, пока идёт игра
+static func note(action: String) -> void:
+	if Input.is_action_just_pressed(action):
+		_at[action] = Time.get_ticks_msec()
+
+
+## нажали не раньше BUFFER назад? Ответ «да» нажатие забирает
+static func take(action: String) -> bool:
+	if not _at.has(action):
+		return false
+	var fresh: bool = Time.get_ticks_msec() - _at[action] <= BUFFER * 1000.0
+	_at.erase(action)
+	return fresh

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Слова экрана по-русски и по-узбекски. В коде пишем русские, t() и f() переводят, если в настройках узбекский.
-## keys(): {gas} и другие метки превращаются в клавиши или кнопки телефона, смотря чем играют.
+## keys(): {gas} и другие метки превращаются в клавиши или кнопки телефона, смотря чем играют. Таблица кнопок: keys.gd.
 
 static var uz := false ## ставит menu.gd из настроек
 
@@ -27,7 +27,8 @@ const UZ := {
 	"Выведи людей: E рядом с человеком": "Odamlarni olib chiqing: yonida E", "Остался кот!": "Mushuk qoldi!",
 	"Время %d:%02d · огонь %d · вывел %d из 4": "Vaqt %d:%02d · olov %d · qutqarildi %d/4",
 	"Пропустить": "O'tkazib yuborish", "Сесть за руль": "Rulga o'tirish", "взять заказ": "buyurtma olish",
-	"газ / тормоз и назад": "gaz / tormoz va orqaga", "руль": "rul", "ручник": "qo'l tormozi", "камера: 1-е / 3-е лицо": "kamera", "взгляд назад": "orqaga qarash",
+	"газ / тормоз и назад": "gaz / tormoz va orqaga", "руль": "rul", "сильный тормоз": "kuchli tormoz", "занос": "drift", "нитро": "nitro", "прыжок": "sakrash", "крыша": "tom", "сирена": "sirena", "гудок": "signal",
+	"удар, держать: сильный": "zarba, bosib turing: kuchli", "блок": "himoya", "уклон": "chetga", "камера: 1-е / 3-е лицо": "kamera", "взгляд назад": "orqaga qarash",
 	"выйти": "chiqish", "фары": "chiroqlar", "на колёса": "g'ildirakka turg'izish", "скрыть подсказки": "yordamni yashirish", "Пробел": "Probel",
 	"ГАЗ": "GAZ", "ТОРМ": "TORMOZ", "РУЧНИК": "QO'L T.", "КАМЕРА": "KAMERA", "ВЫЙТИ": "CHIQISH", "НИТРО": "NITRO", "ЗАНОС": "DRIFT", "ПРЫЖОК": "SAKRASH", "КРЫША": "TOM", "СИРЕНА": "SIRENA",
 	"НА КОЛЁСА": "TURG'IZ", "УДАР": "ZARBA", "УКЛОН": "CHETGA", "БЛОК": "BLOK", "ГОВОРИТЬ": "GAPLASH", "БЕГ": "YUGUR", "ВОДА": "SUV", "НАЧАТЬ": "BOSHLA", "ЗАБРАТЬ": "OLISH", "ЗАКАЗ": "BUYURTMA", "СЕСТЬ": "O'TIR",
@@ -41,11 +42,6 @@ const TIPS := {
 	"target_lost": ["Держись ближе 200 м: смотри на стрелку сверху", "200 metrdan uzoqlashmang: tepadagi strelkaga qarang"],
 	"cargo_lost": ["Тормози заранее, поворачивай мягко", "Oldindan tormoz bering, yumshoq buriling"],
 	"race_lost": ["Тормози до поворота, а не в нём", "Burilishdan oldin tormoz bering"],
-}
-## метка -> [клавиша, кнопка телефона]
-const KEYS := {
-	gas = ["W", "ГАЗ"], brake = ["S", "ТОРМ"], turn = ["A и D", "◄ ►"], hand = ["Пробел", "РУЧНИК"], move = ["W A S D", "джойстик"],
-	act = ["E", "E"], exit = ["E", "ВЫЙТИ"], hit = ["ЛКМ", "УДАР"], block = ["ПКМ", "БЛОК"], water = ["ЛКМ", "ВОДА"], run = ["Shift", "БЕГ"],
 }
 const KEYS_UZ := {"A и D": "A va D", "джойстик": "joystik", "ЛКМ": "sichqoncha chap tugmasi", "ПКМ": "sichqoncha o'ng tugmasi", "Пробел": "probel"}
 
@@ -71,8 +67,9 @@ static func of(from: Dictionary, key: String) -> String:
 
 
 static func keys(text: String, phone: bool) -> String:
-	for key: String in KEYS:
-		var name_: String = KEYS[key][1 if phone else 0]
+	for key: String in Keys.TAGS:
+		var tag: Array = Keys.TAGS[key]
+		var name_: String = tag[2] if phone else Keys.labels(tag[0], tag[1])
 		if uz:
 			name_ = KEYS_UZ.get(name_, t(name_))
 		text = text.replace("{%s}" % key, name_)

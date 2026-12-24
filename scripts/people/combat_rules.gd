@@ -29,7 +29,7 @@ func _init(w: Object) -> void:
 
 func rec(key: String) -> Dictionary:
 	if not recs.has(key):
-		recs[key] = {f = FightModel.fighter(), swing = {}, target = "", target_until = 0.0, queued = "", hit_by = "", hit_by_until = 0.0,
+		recs[key] = {f = FightModel.fighter(), swing = {}, target = "", target_until = 0.0, queued = "", queued_dir = "Back", hit_by = "", hit_by_until = 0.0,
 			busy_until = 0.0, taken = 0, taken_at = 0.0, guard_until = 0.0, heavy = false}
 	return recs[key]
 
@@ -211,6 +211,9 @@ func request(key: String, want: String, dir := "Back") -> void:
 				r.swing = {}
 				r.queued = ""
 				_emit({key = key, what = "dodge", at = now, dir = dir if dir in ["L", "R"] else "Back"})
+			elif not FightModel.ready(r.f, now) and maxf(r.f.busy_until, r.f.open_until) - now <= FightModel.BUFFER:
+				r.queued = want
+				r.queued_dir = dir
 
 
 ## удар жителя в миг касания (замах он уже показал сам)
@@ -274,6 +277,9 @@ func tick() -> void:
 		if r.queued != "" and FightModel.ready(r.f, now):
 			var want: String = r.queued
 			r.queued = ""
-			_begin(key, r, want, now)
+			if want == "dodge":
+				request(key, want, r.queued_dir)
+			else:
+				_begin(key, r, want, now)
 		if key.begins_with("n") and world.body(key).is_empty():
 			recs.erase(key) # исчезнувшие жители не копятся

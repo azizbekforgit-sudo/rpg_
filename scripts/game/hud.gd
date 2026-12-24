@@ -21,8 +21,6 @@ const FAIL_TEXT := {
 	"car_destroyed": "Машина разбита", "knocked_out": "Вас вырубили", "busted": "Вас поймали",
 	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Вас обогнали",
 }
-const HINTS := [["W / S", "газ / тормоз и назад"], ["A / D", "руль"], ["Пробел", "ручник"], ["V", "камера: 1-е / 3-е лицо"],
-	["C", "взгляд назад"], ["E", "выйти"], ["L", "фары"], ["R", "на колёса"], ["H", "скрыть подсказки"]]
 const MARKS := [["В", Vector2(1905, 4879)], ["Х", Vector2(-17, 8)]] ## studs
 const VIEW_MIN := 90.0 ## м: радиус карты пешком
 const VIEW_MAX := 150.0
@@ -383,7 +381,9 @@ func _paint() -> void:
 	if driving:
 		_paint_speed(v, phone, car)
 		if not phone and _hints_on:
-			_paint_hints(v)
+			_paint_hints(v, _car_hints(car))
+	elif not phone and _hints_on and _fighting():
+		_paint_hints(v, Keys.TABLE.fight)
 	_paint_bottom(v, phone)
 	_paint_center(v)
 
@@ -614,12 +614,24 @@ func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 	_text(c + Vector2(0, -r * 0.4), status, 10 if phone else 14, Color.WHITE, 0)
 
 
-func _paint_hints(v: Vector2) -> void:
+func _fighting() -> bool:
+	var combat := game.sys("combat")
+	return combat != null and combat.fighting()
+
+
+## кнопки этой машины: нитро, занос и сирену показываем только там, где они есть
+func _car_hints(car: Node3D) -> Array:
+	var kind: String = car.kind if car else "gentra"
+	return Keys.TABLE.car.filter(func(row: Array) -> bool:
+		return row[2] == "" or (kind in ["police", "fire"] if row[2] == "siren" else Car.INFO[kind].get(row[2], false)))
+
+
+func _paint_hints(v: Vector2, rows: Array) -> void:
 	var alpha := 0.45 if _hint_time > 12.0 else 1.0
-	var y := v.y - 236.0 - HINTS.size() * 24.0
-	for row: Array in HINTS:
+	var y := v.y - 236.0 - rows.size() * 24.0
+	for row: Array in rows:
 		_box(Rect2(18, y, 66, 21), Color(BG, 0.7 * alpha), 6)
-		_text(Vector2(51, y + 15), Words.t(row[0]), 12, Color(ACCENT, alpha), 0)
+		_text(Vector2(51, y + 15), Words.t(Keys.labels(row[0], " / ")), 12, Color(ACCENT, alpha), 0)
 		_text(Vector2(92, y + 15), Words.t(row[1]), 13, Color(1, 1, 1, alpha), -1, alpha > 0.9)
 		y += 24
 

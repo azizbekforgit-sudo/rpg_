@@ -53,6 +53,7 @@ var _car: Node3D
 var _seat: Variant
 var _dead := 0.0
 var _fade: ColorRect
+var _hop := false ## прыжок нажали в игре и ещё держат: прыгает снова. Пробел, зажатый с ролика или руля, не считается
 
 
 func _ready() -> void:
@@ -156,6 +157,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _ride() -> void:
+	_hop = false
 	if not is_instance_valid(_car):
 		stand(global_position)
 		return
@@ -177,6 +179,13 @@ func _move(dt: float) -> void:
 	var dir := Vector3.ZERO
 	var jump := false
 	var speed := WALK
+	var state := game.sys("state") if game else null
+	if active or (state and state.playing()): # садится, вылезает, упал: нажатие помним, в ролике нет
+		Keys.note("jump")
+		if Input.is_action_just_pressed("jump"):
+			_hop = true
+	if not Input.is_action_pressed("jump"):
+		_hop = false
 	if active:
 		var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		var cam := get_viewport().get_camera_3d()
@@ -188,7 +197,7 @@ func _move(dt: float) -> void:
 				fwd = f.normalized()
 		var right := fwd.cross(Vector3.UP)
 		dir = (right * v.x - fwd * v.y).limit_length(1.0)
-		jump = Input.is_action_pressed("jump")
+		jump = is_on_floor() and (Keys.take("jump") or _hop)
 		if Input.is_action_pressed("sprint"):
 			speed *= SPRINT
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(dir * speed, (LED if not active else (START if dir.length() > 0.1 else STOP)) * dt)
