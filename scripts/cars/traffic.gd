@@ -8,10 +8,21 @@ const Night := preload("res://scripts/world/night.gd")
 const Quality := preload("res://scripts/world/quality.gd")
 const S := U.STUD
 const M := Core.M ## studs в метре по старой мерке
+## сколько машин потока держать вокруг игрока, [меньше, больше]: какая улица, такое и число
+const NARROW_CARS := [0, 1] ## двор, узкая улица
+const ROAD_CARS := [2, 3] ## обычная дорога
+const AVENUE_CARS := [6, 8] ## проспект
+const MISSION_SHARE := 0.4 ## в миссии и при розыске остаётся такая доля
+const ROAD_WAIT := 3.0 ## с: столько едем по новой улице, прежде чем сменить число
+const YARD := 14.0 * M ## дальше от дороги считаем двором
+const NARROW_NEAR := 150.0 * M ## на узких улицах в этом радиусе не больше одной машины
+const EDGE := 8.0 ## град: запас за краем кадра
+const PATH := 8.0 * M ## ближе к линии движения игрока впереди не появляются
+const GONE := 350.0 * M ## дальше этого убираем и в кадре: машина уже точка
 const SPAWN_MIN := 70.0 * M
-const SPAWN_MAX := 100.0 * M
+const SPAWN_MAX := 150.0 * M
 const GAP := 25.0 * M
-const FAR := 130.0 * M
+const FAR := 200.0 * M
 const UNSEEN_DIST := 40.0 * M
 const UNSEEN_TIME := 2.0
 const MIN_AGE := 15.0
@@ -28,6 +39,8 @@ const DRIVER_IN := 70.0 ## м
 const DRIVER_OUT := 80.0
 const JACK := 18.0 ## studs
 const POOL := 2 ## копий одного вида про запас
+const LEAN_PITCH := 0.0007 ## клевок копий: рад на 1 studs/с²
+const LEAN_ROLL := 0.008 ## крен копий: рад на 1 м/с² вбок
 const WEIGHTS := {sedan = 17, city = 14, coupe = 11, van = 9, truck = 6, taxi = 12, hill_suv = 10, pickup = 9, tiny_car = 12,
 	oila_sedani = 20, xetchbek = 10, yumaloq_sedan = 8, universal = 8, eski_sedan = 8, kichik_xetchbek = 7, krossover = 7,
 	quticha = 6, elektro = 5, miniven = 5, furgoncha = 5, oila_jipi = 4, biznes_sedan = 3, kupe_krossover = 2, sport_sedan = 2}
@@ -55,10 +68,15 @@ var _posts: Array = []
 var _shown := {} ## номер столба -> {node, phase, lamps}
 var _lamp: Array = [] ## материалы [цвет][горит]
 var _night := false
+var _road := [] ## сколько машин держать на этой улице
+var _road_new := []
+var _road_time := 0.0
+var _lean := {} ## id -> Vector3(клевок, крен, поворот колёс)
 
 
 func start() -> void:
 	core.rnd.randomize()
+	core.can_vanish = func(c: Core.Rec) -> bool: return not _seen(c.pos)
 	for id in range(1, G.links.size()):
 		var l: Dictionary = G.links[id]
 		if l.spawn > 0 and l.len > 30:
@@ -128,6 +146,10 @@ func dispatch(kind: String, pos: Vector3) -> int:
 				var d := _flat((G.nodes[l.a].pos + G.nodes[l.b].pos) * 0.5 - target)
 				if d >= 60.0 * M and d <= 110.0 * M:
 					spots.append(id)
+	if not _viewer.is_empty(): # из-за угла, а не посреди кадра; иначе хоть откуда-нибудь
+		var hidden := spots.filter(func(id: int) -> bool: return not _seen((G.nodes[G.links[id].a].pos + G.nodes[G.links[id].b].pos) * 0.5))
+		if not hidden.is_empty():
+			spots = hidden
 	var c: Core.Rec = core.send(model, target, spots)
 	if c == null:
 		return -1
@@ -151,6 +173,7 @@ func remove(id: int) -> void:
 	_born.erase(id)
 	_unseen.erase(id)
 	_service.erase(id)
+	_lean.erase(id)
 	var car: Car = _views.get(id)
 	if car:
 		_views.erase(id)
@@ -314,7 +337,7 @@ func _clean_promoted(dt: float) -> void:
 	empty.sort_custom(func(a: Car, b: Car) -> bool: return _promoted[a] > _promoted[b])
 	for i in empty.size():
 		var car: Car = empty[i]
-		if _promoted[car] > EMPTY_TIME or i < empty.size() - EMPTY_MAX:
+		if (_promoted[car] > EMPTY_TIME or i < empty.size() - EMPTY_MAX) and not _seen(car.global_position / S):
 			_promoted.erase(car)
 			_drop_driver(car)
 			cars.remove(car)
@@ -355,48 +378,112 @@ static func pick_model(x: float, narrow: bool) -> String:
 	return "sedan"
 
 
+## попадает ли место в кадр (с запасом за край и на длину машины), стены не считаем
 func _in_view(p: Vector3) -> bool:
-	var d: Vector3 = p - _viewer.pos
-	return _flat(d) <= 1.0 or d.normalized().dot(_viewer.look) >= cos(deg_to_rad(55.0))
+	var d: Vector3 = p * S - _viewer.eye
+	d.y = 0.0
+	if d.length() < 6.0:
+		return true
+	var look := Vector3(_viewer.look.x, 0, _viewer.look.z)
+	if look.length() < 0.2: # камера смотрит почти отвесно
+		return d.length() < 60.0
+	return look.angle_to(d) < _viewer.half + atan(2.5 / d.length())
 
 
-## в кадре и луч свободен
+## видно игроку: в кадре и не целиком за домом. Пять лучей к углам кузова: ствол дерева машину не прячет
 func _seen(p: Vector3) -> bool:
-	if not _in_view(p):
+	if _viewer.is_empty() or not _in_view(p):
 		return false
-	var q := PhysicsRayQueryParameters3D.create((_viewer.pos + Vector3(0, 4, 0)) * S, (p + Vector3(0, 3, 0)) * S)
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var from: Vector3 = _viewer.eye
+	var to := p * S
+	var right := (to - from).cross(Vector3.UP).normalized()
+	var skip: Array[RID] = []
+	for car: Car in _views.values():
+		skip.append(car.get_rid())
+	var cars := game.sys("cars")
+	if cars:
+		for car: Car in cars.all:
+			skip.append(car.get_rid())
+	for at: Vector3 in [to + Vector3.UP, to + right * 2.4 + Vector3.UP * 1.6, to - right * 2.4 + Vector3.UP * 1.6, to + right * 2.4 + Vector3.UP * 0.4, to - right * 2.4 + Vector3.UP * 0.4]:
+		var q := PhysicsRayQueryParameters3D.create(from, at, 1, skip)
+		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return true
+	return false
+
+
+## впереди на линии движения игрока
+func _on_path(p: Vector3) -> bool:
+	var v := Vector2(_viewer.vel.x, _viewer.vel.z)
+	if v.length() < 2.0 * M:
+		return false
+	var d := Vector2(p.x - _viewer.pos.x, p.z - _viewer.pos.z)
+	return d.dot(v) > 0.0 and absf(d.cross(v.normalized())) < PATH
+
+
+## сколько машин подходит улице под игроком
+static func cars_for(link: int, dist: float) -> Array:
+	if link <= 0 or dist > YARD + G.links[link].w * maxi(G.links[link].fwd, G.links[link].back):
+		return NARROW_CARS
+	if Core.avenue(link):
+		return AVENUE_CARS
+	return NARROW_CARS if Core.narrow(link) else ROAD_CARS
+
+
+## миссия или погоня: дорогу не забиваем
+func _mission() -> bool:
+	var story := game.sys("story")
+	var wanted := game.sys("wanted")
+	return (story != null and story.busy()) or (wanted != null and wanted.stars > 0)
+
+
+func _want_cars() -> int:
+	if _road.is_empty():
+		return 0
+	# между меньшим и большим выбирает место: на одной и той же улице число не скачет
+	var n: int = _road[0] + posmod(hash(_cell(_viewer.pos)), _road[1] - _road[0] + 1)
+	if _mission():
+		n = floori(n * MISSION_SHARE)
+	return mini(n, int(Quality.value("traffic")))
+
+
+## перекрёсток с двором не должен менять число туда-сюда: новая улица считается через ROAD_WAIT
+func _read_road(dt: float) -> void:
+	var found: Dictionary = G.nearest_link(_viewer.pos)
+	var now := cars_for(found.get("link", 0), found.get("dist", INF))
+	if now != _road_new:
+		_road_new = now
+		_road_time = 0.0
+	_road_time += dt
+	if _road.is_empty() or _road_time >= ROAD_WAIT:
+		_road = now
+
+
+func _narrow_taken(p: Vector3) -> bool:
+	return core.cars.values().any(func(c: Core.Rec) -> bool: return Core.narrow(c.lane.link) and _flat(c.pos - p) < NARROW_NEAR)
 
 
 func _try_spawn() -> void:
 	var ordinary := core.cars.size() - _service.size()
-	if ordinary >= int(Quality.value("traffic")):
+	if ordinary >= _want_cars():
 		return
 	for _i in 8:
 		var id := _pick_link(_viewer.pos, SPAWN_MIN, SPAWN_MAX)
 		if id == 0:
 			continue
 		var l: Dictionary = G.links[id]
-		# чаще навстречу игроку, иначе машины разъезжаются и их никто не видит
-		var toward := 1 if _flat(G.nodes[l.b].pos - _viewer.pos) < _flat(G.nodes[l.a].pos - _viewer.pos) else -1
-		var dir := toward if randf() < 0.75 else -toward
+		var dir := 1 if randf() < 0.5 else -1 # едет по своим делам, а не к игроку
 		if G.lane_count(id, dir) < 1:
 			dir = -dir
 		var s: float = randf() * l.len
 		var p: Vector3 = G.lane_point(id, dir, s / l.len)[0]
-		# быстро едущему ставим впереди
-		if _flat(_viewer.vel) > FAST and (p - _viewer.pos).dot(_viewer.vel) <= 0.0:
+		if _flat(p - _viewer.pos) < SPAWN_MIN or _on_path(p) or _seen(p):
 			continue
-		if _flat(p - _viewer.pos) < SPAWN_MIN or (_flat(p - _viewer.pos) < SPAWN_MAX and _seen(p)):
-			continue
-		if is_quiet(p) or nearest(p * S, GAP * S) >= 0:
+		if is_quiet(p) or nearest(p * S, GAP * S) >= 0 or (Core.narrow(id) and _narrow_taken(p)):
 			continue
 		var c := core.add(id, dir, s, pick_model(randf(), int(l.flags) % 2 == 1), randi_range(1, maxi(G.lane_count(id, dir), 1)))
 		if c:
 			c.speed = Core.SPEEDS[l.speed] * 0.7
 			_born[c.id] = _clock
-			if _flat(_viewer.pos - c.pos) < SPAWN_MAX * 1.2:
-				core.route(c, _viewer.pos) # проедет мимо игрока, дальше свободно
 			return
 
 
@@ -414,10 +501,11 @@ func _remove_old(dt: float) -> void:
 			c.hold = false
 			_service.erase(id)
 		var d := _flat(c.pos - _viewer.pos)
-		var visible_ := _in_view(c.pos)
+		var visible_ := _seen(c.pos)
 		_unseen[id] = 0.0 if visible_ else _unseen.get(id, 0.0) + dt
 		var old: bool = _clock - _born.get(id, _clock) >= MIN_AGE
-		if d > FAR or (old and d > UNSEEN_DIST and _unseen[id] >= UNSEEN_TIME) or (not visible_ and is_quiet(c.pos)):
+		var extra := _mission() and core.cars.size() - _service.size() > _want_cars()
+		if d > GONE or (not visible_ and (d > FAR or (old and d > UNSEEN_DIST and _unseen[id] >= UNSEEN_TIME) or is_quiet(c.pos) or (extra and d > UNSEEN_DIST))):
 			remove(id)
 	# машина могла уйти из затора внутри core.step: убираем её копию
 	for id: int in _views.keys():
@@ -435,7 +523,12 @@ func _look_around(dt: float) -> bool:
 	var camera := get_viewport().get_camera_3d()
 	var vel := (at - _last_focus) / dt if _last_focus != Vector3.INF and dt > 0 else Vector3.ZERO
 	_last_focus = at
-	_viewer = {pos = at, vel = vel, look = -camera.global_basis.z if camera else Vector3.FORWARD}
+	var size := get_viewport().get_visible_rect().size
+	var half := PI / 3.0
+	if camera: # половина ширины кадра
+		half = atan(tan(deg_to_rad(camera.fov) / 2.0) * size.x / maxf(size.y, 1.0)) + deg_to_rad(EDGE)
+	_viewer = {pos = at, vel = vel, look = -camera.global_basis.z if camera else Vector3.FORWARD,
+		eye = camera.global_position if camera else focus.global_position + Vector3.UP * 1.5, half = half}
 	return true
 
 
@@ -447,7 +540,9 @@ func _obstacles() -> Array:
 		out.append({pos = _viewer.pos, r = 1.5})
 	if cars:
 		for car: Car in cars.all:
-			out.append({pos = car.global_position / S, r = 5.0})
+			for part: float in [-0.6, 0.0, 0.6]: # кузов тремя кругами: одним большим мимо не проехать
+				out.append({pos = (car.global_position + car.global_basis.z * car.half.z * part) / S, r = 3.4,
+					vel = Vector3.ZERO if car.freeze else car.linear_velocity / S})
 	var people := game.sys("people")
 	if people and _clock - _people_at >= 0.2:
 		_people_at = _clock
@@ -495,6 +590,7 @@ func _physics_process(dt: float) -> void:
 		var night := game.sys("night")
 		_night = night != null and Night.dark(night.hour) > 0.5
 		if enabled:
+			_read_road(_slow)
 			_remove_old(_slow)
 			_try_spawn()
 		else:
@@ -517,7 +613,14 @@ func _show(dt: float) -> void:
 		var from := car.global_position
 		var at := target if from.distance_to(target) > 40.0 * S else from.lerp(target, k)
 		var yaw := lerp_angle(car.global_rotation.y, atan2(-c.look.x, -c.look.z), k)
-		car.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+		# клюёт носом, кренится в повороте, крутит передние колёса
+		var rate := angle_difference(car.global_rotation.y, yaw) / dt
+		var ms := c.speed * S
+		var lean: Vector3 = _lean.get(c.id, Vector3.ZERO)
+		lean = lean.lerp(Vector3(clampf(c.acc * LEAN_PITCH, -0.025, 0.025), clampf(-rate * ms * LEAN_ROLL, -0.025, 0.025),
+			clampf(-atan(2.6 * rate / maxf(ms, 2.0)), -0.6, 0.6)), 1.0 - exp(-dt * 6.0))
+		_lean[c.id] = lean
+		car.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean.x) * Basis(Vector3.BACK, lean.y), at)
 		car.linear_velocity = c.look * c.speed * S
 		car.speed = c.speed * S
 		car.handbrake = c.speed < 1.0 or c.state in ["Light", "Yield"]
@@ -531,7 +634,8 @@ func _show(dt: float) -> void:
 			for tag: String in car.wheels:
 				var w: Dictionary = car.wheels[tag]
 				w.spin = fposmod(w.get("spin", 0.0) - car.speed * dt / w.radius, TAU)
-				car.set_wheel(tag, 0.0, 0.0, w.spin)
+				# колесо остаётся на дороге, когда кузов кренится
+				car.set_wheel(tag, w.base.z * lean.x - w.base.x * lean.y, lean.z if tag[0] == "F" else 0.0, w.spin)
 
 
 ## ночью фары у четырёх ближних копий
