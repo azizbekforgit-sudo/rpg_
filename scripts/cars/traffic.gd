@@ -106,12 +106,20 @@ static func _flat(v: Vector3) -> float:
 
 # ===== что спрашивают другие =====
 
-func near(pos: Vector3, r: float) -> Array:
+## записи копий для registry.gd; остальным спрашивать registry
+func copies() -> Array:
 	var out := []
 	for c: Core.Rec in core.cars.values():
-		if _flat(c.pos * S - pos) <= r:
-			out.append({id = c.id, pos = c.pos * S, speed = c.speed * S, model = c.model, vel = c.look * c.speed * S})
+		var car := _view(c)
+		out.append({id = c.id, real = false, car = car, pos = car.global_position, vel = c.look * c.speed * S,
+			look = c.look, half = car.half, driver = car.driver, kind = c.model})
 	return out
+
+
+func _changed() -> void:
+	var registry := game.sys("registry")
+	if registry:
+		registry.changed()
 
 
 func nearest(pos: Vector3, r: float) -> int:
@@ -174,6 +182,7 @@ func remove(id: int) -> void:
 	_unseen.erase(id)
 	_service.erase(id)
 	_lean.erase(id)
+	_changed()
 	var car: Car = _views.get(id)
 	if car:
 		_views.erase(id)
@@ -306,13 +315,16 @@ func promote(id: int) -> Car:
 	remove_child(car)
 	cars.add_child(car)
 	cars.all.append(car)
-	car.collision_layer = 1
-	car.collision_mask = 1
+	car.collision_layer = Layers.CARS
+	car.collision_mask = Layers.CAR_MASK
 	car.freeze = false
-	car.linear_velocity = car.global_basis * Vector3(0, 0, -c.speed * S)
+	car.launch(c.speed * S * 3.6)
 	car.coast = 2.0
 	car.reset_physics_interpolation()
 	_promoted[car] = 0.0
+	var registry := game.sys("registry")
+	if registry:
+		registry.became(id, car)
 	# водитель-житель сам не тормозит: через полторы секунды ручник
 	var instance := car.get_instance_id()
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
@@ -397,15 +409,8 @@ func _seen(p: Vector3) -> bool:
 	var from: Vector3 = _viewer.eye
 	var to := p * S
 	var right := (to - from).cross(Vector3.UP).normalized()
-	var skip: Array[RID] = []
-	for car: Car in _views.values():
-		skip.append(car.get_rid())
-	var cars := game.sys("cars")
-	if cars:
-		for car: Car in cars.all:
-			skip.append(car.get_rid())
 	for at: Vector3 in [to + Vector3.UP, to + right * 2.4 + Vector3.UP * 1.6, to - right * 2.4 + Vector3.UP * 1.6, to + right * 2.4 + Vector3.UP * 0.4, to - right * 2.4 + Vector3.UP * 0.4]:
-		var q := PhysicsRayQueryParameters3D.create(from, at, 1, skip)
+		var q := PhysicsRayQueryParameters3D.create(from, at, Layers.SIGHT_MASK)
 		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			return true
 	return false
@@ -535,14 +540,14 @@ func _look_around(dt: float) -> bool:
 func _obstacles() -> Array:
 	var out := []
 	var enter := game.sys("enter")
-	var cars := game.sys("cars")
+	var registry := game.sys("registry")
 	if enter == null or enter.car_of_player() == null:
 		out.append({pos = _viewer.pos, r = 1.5})
-	if cars:
-		for car: Car in cars.all:
-			for part: float in [-0.6, 0.0, 0.6]: # кузов тремя кругами: одним большим мимо не проехать
-				out.append({pos = (car.global_position + car.global_basis.z * car.half.z * part) / S, r = 3.4,
-					vel = Vector3.ZERO if car.freeze else car.linear_velocity / S})
+	if registry:
+		for e: Dictionary in registry.all():
+			if e.real: # копии видят друг друга внутри ядра
+				for part: float in [-0.6, 0.0, 0.6]: # кузов тремя кругами: одним большим мимо не проехать
+					out.append({pos = (e.pos - e.look * e.half.z * part) / S, r = 3.4, vel = e.vel / S})
 	var people := game.sys("people")
 	if people and _clock - _people_at >= 0.2:
 		_people_at = _clock
@@ -620,12 +625,10 @@ func _show(dt: float) -> void:
 		lean = lean.lerp(Vector3(clampf(c.acc * LEAN_PITCH, -0.025, 0.025), clampf(-rate * ms * LEAN_ROLL, -0.025, 0.025),
 			clampf(-atan(2.6 * rate / maxf(ms, 2.0)), -0.6, 0.6)), 1.0 - exp(-dt * 6.0))
 		_lean[c.id] = lean
-		car.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean.x) * Basis(Vector3.BACK, lean.y), at)
-		car.linear_velocity = c.look * c.speed * S
-		car.speed = c.speed * S
+		car.follow(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean.x) * Basis(Vector3.BACK, lean.y), at), c.look * c.speed * S)
 		car.handbrake = c.speed < 1.0 or c.state in ["Light", "Yield"]
 		var d := _flat(at - _viewer.pos * S)
-		car.collision_layer = 1 if d < SOLID else 0
+		car.collision_layer = Layers.CARS if d < SOLID else 0
 		if d < DRIVER_IN:
 			_seat_driver(car)
 		elif d > DRIVER_OUT:
@@ -633,7 +636,7 @@ func _show(dt: float) -> void:
 		if d < 60.0:
 			for tag: String in car.wheels:
 				var w: Dictionary = car.wheels[tag]
-				w.spin = fposmod(w.get("spin", 0.0) - car.speed * dt / w.radius, TAU)
+				w.spin = fposmod(w.get("spin", 0.0) - ms * dt / w.radius, TAU)
 				# колесо остаётся на дороге, когда кузов кренится
 				car.set_wheel(tag, w.base.z * lean.x - w.base.x * lean.y, lean.z if tag[0] == "F" else 0.0, w.spin)
 
