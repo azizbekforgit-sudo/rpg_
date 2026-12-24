@@ -26,6 +26,10 @@ var _last_at := Vector3.ZERO
 var _last_time := 0.0
 var _slow_at := 0.0
 var _trace_at := 0.0
+var _cargo_at := 0.0
+var _cut := -1
+var _asked := {}
+var _answer := 0
 var target_car: Object = null ## кого таранит, того не объезжает
 
 
@@ -63,7 +67,8 @@ func _initialize() -> void:
 	await create_timer(2.0).timeout
 	if chapter != "chapter_one" and not story.passed("chapter_one"):
 		game.sys("economy").chapter("chapter_one", 500000) # миссии открыты после главы 1
-		story.abort()
+		story._unstand()
+		story._stand_up()
 		await create_timer(1.0).timeout
 	if from != "":
 		story.begin(chapter)
@@ -114,7 +119,7 @@ func _play_all(until: String) -> void:
 		if story.stage_id != stage or story._run.try != try_n and not story._attempt.is_empty():
 			if stage != "":
 				say("  == %s: %d с%s" % [stage, int(spent), "" if story.stage_id != stage else " ПРОВАЛ, попытка %d" % story._run.try])
-			if stage == until and story.stage_id != stage:
+			if until != "" and stage == until and story.stage_id != stage:
 				return
 			stage = story.stage_id
 			try_n = story._run.try
@@ -254,9 +259,19 @@ func _tap(action: String, every := 0.0) -> void:
 			create_timer(0.12).timeout.connect(Input.parse_input_event.bind(e))
 
 
+func _click(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = root.get_screen_transform() * at
+		e.global_position = e.position
+		Input.parse_input_event(e)
+
+
 func _step(dt: float) -> void:
 	var module: Object = story._attempt.get("module")
-	if module == null or story._attempt.closed or paused and data_type() not in ["video", "scene"]:
+	if module == null or story._attempt.closed or paused and data_type() not in ["video", "scene", "choice"]:
 		_release()
 		return
 	var stage: Dictionary = story._by_id[story.stage_id]
@@ -264,10 +279,28 @@ func _step(dt: float) -> void:
 	match stage.type:
 		"video", "scene":
 			_release()
-			if speed_up > 1.0:
+			if OS.get_cmdline_user_args().has("--watch") and stage.type == "scene": # смотрим сценку: снимок на каждый кадр
+				if module._at != _cut and module._time > 1.0:
+					_cut = module._at
+					_shot("cut%d" % _cut)
+			elif speed_up > 1.0:
 				_tap("skip", 1.0)
+		"choice":
+			_release()
+			if stage != _asked: # мышью по кнопке, верный ответ
+				_asked = stage
+				_shot("choice")
+				for i: int in stage.options.size():
+					if stage.options[i].get("right", false) or i == 0:
+						_answer = i
+				create_timer(1.5).timeout.connect(func() -> void: _click(module._buttons[_answer].get_global_rect().get_center()))
 		"drive_to":
-			_drive(places.get_place(stage.place).pos, dt, stage.has("stop_within"), stage.get("bot_speed", 95.0))
+			_drive(places.get_place(stage.place).pos, dt, stage.has("stop_within"), 48.0 if stage.has("cargo") else 95.0)
+			if clock > _cargo_at:
+				_cargo_at = clock + 5.0
+				for e: Object in module._extras:
+					if "lost" in e and not e.lost.is_empty():
+						say("      плов %d %%: %s" % [e._left, e.lost])
 		"escape":
 			_tour_drive(places, dt, 125.0)
 		"chase":
@@ -280,6 +313,13 @@ func _step(dt: float) -> void:
 			else:
 				var yard: Vector3 = module._yard(game.focus())
 				_drive(yard / U.STUD, dt, true, 110.0)
+		"race":
+			var lola: Object = story._run.cars.get_car("lola_car")
+			if lola and module._event and OS.get_cmdline_user_args().has("--help-lola"): # вторая концовка
+				var near_: bool = lola.global_position.distance_to(game.focus().global_position) < 5.0
+				_drive((lola.global_position + lola.global_basis.z * 5.0) / U.STUD, dt, true, 20.0 if near_ else 95.0)
+			else:
+				_order(module.bot(), dt)
 		"fight":
 			_fight(stage, dt)
 		"pickup":
@@ -317,7 +357,15 @@ func _tour_drive(places: Object, dt: float, top: float) -> void:
 	_drive(to, dt, false, top)
 
 
-func _drive(to: Vector3, dt: float, stop: bool, top := 95.0) -> void:
+## видно по прямой, без стен и деревьев: тогда просто туда, как человек
+func _open_way(car: Object, to: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 0.6, to * U.STUD + Vector3.UP * 0.6, 1)
+	q.exclude = [(car as CollisionObject3D).get_rid()]
+	var hit: Dictionary = car.get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty() or hit.collider is Car
+
+
+func _drive(to: Vector3, dt: float, stop: bool, top := 95.0, direct := false) -> void:
 	var car: Object = game.sys("enter").car_of_player()
 	if car == null:
 		_board()
@@ -326,7 +374,7 @@ func _drive(to: Vector3, dt: float, stop: bool, top := 95.0) -> void:
 	var look: Vector3 = -car.global_basis.z
 	var away := Vector2(to.x - pos.x, to.z - pos.z).length()
 	var goal := to
-	if away > Logic.NEAR:
+	if away > Logic.NEAR and not direct:
 		_route.age -= dt
 		if _route.age <= 0 or _route.points.is_empty():
 			_route = {points = Logic.route(Graph, pos, look, to), age = 2.0}
@@ -344,7 +392,7 @@ func _drive(to: Vector3, dt: float, stop: bool, top := 95.0) -> void:
 	if not here.is_empty() and Logic.narrow(Graph, here.link): # во дворе не гоняет
 		speed = minf(speed, 45.0)
 	if stop:
-		speed = minf(speed, sqrt(2.0 * 40.0 * maxf(0.0, away - 14.0)) + 4.0)
+		speed = minf(speed, sqrt(2.0 * (14.0 if car.kind == "fire" else 40.0) * maxf(0.0, away - 14.0)) + 4.0) # грузовик тормозит долго
 	var forward: float = car.speed / U.STUD
 	var side_ := 0.0
 	var out: Array = [-1.0 if forward > 3.0 else 0.0, 0.0]
@@ -403,7 +451,7 @@ func _chase(red: Object, dt: float) -> void:
 	if rel.z > 0.0 and away > 40.0 and theirs > 15.0 and red.linear_velocity.dot(-car.global_basis.z) > 0: # уже сзади и догоняет сама
 		_drive(red.global_position / U.STUD - red.global_basis.z * 200.0, dt, false, 20.0)
 		return
-	_drive(lead / U.STUD, dt, false, clampf(theirs + clampf(away * 0.5, 40.0, 90.0), 50.0, 135.0))
+	_drive(lead / U.STUD, dt, false, clampf(theirs + clampf(away * 0.5, 40.0, 90.0), 50.0, 135.0), away < 260.0 and _open_way(car, lead / U.STUD))
 
 
 func _face(to: Vector3) -> float:

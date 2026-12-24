@@ -435,7 +435,7 @@ func _paint_bars(phone: bool) -> void:
 	for bar: Dictionary in _bars:
 		var w := 130.0 if phone else 240.0
 		_text(Vector2(18, y + 13), bar.name, 13 if phone else 16, Color.WHITE, -1, true)
-		var x := 18.0 + w * 0.36
+		var x := 18.0 + maxf(w * 0.36, _font.get_string_size(bar.name, 0, -1, 13 if phone else 16).x + 8.0)
 		_box(Rect2(x, y + 3, w * 0.64, 10), BG, 4)
 		if bar.k > 0.02:
 			_box(Rect2(x, y + 3, w * 0.64 * clampf(bar.k, 0.0, 1.0), 10), ACCENT if bar.own else RED, 4)

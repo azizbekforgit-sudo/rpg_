@@ -1,0 +1,303 @@
+extends RefCounted
+## Этап race: ворота по кругу, laps кругов, трое соперников с резинкой. На at_part круга гонки Лола глохнет:
+## остановись рядом (help) или финишируй первым (win). Полиция только для вида, звёзд нет.
+
+const Logic := preload("res://scripts/game/drive_logic.gd")
+const Escape := preload("res://scripts/game/stages/escape.gd")
+const Drive := preload("res://scripts/game/stages/drive_to.gd")
+const Props := preload("res://scripts/world/film_street.gd")
+const GATE_NEAR := 24.0 ## studs от середины ворот
+const COLORS := {lola_car = Color8(230, 60, 140), temur_car = Color8(40, 120, 230), jasmina_car = Color8(250, 170, 40)}
+
+var _ctx: Object
+var _pilot: Node
+var _path: PackedVector2Array = [] ## кольцо от линии старта, studs
+var _s: PackedFloat32Array = [] ## пройденная длина до точки
+var _len := 0.0
+var _gates := 0 ## ворот на круге
+var _passed := 0 ## ворот прошёл игрок
+var _rivals := {} ## машина -> {who, pace, s, done, stalled}
+var _count := 0.0
+var _last_count := 99
+var _go := false
+var _over := false
+var _event := false
+var _near := 0.0
+var _gate: Node3D
+var _since := 0.0
+
+
+# ---------- кольцо ----------
+
+## точка кольца на длине s: [Vector2, направление]
+func _point(s: float) -> Array:
+	s = fposmod(s, _len)
+	var i := _s.bsearch(s, false) - 1
+	i = clampi(i, 0, _path.size() - 1)
+	var a := _path[i]
+	var b := _path[(i + 1) % _path.size()]
+	var dir := (b - a).normalized()
+	return [a + dir * (s - _s[i]), dir]
+
+
+func _place(s: float, side: float) -> Dictionary:
+	var p := _point(s)
+	var right := Vector2(-p[1].y, p[1].x)
+	var at: Vector2 = p[0] + right * side
+	return {pos = Vector3(at.x, _ctx.places.get_place(_ctx.stage.place).pos.y, at.y), yaw = atan2(-p[1].x, -p[1].y)}
+
+
+## длина s ближайшей точки кольца к pos в окне вокруг from
+func _project(pos: Vector3, from: float) -> float:
+	var best := from
+	var near := INF
+	var s := from - 40.0
+	while s < from + 160.0:
+		var d: float = (_point(s)[0] as Vector2).distance_to(Vector2(pos.x, pos.z))
+		if d < near - 0.01:
+			near = d
+			best = s
+		s += 6.0
+	return best
+
+
+func _setup(ctx: Object) -> void:
+	_ctx = ctx
+	var start: Dictionary = ctx.places.get_place(ctx.stage.place)
+	var first := Vector2(ctx.stage.loop[0][0], ctx.stage.loop[0][1])
+	var line := Vector2(start.pos.x, start.pos.z)
+	_path = [line]
+	for i in range(1, ctx.stage.loop.size()):
+		_path.append(Vector2(ctx.stage.loop[i][0], ctx.stage.loop[i][1]))
+	_path.append(first)
+	_s = []
+	_len = 0.0
+	for i in _path.size():
+		_s.append(_len)
+		_len += _path[i].distance_to(_path[(i + 1) % _path.size()])
+	_gates = maxi(3, roundi(_len / ctx.stage.gates_every))
+
+
+func prepare(ctx: Object) -> void:
+	_setup(ctx)
+	var zero: Dictionary = ctx.places.get_place(ctx.stage.place)
+	var grid: Dictionary = ctx.stage.grid
+	for name_: String in grid:
+		var at: Dictionary = ctx.places.offset(zero, grid[name_][0], grid[name_][1])
+		if name_ == "taxi":
+			ctx.cars.ready_taxi(ctx, at)
+		else:
+			var car: Object = ctx.cars.put(name_, at)
+			if car:
+				ctx.cars.set_health(name_, 100000.0) # соперник не разбивается: это гонка, не засада
+		ctx.cars.hold(name_, true)
+	for r: Dictionary in ctx.stage.rivals:
+		var car: Object = ctx.cars.get_car(r.car)
+		if car:
+			ctx.crew.seat(r.who, car, true)
+
+
+func run(ctx: Object) -> void:
+	prepare(ctx)
+	Drive.go(ctx)
+	var camera: Node = ctx.game.sys("camera")
+	if camera:
+		camera.snap()
+	_pilot = Escape.make_pilot(ctx)
+	ctx.story.add_child(_pilot)
+	for r: Dictionary in ctx.stage.rivals:
+		_rivals[r.car] = {who = r.who, pace = r.pace, s = -float(ctx.stage.grid[r.car][1]), done = false, stalled = false}
+	var traffic: Node = ctx.game.sys("traffic")
+	if traffic:
+		var mid := Vector2.ZERO
+		for p in _path:
+			mid += p / _path.size()
+		traffic.quiet(Vector3(mid.x, 0, mid.y) * U.STUD, (_len * 0.3 + 60.0) * U.STUD, 600.0)
+	_count = float(ctx.stage.start_count) + 1.0
+	ctx.goal(ctx.stage.goal)
+	_gate = _arch()
+	ctx.story.add_child(_gate)
+	_move_gate()
+
+
+## следующие ворота: две стойки и перекладина в шашечку
+func _arch() -> Node3D:
+	var root := Node3D.new()
+	var d := Props.Draw.new()
+	for s: float in [-1.0, 1.0]:
+		d.box(Vector3(s * 5.6, 2.4, 0), Vector3(0.35, 4.8, 0.35), Color8(250, 190, 40))
+	for i in 14:
+		for k in 2:
+			d.box(Vector3((i - 6.5) * 0.83, 4.6 + k * 0.4, 0), Vector3(0.83, 0.4, 0.2), Color.WHITE if (i + k) % 2 else Color8(30, 30, 34))
+	var mi := MeshInstance3D.new()
+	mi.mesh = d.st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.emission_enabled = true
+	mat.emission = Color(0.25, 0.2, 0.08)
+	mi.material_override = mat
+	root.add_child(mi)
+	return root
+
+
+func _gate_s(n: int) -> float:
+	return (n + 1) * _len / _gates
+
+
+func _move_gate() -> void:
+	var at := _place(_gate_s(_passed), 0.0)
+	_gate.global_position = at.pos * U.STUD
+	_gate.rotation.y = at.yaw
+
+
+func _start() -> void:
+	_go = true
+	_ctx.cars.hold("taxi", false)
+	for name_: String in _rivals:
+		_ctx.cars.hold(name_, false)
+		var side: float = _ctx.stage.grid[name_][0]
+		var ring := []
+		var n := int(_len / 40.0)
+		for i in n:
+			var s := (i + 0.5) * _len / n
+			ring.append(_place(s, side * (0.8 if i > 3 else 1.0)).pos)
+		_pilot.race(name_, _ctx.stage.base * _rivals[name_].pace, ring)
+		_ctx.cars.launch(name_, 5.0)
+
+
+## сколько прошёл игрок: ворота считаются, между ними по дороге
+func _mine(taxi: Object) -> float:
+	var from: float = _gate_s(_passed - 1)
+	return clampf(_project(taxi.global_position / U.STUD, from), from - 60.0, _gate_s(_passed))
+
+
+func step(dt: float) -> void:
+	if _over:
+		return
+	var hud: Node = _ctx.game.sys("hud")
+	if not _go:
+		_count -= dt
+		var n := ceili(_count)
+		if n != _last_count:
+			_last_count = n
+			if hud and n <= int(_ctx.stage.start_count):
+				hud.title(str(n) if n > 0 else "ВПЕРЁД!", 0.95)
+		if _count <= 0.0:
+			_start()
+		return
+	_since += dt
+	if _since < 0.1:
+		return
+	var passed := _since
+	_since = 0.0
+	var taxi: Object = _ctx.cars.get_car("taxi")
+	if taxi == null or _ctx.cars.health("taxi") <= 0:
+		_over = true
+		_ctx.fail("car_destroyed")
+		return
+	if not _ctx.cars.player_in_taxi():
+		_ctx.goal("Вернитесь в машину", taxi.global_position)
+		return
+	var pos: Vector3 = taxi.global_position / U.STUD
+	var gate: Dictionary = _place(_gate_s(_passed), 0.0)
+	var total: int = _gates * int(_ctx.stage.laps)
+	if Vector2(pos.x - gate.pos.x, pos.z - gate.pos.z).length() < GATE_NEAR:
+		_passed += 1
+		if _passed >= total:
+			_over = true
+			_ctx.done(_ctx.stage.win)
+			return
+		_move_gate()
+	var mine := _mine(taxi)
+	var place := 1
+	for name_: String in _rivals:
+		var r: Dictionary = _rivals[name_]
+		var car: Object = _ctx.cars.get_car(name_)
+		if car == null or r.stalled:
+			continue
+		r.s = maxf(r.s, _project(car.global_position / U.STUD, r.s))
+		if r.s >= _len * _ctx.stage.laps: # соперник финишировал первым
+			_over = true
+			_ctx.fail("race_lost")
+			return
+		if r.s > mine:
+			place += 1
+		_pilot.tune(name_, _ctx.stage.base * r.pace * band(r.s - mine, _ctx.stage.rubber_band), 0.0, false)
+	if not _event and mine >= _len * _ctx.stage.laps * _ctx.stage.event.at_part:
+		_stall(mine)
+	var lap: int = mini(int(_ctx.stage.laps), _passed / _gates + 1)
+	var text := "Круг %d из %d · место %d" % [lap, _ctx.stage.laps, place]
+	var marker: Vector3 = gate.pos * U.STUD
+	if _event and _rivals.lola_car.stalled:
+		var lola: Object = _ctx.cars.get_car("lola_car")
+		if lola:
+			text += " · " + _ctx.stage.event.hint
+			# within из сюжета между кузовами, а не между серединами
+			var away: float = lola.global_position.distance_to(taxi.global_position) / U.STUD
+			var rule: Dictionary = _ctx.stage.results[0]
+			_near = _near + passed if away < rule.within + 14.0 and taxi.linear_velocity.length() / U.STUD < rule.slower_than else 0.0
+			if _near > 0.4:
+				_over = true
+				_ctx.done(_ctx.stage.help)
+				return
+	_ctx.goal(text, marker)
+
+
+## резинка: отстал от игрока - быстрее, ушёл вперёд - медленнее. ahead: на сколько впереди, studs
+static func band(ahead: float, rule: Dictionary) -> float:
+	if ahead < 0.0:
+		return lerpf(1.0, rule.behind, clampf(-ahead / 120.0, 0.0, 1.0))
+	return lerpf(1.0, rule.ahead, clampf(ahead / 120.0, 0.0, 1.0))
+
+
+## машина Лолы глохнет на дороге впереди игрока, приезжает полиция
+func _stall(mine: float) -> void:
+	_event = true
+	var r: Dictionary = _rivals.lola_car
+	r.stalled = true
+	var s: float = r.s
+	if s < mine + 70.0 or s > mine + 260.0:
+		s = mine + 130.0
+		while _pilot.seen(_place(s, 5.0).pos) and s < mine + 230.0:
+			s += 20.0
+		_pilot.drop("lola_car")
+		_ctx.cars.move("lola_car", _place(s, _ctx.stage.grid.lola_car[0]))
+		_ctx.crew.seat("lola", _ctx.cars.get_car("lola_car"), true)
+	_pilot.stop("lola_car")
+	_ctx.cars.burn("lola_car", "smoke")
+	var police: Object = _ctx.cars.put("police_1", _place(s + 90.0, -5.0))
+	if police:
+		police.extras.set_siren(true)
+	_ctx.say(_ctx.stage.event.lines)
+
+
+## куда ехать роботу-игроку
+func bot() -> Array:
+	if not _go:
+		return []
+	var gate: Dictionary = _place(_gate_s(_passed), 0.0)
+	return ["drive", gate.pos * U.STUD, false, 118.0]
+
+
+func map_marks() -> Array:
+	var out := []
+	for name_: String in _rivals:
+		var car: Object = _ctx.cars.get_car(name_)
+		if car:
+			out.append({text = "•", pos = car.global_position, color = COLORS.get(name_, Color.WHITE)})
+	return out
+
+
+func cleanup() -> void:
+	if _pilot:
+		_pilot.clear()
+		_pilot.queue_free()
+		_pilot = null
+	if _gate:
+		_gate.queue_free()
+	_ctx.cars.hold("taxi", false)
+	_ctx.cars.remove("police_1")
+	var hud: Node = _ctx.game.sys("hud")
+	if hud:
+		hud.goal("")

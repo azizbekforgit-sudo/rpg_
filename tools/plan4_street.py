@@ -91,7 +91,7 @@ lib = old['library']; ly = lib['yaw']; right = np.array([math.cos(ly), -math.sin
 pp = np.array([lib['x'], lib['z']]) + (right * 19 + back * 12) / S
 new['portal'] = {'x': round(float(pp[0]), 1), 'y': 0.4, 'z': round(float(pp[1]), 1), 'yaw': round(ly + math.pi / 2, 4)}
 new['taxi'] = {'x': round(55.9 / S, 1), 'y': .66, 'z': round(5.0 / S, 1), 'yaw': -2.778} # у хокимията, у бордюра
-for i, (x, z) in enumerate(((2, 508), (-98, 522), (82, 404))): # дворы, где не видно с улицы
+for i, (x, z) in enumerate(((2, 508), (-98, 522), (218, 414))): # дворы, где не видно с улицы
     new[f'yard_{i + 1}'] = {'x': round(x / S, 1), 'y': .5, 'z': round(z / S, 1), 'yaw': 0.0}
 json.dump(new, open('assets/data/story_places.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(new)

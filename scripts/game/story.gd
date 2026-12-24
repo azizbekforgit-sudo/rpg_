@@ -41,7 +41,10 @@ class Ctx extends RefCounted:
 		if alive():
 			story.say(ids)
 
-	func done() -> void:
+	## next: другой следующий этап вместо записанного в данных
+	func done(next := "") -> void:
+		if next != "":
+			_attempt.next = next
 		story._finish(_attempt, "done", "")
 
 	func fail(reason: String) -> void:
@@ -53,6 +56,11 @@ var data := {} ## глава, которая идёт (или первая, по
 var chapters := {} ## id -> глава или миссия, по порядку показа
 var facts := {} ## что случилось в этой главе: выборы, груз, время
 var bonus := 0
+var _speech: Array = [] ## [когда, id]
+var _speech_now := 0.0
+var _speech_free := 0.0
+var _voice: AudioStreamPlayer
+var _props: Array = [] ## лотки и дом текущих миссий
 var target: Variant = null ## где цель этапа
 var modules := {} ## type -> скрипт этапа
 var stage_id := ""
@@ -125,7 +133,10 @@ func busy() -> bool:
 ## подсказка E у профессора (вне главы)
 func ask(pos: Vector3) -> Dictionary:
 	var best := {}
-	if not busy():
+	if busy():
+		var module: Object = _attempt.get("module")
+		return module.ask(pos) if module and module.has_method("ask") else {}
+	else:
 		for s: Object in _stands:
 			var a: Dictionary = s.ask(pos) if s.has_method("ask") else {}
 			if not a.is_empty() and (best.is_empty() or a.dist < best.dist):
@@ -145,18 +156,77 @@ func map_marks() -> Array:
 	return out
 
 
+## особые кнопки телефона, которые просит этап: {water = "ВОДА"}
+func buttons() -> Dictionary:
+	var module: Object = _attempt.get("module")
+	return module.buttons() if module and module.has_method("buttons") else {}
+
+
 func say(ids: Array) -> void:
 	var hud := game.sys("hud")
 	if hud == null:
 		return
-	var lang := "ru"
-	var save := game.sys("save")
-	if save:
-		lang = save.take("settings", {}).get("lang", "ru")
 	for id: String in ids:
 		var line: Dictionary = data.lines.get(id, {})
 		if not line.is_empty():
-			hud.say(line.who, line.get("uz" if lang == "uz" else "text", line.text))
+			var sec := line_time(id)
+			hud.say(line.who, line.get("uz" if lang() == "uz" else "text", line.text), sec)
+			_speech_free = maxf(_speech_free, _speech_now)
+			_speech.append([_speech_free, id])
+			_speech_free += sec
+
+
+func lang() -> String:
+	var save := game.sys("save") if game else null
+	return save.take("settings", {}).get("lang", "ru") if save else "ru"
+
+
+## узбекский голос реплики миссии; у главы 1 голос только в ролике
+func voice_of(id: String) -> AudioStream:
+	var path := "res://assets/story/voice/%s_%s.mp3" % [data.get("id", ""), id]
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+func line_time(id: String) -> float:
+	var voice := voice_of(id)
+	var read: float = preload("res://scripts/game/hud.gd").say_time(data.lines[id].text)
+	return maxf(voice.get_length() + 0.25, 1.4) if voice else read
+
+
+## голоса идут в том же порядке, что и строки на экране
+func _speak(dt: float) -> void:
+	_speech_now += dt
+	if _speech.is_empty() or _speech[0][0] > _speech_now:
+		return
+	var id: String = _speech.pop_front()[1]
+	var stream := voice_of(id)
+	if stream == null:
+		return
+	if _voice == null:
+		_voice = AudioStreamPlayer.new()
+		add_child(_voice)
+	_voice.stream = stream
+	_voice.play()
+
+
+func _hush() -> void:
+	_speech = []
+	_speech_free = 0.0
+	if _voice:
+		_voice.stop()
+
+
+## середина правой полосы у места, studs от оси дороги
+func lane_of(place: String) -> float:
+	var all: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/story_places.json"))
+	var half: float = all[place].get("half", 12.5) if all is Dictionary and all.has(place) else 12.5
+	return half - 6.3
+
+
+## сценка переставила машину и человека: следующий этап снова сажает игрока за руль
+func after_scene() -> void:
+	if busy():
+		_run.fresh = true
 
 
 ## E «Начать сюжет» у такси или разговор с тем, кто даёт миссию: первый этап пройден, дальше по next
@@ -214,6 +284,7 @@ func _part(name_: String, chapter: Dictionary = data) -> Object:
 
 func _screen_clear() -> void:
 	target = null
+	_hush()
 	var hud := game.sys("hud")
 	if hud:
 		hud.clear()
@@ -253,11 +324,15 @@ func _play() -> void:
 	var module: Object = modules[stage.type].new()
 	_attempt.module = module
 	_attempt.ctx = _context(stage)
-	if stage.type not in SHOWS and (_run.try > 1 or _run.prepared != stage.id) and module.has_method("prepare") and _run.try > 1:
+	if stage.type not in SHOWS and module.has_method("prepare") and (_run.try > 1 or _run.get("fresh", false) and stage.type != "choice"):
 		module.prepare(_attempt.ctx)
+		_run.fresh = false
 	var mine := _attempt
 	module.run(_attempt.ctx)
-	if stage.type in SHOWS and not mine.closed and mine.result == "":
+	var camera := game.sys("camera")
+	if camera and camera.has_method("snap") and stage.type not in SHOWS and stage.type != "choice" and _run.try > 1: # повтор: камера сразу за машиной
+		camera.snap()
+	if stage.type == "video" and not mine.closed and mine.result == "":
 		_prepare_next(stage)
 
 
@@ -300,7 +375,7 @@ func _advance(attempt: Dictionary) -> void:
 	if result == "done":
 		_run.errors = 0
 		_run.try = 1
-		var next: String = _by_id[stage_id].next
+		var next: String = attempt.get("next", _by_id[stage_id].next)
 		if not _by_id.has(next):
 			_complete()
 			return
@@ -337,7 +412,7 @@ func _complete() -> void:
 	var run := _free()
 	var paid := 0
 	var economy := game.sys("economy")
-	var sum := int(data.reward) + bonus
+	var sum := int(facts.get("reward", data.reward)) + bonus
 	if economy:
 		paid = economy.chapter(data.id, sum)
 	_screen_clear()
@@ -353,6 +428,27 @@ func _complete() -> void:
 		if ending.has_method("finish"):
 			ending.finish(game, run)
 	_after(STAND_AGAIN, _retire.bind(run))
+
+
+## лотки, свадьба, радио и старый дом появляются, когда миссии открылись, и остаются в городе
+func _build_props(chapter: Dictionary) -> void:
+	if not chapter.has("props") or chapter.id in _props or get_tree() == null:
+		return
+	_props.append(chapter.id)
+	var kit := preload("res://scripts/game/mission_props.gd")
+	var places: Object = _part("places", chapter)
+	var all: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/story_places.json"))
+	for p: Array in chapter.props:
+		var zero: Dictionary = places.get_place(p[1])
+		if zero.is_empty():
+			continue
+		var node: Node3D = kit.build(p[0], p[2], p[3] if p.size() > 3 else "")
+		add_child(node)
+		var at := zero
+		if p[0] != "home": # на тротуаре, лицом к дороге
+			at = places.offset(zero, all[p[1]].half + {stall = 15.0, radio = 19.0, wedding = 17.0}[p[0]], -9.0, PI / 2)
+		node.global_position = at.pos * U.STUD
+		node.rotation.y = at.yaw
 
 
 ## глав 2-6 ещё нет: честно говорим об этом
@@ -376,7 +472,7 @@ func _remember_facts() -> void:
 ## машины прошлой главы убираем, только когда игрок вышел из такси
 func _retire(run: Dictionary) -> void:
 	var cars: Object = run.get("cars")
-	if cars and cars.has_method("player_in_taxi") and cars.player_in_taxi():
+	if cars and cars.has_method("release") and (data.has("after") or cars.player_in_taxi()):
 		cars.release("taxi") # игрок уехал на такси: оно теперь обычная машина
 	_clear_world(run)
 	_stand_up()
@@ -388,6 +484,7 @@ func _stand_up() -> void:
 	for chapter: Dictionary in chapters.values():
 		if not opened(chapter):
 			continue
+		_build_props(chapter)
 		var module: Object = modules.go_to.new()
 		if module.has_method("stand"):
 			module.stand(self, chapter)
@@ -421,6 +518,7 @@ func step(dt: float) -> void:
 	for item: Array in due:
 		if item[1] == _generation:
 			item[2].call()
+	_speak(dt)
 	for s: Object in _stands:
 		if s.has_method("step"):
 			s.step(dt)

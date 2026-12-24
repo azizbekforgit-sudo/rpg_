@@ -130,7 +130,7 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3) -> 
 	if graph.lane_count(start.link, -start.dir) > 0: # развернуться на месте часто короче, чем ехать вокруг
 		cost[-start.link * start.dir] = 260.0
 		open.push_front({link = start.link, dir = -start.dir, d = 260.0, f = 260.0, up = null})
-	for i in 3000:
+	for i in 12000:
 		if open.is_empty():
 			break
 		var cur: Dictionary = open.pop_back() # список по убыванию f: ближайший в конце
@@ -161,7 +161,7 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3) -> 
 			var key: int = e.link * e.dir
 			# дворы дороже, крутой поворот тоже: едем по улицам, как люди
 			var turn := absf(_course(graph, cur.link, cur.dir).angle_to(_course(graph, e.link, e.dir)))
-			var d: float = cur.d + graph.links[e.link].len * (3.0 if narrow(graph, e.link) else 1.0) + (120.0 if turn > 1.2 else 0.0) + (400.0 if turn > 2.3 else 0.0)
+			var d: float = cur.d + graph.links[e.link].len * (1.5 if narrow(graph, e.link) else 1.0) + (60.0 if turn > 1.2 else 0.0) + (300.0 if turn > 2.3 else 0.0)
 			if not cost.has(key) or d < cost[key]:
 				cost[key] = d
 				var far: Vector3 = graph.nodes[far_node(graph, e.link, e.dir)].pos

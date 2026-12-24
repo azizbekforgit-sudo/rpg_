@@ -22,6 +22,16 @@ func flee(name_: String, speed: float) -> void:
 	_add(name_, "flee", speed)
 
 
+## гонка: ехать по кольцу точек (studs), пока не остановят
+func race(name_: String, speed: float, ring: Array) -> void:
+	_add(name_, "race", speed)
+	drivers[name_].ring = ring
+
+
+func drop(name_: String) -> void:
+	drivers.erase(name_)
+
+
 func stop(name_: String) -> void:
 	_add(name_, "stop", 0.0)
 
@@ -33,7 +43,7 @@ func clear() -> void:
 func _add(name_: String, mode: String, speed: float) -> void:
 	var car: Object = cars.get_car(name_)
 	drivers[name_] = {mode = mode, speed = speed, points = [], routed = 0.0, stuck = Logic.new_state(),
-		flipped = 0.0, link = 0, dir = 1, burst = 0.0, keep = 0.0, catch = true, spot = Vector3.ZERO, sees = false, center = car.global_position / U.STUD if car else Vector3.ZERO}
+		flipped = 0.0, link = 0, dir = 1, burst = 0.0, ring = [], at = 0, keep = 0.0, catch = true, spot = Vector3.ZERO, sees = false, center = car.global_position / U.STUD if car else Vector3.ZERO}
 
 
 ## где сейчас игрок: [позиция (studs), взгляд]
@@ -174,7 +184,7 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 	var target: Array = _target()
 	var at: Vector3 = target[0]
 	var away := Vector2(at.x - pos.x, at.z - pos.z).length()
-	var hunting: bool = d.mode != "flee"
+	var hunting: bool = d.mode in ["hunt", "police"]
 	if d.mode == "police" and not d.sees:
 		at = d.spot
 	var hidden := not seen(pos)
@@ -204,6 +214,20 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 			while d.points.size() > 1 and Logic.passed(pos, look, d.points[0]):
 				d.points.pop_front()
 			goal = d.points[0] if not d.points.is_empty() else at
+	elif d.mode == "race":
+		while not d.points.is_empty() and (Logic.passed(pos, look, d.points[0]) or Vector2(d.points[0].x - pos.x, d.points[0].z - pos.z).length() < 26.0):
+			d.points.pop_front()
+		if d.points.is_empty(): # старт или сбился: ближайшая точка впереди
+			var best := INF
+			for i: int in d.ring.size():
+				var far: float = pos.distance_to(d.ring[i])
+				if far < best and (d.ring[i] - pos).dot(look) > 0.0:
+					best = far
+					d.at = i
+		while d.points.size() < 5:
+			d.points.append(d.ring[d.at % d.ring.size()])
+			d.at += 1
+		goal = d.points[0]
 	else:
 		if d.link == 0:
 			var link: Dictionary = graph.nearest_link(pos)
@@ -235,7 +259,7 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 		speed = 14.0
 	var rel: Vector3 = car.global_transform.affine_inverse() * (goal * U.STUD) / U.STUD
 	var system: Object = cars.game.sys("cars") if cars.get("game") else null
-	if system and rel.z < -14.0:
+	if system and rel.z < -14.0 and d.mode != "race":
 		var side := dodge(car, system.all, cars.get_car("taxi"), car.speed / U.STUD, d.stuck.jams)
 		if side != 0.0:
 			rel = Vector3(side, 0, -maxf(20.0, absf(car.speed / U.STUD) * 0.5))

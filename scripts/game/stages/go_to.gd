@@ -26,10 +26,17 @@ func stand(owner_: Node, chapter := {}) -> void:
 		return
 	_at = zero.pos * U.STUD
 	_who = first.get("who", "")
+	if _who != "": # человек на тротуаре, его машина рядом
+		_at = places.offset(zero, story.lane_of(first.place) + 6.3 + 9.0, 0).pos * U.STUD
+		_cars = story._part("story_cars", _data)
+		if _cars:
+			var car: Object = _cars.put("taxi", places.offset(zero, story.lane_of(first.place), 0))
+			if car:
+				car.set_meta("story_locked", true)
 	if _who != "":
 		_crew = story._part("crew", _data)
 		if _crew:
-			_crew.put(_who, zero.pos, places.offset(zero, 0, -10).pos)
+			_crew.put(_who, _at / U.STUD, zero.pos)
 	else:
 		_cars = story._part("story_cars", _data)
 		if _cars:

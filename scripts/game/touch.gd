@@ -19,6 +19,7 @@ const ITEMS := {
 	dodge = [1, 1, -158, -152, 64, "dodge", "УКЛОН", "foot"], block = [1, 1, -62, -168, 64, "block", "БЛОК", "foot"],
 	steal = [1, 1, -62, -240, 72, "interact", "E", "foot"], talk = [1, 1, -146, -236, 64, "talk", "ГОВОРИТЬ", "foot"],
 	run = [0, 1, 206, -70, 64, "sprint", "БЕГ", "foot"],
+	water = [1, 1, -62, -238, 64, "attack", "ВОДА", "car"], # пушка пожарной: только когда просит этап
 	pause = [0, 0, 36, 108, 48, "pause", "II", "any"], # под целью слева: на телефоне нет клавиши Esc
 }
 
@@ -81,15 +82,21 @@ func _current() -> Dictionary:
 	var car: Object = enter.car_of_player() if enter else null
 	var hud := game.sys("hud")
 	var prompt: String = hud.get("_prompt") if hud else ""
+	var story := game.sys("story")
+	var wanted_: Dictionary = story.buttons() if story and story.has_method("buttons") else {}
 	for name_: String in ITEMS:
 		var i: Array = ITEMS[name_]
 		if i[7] != "any" and i[7] != ("car" if car else "foot"):
 			continue
 		var label: String = i[6]
+		if name_ == "water" and not wanted_.has("water"):
+			continue
+		if name_ == "punch" and wanted_.has("water"): # пешком огнетушитель на месте удара
+			label = "ВОДА"
 		if car:
 			var info: Dictionary = Car.INFO[car.kind]
 			var driver: bool = car.seats[enter.get("_seat")].driver
-			if name_ not in ["camera", "exit", "pause"] and not driver:
+			if name_ not in ["camera", "exit", "pause", "water"] and not driver:
 				continue
 			if name_ == "nitro" and not info.get("boost", false) or name_ == "drift" and not info.get("drift", false) \
 					or name_ == "hop" and not info.get("hop", false) or name_ == "roof" and not info.get("roof", false) \
@@ -103,6 +110,8 @@ func _current() -> Dictionary:
 				label = "ГОВОРИТЬ"
 			elif "начать" in low or "помочь" in low:
 				label = "НАЧАТЬ"
+			elif "вывести" in low or "кота" in low:
+				label = "ЗАБРАТЬ"
 			elif "заказ" in low:
 				label = "ЗАКАЗ"
 			elif "сесть" in low or "угнать" in low:

@@ -203,6 +203,8 @@ func step(dt: float) -> void:
 ## игрок рядом: прибавляет; отстал: ждёт; горит: еле едет
 func _speed(base: float, away: float) -> float:
 	var k := clampf(remap(away, NEAR, FAR, 1.12, 0.3), 0.3, 1.12)
+	if away > FAR: # совсем отстал: почти стоит, пока игрок не догонит
+		k = clampf(remap(away, FAR, FAR * 2.0, 0.3, 0.06), 0.06, 0.3)
 	if _level >= 3:
 		k *= 0.72
 	return Logic.enemy_speed(base, _ctx.try_n) * k
