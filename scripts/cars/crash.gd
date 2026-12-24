@@ -6,7 +6,12 @@ const R := preload("res://scripts/cars/crash_rules.gd")
 const S := U.STUD
 const HARD := 9.0 ## studs/с: слабее машины просто упираются
 const PAIR_WAIT := 0.5
-const CALM := 0.6
+const CALM := 0.8 ## с: за сколько возвращается сцепление
+const SPIN := 1.6 ## рад/с: быстрее после удара машину не крутит
+const TILT := 0.8 ## рад/с: сильнее после удара не кренит и не опрокидывает
+const HOP := 1.5 ## м/с: выше после удара не подпрыгнет
+const STEADY := 0.7 ## с: столько после удара держим эти пределы
+const STORY_LEVEL := 2 ## в миссии машина едет не хуже среднего уровня, иначе погоню не закончить
 const COAST := 1.5 ## с: толкнутая стоящая катится, потом ручник
 const DENTED := 6 ## настоящих вмятин не больше, чем на стольких машинах
 const DOOR_PUSH := 0.35 ## дверь мнётся сама, поэтому целиком вдавливается только на эту долю
@@ -18,6 +23,7 @@ var _tasks: Array[int] = [] ## фоновые расчёты вмятин: ка�
 var _samples := {} ## id машины -> [[t, скорость studs/с]]
 var _pair := {} ## "a:b" -> время
 var _wall_at := {} ## id -> раньше этого стену не считаем
+var _steady := {} ## id -> до какого времени держим пределы SPIN, TILT, HOP
 var _shown := {} ## id -> {nodes, lids, gen}
 var _dented: Array = [] ## id машин с продавленной сеткой
 
@@ -52,20 +58,39 @@ func _exit_tree() -> void:
 
 # ===== кадр =====
 
-static func _body(car: Car, v: Vector3) -> Dictionary:
-	return R.body(car.global_position / S + v / 30.0, -car.global_basis.z, car.half.x / S, car.half.z / S, v, Car.MASS[car.kind])
+## кузов через ahead секунд. v в studs/с
+static func _body(car: Car, v: Vector3, ahead := 0.0) -> Dictionary:
+	return R.body(car.global_position / S + v * ahead, -car.global_basis.z, car.half.x / S, car.half.z / S, v, Car.MASS[car.kind])
 
 
-func _throw(car: Car, v: Vector3, spin: float) -> void:
+func _throw(car: Car, v: Vector3, spin: float, dv: float) -> void:
 	if car.freeze:
 		car.freeze = false
 	if car.driver == "":
 		car.coast = COAST
 	car.linear_velocity = v * S
-	car.angular_velocity.y = spin
-	car.physics.calm(CALM)
+	car.angular_velocity.y = clampf(spin, -SPIN, SPIN)
+	_settle(car, dv)
 	_samples.erase(car.get_instance_id()) # это уже посчитано
 	_wall_at[car.get_instance_id()] = _clock + 0.3
+
+
+## сцепление слабеет по силе удара, вращение и прыжок ограничены
+func _settle(car: Car, dv: float) -> void:
+	car.physics.calm(CALM, R.LEVELS[R.hit_level(dv)].calm)
+	_steady[car.get_instance_id()] = _clock + STEADY
+
+
+func _keep_steady(car: Car) -> void:
+	var id := car.get_instance_id()
+	if not _steady.has(id):
+		return
+	if _clock > _steady[id]:
+		_steady.erase(id)
+		return
+	var w := car.angular_velocity
+	car.angular_velocity = Vector3(clampf(w.x, -TILT, TILT), clampf(w.y, -SPIN, SPIN), clampf(w.z, -TILT, TILT))
+	car.linear_velocity.y = minf(car.linear_velocity.y, HOP)
 
 
 func _physics_process(dt: float) -> void:
@@ -80,7 +105,8 @@ func _physics_process(dt: float) -> void:
 			continue
 		var id := car.get_instance_id()
 		var v := car.linear_velocity / S
-		if v.length() > HARD and _hit_cars(car, v, cars.all):
+		_keep_steady(car)
+		if v.length() > HARD and _hit_cars(car, v, cars.all, dt):
 			continue
 		var samples: Array = _samples.get_or_add(id, [])
 		samples.append([_clock, v])
@@ -90,7 +116,7 @@ func _physics_process(dt: float) -> void:
 			var push := jolt(samples, _clock)
 			if push.length() > HARD + 5.0: # 5 = запас на тормоз
 				_wall_at[id] = _clock + 0.4
-				car.physics.calm(CALM)
+				_settle(car, push.length())
 				var at := _wall_point(car, v, push)
 				crash(car, null, R.zone_at(at, car.half.x / S, car.half.z / S), push.length(), at)
 				samples.clear()
@@ -139,7 +165,8 @@ func _hit_props(car: Car) -> void:
 	props.struck.clear()
 
 
-func _hit_cars(car: Car, v: Vector3, all: Array) -> bool:
+## удар считаем в том шаге, где кузова коснутся. Столкновение пары не отключаем: сквозь друг друга не проходят
+func _hit_cars(car: Car, v: Vector3, all: Array, dt: float) -> bool:
 	for other: Car in all:
 		if other == car or other.global_position.distance_to(car.global_position) > car.half.z + other.half.z + 2.0 + v.length() * S * 0.1:
 			continue
@@ -147,25 +174,27 @@ func _hit_cars(car: Car, v: Vector3, all: Array) -> bool:
 		if _clock - _pair.get(key, -INF) < PAIR_WAIT or absf(other.global_position.y - car.global_position.y) > 3.0:
 			continue
 		var theirs := Vector3.ZERO if other.freeze else other.linear_velocity / S
-		var a := _body(car, v)
-		var b := _body(other, theirs)
-		if not R.touching(a, b, 0.3):
+		var a := {}
+		var b := {}
+		var when := -1.0
+		for k in 5: # четверть шага, в которой коснутся
+			a = _body(car, v, dt * k / 4.0)
+			b = _body(other, theirs, dt * k / 4.0)
+			if R.touching(a, b, 0.3):
+				when = dt * k / 4.0
+				break
+		if when < 0.0:
 			continue
 		var r := R.resolve(a, b)
 		if r.is_empty() or r[0].dv < HARD:
 			continue
 		_pair[key] = _clock
-		# на миг кузова проходят друг друга: иначе движок остановит раньше нашего расчёта
-		car.add_collision_exception_with(other)
-		var one := car.get_instance_id()
-		var two := other.get_instance_id()
-		get_tree().create_timer(0.3).timeout.connect(func() -> void:
-			var x := instance_from_id(one) as Car
-			var y := instance_from_id(two) as Car
-			if x and y:
-				x.remove_collision_exception_with(y))
-		_throw(car, r[0].vel, r[0].spin)
-		_throw(other, r[1].vel, r[1].spin)
+		# доезжают до касания, и только потом скорости меняются: иначе между мятыми машинами щель
+		car.global_position += Vector3(v.x, 0, v.z) * when * S
+		if not other.freeze:
+			other.global_position += Vector3(theirs.x, 0, theirs.z) * when * S
+		_throw(car, r[0].vel, r[0].spin, r[0].dv)
+		_throw(other, r[1].vel, r[1].spin, r[1].dv)
 		# высота: посередине между центрами, иначе джип мнёт седану порог
 		var lift := clampf((other.global_position.y - car.global_position.y) / S / 2.0, -1.0, 1.0)
 		crash(car, other, r[0].zone, r[0].dv, Vector3(r[0].at.x, lift, r[0].at.z))
@@ -204,6 +233,8 @@ func clear(car: Car) -> void:
 	_dented.erase(id)
 	car.physics.pull = 0.0
 	car.physics.hurt(1.0)
+	car.physics.calm(0.0, 0.0)
+	_steady.erase(id)
 	car.extras.broken = []
 	for tag: String in car.wheels:
 		car.wheels[tag].camber = 0.0
@@ -301,16 +332,18 @@ func _draw(car: Car) -> void:
 			car.extras.broken.append(lamp)
 			_box(car, Vector3(1, 0.45, 0.12), Transform3D(Basis(), Vector3(hw * 2 * (0.32 if lamp == "R" else -0.32), 0.1, -hl - 0.08)), Color8(25, 25, 28), nodes)
 	var frame := R.frame(hits)
-	car.physics.pull = frame.pull
-	for tag: String in car.wheels:
-		car.wheels[tag].camber = frame.camber.get(tag, 0.0)
+	var level := R.level(hits)
+	var story := game.sys("story")
+	var ride := mini(level, STORY_LEVEL) if story and story.busy() else level
+	car.physics.pull = R.pull(hits, ride, hw, hl)
+	for tag: String in car.wheels: # лёгкий удар колёса не гнёт
+		car.wheels[tag].camber = frame.camber.get(tag, 0.0) if level >= 2 else 0.0
 	car.set_wheels_dirty()
 	if absf(frame.skew) > 1.0: # перекос: накладка крыши съезжает набок
 		_box(car, Vector3(hw * 1.2, 0.06, 2), Transform3D(Basis(Vector3.BACK, deg_to_rad(frame.skew * 2)), Vector3(0, height / 2 + 0.05, 0)), paint, nodes)
-	var hurt := R.front(hits) > R.STEAM_FRONT
-	car.physics.hurt(R.WOUNDED if hurt else 1.0)
-	if hurt or car.health < 30.0:
-		var smoke := _puff(Color(0.9, 0.9, 0.9, 0.5) if car.health >= 30.0 else Color(0.35, 0.35, 0.35, 0.7), 12, 2.5, 0.5, 1.5, -0.6)
+	car.physics.hurt(R.LEVELS[ride].speed, R.LEVELS[ride].accel)
+	if level == 3 or (level == 2 and R.front(hits) > R.STEAM_FRONT): # тяжёлый: тёмный дым; средний с мятым носом: пар
+		var smoke := _puff(Color(0.9, 0.9, 0.9, 0.5) if level < 3 else Color(0.35, 0.35, 0.35, 0.7), 12, 2.5, 0.5, 1.5, -0.6)
 		smoke.position = Vector3(0, height / 2, -hl * 0.72) * S
 		car.add_child(smoke)
 		nodes.append(smoke)

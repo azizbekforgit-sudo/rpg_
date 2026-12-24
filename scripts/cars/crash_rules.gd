@@ -16,8 +16,18 @@ const ROLLBACK := 2.5
 const THRESHOLD := 9.0 ## dv меньше: следов нет
 const MAX_DEPTH := 2.2
 const SPILL := 0.35
-const STEAM_FRONT := 2.0
-const WOUNDED := 0.85
+const STEAM_FRONT := 0.8 ## мятый нос на среднем уровне парит
+## три уровня после аварии: 1 лёгкий (только вид), 2 средний, 3 тяжёлый. Меряем глубиной вмятин
+const MIDDLE_FROM := 0.9 ## один удар около 37 км/ч
+const HEAVY_FROM := 1.7 ## один удар около 75 км/ч
+const SMALL_SHARE := 0.35 ## сколько добавляют остальные вмятины к самой глубокой
+## speed, accel: доли от целой; pull: увод (град, при 60 км/ч и ниже); calm: какая доля сцепления пропадает на миг удара
+const LEVELS := [
+	{speed = 1.0, accel = 1.0, pull = 0.0, calm = 0.0},
+	{speed = 1.0, accel = 1.0, pull = 0.0, calm = 0.0},
+	{speed = 0.92, accel = 0.85, pull = 0.5, calm = 0.25},
+	{speed = 0.5, accel = 0.6, pull = 1.8, calm = 0.45},
+]
 const JOIN := 1.5 ## удар ближе этого к прежнему углубляет старую вмятину
 const MAX_HITS := 10
 const DENT_BASE := 1.2 ## радиус вмятины: DENT_BASE + DENT_GROW * глубина
@@ -218,6 +228,35 @@ static func apply(list: Array, at_zone: String, dv: float, rnd: int) -> bool:
 		if not found:
 			list.append({zone = p[0], depth = p[1], seed = p[2]})
 	return true
+
+
+static func _level_of(d: float) -> int:
+	return 0 if d <= 0.0 else (1 if d < MIDDLE_FROM else (2 if d < HEAVY_FROM else 3))
+
+
+## насколько серьёзен один удар
+static func hit_level(dv: float) -> int:
+	return _level_of(depth(dv))
+
+
+## уровень машины по всему журналу: 0 целая
+static func level(hits: Array) -> int:
+	var top := 0.0
+	var sum := 0.0
+	for h: Dictionary in hits:
+		top = maxf(top, h.depth)
+		sum += h.depth
+	return _level_of(top + (sum - top) * SMALL_SHARE)
+
+
+## увод в радианах, + вправо: тянет в битую сторону; тяжёлую битую ровно в лоб тоже немного ведёт
+static func pull(hits: Array, at_level: int, hw: float, hl: float) -> float:
+	var lean := 0.0
+	for h: Dictionary in hits:
+		lean += h.depth * (spot(h, hw, hl)[0] as Vector3).x / hw
+	if at_level >= 3 and absf(lean) < 0.5:
+		lean = -0.5 if lean < 0.0 else 0.5
+	return deg_to_rad(LEVELS[at_level].pull) * clampf(lean, -1.0, 1.0)
 
 
 ## радиус вмятины глубиной d

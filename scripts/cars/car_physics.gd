@@ -14,6 +14,7 @@ const PARK := 0.8
 const PARK_BRAKE := 45.0
 const MAX_UP := 60.0
 const STABLE := 1.12
+const PULL_FULL := 60.0 ## studs/с: быстрее битую машину уводит с той же силой, а не сильнее
 const PEAK := deg_to_rad(8.0)
 const FALL := deg_to_rad(12.0)
 const SLID := 0.85
@@ -55,6 +56,7 @@ var steer := 0.0
 var shown := 0.0
 var calm_left := 0.0
 var calm_all := 0.0
+var calm_amount := 0.0 ## какая доля сцепления пропала в миг удара
 var pull := 0.0 ## рад: мятую машину тянет в сторону удара
 var comp := {FL = 0.0, FR = 0.0, RL = 0.0, RR = 0.0}
 var hit := {} ## тег -> {normal} колёс на земле
@@ -176,8 +178,9 @@ static func load_hold(load_: float) -> float:
 	return pow(clampf(load_, 0.3, 1.6), LOAD_POWER)
 
 
-static func calm_share(left: float, all: float) -> float:
-	return 1.0 - 0.7 * minf(1.0, left / all) if left > 0.0 and all > 0.0 else 1.0
+## сцепление после удара: возвращается плавно, без щелчка в конце
+static func calm_share(left: float, all: float, amount := 0.7) -> float:
+	return 1.0 - amount * smoothstep(0.0, 1.0, left / all) if left > 0.0 and all > 0.0 else 1.0
 
 
 static func lean_arm(c: Dictionary, half_base: float, accel: float, degrees: float, gravity: float, stiffen: float) -> float:
@@ -220,14 +223,17 @@ func _init(owner: Car) -> void:
 	_track = absf(owner.wheels.FR.base.x - owner.wheels.FL.base.x) / 2.0 / U.STUD
 
 
-## мятый перёд: меньше предельная скорость (SpeedFactor)
-func hurt(factor: float) -> void:
+## битая машина: доли предельной скорости и разгона (crash_rules.gd LEVELS), 1 и 1 у целой
+func hurt(speed: float, accel := 1.0) -> void:
 	cfg = config(car.kind).duplicate()
-	cfg.maxSpeed *= factor
+	cfg.maxSpeed *= speed
+	cfg.accel *= accel
+	cfg.accelTop *= accel
 
 
-func calm(seconds: float) -> void:
+func calm(seconds: float, amount: float) -> void:
 	calm_left = seconds
+	calm_amount = amount
 	calm_all = seconds
 
 
@@ -300,12 +306,12 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 
 	var target := steer_target(cfg, input.get("steer", 0.0), forward, 0.0 if input.get("handbrake", false) else _wheelbase)
 	if absf(forward) > 5.0:
-		target += pull
+		target += pull * minf(1.0, PULL_FULL / absf(forward))
 	steer += (target - steer) * (1.0 - exp(-cfg.steerSpeed * dt))
 
 	cast(dt, exclude, true)
 	var com := car.global_transform * car.center_of_mass
-	var soft := calm_share(calm_left, calm_all)
+	var soft := calm_share(calm_left, calm_all, calm_amount)
 	calm_left = maxf(0.0, calm_left - dt)
 	var along := 0.0
 	var across := 0.0

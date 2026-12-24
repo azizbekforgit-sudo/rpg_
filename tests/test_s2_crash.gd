@@ -83,3 +83,15 @@ func test_point(t: Object) -> void:
 	t.ok(list.size() == 2 and list[1].zone == "BL", "другой угол отдельно")
 	var a: Array = R.on_skin(Vector3(2.4, 0, -8.2), 3, 8)
 	t.ok(a[0].z == -8 and a[1].z < 0 and a[1].x > 0, "у угла мнёт по диагонали")
+
+
+## план 5: лёгкий удар управление не меняет, тяжёлый заметно
+func test_levels(t: Object) -> void:
+	var at := func(dv: float) -> Array:
+		var list := []
+		R.apply_at(list, Vector3(3, 0, -8), 3, 8, dv, 1)
+		return list
+	t.ok(R.level([]) == 0 and R.level(at.call(20)) == 1 and R.level(at.call(55)) == 2 and R.level(at.call(90)) == 3, "уровни")
+	t.near(R.pull(at.call(20), 1, 3, 8), 0.0, 0.0001, "лёгкий не уводит")
+	t.ok(R.pull(at.call(90), 3, 3, 8) > R.pull(at.call(55), 2, 3, 8), "тяжёлый уводит сильнее")
+	t.near(CarPhysics.calm_share(0.001, 0.8, 0.45), 1.0, 0.001, "сцепление вернулось плавно")
