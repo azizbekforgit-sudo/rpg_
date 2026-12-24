@@ -255,9 +255,9 @@ func _menus() -> void:
 		_row("настройки: Реплики", menu.settings.lang != lang, "%s -> %s" % [lang, menu.settings.lang])
 		await _tap_button(menu, "Реплики")
 		var quality: String = menu.settings.quality
-		await _tap_button(menu, "Качество")
-		_row("настройки: Качество", menu.settings.quality != quality, "%s -> %s" % [quality, menu.settings.quality])
-		await _tap_button(menu, "Качество")
+		await _tap_button(menu, "Графика")
+		_row("настройки: Графика", menu.settings.quality != quality, "%s -> %s" % [quality, menu.settings.quality])
+		await _tap_button(menu, "Графика")
 		for slider: HSlider in menu.find_children("*", "HSlider", true, false):
 			var was: float = slider.value
 			var at: Vector2 = slider.get_global_transform_with_canvas() * Vector2(slider.size.x * 0.25, slider.size.y / 2.0)
@@ -349,7 +349,7 @@ func _map_check() -> void:
 		await _tap_button(menu, "Настройки")
 		for i in 2:
 			if Game.quality != want:
-				await _tap_button(menu, "Качество")
+				await _tap_button(menu, "Графика")
 		await _tap_button(menu, "Назад")
 		await _tap_button(menu, "Продолжить")
 		player.teleport(economy._shops[0] - Vector3.UP * 0.5)

@@ -4,8 +4,8 @@ extends Node3D
 ## Где что лежит, берём из assets/map/cover.nvc (tools/port/cover.py). На дороге, плитке и под крышами не растёт.
 ## Только вид: столкновений нет, дорога и тротуар ровные. Клетки считаются в фоне, по одной за кадр ставятся.
 
-const REACH := 44.0 ## м от камеры, до скольки видна трава
-const TUFTS := 2 ## пучков травы на клетку 0,5 м
+const REACH := 28.0 ## м от камеры, до скольки видна трава
+const TUFTS := 1 ## пучков травы на клетку 0,5 м
 const LAWN_BUMP := 0.05 ## м, неровность газона
 const SOIL_BUMP := 0.09 ## м, неровность пустыря
 const FLOWERS := 0.1 ## доля клеток с цветком внутри цветущих пятен
@@ -326,8 +326,8 @@ func _place(key: Vector2i, made: Dictionary) -> Node3D:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(mi)
 	_scatter(node, _tuft, made.tufts[0])
-	if _share >= 1.0: # уровень 2: травы вдвое меньше
-		_scatter(node, _tuft, made.tufts[1])
+	if _share >= 1.0: # «обычная»: без цветов
+		_scatter(node, _tuft, made.tufts[1]) # пусто, пока TUFTS = 1
 		_scatter(node, _flower, made.flowers)
 	_scatter(node, _bush, made.bushes)
 	_scatter(node, _leaf, made.leaves)

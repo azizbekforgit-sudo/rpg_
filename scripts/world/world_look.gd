@@ -2,37 +2,30 @@ class_name WorldLook
 extends Node3D
 ## Свет и небо: тёплый вечер, как в референсе. Время как в карте Roblox: 16:36.
 
-const SUN_SIZE := 0.7 ## градусы: больше = тень мягче вдали от предмета
 const RAYS := 0.0016 ## густота воздуха для лучей солнца: больше 0.004 уже молоко
 const CONTRAST := 1.05
 const SATURATION := 1.08
 
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
+var quality := Quality.new() ## настройка графики, её меняет menu.gd
 var _ramp := Gradient.new()
-var game ## ставит Game: quality.gd спрашивает про меню
+var game ## ставит Game: quality.gd спрашивает, идёт ли игра
 
 
 func _ready() -> void:
-	var quality := Quality.new()
-	quality.sun = sun
-	quality.env = env
-	add_child.call_deferred(quality) # после настройки солнца
 	sun.rotation_degrees = Vector3(-27, 128, 0)
 	sun.light_color = Color(1.0, 0.86, 0.66)
 	sun.light_energy = 1.55
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = Quality.SHADOW_FAR
 	sun.directional_shadow_split_1 = 0.07 # первый каскад 11 м: чётко у ног
 	sun.directional_shadow_split_2 = 0.2
 	sun.directional_shadow_split_3 = 0.48
 	sun.directional_shadow_fade_start = 0.85
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.2 # меньше: полосы на стенах, больше: тень отрывается от предмета
-	sun.light_angular_distance = 0.0 if Game.quality == "phone" else SUN_SIZE
 	sun.light_volumetric_fog_energy = 1.0
-	if Game.quality == "phone": # два каскада и ближе: теней в кадре в разы меньше
-		sun.directional_shadow_max_distance = Quality.SHADOW_FAR_PHONE
+	if Game.quality == "phone": # два каскада: теней в кадре в разы меньше
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 	var sky := ProceduralSkyMaterial.new()
@@ -81,6 +74,9 @@ func _ready() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	quality.sun = sun
+	quality.env = env
+	add_child(quality) # последним: он настраивает тени, лучи и сглаживание под уровень
 
 
 ## цвет кадра: днём тёплый свет и чуть синие тени, ночью (k = 1) холодный. Зовёт night.gd

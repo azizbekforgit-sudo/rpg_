@@ -18,6 +18,8 @@ func test_auto_quality(t: Object) -> void:
 	t.near(Quality.auto(1, 20.0, 0.0), 1, 0, "ниже первого нет")
 	t.near(Quality.auto(2, 55.0, 30.0), 2, 0, "рано поднимать")
 	t.near(Quality.auto(2, 55.0, 60.0), 3, 0, "через минуту выше")
+	t.near(Quality.auto(2, 40.0, 0.0, false), 1, 0, "ПК: ниже 45 FPS")
+	t.near(Quality.auto(2, 60.0, 90.0, false), 2, 0, "ПК: сама не поднимает")
 
 
 func test_decor(t: Object) -> void:

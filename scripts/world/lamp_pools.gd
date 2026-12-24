@@ -50,7 +50,7 @@ func _process(dt: float) -> void:
 		for key: String in lamps.chunks:
 			var p := key.split("_")
 			Trees._push(_cells, Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * 64.0 / cell).floor()), key)
-	_cone_material.set_shader_parameter("strength", CONE * _strength * Quality.value("rays"))
+	_cone_material.set_shader_parameter("strength", CONE * _strength * Quality.value("cones"))
 	super(dt)
 
 

@@ -1,12 +1,12 @@
 extends CanvasLayer
 ## Главное меню (камера облетает хокимият), пауза по Esc и настройки. В снимках и тестах главного меню нет.
-## Настройки лежат в save: settings = {quality, volume, sensitivity, lang}.
+## Настройки лежат в save: settings = {quality, volume, sensitivity, lang}. quality: 0 авто, 1..3 (world/quality.gd).
 
 const CENTER := Vector2(-17, 8) ## хокимият, studs
 const ORBIT := 55.0 ## м
 const HEIGHT := 22.0
 const ACCENT := Color(1.0, 0.77, 0.18)
-const DEFAULTS := {quality = "pc", volume = 0.8, sensitivity = 1.0, lang = "ru"}
+const DEFAULTS := {quality = 0, volume = 0.8, sensitivity = 1.0, lang = "ru"}
 
 var game: Game
 var settings := DEFAULTS.duplicate()
@@ -34,9 +34,10 @@ func start() -> void:
 		var stored: Variant = save.take("settings", {})
 		if stored is Dictionary:
 			settings.merge(stored, true)
-	if save == null or not (save.take("settings") is Dictionary):
-		settings.quality = Game.quality # на телефоне настройка сразу показывает «телефон»
-	apply(not game.testing and save != null and save.take("settings") != null)
+	if not (settings.quality is int or settings.quality is float): # старые сохранения: "pc" или "phone"
+		settings.quality = DEFAULTS.quality
+	settings.quality = clampi(int(settings.quality), 0, 3)
+	apply(not game.testing)
 	var args := OS.get_cmdline_user_args()
 	if not game.testing or args.has("--menu"):
 		open_main()
@@ -46,15 +47,9 @@ func apply(with_quality: bool = true) -> void:
 	preload("res://scripts/game/words.gd").uz = settings.lang == "uz"
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(settings.volume), 0.0001)))
 	if with_quality:
-		Game.quality = settings.quality
-		var city := game.sys("city")
-		if city:
-			var phone: bool = settings.quality == "phone"
-			city.far = 230.0 if phone else 450.0
-			city.mid = 80.0 if phone else 150.0
-			city.near = 30.0 if phone else 55.0
-			city.solid = 60.0 if phone else 90.0
-		get_viewport().msaa_3d = Viewport.MSAA_DISABLED if settings.quality == "phone" else Viewport.MSAA_2X
+		var look: Node = game.sys("look")
+		if look:
+			look.quality.choose(settings.quality)
 
 
 func _change(key: String, value: Variant) -> void:
@@ -206,9 +201,9 @@ func _show_settings(on: bool) -> void:
 
 func _build_settings() -> void:
 	_label("Настройки", 32, ACCENT)
-	var q: Button
-	q = _button("Качество: " + ("телефон" if settings.quality == "phone" else "ПК"), func() -> void:
-		_change("quality", "pc" if settings.quality == "phone" else "phone")
+	var look: Node = game.sys("look")
+	_button("Графика: " + (look.quality.title() if look else Quality.NAMES[settings.quality]), func() -> void:
+		_change("quality", (int(settings.quality) + 1) % 4)
 		_build.call_deferred())
 	_button("Язык: " + ("o‘zbekcha" if settings.lang == "uz" else "русский"), func() -> void:
 		_change("lang", "ru" if settings.lang == "uz" else "uz")
