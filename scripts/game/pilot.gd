@@ -358,6 +358,10 @@ func _speed_of_taxi() -> float:
 	return taxi.linear_velocity.length() / U.STUD if taxi else 0.0
 
 
+func _init() -> void:
+	process_physics_priority = -5 # до машин: assist после них каждый шаг стирал толчок пружин и мотора
+
+
 func _physics_process(dt: float) -> void:
 	for name_: String in drivers:
 		step(name_, drivers[name_], dt)
