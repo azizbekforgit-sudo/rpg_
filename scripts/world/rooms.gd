@@ -188,6 +188,7 @@ func _fir(at: Node3D) -> void:
 	tree.material_override = look
 	at.add_child(tree)
 	var body := StaticBody3D.new()
+	body.collision_layer = Layers.PROPS
 	var trunk := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.55

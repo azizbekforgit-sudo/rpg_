@@ -613,7 +613,7 @@ func can_see(from: Vector3, to: Vector3) -> bool:
 	if not is_inside_tree():
 		return true
 	var eye := Vector3.UP * 5.0 * S
-	var q := PhysicsRayQueryParameters3D.create(from + eye, to + eye, 1)
+	var q := PhysicsRayQueryParameters3D.create(from + eye, to + eye, Layers.SIGHT_MASK)
 	if player is CollisionObject3D:
 		q.exclude = [player.get_rid()]
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()

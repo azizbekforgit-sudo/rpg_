@@ -217,6 +217,7 @@ func _fade(mi: MultiMeshInstance3D, phone: bool) -> void:
 func _solid(key: String) -> void:
 	var body := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_collision_layer(body, Layers.PROPS)
 	var shapes: Array = []
 	var street := street_trunk(chunks[key])
 	for t: PackedFloat64Array in chunks[key]:

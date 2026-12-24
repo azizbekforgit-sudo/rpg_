@@ -2,7 +2,6 @@ extends Node3D
 signal stepped(pos: Vector3, speed: float) ## стопа жителя коснулась земли, м/с
 ## Показ жителей (client/NpcView.client.luau): модели, плавное движение, позы, реплики, тело вблизи.
 
-const LAYER := 4 ## слой столкновений жителей
 const TURN := TAU ## не быстрее 360°/с
 const TURN_SOFT := 9.0 ## чем меньше, тем мягче корпус доворачивает
 const MOVE_SOFT := 15.0 ## как быстро модель догоняет своё место
@@ -79,7 +78,7 @@ func _create(model: int, wear := "") -> Shown:
 	s.clips = ClipPlayer.new(s.skeleton)
 	s.body = AnimatableBody3D.new()
 	s.body.sync_to_physics = false
-	s.body.collision_layer = LAYER
+	s.body.collision_layer = Layers.PEOPLE
 	s.body.collision_mask = 0
 	s.shape = CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -154,7 +153,7 @@ func _limit(from: Vector3) -> void:
 
 
 func _ground(s: Shown, at: Vector3) -> float:
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.7, at + Vector3.DOWN * 0.9, 1)
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.7, at + Vector3.DOWN * 0.9, Layers.CITY)
 	var got := get_world_3d().direct_space_state.intersect_ray(q)
 	# только пол и тротуар: на крышу машины и на игрока не залезаем
 	if got.is_empty() or not got.collider is StaticBody3D or absf(got.position.y - at.y) > 0.6:

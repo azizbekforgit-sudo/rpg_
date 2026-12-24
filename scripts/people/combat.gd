@@ -111,7 +111,7 @@ func near(pos: Vector3, r: float) -> Array:
 func blocked(from: Vector3, to: Vector3) -> bool:
 	if not is_inside_tree():
 		return false
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.SOLID_MASK)
 	if _player:
 		q.exclude = [_player.get_rid()]
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()

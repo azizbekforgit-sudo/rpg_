@@ -6,7 +6,7 @@ extends RefCounted
 ##               | город | летящее | люди | машины | предметы | игрок
 ##   машина      |  да   |   да    |  нет*|   да   |    да    |  нет*
 ##   игрок       |  да   |   нет   |  да  |   да   |    да    |   -
-##   летящее     |  да   |   да    |  нет |   да   |    нет   |  нет
+##   летящее     |  да   |   да    |  нет |   да   |    да    |  нет
 ##   камера      |  да   |   нет   |  нет |   нет  |    нет   |  нет
 ##   лучи колёс  |  да   |   нет   |  нет |   нет  |    нет   |  нет
 ##   взгляд      |  да   |   нет   |  нет |   нет  |    нет   |  нет
@@ -22,7 +22,7 @@ const PLAYER := 32 ## герой
 # готовые маски
 const CAR_MASK := CITY | CARS | PROPS | FLYING
 const PLAYER_MASK := CITY | CARS | PROPS | PEOPLE
-const FLYING_MASK := CITY | CARS | FLYING
+const FLYING_MASK := CITY | CARS | PROPS | FLYING
 const CAMERA_MASK := CITY
 const WHEEL_MASK := CITY
 const SIGHT_MASK := CITY ## кого и что видно

@@ -32,10 +32,11 @@ const LOOK := { # класс: шероховатость, металл, свеч
 @export var per_frame := 3 ## кусков за кадр
 
 var signs: Signs
+var is_prop := Callable() ## (точка, м) -> bool: деталь предмета, а не дома. Ставит props.gd
 var chunk := 64.0
 var classes: Array = []
 var chunks := {} ## имя -> true
-var _live := {} ## имя -> {node, solid: PackedFloat32Array, body: RID, shapes: [RID]}
+var _live := {} ## имя -> {node, solid: PackedFloat32Array, body: RID, props: RID, shapes: [RID]}
 var _busy := {} ## имя -> номер задачи
 var _done: Array = []
 var _lock := Mutex.new()
@@ -432,7 +433,7 @@ func _accept(n: String, data: Dictionary) -> void:
 			mi.visibility_range_end = (mid if g[2] == 1 else near) + chunk * 0.7
 		node.add_child(mi)
 	add_child(node)
-	_live[n] = {node = node, solid = data.solid, body = RID(), shapes = []}
+	_live[n] = {node = node, solid = data.solid, body = RID(), props = RID(), shapes = []}
 	if n == "big":
 		_solid(n, true)
 
@@ -445,9 +446,8 @@ func _solid(n: String, on: bool) -> void:
 		_free_body(c)
 		return
 	var s: PackedFloat32Array = c.solid
-	var body := PhysicsServer3D.body_create()
-	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
-	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, c.node.global_transform)
+	var body := _new_body(c, Layers.CITY)
+	var props := RID() # урны, скамейки, светофоры: отдельным телом, только если они в куске есть
 	for o in range(0, s.size(), 16):
 		var size := Vector3(s[o + 12], s[o + 13], s[o + 14]).max(Vector3.ONE * 0.02)
 		var t := Transform3D(Vector3(s[o], s[o + 4], s[o + 8]), Vector3(s[o + 1], s[o + 5], s[o + 9]), Vector3(s[o + 2], s[o + 6], s[o + 10]), Vector3(s[o + 3], s[o + 7], s[o + 11]))
@@ -470,19 +470,49 @@ func _solid(n: String, on: bool) -> void:
 				shape = PhysicsServer3D.box_shape_create()
 				PhysicsServer3D.shape_set_data(shape, size / 2)
 		PhysicsServer3D.shape_set_margin(shape, minf(0.02, minf(size.x, minf(size.y, size.z)) * 0.2))
-		PhysicsServer3D.body_add_shape(body, shape, t)
+		if _is_prop(t, size, c.node.position):
+			if not props.is_valid():
+				props = _new_body(c, Layers.PROPS)
+			PhysicsServer3D.body_add_shape(props, shape, t)
+		else:
+			PhysicsServer3D.body_add_shape(body, shape, t)
 		c.shapes.append(shape)
-	PhysicsServer3D.body_attach_object_instance_id(body, get_instance_id())
 	PhysicsServer3D.body_set_space(body, get_world_3d().space)
+	if props.is_valid():
+		PhysicsServer3D.body_set_space(props, get_world_3d().space)
 	c.body = body
+	c.props = props
+
+
+## неподвижное тело куска; в мир его ставят, когда добавлены все формы
+func _new_body(c: Dictionary, layer: int) -> RID:
+	var body := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_collision_layer(body, layer)
+	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, c.node.global_transform)
+	PhysicsServer3D.body_attach_object_instance_id(body, get_instance_id())
+	return body
+
+
+## плоское (плитка, бордюр, пол) всегда город: по нему едут колёса
+func _is_prop(t: Transform3D, size: Vector3, origin: Vector3) -> bool:
+	if not is_prop.is_valid() or maxf(size.x, maxf(size.y, size.z)) > 26.0 * U.STUD:
+		return false
+	var b := t.basis
+	var box := Vector3(absf(b.x.x) * size.x + absf(b.y.x) * size.y + absf(b.z.x) * size.z,
+		absf(b.x.y) * size.x + absf(b.y.y) * size.y + absf(b.z.y) * size.z, absf(b.x.z) * size.x + absf(b.y.z) * size.y + absf(b.z.z) * size.z)
+	return box.y >= 0.5 * minf(box.x, box.z) and is_prop.call(origin + t.origin)
 
 
 func _free_body(c: Dictionary) -> void:
 	if c.body.is_valid():
 		PhysicsServer3D.free_rid(c.body)
+	if c.props.is_valid():
+		PhysicsServer3D.free_rid(c.props)
 	for s: RID in c.shapes:
 		PhysicsServer3D.free_rid(s)
 	c.body = RID()
+	c.props = RID()
 	c.shapes = []
 
 

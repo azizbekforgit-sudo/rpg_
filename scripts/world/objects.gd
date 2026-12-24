@@ -107,6 +107,7 @@ func _make(r: Dictionary) -> Node3D:
 	var node: Node3D = _scenes[r.n].instantiate()
 	node.transform = r.xform
 	var body := StaticBody3D.new()
+	body.collision_layer = Layers.PROPS
 	for b: Array in _info.get(r.n, []):
 		if maxf(b[0], maxf(b[1], b[2])) < 0.5: # мелочь не мешает ходить
 			continue

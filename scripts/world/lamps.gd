@@ -147,6 +147,7 @@ func _spawn(mesh: Mesh, rows: Array, box: AABB) -> MultiMeshInstance3D:
 func _solid(key: String) -> void:
 	var body := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_collision_layer(body, Layers.PROPS)
 	var shapes: Array = []
 	for l: PackedFloat64Array in chunks[key]:
 		if hidden.has(int(l[0])):

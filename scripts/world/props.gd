@@ -7,7 +7,6 @@ const FILE := "res://assets/data/prop_index.json"
 const CELL := 32.0 ## studs
 const AHEAD := 0.04 ## с: за два шага физики до касания. Раньше: машина тормозила и мялась ещё до столба
 const SAME_FLOOR := 1.6 ## м: выше и ниже этого от дороги предмет не задеть
-const FLY_LAYER := 2 ## летящие предметы машину не толкают и колёсам не дорога
 const FLY_SPEED := 0.85 ## какую долю скорости машины получает самый лёгкий предмет
 const FLY_UP := 4.0 ## м/с вверх у самого лёгкого
 const BACK := 90.0 ## с до возврата
@@ -21,6 +20,7 @@ signal knocked(kind: String, pos: Vector3, kg: float, speed: float) ## сбит 
 var game
 var struck: Array = [] ## что сбил последний hit: {pos (м), hold}; читает и чистит crash.gd
 var _grid := {} ## Vector2i -> [запись]
+var _map_props := {} ## Vector2i -> [Vector3(x, z, досягаемость)] в studs: предметы, собранные из деталей карты
 var _words: Array[String] = []
 var _numbers := {} ## слово -> номер в _words
 var _down := {} ## id -> {record, taken, node, left}
@@ -32,6 +32,9 @@ var _clock := 0.0
 
 func _ready() -> void:
 	load_index()
+	var city: City = game.sys("city") if game else null
+	if city:
+		city.is_prop = is_map_prop
 	var signals := SignalLamps.new()
 	signals.name = "SignalLamps"
 	add_child(signals)
@@ -61,7 +64,23 @@ func _add(r: Dictionary) -> void:
 	var cell := Vector2i((r.at / CELL).floor())
 	if not _grid.has(cell):
 		_grid[cell] = []
+	if r.source == "" and PropStrength.KINDS.has(r.kind):
+		var reach: float = PropStrength.KINDS[r.kind].reach
+		var from := Vector2i(((r.at - Vector2.ONE * reach) / CELL).floor())
+		var to := Vector2i(((r.at + Vector2.ONE * reach) / CELL).floor())
+		for x in range(from.x, to.x + 1):
+			for y in range(from.y, to.y + 1):
+				_map_props.get_or_add(Vector2i(x, y), []).append(Vector3(r.at.x, r.at.y, reach))
 	_grid[cell].append(PackedFloat64Array([r.id, _word(r.kind), r.at.x, r.at.y, r.y, r.yaw, r.trunk, _word(r.source), _word(r.key)]))
+
+
+## деталь карты (метры) принадлежит урне, скамейке, светофору...: city.gd ставит её на слой предметов
+func is_map_prop(p: Vector3) -> bool:
+	var at := Vector2(p.x, p.z) / U.STUD
+	for m: Vector3 in _map_props.get(Vector2i((at / CELL).floor()), []):
+		if at.distance_squared_to(Vector2(m.x, m.y)) <= m.z * m.z:
+			return true
+	return false
 
 
 ## номер слова в общем списке (вид, источник, клетка)
@@ -296,8 +315,8 @@ func _throw(lifted: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
 	body.mass = maxf(kg, 1.0)
 	body.linear_damp = 0.3
 	body.angular_damp = 0.5
-	body.collision_layer = FLY_LAYER
-	body.collision_mask = 1 | FLY_LAYER
+	body.collision_layer = Layers.FLYING
+	body.collision_mask = Layers.FLYING_MASK
 	body.position = node.position
 	var shape := CollisionShape3D.new()
 	var form := BoxShape3D.new()
@@ -337,6 +356,7 @@ func _wobble(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
 	_down[record.id] = lifted.merged({fall = "wobble", left = 0.7})
 	# пока качается, он всё ещё твёрдый: столкновение карты снято вместе с деталями
 	var post := StaticBody3D.new()
+	post.collision_layer = Layers.PROPS
 	var shape := CollisionShape3D.new()
 	var form := CylinderShape3D.new()
 	form.radius = clampf((record.trunk / 2.0 if record.kind == "tree" else PropStrength.KINDS[record.kind].r * 0.4) * U.STUD, 0.12, 0.6)

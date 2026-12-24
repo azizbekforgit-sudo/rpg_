@@ -116,7 +116,7 @@ func start() -> void:
 	add_child(RoomPeople.new(game, self))
 	var player := game.sys("player") as CollisionObject3D
 	if player:
-		player.collision_mask |= NpcViewScript.LAYER # об ближнего жителя нельзя пройти насквозь
+		player.collision_mask |= Layers.PEOPLE # об ближнего жителя нельзя пройти насквозь
 
 
 func now() -> float:

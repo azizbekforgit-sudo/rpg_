@@ -163,6 +163,7 @@ func _lamps(list: Array) -> void:
 	mm.mesh = d.st.commit()
 	mm.instance_count = list.size()
 	var body := StaticBody3D.new()
+	body.collision_layer = Layers.PROPS
 	add_child(body)
 	for i in list.size():
 		var at := Vector3(list[i][0], 0.15, list[i][1])

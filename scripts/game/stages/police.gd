@@ -71,7 +71,7 @@ func _sees(car: Object, taxi: Object) -> bool:
 	var to: Vector3 = taxi.global_position + Vector3.UP * 0.9
 	if from.distance_to(to) > SIGHT:
 		return false
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.SIGHT_MASK)
 	q.exclude = [(car as CollisionObject3D).get_rid(), (taxi as CollisionObject3D).get_rid()]
 	return taxi.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
