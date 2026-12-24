@@ -14,7 +14,6 @@ const PARK := 0.8
 const PARK_BRAKE := 45.0
 const MAX_UP := 60.0
 const STABLE := 1.12
-const PULL_FULL := 60.0 ## studs/с: быстрее битую машину уводит с той же силой, а не сильнее
 const PEAK := deg_to_rad(8.0)
 const FALL := deg_to_rad(12.0)
 const SLID := 0.85
@@ -58,7 +57,6 @@ var shown := 0.0
 var calm_left := 0.0
 var calm_all := 0.0
 var calm_amount := 0.0 ## какая доля сцепления пропала в миг удара
-var pull := 0.0 ## рад: мятую машину тянет в сторону удара
 var comp := {FL = 0.0, FR = 0.0, RL = 0.0, RR = 0.0}
 var hit := {} ## тег -> {normal} колёс на земле
 var spin := 0.0
@@ -321,8 +319,6 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 		car.linear_velocity.y = MAX_UP * U.STUD
 
 	var target := steer_target(cfg, input.get("steer", 0.0), forward, 0.0 if input.get("handbrake", false) else _wheelbase)
-	if absf(forward) > 5.0:
-		target += pull * minf(1.0, PULL_FULL / absf(forward))
 	steer += (target - steer) * (1.0 - exp(-cfg.steerSpeed * dt))
 
 	cast(dt, exclude, true)
@@ -384,5 +380,5 @@ func animate(input_steer: float, dt: float) -> void:
 		var front: bool = tag[0] == "F"
 		var like: String = tag if comp.has(tag) else "R" + tag[1]
 		w.spin = fmod(w.get("spin", 0.0) - forward * U.STUD * dt / w.radius, TAU)
-		car.set_wheel(tag, lift(like) if not car.freeze else 0.0, shown if front else 0.0, w.spin, w.get("camber", 0.0))
+		car.set_wheel(tag, lift(like) if not car.freeze else 0.0, shown if front else 0.0, w.spin)
 	car.set_steering(shown)

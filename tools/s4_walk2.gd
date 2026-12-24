@@ -148,7 +148,7 @@ func _cars_steps() -> void:
 		var down: int = game.sys("props")._down.size()
 		sedan.linear_velocity = side * 12.0 # разгон задан: перед столбом нет 24 м чистой дороги
 		var run := await _hold(["move_forward"], 2.0)
-		await _shot(3, "столб: разгон до %d, после %d км/ч, упавших +%d, цела %d, вмятин %d" % [int(run.top), int(sedan.speed * 3.6), game.sys("props")._down.size() - down, int(sedan.health), sedan.hits.size()])
+		await _shot(3, "столб: разгон до %d, после %d км/ч, упавших +%d, цела %d" % [int(run.top), int(sedan.speed * 3.6), game.sys("props")._down.size() - down, int(sedan.health)])
 	# 4. авария: седан, потом грузовик
 	for kind: String in ["sedan", "truck"]:
 		sedan.repair()
@@ -160,7 +160,7 @@ func _cars_steps() -> void:
 		var hp: float = other.health
 		await _hold(["move_forward"], 2.6)
 		await _wait(0.6)
-		_say("  авария с %s: мой %d (вмятин %d), его %d -> %d (вмятин %d), высота его %.2f" % [kind, int(sedan.health), sedan.hits.size(), int(hp), int(other.health), other.hits.size(), other.global_position.y])
+		_say("  авария с %s: мой %d, его %d -> %d, высота его %.2f" % [kind, int(sedan.health), int(hp), int(other.health), other.global_position.y])
 		if kind == "truck":
 			await _shot(4, "авария с грузовиком")
 		game.sys("cars").remove(other)
@@ -345,14 +345,14 @@ func _wash_step() -> void:
 				shot = true
 				await _shot(10, "мойка: внутри")
 		bot._release()
-		best = {paid = money - game.sys("economy").money, dents = car.hits.size(), dist = car.global_position.distance_to(place.pos), through = shot}
+		best = {paid = money - game.sys("economy").money, hurt = 100 - int(car.health), dist = car.global_position.distance_to(place.pos), through = shot}
 		await _wait(1.0)
 		await _tap("interact")
 		await _wait(2.0)
 		_say("  вышел после мойки: %s, скорость %.1f м/с" % [_car() == null, car.speed])
 		if shot:
 			break
-	await _shot(101, "мойка: проехал %s, списано %d, вмятин осталось %d" % [best.through, best.paid, best.dents])
+	await _shot(101, "мойка: проехал %s, списано %d, урона осталось %d" % [best.through, best.paid, best.hurt])
 
 
 ## «Ещё проверить» главы: выйти из машины посреди этапа и вернуться

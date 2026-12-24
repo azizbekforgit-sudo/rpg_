@@ -5,7 +5,6 @@ extends RigidBody3D
 ## Скорость, место и здоровье настоящей машины меняет только этот файл (и car_physics.gd, её часть).
 ## Остальные просят: hit, place, launch, halt, assist, toss, slide, hurt, repair.
 
-signal repaired
 signal crashed(car: Car, other: Object, zone: String, dv: float)
 signal health_changed(car: Car, health: float)
 
@@ -62,7 +61,7 @@ const BOOST_SECONDS := 3.0
 const HOP_POWER := 52.0
 const FLIP := {monster = 8.0, truck = 7.0, fire = 7.0, tiny_car = 3.5}
 const CONTACTS := 8 ## сколько касаний кузова физика отдаёт за шаг
-const TOUCH_KEEP := 12 ## шагов физики помним касания: по ним crash.gd ставит вмятину
+const TOUCH_KEEP := 12 ## шагов физики помним касания: по ним crash.gd узнаёт, куда пришёлся удар
 const GAS_TIME := 0.18 ## с: газ от нуля до полного
 const BRAKE_TIME := 0.12 ## с: тормоз до полного, и сброс педали
 const STEER_TIME := 0.12 ## с: руль от середины до упора
@@ -94,7 +93,6 @@ var only_player := false ## машина сюжета: вредят ей тол�
 var moved := false ## скорость или место сменили нарочно: crash.gd не примет рывок за удар о стену
 var _steady := 0.0 ## с: ещё держим пределы SPIN, TILT, HOP
 var _asked_smoke := 0 ## дым по сюжету: 0 нет, 1 белый, 2 чёрный
-var hits: Array = []
 var speed: float: ## м/с вперёд
 	get: return linear_velocity.dot(-global_basis.z) if is_inside_tree() else 0.0
 var max_speed: float: ## м/с, без нитро
@@ -109,7 +107,6 @@ var boosting := false
 var boosting_wanted := false ## клавиша нитро
 var boost := 1.0 ## запас нитро 0..1
 var coast := 0.0 ## с: толкнули стоящую, катится без ручника
-var bent := {} ## сторона двери -> перекос после удара
 var bailed := false ## выпрыгнули на ходу: катится без ручника
 var ignore: Array[RID] = [] ## кого не видят лучи колёс
 var physics: CarPhysics
@@ -626,7 +623,7 @@ func door_transform(side: String, amount: float) -> Transform3D:
 	var k := U.STUD * SCALE
 	var angle: float = deg_to_rad(INFO[kind].angle) * amount
 	if kind == "van" and side.begins_with("2"): # сдвижная: сначала наружу, потом назад
-		return Transform3D(Basis(), Vector3(x * 0.35 * k * minf(1.0, amount * 3.0), 0, 3.0 * k * amount)) * bent.get(side, Transform3D())
+		return Transform3D(Basis(), Vector3(x * 0.35 * k * minf(1.0, amount * 3.0), 0, 3.0 * k * amount))
 	var hinge := Vector3(at.x + x * d.size.x * 0.3, at.y, at.z - d.size.z / 2.0)
 	var rot := Basis(Vector3.UP, x * angle)
 	if kind == "beach":
@@ -634,7 +631,7 @@ func door_transform(side: String, amount: float) -> Transform3D:
 	elif kind == "supercar": # двери-ножницы вверх
 		hinge = Vector3(x * 2.95, 0.3, -2.0) * k
 		rot = Basis(Vector3.BACK, -x * deg_to_rad(12) * amount) * Basis(Vector3.RIGHT, -angle)
-	return Transform3D(Basis(), hinge) * Transform3D(rot, Vector3.ZERO) * Transform3D(Basis(), -hinge) * bent.get(side, Transform3D())
+	return Transform3D(Basis(), hinge) * Transform3D(rot, Vector3.ZERO) * Transform3D(Basis(), -hinge)
 
 
 func door(side: String, open: bool) -> void:
@@ -652,13 +649,13 @@ func door(side: String, open: bool) -> void:
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
 
-## колесо: высота от исходного места (м), поворот и вращение (рад), развал
-func set_wheel(tag: String, lift: float, yaw: float, spin: float, camber := 0.0) -> void:
+## колесо: высота от исходного места (м), поворот и вращение (рад)
+func set_wheel(tag: String, lift: float, yaw: float, spin: float) -> void:
 	var w: Dictionary = wheels[tag]
 	if not w.has("pivot"):
 		return
 	w.pivot.position = w.base + Vector3(0, lift, 0)
-	w.pivot.basis = Basis(Vector3.UP, -yaw) * Basis(Vector3.BACK, camber) * Basis(Vector3.RIGHT, spin)
+	w.pivot.basis = Basis(Vector3.UP, -yaw) * Basis(Vector3.RIGHT, spin)
 
 
 ## руль в салоне крутится вчетверо сильнее колёс
@@ -673,14 +670,6 @@ func set_steering(angle: float) -> void:
 
 func repair() -> void:
 	_set_health(100.0)
-	hits.clear()
-	repaired.emit()
-
-
-## развал изменился, а машина стоит: переставить колёса
-func set_wheels_dirty() -> void:
-	for tag: String in wheels:
-		set_wheel(tag, wheels[tag].pivot.position.y - wheels[tag].base.y, wheels[tag].get("yaw", 0.0), wheels[tag].get("spin", 0.0), wheels[tag].get("camber", 0.0))
 
 
 ## место на полу салона, в мире

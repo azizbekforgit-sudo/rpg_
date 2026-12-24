@@ -14,7 +14,7 @@ const WIND_FROM := 18.0 ## м/с
 const SIREN := 0.7
 const CRASH_MID := 4.5 ## м/с: сила удара dv, с которой он средний
 const CRASH_HEAVY := 10.0
-const GLASS_FROM := 6.0 ## м/с: бьётся стекло
+const SCRAPE_TO := 6.0 ## м/с: слабее на ходу слышно ещё и скрежет
 const GEARS := [0.0, 0.16, 0.34, 0.58, 1.0] ## доля наибольшей скорости, где включается передача
 const HORN_WAIT := 3.0 ## с: столько водитель терпит игрока перед бампером
 const LIBRARY := "res://scripts/game/sounds.gd"
@@ -34,7 +34,6 @@ const LIDS := {
 const ROOF_HINGE := Vector3(0, 1.23, 4.04)
 
 var car: Car
-var broken: Array = [] ## разбитые фары "L" | "R"
 var lights := false
 var siren := false
 var roof_up := false
@@ -161,25 +160,19 @@ func _once(key: String, sec: float) -> bool:
 	return true
 
 
-## дверь (car.gd зовёт без чисел) или мятый кузов (crash.gd: ниже и громче)
-func thud(volume := 1.0, pitch := 1.0) -> void:
-	if pitch < 1.0:
-		if _clock - _crash_at > 0.3: # иначе удар уже прозвучал по сигналу crashed
-			_say("crash_light", volume)
-		return
+## хлопок двери
+func thud() -> void:
 	var opened := car.doors.values().any(func(d: Dictionary) -> bool: return d.amount > 0.5)
 	_say("door_close" if opened else "door_open", 0.8, 0.85 if heavy(car.kind) else 1.0)
 
 
 ## car.crashed: dv в м/с
 func _on_crash(_car: Car, _other: Object, _zone: String, dv: float) -> void:
-	if _clock - _crash_at < 0.15: # одно касание, две вмятины
+	if _clock - _crash_at < 0.15: # одно касание, два сигнала
 		return
 	_crash_at = _clock
 	_say("crash_heavy" if dv >= CRASH_HEAVY else ("crash_mid" if dv >= CRASH_MID else "crash_light"), clampf(0.5 + dv / 20.0, 0.5, 1.2))
-	if dv >= GLASS_FROM:
-		_say("glass", 0.8)
-	elif car.linear_velocity.length() > 9.0 and _once("scrape", 1.5): # вскользь на ходу
+	if dv < SCRAPE_TO and car.linear_velocity.length() > 9.0 and _once("scrape", 1.5): # вскользь на ходу
 		_say("scrape", 0.6)
 
 
@@ -329,7 +322,7 @@ func _show_lights(on: bool) -> void:
 			car.add_child(beam)
 			_beams.append(beam)
 	for i in _beams.size():
-		(_beams[i] as SpotLight3D).visible = on and not broken.has(["L", "R"][i])
+		(_beams[i] as SpotLight3D).visible = on
 
 
 func set_stop(on: bool) -> void:
