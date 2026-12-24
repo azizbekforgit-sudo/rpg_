@@ -37,7 +37,6 @@ const ROUTE_LIMIT := 180.0
 const SOLID := 25.0 ## м: ближе копия твёрдая
 const DRIVER_IN := 70.0 ## м
 const DRIVER_OUT := 80.0
-const JACK := 18.0 ## studs
 const POOL := 2 ## копий одного вида про запас
 const LEAN_PITCH := 0.0007 ## клевок копий: рад на 1 studs/с²
 const LEAN_ROLL := 0.008 ## крен копий: рад на 1 м/с² вбок
@@ -250,17 +249,6 @@ func walk_allowed(phase: String, pos := Vector3.INF) -> bool:
 		if _flat(d - vel * k) < 10.0:
 			return false
 	return true
-
-
-func ask(pos: Vector3) -> Dictionary:
-	var id := nearest(pos, JACK * S)
-	var enter := game.sys("enter")
-	if id < 0 or enter == null or not enter.can_start(core.cars[id].speed, true):
-		return {}
-	return {dist = _flat(core.cars[id].pos * S - pos), text = "Угнать машину", call = func() -> void:
-		var car := promote(id)
-		if car:
-			enter.enter(car)}
 
 
 # ===== копии и настоящие машины =====
