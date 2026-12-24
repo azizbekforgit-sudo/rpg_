@@ -15,7 +15,6 @@ var _hp := {} ## ключ -> {value, hide}
 var _stamina := FightModel.STAMINA
 var _act_at := 0.0
 var _fov_off := 0.0
-var _side := 0.0
 var _wrote := -1.0
 var _base := 70.0
 var _bars: Control
@@ -162,11 +161,10 @@ func _process(dt: float) -> void:
 		return
 	var t: float = combat.now()
 	var fighting: bool = t <= _fight_until and combat._player != null and combat._player.hp > 0
-	# чуть ближе и правее: поправка поверх того, что ставит камера
+	# сильный удар: короткий наезд поверх того, что ставит камера. Дальше отъезжает сама камера
 	var k := 1.0 - exp(-6.0 * dt)
-	var want := (-7.0 if t < _punch_until else -4.0) if fighting else 0.0
+	var want := -3.0 if fighting and t < _punch_until else 0.0
 	_fov_off = lerpf(_fov_off, want, 1.0 if t < _punch_until else k)
-	_side = lerpf(_side, 1.4 * U.STUD if fighting else 0.0, k)
 	if not is_equal_approx(cam.fov, _wrote):
 		_base = cam.fov
 	_wrote = _base + _fov_off
@@ -175,5 +173,5 @@ func _process(dt: float) -> void:
 	if t < _shake_until:
 		var amp := _shake * 0.3 * (_shake_until - t) / 0.15
 		jitter = Vector2(randf() - 0.5, randf() - 0.5) * amp
-	cam.h_offset = _side + jitter.x
+	cam.h_offset = jitter.x
 	cam.v_offset = jitter.y

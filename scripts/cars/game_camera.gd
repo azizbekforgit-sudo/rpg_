@@ -4,6 +4,11 @@ extends Node3D
 
 const S := U.STUD
 const FOOT_DIST := 4.5 ## м
+const FIGHT_DIST := 6.2 ## м: в драке дальше, чтобы были видны герой и враги
+const IDLE := 1.5 ## с без мыши: камера сама встаёт за спину или за машину (тачпад)
+const BEHIND_SPEED := 1.6 ## рад/с: как быстро заходит за спину
+const BEHIND_PITCH := -0.2 ## наклон, к которому возвращается
+const FIGHT_KEEP := 0.6 ## рад: враг дальше от середины кадра, камера доворачивает к нему
 const CLOSE := 1.2 ## м: ближе камера оказалась бы в голове, человека прячем
 const FOOT_HEIGHT := 1.4
 const FOV := 70.0
@@ -57,6 +62,8 @@ func start() -> void:
 	camera.fov = FOV
 	add_child(camera)
 	camera.make_current()
+	# в режиме PLAY мышь захвачена, меню и ролики её отпускают (решает state.gd)
+	game.sys("state").grab_mouse(not game.testing and not OS.has_feature("mobile"))
 
 
 # ===== что снаружи =====
@@ -114,6 +121,11 @@ static func turn(yaw: float, pitch: float, delta: Vector2, sens: float) -> Array
 	return [yaw - delta.x * 0.005 * sens, clampf(pitch - delta.y * 0.004 * sens, deg_to_rad(-35), deg_to_rad(40))]
 
 
+## насколько довернуть камеру пешком к курсу героя. Идёт на камеру: синус около нуля, она не крутится
+static func behind(yaw: float, hero: float, dt: float) -> float:
+	return yaw + sin(angle_difference(yaw, hero)) * BEHIND_SPEED * dt
+
+
 ## 0..1 от скорости, studs/с: расширяет обзор и отодвигает камеру
 static func speed_t(speed: float) -> float:
 	return clampf(speed / 160.0, 0.0, 1.0)
@@ -146,9 +158,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if mode == "taken" or not game.sys("state").mode() in ["PLAY", "ARREST", "DEAD"]:
 		return
 	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
-		# пешком поворот с зажатой правой кнопкой (как в Roblox), в машине обычным движением
-		if _car or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or e.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-			_rotate(e.relative)
+		_rotate(e.relative)
 	elif e is InputEventScreenDrag and e.position.x > get_viewport().get_visible_rect().size.x * 0.5:
 		_rotate(e.relative)
 	elif e.is_action_pressed("camera"):
@@ -200,7 +210,6 @@ func _process(dt: float) -> void:
 		else:
 			_show_head()
 			_foot_yaw = atan2(camera.global_basis.z.x, camera.global_basis.z.z)
-			game.sys("state").grab_mouse(false)
 	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if stick.length() > 0.2:
 		_rotate(stick * 600.0 * dt)
@@ -219,13 +228,33 @@ func _on_foot(player: Node3D, dt: float) -> void:
 	if _look_left > 0.0:
 		var to := _look - target
 		_foot_yaw = lerp_angle(_foot_yaw, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * dt))
+	var fighting := _follow(player, dt)
 	var dir := Basis.from_euler(Vector3(_foot_pitch, _foot_yaw, 0)) * Vector3.BACK
 	if is_instance_valid(_fir):
 		dir = under_fir(target, dir, _fir.global_position)
 		target = under_target(target, _fir.global_position)
-	_dist = ease_dist(_dist, _free(target, dir, FOOT_DIST, player, null), dt)
+	_dist = ease_dist(_dist, _free(target, dir, FIGHT_DIST if fighting else FOOT_DIST, player, null), dt)
 	camera.look_at_from_position(target + dir * maxf(_dist, 0.05), target)
 	_fade(player.get("person") if _dist < CLOSE else null)
+
+
+## без мыши камера сама: в драке держит врага в кадре, на ходу заходит за спину. true: идёт драка
+func _follow(player: Node3D, dt: float) -> bool:
+	var combat := game.sys("combat")
+	var fighting: bool = combat != null and combat.fighting()
+	if _idle < IDLE or _look_left > 0.0:
+		return fighting
+	if fighting:
+		var enemy: Variant = combat.enemy_pos()
+		if enemy != null:
+			var to: Vector3 = enemy - player.global_position
+			var off := angle_difference(_foot_yaw, atan2(-to.x, -to.z))
+			if absf(off) > FIGHT_KEEP:
+				_foot_yaw += (off - signf(off) * FIGHT_KEEP) * (1.0 - exp(-4.0 * dt))
+	elif Vector2(player.velocity.x, player.velocity.z).length() > 1.0:
+		_foot_yaw = behind(_foot_yaw, player.yaw, dt)
+		_foot_pitch = lerpf(_foot_pitch, BEHIND_PITCH, 1.0 - exp(-1.5 * dt))
+	return fighting
 
 
 func _fade(person: Node3D) -> void:
@@ -310,9 +339,9 @@ func _in_car(player: Node3D, dt: float) -> void:
 	var forward := -xf.basis.z
 	_reversing = _reversing + dt if velocity.dot(forward) / S < -5.0 else 0.0
 	# задний ход дольше секунды: в 3-м лице смотрим назад, пока не трогают мышь
-	var back := Input.is_action_pressed("look_back") or (not first_person and _reversing > 1.0 and _idle > 1.5)
+	var back := Input.is_action_pressed("look_back") or (not first_person and _reversing > 1.0 and _idle > IDLE)
 	# без мыши взгляд сам возвращается вперёд
-	if _idle > (2.0 if first_person else 1.5) and speed > 5.0:
+	if _idle > IDLE and speed > 5.0:
 		var k := exp(-3.0 * dt)
 		_yaw *= k
 		_pitch *= k
@@ -322,7 +351,6 @@ func _in_car(player: Node3D, dt: float) -> void:
 	var turned := _yaw + PI * _back
 	if first_person:
 		mode = "first"
-		game.sys("state").grab_mouse(true)
 		_yaw = clampf(_yaw, deg_to_rad(-130), deg_to_rad(130))
 		# крен и тангаж берём на 60 %, чтобы не укачивало
 		var level := Basis.looking_at(flat)
@@ -335,7 +363,6 @@ func _in_car(player: Node3D, dt: float) -> void:
 		return
 	mode = "car"
 	_show_head()
-	game.sys("state").grab_mouse(false)
 	if _heading == Vector3.ZERO:
 		_heading = flat
 	if _snap_left > 0.0:

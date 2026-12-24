@@ -54,6 +54,16 @@ func fighting() -> bool:
 	return now() <= _fight_until
 
 
+## где враг, с которым дерёмся; null: такого нет. Для камеры и метки
+func enemy_pos() -> Variant:
+	var r: Dictionary = rules.recs.get("p1", {})
+	if r.is_empty():
+		return null
+	var key: String = r.target if now() <= r.target_until else (r.hit_by if now() <= r.hit_by_until else "")
+	var b := body(key) if key.begins_with("n") else {}
+	return null if b.is_empty() or b.hp <= 0 else b.pos
+
+
 func npc_swing(id: int, heavy: bool, windup: float) -> void:
 	rules.npc_swing(id, heavy, windup)
 
