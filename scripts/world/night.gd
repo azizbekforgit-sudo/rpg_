@@ -16,6 +16,7 @@ var _wait := 0.0
 var _near := 0.0
 var _clock := 0.0
 var _shown := -1.0
+var _sun_at := Vector2.INF ## куда солнце идёт: поворот плавный, иначе тени прыгают каждые 2 с
 
 
 ## 0 днём, 1 ночью: сумерки 17:30-19:30, рассвет 5:30-7:00
@@ -56,9 +57,23 @@ func _process(dt: float) -> void:
 			apply(h)
 			hour_changed.emit(h)
 			_near = 0.0
+	_turn_sun(dt)
 	if _near <= 0.0:
 		_near = 0.5
 		_place()
+
+
+func _turn_sun(dt: float) -> void:
+	var look: Node = game.sys("look")
+	if look == null or _sun_at == Vector2.INF:
+		return
+	var sun: DirectionalLight3D = look.sun
+	var now := Vector2(sun.rotation_degrees.x, sun.rotation_degrees.y)
+	var gap := Vector2(_sun_at.x - now.x, rad_to_deg(angle_difference(deg_to_rad(now.y), deg_to_rad(_sun_at.y))))
+	if gap.length() < 0.005:
+		return
+	now += gap if gap.length() > 3.0 else gap * minf(1.0, dt / STEP) # прыжок часов: сразу
+	sun.rotation_degrees = Vector3(now.x, now.y, 0)
 
 
 func apply(h: float) -> void:
@@ -66,8 +81,7 @@ func apply(h: float) -> void:
 	var look: Node = game.sys("look")
 	if look:
 		var sun: DirectionalLight3D = look.sun
-		var angle := sun_angle(h)
-		sun.rotation_degrees = Vector3(angle.x, angle.y, 0)
+		_sun_at = sun_angle(h)
 		sun.light_color = Color(1.0, 0.86, 0.66).lerp(Color(0.55, 0.65, 1.0), k)
 		sun.light_energy = lerpf(1.55, 0.18, k)
 		var env: Environment = look.env
@@ -80,6 +94,7 @@ func apply(h: float) -> void:
 		env.fog_light_color = Color(0.9, 0.78, 0.62).lerp(Color(0.08, 0.09, 0.17), k)
 		env.ambient_light_color = Color(0.66, 0.68, 0.76).lerp(Color(0.28, 0.34, 0.6), k)
 		env.ambient_light_energy = lerpf(0.75, 0.55, k)
+		look.grade(k)
 	var city: City = game.sys("city")
 	if city:
 		city.set_glow("neon", lerpf(0.25, 2.0, k)) # окна и вывески из неона

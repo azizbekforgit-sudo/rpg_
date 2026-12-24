@@ -2,8 +2,14 @@ class_name WorldLook
 extends Node3D
 ## Свет и небо: тёплый вечер, как в референсе. Время как в карте Roblox: 16:36.
 
+const SUN_SIZE := 0.7 ## градусы: больше = тень мягче вдали от предмета
+const RAYS := 0.0016 ## густота воздуха для лучей солнца: больше 0.004 уже молоко
+const CONTRAST := 1.05
+const SATURATION := 1.08
+
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
+var _ramp := Gradient.new()
 var game ## ставит Game: quality.gd спрашивает про меню
 
 
@@ -16,9 +22,17 @@ func _ready() -> void:
 	sun.light_color = Color(1.0, 0.86, 0.66)
 	sun.light_energy = 1.55
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 120.0
+	sun.directional_shadow_max_distance = Quality.SHADOW_FAR
+	sun.directional_shadow_split_1 = 0.07 # первый каскад 11 м: чётко у ног
+	sun.directional_shadow_split_2 = 0.2
+	sun.directional_shadow_split_3 = 0.48
+	sun.directional_shadow_fade_start = 0.85
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.2 # меньше: полосы на стенах, больше: тень отрывается от предмета
+	sun.light_angular_distance = 0.0 if Game.quality == "phone" else SUN_SIZE
+	sun.light_volumetric_fog_energy = 1.0
 	if Game.quality == "phone": # два каскада и ближе: теней в кадре в разы меньше
-		sun.directional_shadow_max_distance = 60.0
+		sun.directional_shadow_max_distance = Quality.SHADOW_FAR_PHONE
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 	var sky := ProceduralSkyMaterial.new()
@@ -46,6 +60,34 @@ func _ready() -> void:
 	env.fog_depth_curve = 1.3
 	env.fog_density = 1.0
 	env.fog_sky_affect = 0.0
+	env.volumetric_fog_density = RAYS
+	env.volumetric_fog_albedo = Color(1.0, 0.93, 0.82)
+	env.volumetric_fog_anisotropy = 0.6 # лучи видны против солнца, а не со всех сторон
+	env.volumetric_fog_ambient_inject = 0.0
+	env.volumetric_fog_sky_affect = 0.0
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.6
+	env.ssao_power = 1.4
+	env.adjustment_enabled = true
+	env.adjustment_contrast = CONTRAST
+	env.adjustment_saturation = SATURATION
+	_ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_LINEAR
+	var ramp := GradientTexture1D.new()
+	ramp.width = 256
+	ramp.use_hdr = true
+	ramp.gradient = _ramp
+	env.adjustment_color_correction = ramp
+	grade(0.0)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+
+
+## цвет кадра: днём тёплый свет и чуть синие тени, ночью (k = 1) холодный. Зовёт night.gd
+func grade(k: float) -> void:
+	_ramp.set_color(0, Color(0.0, 0.002, 0.012).lerp(Color(0.0, 0.004, 0.02), k))
+	_ramp.set_color(1, Color(1.0, 0.985, 0.94).lerp(Color(0.94, 0.97, 1.0), k))
+	env.adjustment_saturation = lerpf(SATURATION, 0.96, k)
+	env.volumetric_fog_density = lerpf(RAYS, RAYS * 2.0, k) # ночью в воздухе видны фары
+	env.glow_hdr_threshold = lerpf(1.7, 1.15, k)
+	env.glow_intensity = lerpf(0.35, 0.5, k)

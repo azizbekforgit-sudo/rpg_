@@ -4,10 +4,14 @@ extends CanvasLayer
 ## Кнопка слева: Авто -> 1 -> 2 -> 3. Авто работает только на телефоне.
 
 const LEVELS := [
-	{anim = 30, lamps = 4, decor = 0.0, people = 12, traffic = 4},
-	{anim = 60, lamps = 8, decor = 0.5, people = 30, traffic = 8},
-	{anim = 120, lamps = 16, decor = 1.0, people = 30, traffic = 8},
+	{anim = 30, lamps = 4, decor = 0.0, people = 12, traffic = 4, fine = 0.0, grass = 0.0, detail = 0.0, rays = 0.0},
+	{anim = 60, lamps = 8, decor = 0.5, people = 30, traffic = 8, fine = 0.5, grass = 0.5, detail = 0.5, rays = 0.5},
+	{anim = 120, lamps = 16, decor = 1.0, people = 30, traffic = 8, fine = 1.0, grass = 1.0, detail = 1.0, rays = 1.0},
 ]
+## fine: рисунок материалов, grass: трава и рельеф, detail: детали домов и дорог, rays: объёмный свет и мягкие тени в углах
+const HEAVY := ["fine", "grass", "rays"] ## на телефоне выключено на любом уровне
+const SHADOW_FAR := 160.0 ## м, тени от солнца на ПК
+const SHADOW_FAR_PHONE := 60.0
 
 static var level := 3 ## 1..3, читают night.gd (фонари), жители (anim, people) и машины (traffic)
 
@@ -25,6 +29,8 @@ static func value(key: String) -> float:
 	var out: float = LEVELS[level - 1][key]
 	if key == "people" and Game.quality == "phone":
 		return 12.0
+	if key in HEAVY and Game.quality == "phone":
+		return 0.0
 	return out
 
 
@@ -81,7 +87,12 @@ func apply(to: int) -> void:
 		env.glow_enabled = level >= 2
 	if sun:
 		sun.shadow_enabled = level > 1
-		sun.directional_shadow_max_distance = (60.0 if phone else 120.0) * (1.0 if level == 3 else 0.6)
+		sun.directional_shadow_max_distance = (SHADOW_FAR_PHONE if phone else SHADOW_FAR) * (1.0 if level == 3 else 0.6)
+		sun.directional_shadow_blend_splits = level == 3 and not phone
+	if env and RenderingServer.get_current_rendering_method() == "forward_plus": # mobile этого не умеет
+		env.volumetric_fog_enabled = value("rays") > 0.0
+		env.volumetric_fog_length = 96.0 if level == 3 else 64.0
+		env.ssao_enabled = value("rays") >= 1.0
 
 
 func _process(dt: float) -> void:
