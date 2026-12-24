@@ -5,8 +5,9 @@ extends Node3D
 
 signal started ## город вокруг игрока загружен
 
-## порядок запуска. Правит только BOSS
+## порядок запуска. Правит только A2 (команда 5)
 const SYSTEMS := {
+	state = "res://scripts/core/state.gd",
 	look = "res://scripts/world/world_look.gd",
 	city = "res://scripts/world/city.gd",
 	props = "res://scripts/world/props.gd",
@@ -21,6 +22,7 @@ const SYSTEMS := {
 	cars = "res://scripts/cars/cars.gd",
 	enter = "res://scripts/cars/enter.gd",
 	traffic = "res://scripts/cars/traffic.gd",
+	registry = "res://scripts/core/registry.gd",
 	crash = "res://scripts/cars/crash.gd",
 	camera = "res://scripts/cars/game_camera.gd",
 	economy = "res://scripts/game/economy.gd",
@@ -32,6 +34,7 @@ const SYSTEMS := {
 	menu = "res://scripts/game/menu.gd",
 	sounds = "res://scripts/game/sounds.gd",
 	save = "res://scripts/game/save.gd",
+	check = "res://scripts/core/check.gd",
 }
 const SPAWN := Vector3(30.58, 1.0, 3.5) ## SpawnLocation старой карты, у хокимията
 
