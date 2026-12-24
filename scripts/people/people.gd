@@ -25,8 +25,9 @@ const VIEW_COS := 0.5735764 ## половина обзора камеры с з�
 const SIDE_MAX := 1.0
 const BODY := 2.5 * S ## ближе этого расходимся
 const STUCK := 3.0
-const CAR_HALF_LEN := 7.0 * S
-const CAR_HALF_WIDTH := 4.5 * S
+const CAR_HALF := Vector3(4.2 * S, 1.0, 7.0 * S) ## м: полкузова, если размер машины неизвестен
+const BODY_HALF := 0.3 * S ## м: на столько человек шире точки
+const CARS_NEAR := 120.0 ## м: дальше этого от игрока жителей нет, машины не смотрим
 const RUSH_TIME := 1.2 ## предупреждаем за 1,2 с, если машина быстрее RUSH_SPEED
 const RUSH_SPEED := 8.0 * S
 const HIT_SPEED := 4.0 * S
@@ -114,9 +115,6 @@ func _ready() -> void:
 
 func start() -> void:
 	add_child(RoomPeople.new(game, self))
-	var player := game.sys("player") as CollisionObject3D
-	if player:
-		player.collision_mask |= Layers.PEOPLE # об ближнего жителя нельзя пройти насквозь
 
 
 func now() -> float:
@@ -326,29 +324,33 @@ func hit(id: int, dmg: float, from := {}, kind := "hit") -> bool:
 
 # ---------- машины и толчки ----------
 
-## путь машины за шаг prev → cur против точки p: {hit} или {time: через сколько доедет} или {}
-static func car_path(prev: Vector3, cur: Vector3, p: Vector3, dt: float) -> Dictionary:
+## путь машины за шаг prev → cur против точки p: {hit}, или {time: через сколько доедет, line: ближняя точка её пути}, или {}
+static func car_path(prev: Vector3, cur: Vector3, p: Vector3, dt: float, half := CAR_HALF) -> Dictionary:
 	var move := Vector3(cur.x - prev.x, 0, cur.z - prev.z)
 	var length := move.length()
 	if length < 0.001 * S or dt <= 0 or absf(p.y - cur.y) > 8.0 * S:
 		return {}
 	var dir := move / length
+	var wide := half.x + BODY_HALF
 	# от заднего бампера в начале шага до переднего в конце: быстрая машина не проскочит
 	var rel := Vector3(p.x - prev.x, 0, p.z - prev.z)
-	var along := clampf(rel.dot(dir), -CAR_HALF_LEN, length + CAR_HALF_LEN)
-	if (rel - dir * along).length() <= CAR_HALF_WIDTH:
+	var along := clampf(rel.dot(dir), -half.z, length + half.z)
+	if (rel - dir * along).length() <= wide:
 		return {hit = true}
 	var ahead := Vector3(p.x - cur.x, 0, p.z - cur.z)
-	var front := ahead.dot(dir) - CAR_HALF_LEN
+	var front := ahead.dot(dir) - half.z
 	var speed := length / dt
-	if speed >= RUSH_SPEED and front > 0 and (ahead - dir * ahead.dot(dir)).length() <= CAR_HALF_WIDTH:
+	var aside := ahead - dir * ahead.dot(dir)
+	if speed >= RUSH_SPEED and front > 0 and aside.length() <= wide:
 		var time := front / speed
 		if time <= RUSH_TIME:
-			return {time = time}
+			if aside.length() < 0.05: # ровно посередине: прыгать вправо от машины
+				aside = Vector3(-dir.z, 0, dir.x) * 0.1
+			return {time = time, line = p - aside}
 	return {}
 
 
-## cars: [{key, pos, driver}]
+## cars: [{key, pos, driver, half?}]
 func _traffic(dt: float, viewers: Array, cars: Array) -> void:
 	var alive := {}
 	for car: Dictionary in cars:
@@ -365,13 +367,13 @@ func _traffic(dt: float, viewers: Array, cars: Array) -> void:
 		for n: Npc in _npcs.values():
 			if n.state == "Down" or n.story or n.seat >= 0:
 				continue
-			var got := car_path(prev, car.pos, n.pos, dt)
+			var got := car_path(prev, car.pos, n.pos, dt, car.get("half", CAR_HALF))
 			if got.has("hit") and speed > HIT_SPEED and _clock - marks.get(n.id, -INF) >= 1.0:
 				marks[n.id] = _clock
 				hit(n.id, (speed - HIT_SPEED) / S * HIT_DAMAGE, car.get("driver", {}), "carHit")
 			elif got.has("time") and _clock - marks.get(-n.id, -INF) >= 1.5:
 				marks[-n.id] = _clock
-				stimulus.emit("carRush", n.pos, {source = car.get("driver", {}), victim = {kind = "npc", id = n.id}, power = got.time})
+				stimulus.emit("carRush", got.line, {source = car.get("driver", {}), victim = {kind = "npc", id = n.id}, power = got.time})
 	for key: Variant in _car_last.keys():
 		if not alive.has(key):
 			_car_last.erase(key)
@@ -574,7 +576,7 @@ func _cull(viewers: Array, dt: float) -> void:
 			extra -= 1
 
 
-## viewers: [{pos, look?, speed?}]; cars: [{key, pos, driver}]
+## viewers: [{pos, look?, speed?}]; cars: [{key, pos, driver, half?}]
 func step(dt: float, viewers: Array, cars := []) -> void:
 	_clock += dt
 	for n: Npc in _npcs.values():
@@ -665,15 +667,14 @@ func _viewers() -> Array:
 	return [v]
 
 
+## все машины рядом: поток, стоящие, полиция, сюжет
 func _cars() -> Array:
-	var sys: Node = game.sys("cars")
-	if not sys or not "all" in sys:
+	var registry: Node = game.sys("registry")
+	var focus := game.focus()
+	if not registry or not focus:
 		return []
-	var out := []
-	for car: Node3D in sys.all:
-		if is_instance_valid(car):
-			out.append({key = car.get_instance_id(), pos = car.global_position, driver = {kind = "player", id = 1} if car.driver == "player" else {}})
-	return out
+	return registry.near(focus.global_position, CARS_NEAR).map(func(e: Dictionary) -> Dictionary:
+		return {key = e.id, pos = e.pos, half = e.half, driver = {kind = "player", id = 1} if e.driver == "player" else {}})
 
 
 func _physics_process(dt: float) -> void:

@@ -18,7 +18,8 @@ const GONE_AFTER := 25.0
 
 var enabled := true
 var brain: Object
-var traffic: Object ## поток S2: nearest, get_car, steal; без него только карманники
+var traffic: Object ## поток: steal
+var registry: Object ## список машин; без него только карманники
 var allowed := _allowed ## можно ли здесь красть (тест подменяет: без дерева игрока нет)
 var jobs := {} ## criminal id -> дело
 var outlaws := {} ## кто схватил и убегает: полиция гонится
@@ -61,8 +62,20 @@ func _release(id: int) -> void:
 
 ## позиция машины потока, если она есть и едет медленно; иначе null
 func _car_at(id: int) -> Variant:
-	var info: Dictionary = traffic.get_car(id) if traffic and id >= 0 else {}
-	return info.pos if not info.is_empty() and info.speed < CAR_SLOW else null
+	var e: Dictionary = registry.get_one(id) if registry and id >= 0 else {}
+	return e.pos if not e.is_empty() and not e.real and e.vel.length() < CAR_SLOW else null
+
+
+## ближайшая машина потока; -1: рядом нет
+func _nearest_car(here: Vector3) -> int:
+	var best := -1
+	var far := INF
+	for e: Dictionary in (registry.near(here, CAR_DIST) if registry else []):
+		var d: float = here.distance_to(e.pos)
+		if not e.real and d < far:
+			best = e.id
+			far = d
+	return best
 
 
 func _begin() -> bool:
@@ -70,7 +83,7 @@ func _begin() -> bool:
 		return false
 	var here: Vector3 = brain.player.global_position
 	var victim: Variant = _victim_for(here)
-	var car: int = traffic.nearest(here, CAR_DIST) if traffic else -1
+	var car: int = _nearest_car(here) if traffic else -1
 	var car_pos: Variant = _car_at(car)
 	var use_car: bool = car_pos != null and _allowed(car_pos) and (victim == null or brain.random() < 0.5)
 	if victim == null and not use_car:

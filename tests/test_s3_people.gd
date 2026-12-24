@@ -111,6 +111,9 @@ func test_car_path(t: Object) -> void:
 	var rush := PeopleScript.car_path(Vector3.ZERO, Vector3(1, 0, 0), Vector3(6, 0, 0), 0.1)
 	t.ok(rush.has("time"), "предупреждение: %s" % rush)
 	t.ok(PeopleScript.car_path(Vector3.ZERO, Vector3(5, 0, 0), Vector3(3, 0, 5), 0.25).is_empty(), "мимо")
+	t.ok((rush.line as Vector3).z < 0.0, "прыгать в сторону от пути: %s" % rush.line)
+	var truck := Vector3(1.6, 1.5, 4.0)
+	t.ok(PeopleScript.car_path(Vector3.ZERO, Vector3(5, 0, 0), Vector3(3, 0, 1.6), 0.25, truck).has("hit"), "широкая машина задевает")
 
 
 ## участки дорог рядом: [a, b, половина ширины]

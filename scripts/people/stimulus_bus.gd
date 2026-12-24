@@ -81,6 +81,8 @@ func emit(kind: String, pos: Vector3, data := {}) -> bool:
 		if src.get("kind") == "npc" and src.get("id") == npc.id: # на своё событие не реагирует
 			continue
 		var victim: bool = s.victim.get("kind") == "npc" and s.victim.get("id") == npc.id
+		if kind == "carRush" and not victim: # отскакивает только тот, на кого едут
+			continue
 		var got := sense(npc, kind, pos)
 		if not (victim or got[0] or got[1]):
 			continue

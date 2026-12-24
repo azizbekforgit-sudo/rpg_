@@ -23,15 +23,14 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 			b.stop(n)
 			b.play(n, "cower")
 			d.quiet_from = b.now()
-		"Dodge": # отпрыгнул от машины на 0,8 с (пожилой шагает назад)
+		"Dodge": # 0,8 с прыгает вбок: d.pos это ближняя точка пути машины (пожилой отступает)
 			d.t = 0.0
 			var old: bool = b.stat(n).flags.has("noDive")
 			var from: Vector3 = d.get("pos", n.pos)
 			var away := Vector3(n.pos.x - from.x, 0, n.pos.z - from.z)
 			away = away.normalized() if away.length() > 0.1 * S else Vector3.RIGHT
-			var side := away if old else Vector3(-away.z, 0, away.x)
 			b.play(n, "stepback" if old else "dive")
-			b.move(n, [n.pos + side * ((3.0 if old else 7.0) * S)], b.run_speed(n))
+			b.move(n, [n.pos + away * ((3.0 if old else 7.0) * S)], b.run_speed(n))
 		"Down": # лежит: медик поднимет или через 60 с без свидетелей исчезнет
 			b.stop(n)
 			b.play(n, "down")

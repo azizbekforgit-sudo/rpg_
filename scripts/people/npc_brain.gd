@@ -52,6 +52,7 @@ func start() -> void:
 	wanted = game.sys("wanted")
 	setup(game.sys("people"))
 	director.traffic = game.sys("traffic")
+	director.registry = game.sys("registry")
 	_hint = Label3D.new()
 	_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_hint.no_depth_test = true

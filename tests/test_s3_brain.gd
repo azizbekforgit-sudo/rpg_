@@ -283,17 +283,15 @@ func test_hint_text(t) -> void:
 
 class Traffic:
 	var stolen := 0
-	var at := Vector3(3, 0, 0)
-
-	func nearest(_pos: Vector3, _r: float) -> int:
-		return 5
-
-	func get_car(_id: int) -> Dictionary:
-		return {pos = at, speed = 1.0}
 
 	func steal(_id: int) -> bool:
 		stolen += 1
 		return true
+
+
+class Registry:
+	func get_one(id: int) -> Dictionary:
+		return {id = id, real = false, pos = Vector3(3, 0, 0), vel = Vector3(1, 0, 0)}
 
 
 ## угонщик дошёл до медленной машины: угнал и уехал
@@ -302,6 +300,7 @@ func test_carjack(t) -> void:
 	var brain := _brain(town)
 	var traffic := Traffic.new()
 	brain.director.traffic = traffic
+	brain.director.registry = Registry.new()
 	var thief: Variant = town.add("criminal", Vector3(3, 0, 1), "criminal")
 	var gone := [0]
 	town.despawned.connect(func(id: int) -> void: gone[0] = id)
