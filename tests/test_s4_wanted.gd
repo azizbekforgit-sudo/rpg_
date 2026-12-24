@@ -23,10 +23,21 @@ func test_decay(t: Object) -> void:
 	var r: Dictionary = W.new_record()
 	r.points = 190
 	r.unseen_from = 4.0
-	for step: Array in [[63, 190, 4], [64, 60, 64], [104, 20, 104], [144, 0, 124], [204, 0, 124]]:
+	for step: Array in [[13, 190, 4], [14, 60, 14], [24, 20, 24], [33, 20, 24], [34, 0, 34], [90, 0, 34]]:
 		W.decay(r, step[0])
 		t.near(r.points, step[1], 0, "очки на %d" % step[0])
 		t.near(r.unseen_from, step[2], 0, "отсчёт на %d" % step[0])
+
+
+## пока экипаж едет, звезда не гаснет
+func test_decay_waits_police(t: Object) -> void:
+	var r: Dictionary = W.new_record()
+	r.points = 20
+	r.hunt_from = 25.0
+	W.decay(r, 34)
+	t.near(r.points, 20, 0, "полиция ещё едет")
+	W.decay(r, 35)
+	t.near(r.points, 0, 0, "10 с искали и не нашли")
 
 
 func test_story_decay(t: Object) -> void:

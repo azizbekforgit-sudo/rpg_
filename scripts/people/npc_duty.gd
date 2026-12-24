@@ -9,6 +9,7 @@ const ARREST_TIME := 1.5
 const ARREST_SPEED := 4.0 * U.STUD
 const CAR_AFTER := 5.0 ## с пешей погони за машиной, потом вызываем машину
 const SEARCH_POINTS := 3
+const NEW_PLACE := 15.0 ## м
 const LIFT_TIME := 4.0
 const WAIT_DIST := 30.0
 
@@ -94,8 +95,9 @@ static func _police(b: Object, n: Variant, d: Dictionary, dt: float, task: Dicti
 		if d.visible:
 			d.searched = -1
 			# скорость цели по двум взглядам
-			d.speed = _flat(pos, d.prev) / LOOK_EVERY if was and d.has("prev") else INF
+			d.speed = _flat(pos, d.prev) / maxf(b.now() - d.prev_at, 0.05) if was and d.has("prev") else INF
 			d.prev = pos
+			d.prev_at = b.now()
 			if after_player and b.wanted:
 				b.wanted.seen(pos)
 	if d.visible and pos != null:
@@ -135,10 +137,13 @@ static func _police(b: Object, n: Variant, d: Dictionary, dt: float, task: Dicti
 	if last == null:
 		b.finish_task(n)
 		return "done"
+	if d.searched >= 0 and _flat(last, d.get("hunt", last)) > NEW_PLACE: # игрока увидел кто-то другой: бежит туда
+		d.searched = -1
 	if b.moving(n) and d.searched >= 0:
 		return ""
 	if d.searched < 0:
 		d.searched = 0
+		d.hunt = last
 		_go(b, n, last, b.run_speed(n))
 	elif d.searched < SEARCH_POINTS:
 		d.searched += 1

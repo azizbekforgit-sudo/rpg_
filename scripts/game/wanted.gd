@@ -7,11 +7,19 @@ signal busted(stars: int)
 
 const POINTS := {"hit": 10, "carjack": 20, "runOver": 25, "weapon": 30, "knockout": 40, "hitCop": 60, "downCop": 100}
 const STARS := [20, 60, 140, 260, 420]
-const DECAY_PER_STAR := 20.0
-const RESPONSE := [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4]] ## пеших, машин
+const STAR_HIDE := 10.0 ## с: полиция не видит столько, и гаснет одна звезда, потом следующая
+const HUNT_WAIT := 25.0 ## с: отсчёт не идёт, пока первый экипаж едет к месту, но не дольше этого
+const RESPONSE := [[2, 1], [2, 1], [2, 2], [2, 3], [2, 4]] ## пеших, машин
 const ID_TIME := 300.0
 const COP_RANGE := 300.0
 const SIGHT := 40.0
+const CAR_SIGHT := 60.0 ## м: патрульная машина видит дальше
+const CAR_MOVED := 8.0 ## м: цель сдвинулась на столько, путь строим заново
+const CAR_SEARCH := [30.0, 60.0] ## м: потеряла и ищет вокруг последнего места
+const CREW_OUT := 25.0 ## м: ближе экипаж выходит, если игрок пеший или почти стоит
+const CREW_OUT_SPEED := 4.0 ## м/с
+const CREW_BACK := 40.0 ## м: игрок уехал дальше, машина снова гонится
+const MAX_CHASERS := 6 ## пеших полицейских разом
 const CALL_TIME := 60.0
 const MEDIC_DELAY := [20.0, 40.0]
 const MAX_MEDIC_CALLS := 2
@@ -36,6 +44,7 @@ var _tick := 0.0
 var _slow := 0.0
 var _tasks := {} ## npc id -> {type, player, npc, pos}
 var _cars := {} ## id машины потока -> вышли ли
+var _goals := {} ## id машины -> последнее известное место, к которому едет
 var _calls: Array = []
 var _medics := {} ## npc id лежачего -> {pos, at, sent, car (номер машины скорой, -1 нет, -2 не звали), car_at}
 var _dangers: Array = []
@@ -49,7 +58,7 @@ var _freeze := 0.0
 # ---------- чистые функции ----------
 
 static func new_record() -> Dictionary:
-	return {points = 0, unseen_from = 0.0, last_seen = null, ids = {}, story = {}}
+	return {points = 0, unseen_from = 0.0, last_seen = null, ids = {}, story = {}, hunt_from = -INF}
 
 
 static func stars_for(points: int) -> int:
@@ -77,7 +86,7 @@ static func add_record(r: Dictionary, crime_name: String, id: String, now: float
 	return true
 
 
-## звезда гаснет через 20 с × число звёзд без видимости; очки без звезды гаснут через 20 с
+## звезда гаснет через STAR_HIDE без видимости; очки без звезды так же
 static func decay(r: Dictionary, now: float) -> void:
 	var story: Dictionary = r.story
 	if not story.is_empty():
@@ -91,10 +100,10 @@ static func decay(r: Dictionary, now: float) -> void:
 		return
 	while r.points > 0:
 		var n := stars_for(r.points)
-		var wait: float = DECAY_PER_STAR * maxi(n, 1)
-		if now - r.unseen_from < wait:
+		var from := maxf(r.unseen_from, r.get("hunt_from", -INF))
+		if now - from < STAR_HIDE:
 			return
-		r.unseen_from += wait
+		r.unseen_from = from + STAR_HIDE
 		r.points = STARS[n - 2] if n >= 2 else 0
 	r.last_seen = null
 
@@ -121,6 +130,12 @@ func seen(pos: Vector3) -> void:
 	if _rec.points > 0:
 		_rec.last_seen = pos
 		_rec.unseen_from = _clock
+		_on_spot()
+
+
+## полиция на месте: с этой минуты считаем, сколько она не видит игрока
+func _on_spot() -> void:
+	_rec.hunt_from = minf(_rec.hunt_from, _clock)
 
 
 func last_seen() -> Variant:
@@ -152,8 +167,11 @@ func report(crime_name: String, pos: Variant = null, crime_id: String = "") -> b
 	var chapter := game.sys("story") if game else null
 	if not _rec.story.is_empty() or (chapter and chapter.busy()):
 		return false
+	var before := stars
 	var added := add_record(_rec, crime_name, crime_id, _clock, pos)
 	if added:
+		if before == 0 and stars > 0:
+			_rec.hunt_from = _clock + HUNT_WAIT
 		_publish()
 	return added
 
@@ -262,9 +280,8 @@ func arrest(npc_id: int) -> void:
 
 ## полицейский просит машину (долго бежит за машиной)
 func car(pos: Vector3) -> void:
-	var traffic := game.sys("traffic")
-	if traffic:
-		traffic.dispatch("police", pos)
+	if stars > 0 and _plan.is_empty() and _cars.size() <= RESPONSE[stars - 1][1]:
+		_dispatch_car(pos)
 
 
 func map_marks() -> Array:
@@ -308,6 +325,8 @@ func _publish() -> void:
 	var n := stars
 	if n != _shown:
 		_shown = n
+		if n == 0 and _plan.is_empty():
+			_dismiss_cars()
 		changed.emit(n)
 
 
@@ -327,12 +346,23 @@ func _drop_tasks() -> void:
 				brain.duty(id, {})
 
 
+## звёзд нет: патрули глушат сирену и едут по своим делам
+func _dismiss_cars() -> void:
+	var traffic := game.sys("traffic") if game else null
+	if traffic and traffic.has_method("dismiss"):
+		for id: int in _cars:
+			traffic.dismiss(id)
+	_cars.clear()
+	_goals.clear()
+
+
 func _end_story() -> void:
 	var traffic := game.sys("traffic") if game else null
 	if traffic:
 		for id: Variant in _cars:
 			traffic.remove(id)
 	_cars.clear()
+	_goals.clear()
 	_plan = {}
 	if game:
 		_drop_tasks()
@@ -355,7 +385,22 @@ func _spawn_service(role: String, pos: Vector3) -> int:
 	var models: Array = people.service_models(role) if people.has_method("service_models") else []
 	if models.is_empty():
 		return -1
-	return people.spawn(models.pick_random(), pos, {role = role, ejected = true})
+	var id: int = people.spawn(models.pick_random(), pos, {role = role, ejected = true})
+	return id if id > 0 else -1
+
+
+## тротуар в 45–70 м, которого игрок не видит; не нашли: любой тротуар там же
+func _corner(pos: Vector3) -> Vector3:
+	var people := game.sys("people")
+	var out := pos + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 45.0
+	for i in 12:
+		var node := FootGraph.nearest(pos + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(45.0, 70.0))
+		if not node:
+			continue
+		out = FootGraph.pos[node]
+		if not people._viewers().any(func(v: Dictionary) -> bool: return people.sees(v, out)):
+			break
+	return out
 
 
 ## ближайшие свободные этой службы; не хватает — новые выходят из-за угла
@@ -376,8 +421,7 @@ func _units(stat: String, role: String, pos: Vector3, n: int) -> Array:
 	if out.size() < n and _clock - _spawned.get(role, -INF) >= SPAWN_GAP:
 		_spawned[role] = _clock
 		for i in n - out.size():
-			var at := pos + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(45.0, 70.0)
-			var id := _spawn_service(role, at)
+			var id := _spawn_service(role, _corner(pos))
 			if id >= 0:
 				out.append(id)
 	return out
@@ -393,11 +437,11 @@ func _dispatch_car(pos: Vector3) -> void:
 		_cars[id] = false
 
 
-## экипаж в машине видит: 40 м и прямой луч
-func _sees(from: Vector3) -> bool:
+## экипаж в машине видит: не дальше far и прямой луч
+func _sees(from: Vector3, far := SIGHT) -> bool:
 	var focus: Node3D = game.focus()
 	var to := focus.global_position + Vector3.UP
-	if to.distance_to(from) > SIGHT:
+	if to.distance_to(from) > far:
 		return false
 	var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP, to, Layers.SIGHT_MASK)
 	if focus is CollisionObject3D:
@@ -426,10 +470,52 @@ func _story_police() -> void:
 		_dispatch_car(pos)
 
 
+## патрули вне миссий, раз в секунду: видят игрока, едут за ним; потеряли, едут к последнему месту и ищут вокруг
+func _patrol() -> void:
+	var traffic := game.sys("traffic")
+	if traffic == null or stars == 0:
+		return
+	var here: Vector3 = game.focus().global_position
+	for id: int in _cars.keys():
+		var info: Dictionary = traffic.get_car(id)
+		if info.is_empty():
+			continue # уберёт _unload
+		var sees := _sees(info.pos, CAR_SIGHT)
+		if sees:
+			seen(here)
+		if info.arrived:
+			_on_spot()
+		if _cars[id]: # экипаж вышел
+			if info.pos.distance_to(here) < CREW_BACK:
+				continue
+			_cars[id] = false
+			_goals.erase(id)
+		if _rec.last_seen == null:
+			continue
+		var last: Vector3 = _rec.last_seen
+		var goal := last
+		if _goals.has(id) and _goals[id].distance_to(last) < CAR_MOVED:
+			if not info.arrived or sees:
+				continue
+			goal += Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(CAR_SEARCH[0], CAR_SEARCH[1])
+		_goals[id] = last
+		if not traffic.retarget(id, goal) and goal == last: # вызов у потока кончился: пришлём другую
+			_cars.erase(id)
+			_goals.erase(id)
+
+
+## игрок пеший или почти остановился: полиции есть смысл выходить из машины
+func _catchable() -> bool:
+	var enter := game.sys("enter")
+	var mine: Node3D = enter.car_of_player() if enter else null
+	return mine == null or absf(mine.speed) < CREW_OUT_SPEED
+
+
 func _want_police() -> void:
 	if not _plan.is_empty():
 		_story_police()
 		return
+	_patrol()
 	if stars == 0 or _rec.last_seen == null:
 		return
 	var pos: Vector3 = _rec.last_seen
@@ -442,7 +528,7 @@ func _want_police() -> void:
 			_assign(id, {type = "police", player = true, npc = -1, pos = pos})
 
 
-## машина доехала: выходят двое и получают наряд
+## машина доехала: выходят двое и получают наряд. Вне миссий только если игрок рядом и его можно догнать пешком
 func _unload() -> void:
 	var traffic := game.sys("traffic")
 	if traffic == null:
@@ -451,9 +537,12 @@ func _unload() -> void:
 		var info: Dictionary = traffic.get_car(id)
 		if info.is_empty():
 			_cars.erase(id)
+			_goals.erase(id)
 		elif info.arrived and not _cars[id]:
+			if _plan.is_empty() and not (_catchable() and info.pos.distance_to(game.focus().global_position) < CREW_OUT and _sees(info.pos)):
+				continue
 			_cars[id] = true
-			if stars == 0:
+			if stars == 0 or _chasers() >= MAX_CHASERS:
 				continue
 			var pos: Vector3 = _rec.last_seen if _rec.last_seen != null else info.pos
 			for side: int in [-1, 1]:
@@ -490,6 +579,8 @@ func _step() -> void:
 		var d := _npc(id)
 		if d.is_empty() or d.get("state") == "Down":
 			finish(id)
+		elif _tasks[id].player and _rec.last_seen != null and d.pos.distance_to(_rec.last_seen) < 15.0:
+			_on_spot()
 	_unload()
 	_want_police()
 	for i in range(_calls.size() - 1, -1, -1):
