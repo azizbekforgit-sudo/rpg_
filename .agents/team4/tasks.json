@@ -4,101 +4,125 @@
    "id": 10,
    "who": "A1",
    "text": "shops: магазины своей зоны на новые места (docs/plan6/PLAN.md, «Особое по зонам»)",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137033.351737
   },
   {
    "id": 11,
    "who": "A1",
    "text": "roads и yards: проезды для машин в новых кварталах",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137087.9892943
   },
   {
    "id": 12,
    "who": "A1",
    "text": "walks: дорожки жителей; clear: остатки старой карты",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137157.6904433
   },
   {
    "id": 13,
    "who": "A1",
    "text": "people и objects: жители и предметы, логично, как в жизни",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137177.350667
   },
   {
    "id": 21,
    "who": "A2",
    "text": "roads и yards: проезды для машин в новых кварталах",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137035.1251812
   },
   {
    "id": 22,
    "who": "A2",
    "text": "walks: дорожки жителей; clear: остатки старой карты",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137167.5776465
   },
   {
    "id": 23,
    "who": "A2",
    "text": "people и objects: жители и предметы, логично, как в жизни",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137200.604908
   },
   {
    "id": 30,
    "who": "A3",
    "text": "shops: магазины своей зоны на новые места (docs/plan6/PLAN.md, «Особое по зонам»)",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137044.5588233
   },
   {
    "id": 31,
    "who": "A3",
    "text": "roads и yards: проезды для машин в новых кварталах",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137605.9007983
   },
   {
    "id": 32,
    "who": "A3",
    "text": "walks: дорожки жителей; clear: остатки старой карты",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137648.214398
   },
   {
    "id": 33,
    "who": "A3",
    "text": "people и objects: жители и предметы, логично, как в жизни",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137665.848023
   },
   {
    "id": 41,
    "who": "A4",
    "text": "roads и yards: проезды для машин в новых кварталах",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137047.6462438
   },
   {
    "id": 42,
    "who": "A4",
    "text": "walks: дорожки жителей; clear: остатки старой карты",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137120.5903554
   },
   {
    "id": 43,
    "who": "A4",
    "text": "people и objects: жители и предметы, логично, как в жизни",
-   "status": "todo",
-   "note": ""
+   "status": "done",
+   "note": "",
+   "since": 1798137182.7058272
   }
  ],
- "seen": {},
- "alive": {}
+ "seen": {
+  "A1": 20,
+  "A2": 21,
+  "A3": 28,
+  "A4": 17
+ },
+ "alive": {
+  "A1": 1798137237.4651365,
+  "A2": 1798137360.6219351,
+  "A3": 1798137747.5394204,
+  "A4": 1798137195.295249
+ }
 }

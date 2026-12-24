@@ -17,9 +17,9 @@
  },
  {
   "kind": "Cafe",
-  "x": 310.4,
-  "z": 532.0,
-  "yaw": 111.1,
+  "x": 582.1,
+  "z": 571.4,
+  "yaw": -70,
   "street": "проспект Ислама Каримова",
   "replace": null,
   "road": 11.200000000000001,
@@ -33,9 +33,9 @@
  },
  {
   "kind": "Laundry",
-  "x": 374.2,
-  "z": 697.1,
-  "yaw": 111.1,
+  "x": 642.8,
+  "z": 764.2,
+  "yaw": -70,
   "street": "проспект Ислама Каримова",
   "replace": null,
   "road": 12.600000000000001,
@@ -49,9 +49,9 @@
  },
  {
   "kind": "CarWash",
-  "x": 1012.4,
-  "z": 1197.6,
-  "yaw": 112.8,
+  "x": 839.2,
+  "z": 1060.6,
+  "yaw": 21,
   "street": "",
   "replace": null,
   "road": 8.96,
@@ -65,9 +65,9 @@
  },
  {
   "kind": "CarShowroom",
-  "x": 1011.1,
-  "z": 1503.6,
-  "yaw": 22.2,
+  "x": 1174.9,
+  "z": 1460.5,
+  "yaw": 21,
   "street": "",
   "replace": "s3_b21",
   "road": 10.92,
@@ -81,9 +81,9 @@
  },
  {
   "kind": "FoodShop",
-  "x": 1166.8,
-  "z": 1791.3,
-  "yaw": 112.5,
+  "x": 1289.1,
+  "z": 1871.2,
+  "yaw": -159,
   "street": "",
   "replace": null,
   "road": 10.08,
@@ -97,9 +97,9 @@
  },
  {
   "kind": "Laundry",
-  "x": 743.8,
-  "z": 2281.6,
-  "yaw": -99.5,
+  "x": 378.5,
+  "z": 2517.6,
+  "yaw": -69,
   "street": "",
   "replace": null,
   "road": 12.040000000000001,
@@ -113,9 +113,9 @@
  },
  {
   "kind": "Cafe",
-  "x": 1308.9,
-  "z": 2039.7,
-  "yaw": -68.6,
+  "x": 1357.0,
+  "z": 2217.6,
+  "yaw": -69,
   "street": "",
   "replace": null,
   "road": 10.360000000000001,
@@ -129,9 +129,9 @@
  },
  {
   "kind": "CarShowroom",
-  "x": -171.9,
-  "z": -13.7,
-  "yaw": -159.8,
+  "x": -578.5,
+  "z": 314.2,
+  "yaw": -159,
   "street": "улица Амира Тимура",
   "replace": null,
   "road": 12.040000000000001,
@@ -145,9 +145,9 @@
  },
  {
   "kind": "CarWash",
-  "x": 821.5,
-  "z": 2625.3,
-  "yaw": 20.2,
+  "x": 1042.7,
+  "z": 2717.5,
+  "yaw": -159,
   "street": "улица Толстого",
   "replace": "s2_b25",
   "road": 8.96,
@@ -161,9 +161,9 @@
  },
  {
   "kind": "CarWash",
-  "x": -141.5,
-  "z": -255.4,
-  "yaw": 21.1,
+  "x": -653.5,
+  "z": 353.5,
+  "yaw": -159,
   "street": "улица Амира Тимура",
   "replace": null,
   "road": 9.24,
@@ -209,9 +209,9 @@
  },
  {
   "kind": "NewYearSquare",
-  "x": 0.0,
-  "z": 171.4,
-  "yaw": 0,
+  "x": 104.0,
+  "z": 273.2,
+  "yaw": 21,
   "street": "парк напротив хокимията",
   "replace": null,
   "road": 5.880000000000001,
@@ -262,6 +262,342 @@
   "yaw": 111.7,
   "palette": 1,
   "name": "ЦУМ"
+ },
+ {
+  "id": "new_galaba_bog",
+  "kind": "new_galaba_bog",
+  "x": 3210.9,
+  "y": 0.0,
+  "z": 2854.0,
+  "yaw": 22,
+  "palette": 1,
+  "name": "Квадрат K13: проспект Галаба, сквер с фонтаном, перекрёсток с Толстого",
+  "half": [
+   615.8,
+   375.9
+  ]
+ },
+ {
+  "id": "new_galaba_uylar_1",
+  "kind": "new_galaba_uylar_1",
+  "x": 3210.9,
+  "y": 0.0,
+  "z": 2854.0,
+  "yaw": 22,
+  "palette": 1,
+  "name": "Квадрат K13: проспект Галаба, сквер с фонтаном, перекрёсток с Толстого",
+  "half": [
+   177.6,
+   413.1
+  ]
+ },
+ {
+  "id": "new_galaba_bogcha",
+  "kind": "new_galaba_bogcha",
+  "x": 3210.9,
+  "y": 0.0,
+  "z": 2854.0,
+  "yaw": 22,
+  "palette": 1,
+  "name": "Квадрат K13: проспект Галаба, сквер с фонтаном, перекрёсток с Толстого",
+  "half": [
+   522.4,
+   431.2
+  ]
+ },
+ {
+  "id": "new_galaba_kocha",
+  "kind": "new_galaba_kocha",
+  "x": 3210.9,
+  "y": 0.0,
+  "z": 2854.0,
+  "yaw": 22,
+  "palette": 1,
+  "name": "Квадрат K13: проспект Галаба, сквер с фонтаном, перекрёсток с Толстого",
+  "half": [
+   277.4,
+   258
+  ]
+ },
+ {
+  "id": "new_gul3_sharq_uylari_2",
+  "kind": "new_gul3_sharq_uylari_2",
+  "x": 4904.8,
+  "y": 0.0,
+  "z": 4719.1,
+  "yaw": 0,
+  "palette": 1,
+  "name": "От горного университета до мечети и дальше на юг (L12–N18)",
+  "half": [
+   252.2,
+   2753.2
+  ]
+ },
+ {
+  "id": "new_gul3_kocha_a_1",
+  "kind": "new_gul3_kocha_a_1",
+  "x": 4904.8,
+  "y": 0.0,
+  "z": 4719.1,
+  "yaw": 0,
+  "palette": 1,
+  "name": "От горного университета до мечети и дальше на юг (L12–N18)",
+  "half": [
+   1412.8,
+   1249.2
+  ]
+ },
+ {
+  "id": "new_gul3_kocha_b_1",
+  "kind": "new_gul3_kocha_b_1",
+  "x": 4904.8,
+  "y": 0.0,
+  "z": 4719.1,
+  "yaw": 0,
+  "palette": 1,
+  "name": "От горного университета до мечети и дальше на юг (L12–N18)",
+  "half": [
+   814.6,
+   2061.1
+  ]
+ },
+ {
+  "id": "new_aylana_kopriq_jihoz",
+  "kind": "new_aylana_kopriq_jihoz",
+  "x": 1807.9,
+  "y": 0.0,
+  "z": -903.2,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Круглый мост у базара",
+  "half": [
+   198.5,
+   198.5
+  ]
+ },
+ {
+  "id": "new_aylana_kopriq_burchak_bozor",
+  "kind": "new_aylana_kopriq_burchak_bozor",
+  "x": 1807.9,
+  "y": 0.0,
+  "z": -903.2,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Круглый мост у базара",
+  "half": [
+   93.4,
+   163.7
+  ]
+ },
+ {
+  "id": "new_aylana_kopriq_burchak_garb",
+  "kind": "new_aylana_kopriq_burchak_garb",
+  "x": 1807.9,
+  "y": 0.0,
+  "z": -903.2,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Круглый мост у базара",
+  "half": [
+   163.7,
+   93.4
+  ]
+ },
+ {
+  "id": "new_aylana_kopriq_burchak_janub",
+  "kind": "new_aylana_kopriq_burchak_janub",
+  "x": 1807.9,
+  "y": 0.0,
+  "z": -903.2,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Круглый мост у базара",
+  "half": [
+   93.4,
+   163.7
+  ]
+ },
+ {
+  "id": "new_aylana_kopriq_burchak_sharq",
+  "kind": "new_aylana_kopriq_burchak_sharq",
+  "x": 1807.9,
+  "y": 0.0,
+  "z": -903.2,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Круглый мост у базара",
+  "half": [
+   163.7,
+   93.4
+  ]
+ },
+ {
+  "id": "new_markaz_maydon",
+  "kind": "new_markaz_maydon",
+  "x": 42.6,
+  "y": 0.0,
+  "z": 442.1,
+  "yaw": 21,
+  "palette": 1,
+  "name": "Центр: хокимият, площадь, гостиница «Навои»",
+  "half": [
+   58,
+   361.5
+  ]
+ },
+ {
+  "id": "new_markaz_uylar_1",
+  "kind": "new_markaz_uylar_1",
+  "x": 42.6,
+  "y": 0.0,
+  "z": 442.1,
+  "yaw": 21,
+  "palette": 1,
+  "name": "Центр: хокимият, площадь, гостиница «Навои»",
+  "half": [
+   667.2,
+   177.4
+  ]
+ },
+ {
+  "id": "new_markaz_uylar_3",
+  "kind": "new_markaz_uylar_3",
+  "x": 42.6,
+  "y": 0.0,
+  "z": 442.1,
+  "yaw": 21,
+  "palette": 1,
+  "name": "Центр: хокимият, площадь, гостиница «Навои»",
+  "half": [
+   652.6,
+   424.4
+  ]
+ },
+ {
+  "id": "new_markaz_uylar_5",
+  "kind": "new_markaz_uylar_5",
+  "x": 42.6,
+  "y": 0.0,
+  "z": 442.1,
+  "yaw": 21,
+  "palette": 1,
+  "name": "Центр: хокимият, площадь, гостиница «Навои»",
+  "half": [
+   406.2,
+   467.2
+  ]
+ },
+ {
+  "id": "new_markaz_bog",
+  "kind": "new_markaz_bog",
+  "x": 42.6,
+  "y": 0.0,
+  "z": 442.1,
+  "yaw": 21,
+  "palette": 1,
+  "name": "Центр: хокимият, площадь, гостиница «Навои»",
+  "half": [
+   248.6,
+   408
+  ]
+ },
+ {
+  "id": "new_markaz_kocha",
+  "kind": "new_markaz_kocha",
+  "x": 42.6,
+  "y": 0.0,
+  "z": 442.1,
+  "yaw": 21,
+  "palette": 1,
+  "name": "Центр: хокимият, площадь, гостиница «Навои»",
+  "half": [
+   426.9,
+   436.6
+  ]
+ },
+ {
+  "id": "new_minoralar_bahor",
+  "kind": "new_minoralar_bahor",
+  "x": 4013.3,
+  "y": 0.0,
+  "z": 275.1,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Новые дома к востоку от базара (K9–M11)",
+  "half": [
+   1129.8,
+   139.6
+  ]
+ },
+ {
+  "id": "new_minoralar_yashil",
+  "kind": "new_minoralar_yashil",
+  "x": 4013.3,
+  "y": 0.0,
+  "z": 275.1,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Новые дома к востоку от базара (K9–M11)",
+  "half": [
+   192.2,
+   592.1
+  ]
+ },
+ {
+  "id": "new_minoralar_saroy",
+  "kind": "new_minoralar_saroy",
+  "x": 4013.3,
+  "y": 0.0,
+  "z": 275.1,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Новые дома к востоку от базара (K9–M11)",
+  "half": [
+   301.0,
+   488.8
+  ]
+ },
+ {
+  "id": "new_minoralar_texnopark",
+  "kind": "new_minoralar_texnopark",
+  "x": 4013.3,
+  "y": 0.0,
+  "z": 275.1,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Новые дома к востоку от базара (K9–M11)",
+  "half": [
+   1015.9,
+   1215.5
+  ]
+ },
+ {
+  "id": "new_minoralar_stadion",
+  "kind": "new_minoralar_stadion",
+  "x": 4013.3,
+  "y": 0.0,
+  "z": 275.1,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Новые дома к востоку от базара (K9–M11)",
+  "half": [
+   665.0,
+   1081.5
+  ]
+ },
+ {
+  "id": "new_minoralar_hovli",
+  "kind": "new_minoralar_hovli",
+  "x": 4013.3,
+  "y": 0.0,
+  "z": 275.1,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Новые дома к востоку от базара (K9–M11)",
+  "half": [
+   1153.6,
+   1274.5
+  ]
  },
  {
   "id": "new_park_akva_kirish",
@@ -583,6 +919,132 @@
   "half": [
    122.3,
    54.1
+  ]
+ },
+ {
+  "id": "new_shoh_xiyobon",
+  "kind": "new_shoh_xiyobon",
+  "x": 892.7,
+  "y": 0.0,
+  "z": 1608.6,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Проспект: от ЦУМа до бассейна «Дельфин»",
+  "half": [
+   473.1,
+   758.8
+  ]
+ },
+ {
+  "id": "new_shoh_bog",
+  "kind": "new_shoh_bog",
+  "x": 892.7,
+  "y": 0.0,
+  "z": 1608.6,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Проспект: от ЦУМа до бассейна «Дельфин»",
+  "half": [
+   613.0,
+   273.3
+  ]
+ },
+ {
+  "id": "new_shoh_musiqa",
+  "kind": "new_shoh_musiqa",
+  "x": 892.7,
+  "y": 0.0,
+  "z": 1608.6,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Проспект: от ЦУМа до бассейна «Дельфин»",
+  "half": [
+   158.5,
+   156.8
+  ]
+ },
+ {
+  "id": "new_shoh_anor",
+  "kind": "new_shoh_anor",
+  "x": 892.7,
+  "y": 0.0,
+  "z": 1608.6,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Проспект: от ЦУМа до бассейна «Дельфин»",
+  "half": [
+   208.2,
+   283.7
+  ]
+ },
+ {
+  "id": "new_shoh_avenyu_1",
+  "kind": "new_shoh_avenyu_1",
+  "x": 892.7,
+  "y": 0.0,
+  "z": 1608.6,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Проспект: от ЦУМа до бассейна «Дельфин»",
+  "half": [
+   193.3,
+   365.3
+  ]
+ },
+ {
+  "id": "new_shoh_avenyu_2",
+  "kind": "new_shoh_avenyu_2",
+  "x": 892.7,
+  "y": 0.0,
+  "z": 1608.6,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Проспект: от ЦУМа до бассейна «Дельфин»",
+  "half": [
+   295.7,
+   632.1
+  ]
+ },
+ {
+  "id": "new_shoh_avenyu_3",
+  "kind": "new_shoh_avenyu_3",
+  "x": 892.7,
+  "y": 0.0,
+  "z": 1608.6,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Проспект: от ЦУМа до бассейна «Дельфин»",
+  "half": [
+   385.3,
+   865.5
+  ]
+ },
+ {
+  "id": "new_shoh_bogcha",
+  "kind": "new_shoh_bogcha",
+  "x": 892.7,
+  "y": 0.0,
+  "z": 1608.6,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Проспект: от ЦУМа до бассейна «Дельфин»",
+  "half": [
+   587.9,
+   881.3
+  ]
+ },
+ {
+  "id": "new_shoh_kocha",
+  "kind": "new_shoh_kocha",
+  "x": 892.7,
+  "y": 0.0,
+  "z": 1608.6,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Проспект: от ЦУМа до бассейна «Дельфин»",
+  "half": [
+   787.5,
+   783.2
   ]
  },
  {

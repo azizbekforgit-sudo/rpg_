@@ -1,0 +1,630 @@
+[
+ {
+  "kind": "FoodShop",
+  "x": 826.2,
+  "z": 324.4,
+  "yaw": 20.8,
+  "street": "улица Ислома Каримова",
+  "replace": null,
+  "road": 10.08,
+  "walk": 2.8000000000000003,
+  "removed": 0,
+  "y": -0.019999980926513672,
+  "drop": 0.0,
+  "id": "p01",
+  "name": "Барака",
+  "palette": 1
+ },
+ {
+  "kind": "Cafe",
+  "x": 310.4,
+  "z": 532.0,
+  "yaw": 111.1,
+  "street": "проспект Ислама Каримова",
+  "replace": null,
+  "road": 11.200000000000001,
+  "walk": 5.880000000000001,
+  "removed": 0,
+  "y": 0.30000001192092896,
+  "drop": 0.0,
+  "id": "p02",
+  "name": "Зарафшон",
+  "palette": 2
+ },
+ {
+  "kind": "Laundry",
+  "x": 374.2,
+  "z": 697.1,
+  "yaw": 111.1,
+  "street": "проспект Ислама Каримова",
+  "replace": null,
+  "road": 12.600000000000001,
+  "walk": 8.120000000000001,
+  "removed": 0,
+  "y": 0.30000001192092896,
+  "drop": 0.0,
+  "id": "p03",
+  "name": "Чинор",
+  "palette": 3
+ },
+ {
+  "kind": "CarWash",
+  "x": 1012.4,
+  "z": 1197.6,
+  "yaw": 112.8,
+  "street": "",
+  "replace": null,
+  "road": 8.96,
+  "walk": 1.6800000000000002,
+  "removed": 0,
+  "y": -0.019999980926513672,
+  "drop": 0.0,
+  "id": "p04",
+  "name": "Тонг",
+  "palette": 4
+ },
+ {
+  "kind": "CarShowroom",
+  "x": 1011.1,
+  "z": 1503.6,
+  "yaw": 22.2,
+  "street": "",
+  "replace": "s3_b21",
+  "road": 10.92,
+  "walk": 4.48,
+  "removed": 10,
+  "y": -0.019999980926513672,
+  "drop": 0.0,
+  "id": "p05",
+  "name": "Нур",
+  "palette": 5
+ },
+ {
+  "kind": "FoodShop",
+  "x": 1166.8,
+  "z": 1791.3,
+  "yaw": 112.5,
+  "street": "",
+  "replace": null,
+  "road": 10.08,
+  "walk": 2.8000000000000003,
+  "removed": 0,
+  "y": -0.019999980926513672,
+  "drop": 0.0,
+  "id": "p06",
+  "name": "Дўстлик",
+  "palette": 6
+ },
+ {
+  "kind": "Laundry",
+  "x": 743.8,
+  "z": 2281.6,
+  "yaw": -99.5,
+  "street": "",
+  "replace": null,
+  "road": 12.040000000000001,
+  "walk": 4.48,
+  "removed": 0,
+  "y": -0.019999980926513672,
+  "drop": 0.0,
+  "id": "p07",
+  "name": "Саховат",
+  "palette": 1
+ },
+ {
+  "kind": "Cafe",
+  "x": 1308.9,
+  "z": 2039.7,
+  "yaw": -68.6,
+  "street": "",
+  "replace": null,
+  "road": 10.360000000000001,
+  "walk": 3.08,
+  "removed": 0,
+  "y": -0.019999980926513672,
+  "drop": 0.0,
+  "id": "p08",
+  "name": "Баҳор",
+  "palette": 2
+ },
+ {
+  "kind": "CarShowroom",
+  "x": -171.9,
+  "z": -13.7,
+  "yaw": -159.8,
+  "street": "улица Амира Тимура",
+  "replace": null,
+  "road": 12.040000000000001,
+  "walk": 5.04,
+  "removed": 0,
+  "y": 0.8000000715255737,
+  "drop": 0.0,
+  "id": "p09",
+  "name": "Қуёш",
+  "palette": 3
+ },
+ {
+  "kind": "CarWash",
+  "x": 821.5,
+  "z": 2625.3,
+  "yaw": 20.2,
+  "street": "улица Толстого",
+  "replace": "s2_b25",
+  "road": 8.96,
+  "walk": 1.6800000000000002,
+  "removed": 5,
+  "y": -0.019999980926513672,
+  "drop": 0.0,
+  "id": "p10",
+  "name": "Орзу",
+  "palette": 4
+ },
+ {
+  "kind": "CarWash",
+  "x": -141.5,
+  "z": -255.4,
+  "yaw": 21.1,
+  "street": "улица Амира Тимура",
+  "replace": null,
+  "road": 9.24,
+  "walk": 1.6800000000000002,
+  "removed": 0,
+  "y": 0.8000000715255737,
+  "drop": 0.0,
+  "id": "p11",
+  "name": "Шабнам",
+  "palette": 5
+ },
+ {
+  "kind": "Laundry",
+  "x": 148.0,
+  "z": -500.4,
+  "yaw": -67.8,
+  "street": "проспект Ислама Каримова",
+  "replace": null,
+  "road": 11.760000000000002,
+  "walk": 4.760000000000001,
+  "removed": 0,
+  "y": -0.019999980926513672,
+  "drop": 0.0,
+  "id": "p12",
+  "name": "Олтин водий",
+  "palette": 6
+ },
+ {
+  "kind": "Mansion",
+  "x": 744.0,
+  "z": 2846.0,
+  "yaw": -175.3,
+  "street": "улица Толстого",
+  "replace": null,
+  "road": 9.8,
+  "walk": 2.52,
+  "removed": 0,
+  "y": -0.019999980926513672,
+  "drop": 0.0,
+  "id": "p13",
+  "name": "Навруз",
+  "palette": 1
+ },
+ {
+  "kind": "NewYearSquare",
+  "x": 0.0,
+  "z": 171.4,
+  "yaw": 0,
+  "street": "парк напротив хокимията",
+  "replace": null,
+  "road": 5.880000000000001,
+  "walk": 0.0,
+  "removed": 0,
+  "y": 0.0,
+  "drop": 0.0,
+  "id": "p14",
+  "name": "Янги йил",
+  "palette": 1
+ },
+ {
+  "id": "farhod",
+  "kind": "Farhod",
+  "x": 1969.4,
+  "y": 0.0,
+  "z": 3509.0,
+  "yaw": -68.9,
+  "palette": 1,
+  "name": "Дворец культуры «Фарход»"
+ },
+ {
+  "id": "sport",
+  "kind": "SportPalace",
+  "x": 1369.8,
+  "y": 0.0,
+  "z": 3753.3,
+  "yaw": 111.2,
+  "palette": 1,
+  "name": "Дворец спорта"
+ },
+ {
+  "id": "sport_square",
+  "kind": "SportSquare",
+  "x": 1369.8,
+  "y": 0.0,
+  "z": 3753.3,
+  "yaw": 111.2,
+  "palette": 1,
+  "name": "Площадь спорта"
+ },
+ {
+  "id": "tsum",
+  "kind": "Tsum",
+  "x": 322.7,
+  "y": 0.0,
+  "z": 1213.3,
+  "yaw": 111.7,
+  "palette": 1,
+  "name": "ЦУМ"
+ },
+ {
+  "id": "new_park_akva_kirish",
+  "kind": "new_park_akva_kirish",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   1690,
+   790.6
+  ]
+ },
+ {
+  "id": "new_park_attraksion",
+  "kind": "new_park_attraksion",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   380.1,
+   1011.5
+  ]
+ },
+ {
+  "id": "new_park_bayroq",
+  "kind": "new_park_bayroq",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   1094.3,
+   3009.6
+  ]
+ },
+ {
+  "id": "new_park_charxpalak",
+  "kind": "new_park_charxpalak",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   830.9,
+   870.8
+  ]
+ },
+ {
+  "id": "new_park_choyxona",
+  "kind": "new_park_choyxona",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   1019.6,
+   390.7
+  ]
+ },
+ {
+  "id": "new_park_janubiy",
+  "kind": "new_park_janubiy",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   633.0,
+   1252.9
+  ]
+ },
+ {
+  "id": "new_park_majmua",
+  "kind": "new_park_majmua",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   334.3,
+   1141.7
+  ]
+ },
+ {
+  "id": "new_park_sohil",
+  "kind": "new_park_sohil",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   887.1,
+   1145.2
+  ]
+ },
+ {
+  "id": "new_park_xiyobon",
+  "kind": "new_park_xiyobon",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   1400.9,
+   1726.1
+  ]
+ },
+ {
+  "id": "new_park_yodgorlik",
+  "kind": "new_park_yodgorlik",
+  "x": -1781.8,
+  "y": 0.0,
+  "z": -1057.9,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Весь парк у озера",
+  "half": [
+   708.0,
+   3103.6
+  ]
+ },
+ {
+  "id": "new_bog_kirish_maydoni",
+  "kind": "new_bog_kirish_maydoni",
+  "x": -109.5,
+  "y": 0.0,
+  "z": -406.6,
+  "yaw": 66.5,
+  "palette": 1,
+  "name": "Вход в парк",
+  "half": [
+   75.5,
+   50.9
+  ]
+ },
+ {
+  "id": "new_bog_xiyoboni",
+  "kind": "new_bog_xiyoboni",
+  "x": -109.5,
+  "y": 0.0,
+  "z": -406.6,
+  "yaw": 66.5,
+  "palette": 1,
+  "name": "Вход в парк",
+  "half": [
+   38.2,
+   465.1
+  ]
+ },
+ {
+  "id": "new_masjid_hovlisi",
+  "kind": "new_masjid_hovlisi",
+  "x": 4177.8,
+  "y": 0.0,
+  "z": 5731.6,
+  "yaw": 114,
+  "palette": 1,
+  "name": "Мечеть",
+  "half": [
+   224.1,
+   109.4
+  ]
+ },
+ {
+  "id": "new_sergiy_ibodatxonasi",
+  "kind": "new_sergiy_ibodatxonasi",
+  "x": 1423.0,
+  "y": 0.0,
+  "z": 5814.5,
+  "yaw": -90,
+  "palette": 1,
+  "name": "Церковь",
+  "half": [
+   8,
+   81.6
+  ]
+ },
+ {
+  "id": "new_sergiy_hovlisi",
+  "kind": "new_sergiy_hovlisi",
+  "x": 1423.0,
+  "y": 0.0,
+  "z": 5814.5,
+  "yaw": -90,
+  "palette": 1,
+  "name": "Церковь",
+  "half": [
+   31.6,
+   158
+  ]
+ },
+ {
+  "id": "new_navoiy_vokzali_ichi",
+  "kind": "new_navoiy_vokzali_ichi",
+  "x": 6890.0,
+  "y": 0.0,
+  "z": 11885.6,
+  "yaw": -180,
+  "palette": 1,
+  "name": "Вокзал",
+  "half": [
+   81.6,
+   43.5
+  ]
+ },
+ {
+  "id": "new_navoiy_vokzali_maydoni",
+  "kind": "new_navoiy_vokzali_maydoni",
+  "x": 6890.0,
+  "y": 0.0,
+  "z": 11885.6,
+  "yaw": -180,
+  "palette": 1,
+  "name": "Вокзал",
+  "half": [
+   125.9,
+   110.1
+  ]
+ },
+ {
+  "id": "new_sogdiyona_stadioni",
+  "kind": "new_sogdiyona_stadioni",
+  "x": 827.0,
+  "y": 0.0,
+  "z": 3067.1,
+  "yaw": 111.5,
+  "palette": 1,
+  "name": "Стадион",
+  "half": [
+   136.6,
+   238.7
+  ]
+ },
+ {
+  "id": "new_kon_universiteti",
+  "kind": "new_kon_universiteti",
+  "x": 3752.1,
+  "y": 0.0,
+  "z": 2842.1,
+  "yaw": -23.5,
+  "palette": 1,
+  "name": "Горный университет",
+  "half": [
+   23.4,
+   208
+  ]
+ },
+ {
+  "id": "new_markaziy_bozor",
+  "kind": "new_markaziy_bozor",
+  "x": 1918.6,
+  "y": 0.0,
+  "z": -1144.7,
+  "yaw": -21.69999999999999,
+  "palette": 1,
+  "name": "Центральный базар",
+  "half": [
+   93.7,
+   92.3
+  ]
+ },
+ {
+  "id": "new_markaziy_bozor_shimol",
+  "kind": "new_markaziy_bozor_shimol",
+  "x": 1918.6,
+  "y": 0.0,
+  "z": -1144.7,
+  "yaw": -21.69999999999999,
+  "palette": 1,
+  "name": "Центральный базар",
+  "half": [
+   759.3,
+   877.9
+  ]
+ },
+ {
+  "id": "new_bolalar_teatri",
+  "kind": "new_bolalar_teatri",
+  "x": 3992.5,
+  "y": 0.0,
+  "z": -1496.6,
+  "yaw": -161,
+  "palette": 1,
+  "name": "Детский театр",
+  "half": [
+   81.9,
+   83
+  ]
+ },
+ {
+  "id": "new_navoiy_mehmonxonasi_maydoni",
+  "kind": "new_navoiy_mehmonxonasi_maydoni",
+  "x": 57.8,
+  "y": 0.0,
+  "z": 678.9,
+  "yaw": -159,
+  "palette": 1,
+  "name": "Гостиница «Навои»",
+  "half": [
+   122.3,
+   54.1
+  ]
+ },
+ {
+  "id": "new_vosxod_savdo_markazi",
+  "kind": "new_vosxod_savdo_markazi",
+  "x": 1866.9,
+  "y": 0.0,
+  "z": 4863.2,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Район «Восход»",
+  "half": [
+   83.6,
+   35.2
+  ]
+ },
+ {
+  "id": "new_vosxod_galereya",
+  "kind": "new_vosxod_galereya",
+  "x": 1866.9,
+  "y": 0.0,
+  "z": 4863.2,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Район «Восход»",
+  "half": [
+   180.1,
+   954.4
+  ]
+ },
+ {
+  "id": "new_vosxod_kocha",
+  "kind": "new_vosxod_kocha",
+  "x": 1866.9,
+  "y": 0.0,
+  "z": 4863.2,
+  "yaw": 0,
+  "palette": 1,
+  "name": "Район «Восход»",
+  "half": [
+   878.6,
+   727.9
+  ]
+ }
+]
