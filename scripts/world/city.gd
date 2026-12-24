@@ -107,6 +107,10 @@ func _ready() -> void:
 	meadow.name = "Meadow"
 	meadow.city = self
 	add_child(meadow)
+	var details := Details.new() # кондиционеры, балконы, люки, провода
+	details.name = "Details"
+	details.city = self
+	add_child(details)
 	var lamps := Lamps.new()
 	lamps.name = "Lamps"
 	lamps.city = self

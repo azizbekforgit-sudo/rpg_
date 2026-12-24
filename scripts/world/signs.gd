@@ -4,6 +4,8 @@ extends Streamed
 
 const FILE := "res://assets/map/extra.json"
 const SHOW := 120.0
+const SHOPS := "res://assets/map/details.json" ## вывески магазинов на первых этажах (tools/port/details.py)
+const SHOP_LIGHT := 0.6 ## подсветка щита магазина
 const BOARD := 250.0 ## щит с фоном виден дальше букв, иначе вдали он белый
 
 
@@ -14,6 +16,12 @@ func _ready() -> void:
 	var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	for key: String in extra:
 		for s: Dictionary in extra[key].signs:
+			var at := Vector2i((Vector2(s.pos[0], s.pos[2]) / cell).floor())
+			if not _cells.has(at):
+				_cells[at] = []
+			_cells[at].append(s)
+	if FileAccess.file_exists(SHOPS):
+		for s: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(SHOPS)).signs:
 			var at := Vector2i((Vector2(s.pos[0], s.pos[2]) / cell).floor())
 			if not _cells.has(at):
 				_cells[at] = []
@@ -54,6 +62,10 @@ static func board(s: Dictionary) -> MeshInstance3D:
 	quad.size = Vector2(s.w, s.h)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(s.bg[0], s.bg[1], s.bg[2])
+	if s.get("lit", false):
+		material.emission_enabled = true
+		material.emission = material.albedo_color
+		material.emission_energy_multiplier = SHOP_LIGHT
 	quad.material = material
 	out.mesh = quad
 	var text := label(s)

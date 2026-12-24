@@ -94,10 +94,10 @@ def main():
             pts = [tuple(p) for p in pts]
             if floor[i]: dk.polygon(pts, fill=int(sort[i])); dh.polygon(pts, fill=float(top[i])); dp.polygon(pts, fill=int(paint[i]))
             else: db.polygon(pts, fill=1)
-        K, H, P, B = (np.array(v) for v in (K, H, P, B)); K = np.where(B > 0, HARD, K)
+        K, H, P, B = (np.array(v) for v in (K, H, P, B)); taken = (B > 0) | (K == HARD) & (H > 1.0); K = np.where(taken, HARD, K)
         ok = np.isin(K, (GRASS, SOIL)); flat = ndimage.maximum_filter(H, 3) - ndimage.minimum_filter(H, 3) < 0.06
         d_soft = ndimage.distance_transform_edt(ok & flat); d_road = ndimage.distance_transform_edt(K == ASPHALT)
-        edge = np.where(K == ASPHALT, d_road, d_soft); edge = np.clip(np.round(edge), 0, 31).astype(np.uint8)   # клеток до края
+        edge = np.where(K == ASPHALT, d_road, d_soft); edge = np.where(taken, 1, np.clip(np.round(edge), 0, 31)).astype(np.uint8)   # клеток до края; у HARD 1 = стена или крыша
         first = K.astype(np.uint8) | (edge << 3); second = np.clip(np.round((H + 0.1) / 1.7 * 255), 0, 255).astype(np.uint8); third = P.astype(np.uint8)
         for x, z, n in members:
             i, k = PAD + (z - gz * 8) * SIDE, PAD + (x - gx * 8) * SIDE; cut = np.s_[i:i + SIDE, k:k + SIDE]

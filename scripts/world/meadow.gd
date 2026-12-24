@@ -216,7 +216,7 @@ func _grow(key: Vector2i, trees: PackedVector3Array) -> Dictionary:
 			var far := sqrt(rng.randf()) * 3.4
 			var p := t + Vector3(cos(a) * far, 0, sin(a) * far)
 			var c := _look(pages, floori(p.x / step), floori(p.z / step))
-			if int(c.x) == ASPHALT or int(c.x) == WATER or absf(c.z - t.y) > 0.35:
+			if int(c.x) == ASPHALT or int(c.x) == WATER or int(c.x) == HARD and c.y > 0.0 or absf(c.z - t.y) > 0.35: # у HARD край 1: стена или крыша
 				continue
 			p.y = c.z + 0.02 + (_lift(int(c.x), c.y, p.x, p.z) if _soft(c) else 0.0)
 			_put(out.leaves, p - origin, rng, rng.randf_range(0.7, 1.3), FALLEN[rng.randi() % FALLEN.size()])

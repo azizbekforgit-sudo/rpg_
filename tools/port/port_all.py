@@ -29,6 +29,7 @@ def main():
     subprocess.run([sys.executable, HERE / 'export_map.py', place, ROOT], check=True, env=env, stdout=subprocess.DEVNULL)
     rep['map'] = json.load(open(ROOT / 'assets/map/report.json', encoding='utf-8'))
     print(f"    было {rep['map']['total']}, перенесено {rep['map']['visible']} видимых + {rep['map']['invisible']} невидимых")
+    for n in ('cover', 'details'): subprocess.run([sys.executable, HERE / f'{n}.py'], check=True, env=env)   # покрытия, берега и мелочь города
     print('3/6 жители'); subprocess.run([sys.executable, HERE / 'export_people.py', OLD, ROOT], check=True, env=env)
     print('4/6 машины и звуки')
     for car in 'beach city coupe fire hill_suv monster pickup police supercar taxi tiny_car truck van'.split(): copy(f'cars/{car}/{car}_roblox.glb', f'assets/cars/{car}.glb', 'cars')
