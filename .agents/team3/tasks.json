@@ -1,0 +1,55 @@
+{
+ "tasks": [
+  {
+   "id": 1,
+   "who": "A1",
+   "text": "Облёт 14 новых мест, чинить только грубое (docs/plan3/PLAN.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 2,
+   "who": "A1",
+   "text": "Уличные предметы: расставить (docs/plan3/PLAN.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 10,
+   "who": "A2",
+   "text": "15 новых машин: ездят, двери, посадка (docs/plan3/PLAN.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 11,
+   "who": "A2",
+   "text": "Новые машины в трафике и на стоянках (docs/plan3/PLAN.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 20,
+   "who": "A3",
+   "text": "40 жителей: один снимок строем, раздать места (docs/plan3/PLAN.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 21,
+   "who": "A3",
+   "text": "Предметы для комнат: расставить (docs/plan3/PLAN.md)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 30,
+   "who": "A1",
+   "text": "Конец: тесты один раз, короткая прогулка, REPORT.md, коммит (docs/plan3/PLAN.md)",
+   "status": "todo",
+   "note": ""
+  }
+ ],
+ "seen": {},
+ "alive": {}
+}

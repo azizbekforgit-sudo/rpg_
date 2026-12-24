@@ -46,9 +46,13 @@ static func kind(code: String) -> Array:
 
 ## расстояние по земле от точки до стен, 0 внутри. place: {kind, x, z, yaw} в studs и градусах
 static func gap(place: Dictionary, x: float, z: float, sizes := HALF) -> float:
-	if not sizes.has(place.kind):
+	var half: Vector2
+	if place.has("half"): # новые места города: размер лежит в places.json
+		half = Vector2(place.half[0], place.half[1])
+	elif sizes.has(place.kind):
+		half = sizes[place.kind]
+	else:
 		return INF
-	var half: Vector2 = sizes[place.kind]
 	var a := deg_to_rad(float(place.yaw))
 	var dx := x - float(place.x)
 	var dz := z - float(place.z)
@@ -139,7 +143,7 @@ static func wash_step(seen: Dictionary, station: String) -> bool:
 static func at(places: Array, x: float, y: float, z: float) -> String:
 	for place: Dictionary in places:
 		var sizes: Dictionary = WALLS if WALLS.has(place.kind) else HALF
-		if sizes.get(place.kind) == Vector2.ZERO:
+		if place.has("half") or sizes.get(place.kind) == Vector2.ZERO: # парк и площади не «внутри»
 			continue
 		if y > float(place.y) - 2 and y < float(place.y) + 22 and gap(place, x, z, sizes) == 0.0:
 			return place.id

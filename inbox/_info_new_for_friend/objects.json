@@ -1,0 +1,1316 @@
+{
+ "units": "metres",
+ "front": "-Z",
+ "ground": 0,
+ "collision_box": "[width, height, depth, x, y, z, turn around X in degrees (optional)], from the object's origin",
+ "objects": [
+  {
+   "name": "xamsa_kitobi",
+   "file": "inbox/props/xamsa_kitobi/xamsa_kitobi.glb",
+   "english": "Old Xamsa book",
+   "group": "сюжет",
+   "size_m": [
+    0.17,
+    0.06,
+    0.23
+   ],
+   "triangles": 336,
+   "movable": true,
+   "mass_kg": 1.2,
+   "moving_nodes": {
+    "Cover": {
+     "pivot": [
+      -0.083,
+      0.048,
+      0.0
+     ],
+     "motion": "обложка: поворот вокруг Z от 0 до +150° открывает книгу, внутри первая страница с синей заставкой"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.17,
+     0.056,
+     0.235,
+     -0.003,
+     0.028,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "xamsa_varagi",
+   "file": "inbox/props/xamsa_varagi/xamsa_varagi.glb",
+   "english": "Loose Xamsa page",
+   "group": "сюжет",
+   "size_m": [
+    0.16,
+    0.01,
+    0.23
+   ],
+   "triangles": 224,
+   "movable": true,
+   "mass_kg": 0.02,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     0.164,
+     0.013,
+     0.235,
+     -0.002,
+     0.007,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "tandir",
+   "file": "inbox/props/tandir/tandir.glb",
+   "english": "Tandir oven",
+   "group": "базар",
+   "size_m": [
+    1.91,
+    1.66,
+    1.59
+   ],
+   "triangles": 760,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     1.8,
+     0.62,
+     1.5,
+     0,
+     0.31,
+     0.08
+    ],
+    [
+     1.6,
+     1.0,
+     1.4,
+     0,
+     1.12,
+     0.1
+    ]
+   ]
+  },
+  {
+   "name": "non_rastasi",
+   "file": "inbox/props/non_rastasi/non_rastasi.glb",
+   "english": "Bread stand",
+   "group": "базар",
+   "size_m": [
+    1.92,
+    2.35,
+    1.17
+   ],
+   "triangles": 1388,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     1.8,
+     0.95,
+     0.8,
+     0,
+     0.475,
+     0
+    ],
+    [
+     0.08,
+     2.2,
+     0.08,
+     0.82,
+     1.1,
+     0.33
+    ],
+    [
+     0.08,
+     2.2,
+     0.08,
+     -0.82,
+     1.1,
+     0.33
+    ]
+   ]
+  },
+  {
+   "name": "avtobus_bekati",
+   "file": "inbox/props/avtobus_bekati/avtobus_bekati.glb",
+   "english": "Closed bus stop",
+   "group": "улица",
+   "size_m": [
+    7.05,
+    3.07,
+    3.17
+   ],
+   "triangles": 626,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     6.2,
+     0.12,
+     2.6,
+     0,
+     0.06,
+     0
+    ],
+    [
+     5.9,
+     2.45,
+     0.08,
+     0,
+     1.34,
+     1.15
+    ],
+    [
+     0.12,
+     2.45,
+     2.4,
+     2.95,
+     1.34,
+     0
+    ],
+    [
+     0.12,
+     2.45,
+     2.4,
+     -2.95,
+     1.34,
+     0
+    ],
+    [
+     2.36,
+     2.45,
+     0.1,
+     1.8,
+     1.34,
+     -1.15
+    ],
+    [
+     2.36,
+     2.45,
+     0.1,
+     -1.8,
+     1.34,
+     -1.15
+    ],
+    [
+     2.0,
+     0.5,
+     0.45,
+     1.75,
+     0.35,
+     0.68
+    ],
+    [
+     2.0,
+     0.5,
+     0.45,
+     -1.75,
+     0.35,
+     0.68
+    ],
+    [
+     6.4,
+     0.5,
+     2.9,
+     0,
+     2.8,
+     -0.05
+    ],
+    [
+     1.24,
+     0.1,
+     0.466,
+     0,
+     0.012,
+     -1.512,
+     -14.9
+    ]
+   ]
+  },
+  {
+   "name": "park_chirogi",
+   "file": "inbox/props/park_chirogi/park_chirogi.glb",
+   "english": "Park lamp",
+   "group": "улица",
+   "size_m": [
+    1.34,
+    3.84,
+    0.4
+   ],
+   "triangles": 530,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     0.24,
+     3.6,
+     0.24,
+     0,
+     1.8,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "svetofor",
+   "file": "inbox/props/svetofor/svetofor.glb",
+   "english": "Traffic light",
+   "group": "улица",
+   "size_m": [
+    0.52,
+    3.4,
+    0.71
+   ],
+   "triangles": 408,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {
+    "LampRed": {
+     "pivot": [
+      0.0,
+      3.12,
+      -0.36
+     ],
+     "motion": "красный"
+    },
+    "LampYellow": {
+     "pivot": [
+      0.0,
+      2.82,
+      -0.36
+     ],
+     "motion": "жёлтый"
+    },
+    "LampGreen": {
+     "pivot": [
+      0.0,
+      2.52,
+      -0.36
+     ],
+     "motion": "зелёный"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.2,
+     3.4,
+     0.2,
+     0,
+     1.7,
+     0
+    ],
+    [
+     0.4,
+     1.1,
+     0.4,
+     0,
+     2.82,
+     -0.3
+    ]
+   ]
+  },
+  {
+   "name": "yol_belgisi",
+   "file": "inbox/props/yol_belgisi/yol_belgisi.glb",
+   "english": "Road sign: crossing",
+   "group": "улица",
+   "size_m": [
+    0.7,
+    2.85,
+    0.18
+   ],
+   "triangles": 158,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     0.1,
+     2.85,
+     0.1,
+     0,
+     1.42,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "skameyka",
+   "file": "inbox/props/skameyka/skameyka.glb",
+   "english": "Bench",
+   "group": "улица",
+   "size_m": [
+    1.7,
+    0.92,
+    0.62
+   ],
+   "triangles": 252,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     1.7,
+     0.48,
+     0.5,
+     0,
+     0.24,
+     0
+    ],
+    [
+     1.7,
+     0.45,
+     0.12,
+     0,
+     0.7,
+     0.25
+    ]
+   ]
+  },
+  {
+   "name": "axlat_qutisi",
+   "file": "inbox/props/axlat_qutisi/axlat_qutisi.glb",
+   "english": "Street bin",
+   "group": "улица",
+   "size_m": [
+    0.59,
+    0.88,
+    0.44
+   ],
+   "triangles": 268,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {
+    "Bucket": {
+     "pivot": [
+      0.0,
+      0.6,
+      0.0
+     ],
+     "motion": "поворот вокруг X до 60° опрокидывает ведро"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.59,
+     0.88,
+     0.441,
+     0.0,
+     0.44,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "bekat_belgisi",
+   "file": "inbox/props/bekat_belgisi/bekat_belgisi.glb",
+   "english": "Bus stop sign",
+   "group": "улица",
+   "size_m": [
+    0.6,
+    2.75,
+    0.2
+   ],
+   "triangles": 196,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     0.1,
+     2.75,
+     0.1,
+     0,
+     1.37,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "panjara",
+   "file": "inbox/props/panjara/panjara.glb",
+   "english": "Fence section",
+   "group": "улица",
+   "size_m": [
+    2.01,
+    1.3,
+    0.09
+   ],
+   "triangles": 516,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     2.0,
+     1.2,
+     0.1,
+     0,
+     0.6,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "yol_tosigi",
+   "file": "inbox/props/yol_tosigi/yol_tosigi.glb",
+   "english": "Road barrier",
+   "group": "улица",
+   "size_m": [
+    1.5,
+    1.12,
+    0.6
+   ],
+   "triangles": 352,
+   "movable": true,
+   "mass_kg": 18,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     1.5,
+     1.12,
+     0.6,
+     0.0,
+     0.56,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "konus",
+   "file": "inbox/props/konus/konus.glb",
+   "english": "Traffic cone",
+   "group": "улица",
+   "size_m": [
+    0.4,
+    0.7,
+    0.4
+   ],
+   "triangles": 232,
+   "movable": true,
+   "mass_kg": 2.5,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     0.38,
+     0.05,
+     0.38,
+     0,
+     0.025,
+     0
+    ],
+    [
+     0.22,
+     0.65,
+     0.22,
+     0,
+     0.37,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "gulzor",
+   "file": "inbox/props/gulzor/gulzor.glb",
+   "english": "Flower bed",
+   "group": "улица",
+   "size_m": [
+    1.56,
+    0.77,
+    1.56
+   ],
+   "triangles": 1322,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     1.56,
+     0.771,
+     1.56,
+     0.0,
+     0.385,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "ariq",
+   "file": "inbox/props/ariq/ariq.glb",
+   "english": "Irrigation channel with bridge",
+   "group": "улица",
+   "size_m": [
+    4.0,
+    1.18,
+    2.9
+   ],
+   "triangles": 196,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {
+    "Bridge": {
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "motion": "мостик: можно спрятать"
+    }
+   },
+   "collision_boxes": [
+    [
+     4,
+     0.24,
+     0.33,
+     0,
+     0.12,
+     0.6
+    ],
+    [
+     4,
+     0.24,
+     0.33,
+     0,
+     0.12,
+     -0.6
+    ],
+    [
+     1.4,
+     0.34,
+     1.7,
+     0,
+     0.17,
+     0
+    ],
+    [
+     1.4,
+     0.1,
+     0.69,
+     0,
+     0.126,
+     -1.125,
+     -29.5
+    ],
+    [
+     1.4,
+     0.1,
+     0.69,
+     0,
+     0.126,
+     1.125,
+     29.5
+    ],
+    [
+     0.06,
+     0.85,
+     1.6,
+     0.66,
+     0.76,
+     0
+    ],
+    [
+     0.06,
+     0.85,
+     1.6,
+     -0.66,
+     0.76,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "tapchan",
+   "file": "inbox/props/tapchan/tapchan.glb",
+   "english": "Tapchan",
+   "group": "двор",
+   "size_m": [
+    2.2,
+    1.0,
+    1.8
+   ],
+   "triangles": 874,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     2.2,
+     0.55,
+     1.8,
+     0,
+     0.275,
+     0
+    ],
+    [
+     2.2,
+     0.45,
+     0.08,
+     0,
+     0.75,
+     0.85
+    ],
+    [
+     0.72,
+     0.25,
+     0.72,
+     0,
+     0.65,
+     -0.32
+    ]
+   ]
+  },
+  {
+   "name": "suv_jomragi",
+   "file": "inbox/props/suv_jomragi/suv_jomragi.glb",
+   "english": "Water tap",
+   "group": "двор",
+   "size_m": [
+    0.7,
+    1.16,
+    0.8
+   ],
+   "triangles": 248,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {
+    "Handle": {
+     "pivot": [
+      0.0,
+      0.99,
+      0.1
+     ],
+     "motion": "поворот вокруг X до −20°: рычаг нажат"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.7,
+     0.08,
+     0.8,
+     0,
+     0.04,
+     -0.1
+    ],
+    [
+     0.2,
+     1.05,
+     0.2,
+     0,
+     0.52,
+     0.1
+    ]
+   ]
+  },
+  {
+   "name": "antenna",
+   "file": "inbox/props/antenna/antenna.glb",
+   "english": "Satellite dish",
+   "group": "двор",
+   "size_m": [
+    0.92,
+    1.25,
+    0.63
+   ],
+   "triangles": 328,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     0.92,
+     1.247,
+     0.631,
+     0.0,
+     0.624,
+     -0.136
+    ]
+   ]
+  },
+  {
+   "name": "gaz_qutisi",
+   "file": "inbox/props/gaz_qutisi/gaz_qutisi.glb",
+   "english": "Gas meter box",
+   "group": "двор",
+   "size_m": [
+    0.56,
+    1.2,
+    0.3
+   ],
+   "triangles": 180,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {
+    "Door": {
+     "pivot": [
+      0.255,
+      0.9,
+      -0.13
+     ],
+     "motion": "дверца: поворот вокруг Y до −110°"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.56,
+     1.2,
+     0.297,
+     0.0,
+     0.6,
+     -0.008
+    ]
+   ]
+  },
+  {
+   "name": "darvoza",
+   "file": "inbox/props/darvoza/darvoza.glb",
+   "english": "Yard gate",
+   "group": "двор",
+   "size_m": [
+    4.26,
+    2.76,
+    0.54
+   ],
+   "triangles": 1024,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {
+    "LeafL": {
+     "pivot": [
+      1.62,
+      0.0,
+      0.0
+     ],
+     "motion": "поворот вокруг Y до +90°: открыта во двор (+Z)"
+    },
+    "LeafR": {
+     "pivot": [
+      -1.62,
+      0.0,
+      0.0
+     ],
+     "motion": "поворот вокруг Y до −90°: открыта во двор (+Z)"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.54,
+     2.7,
+     0.54,
+     1.86,
+     1.35,
+     0
+    ],
+    [
+     0.54,
+     2.7,
+     0.54,
+     -1.86,
+     1.35,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "velosiped",
+   "file": "inbox/props/velosiped/velosiped.glb",
+   "english": "Bicycle",
+   "group": "двор",
+   "size_m": [
+    0.6,
+    1.03,
+    1.69
+   ],
+   "triangles": 988,
+   "movable": true,
+   "mass_kg": 14,
+   "moving_nodes": {
+    "WheelF": {
+     "pivot": [
+      0.0,
+      0.333,
+      -0.53
+     ],
+     "motion": "переднее колесо, вокруг X; лежит внутри Steer и поворачивается вместе с рулём"
+    },
+    "WheelR": {
+     "pivot": [
+      0.0,
+      0.333,
+      0.52
+     ],
+     "motion": "колесо, вокруг X"
+    },
+    "Steer": {
+     "pivot": [
+      0.0,
+      0.743,
+      -0.357
+     ],
+     "motion": "руль с вилкой, вокруг Y ±40°"
+    },
+    "Crank": {
+     "pivot": [
+      0.0,
+      0.293,
+      0.09
+     ],
+     "motion": "педали, вокруг X"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.3,
+     1.0,
+     1.65,
+     0,
+     0.5,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "belanchak",
+   "file": "inbox/props/belanchak/belanchak.glb",
+   "english": "Swing",
+   "group": "двор",
+   "size_m": [
+    2.92,
+    2.28,
+    1.47
+   ],
+   "triangles": 388,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {
+    "SeatL": {
+     "pivot": [
+      0.6,
+      2.212,
+      0.0
+     ],
+     "motion": "вокруг X ±30°"
+    },
+    "SeatR": {
+     "pivot": [
+      -0.6,
+      2.212,
+      0.0
+     ],
+     "motion": "вокруг X ±30°"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.3,
+     2.25,
+     1.45,
+     1.35,
+     1.12,
+     0
+    ],
+    [
+     0.3,
+     2.25,
+     1.45,
+     -1.35,
+     1.12,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "meva_rastasi",
+   "file": "inbox/props/meva_rastasi/meva_rastasi.glb",
+   "english": "Fruit stall",
+   "group": "базар",
+   "size_m": [
+    2.38,
+    2.34,
+    1.71
+   ],
+   "triangles": 1362,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     2.2,
+     1.05,
+     1.2,
+     0,
+     0.52,
+     0
+    ],
+    [
+     0.08,
+     2.2,
+     0.08,
+     1.05,
+     1.1,
+     0.6
+    ],
+    [
+     0.08,
+     2.2,
+     0.08,
+     -1.05,
+     1.1,
+     0.6
+    ]
+   ]
+  },
+  {
+   "name": "qovunlar",
+   "file": "inbox/props/qovunlar/qovunlar.glb",
+   "english": "Melon pile",
+   "group": "базар",
+   "size_m": [
+    2.24,
+    0.63,
+    1.84
+   ],
+   "triangles": 860,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     2.0,
+     0.5,
+     1.1,
+     0,
+     0.25,
+     -0.05
+    ]
+   ]
+  },
+  {
+   "name": "ziravorlar",
+   "file": "inbox/props/ziravorlar/ziravorlar.glb",
+   "english": "Spice sacks",
+   "group": "базар",
+   "size_m": [
+    1.88,
+    0.91,
+    1.14
+   ],
+   "triangles": 998,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     1.9,
+     0.65,
+     1.15,
+     0,
+     0.32,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "aravacha",
+   "file": "inbox/props/aravacha/aravacha.glb",
+   "english": "Bazaar trolley",
+   "group": "базар",
+   "size_m": [
+    0.89,
+    1.01,
+    1.48
+   ],
+   "triangles": 460,
+   "movable": true,
+   "mass_kg": 22,
+   "moving_nodes": {
+    "Wheels": {
+     "pivot": [
+      0.0,
+      0.2,
+      0.3
+     ],
+     "motion": "колёса с осью, вокруг X"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.75,
+     0.45,
+     1.25,
+     0,
+     0.22,
+     0
+    ],
+    [
+     0.7,
+     0.6,
+     0.06,
+     0,
+     0.7,
+     0.8
+    ]
+   ]
+  },
+  {
+   "name": "samovar",
+   "file": "inbox/props/samovar/samovar.glb",
+   "english": "Samovar",
+   "group": "базар",
+   "size_m": [
+    0.49,
+    0.65,
+    0.38
+   ],
+   "triangles": 426,
+   "movable": true,
+   "mass_kg": 5,
+   "moving_nodes": {
+    "Teapot": {
+     "pivot": [
+      0.0,
+      0.49,
+      0.0
+     ],
+     "motion": "чайник: снимается, можно взять в руку"
+    },
+    "Tap": {
+     "pivot": [
+      0.0,
+      0.165,
+      -0.18
+     ],
+     "motion": "кран, вокруг Y"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.492,
+     0.65,
+     0.384,
+     0.0,
+     0.325,
+     -0.03
+    ]
+   ]
+  },
+  {
+   "name": "osh_qozoni",
+   "file": "inbox/props/osh_qozoni/osh_qozoni.glb",
+   "english": "Osh cauldron",
+   "group": "базар",
+   "size_m": [
+    1.36,
+    1.17,
+    1.22
+   ],
+   "triangles": 884,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {
+    "Skimmer": {
+     "pivot": [
+      0.2,
+      0.84,
+      0.0
+     ],
+     "motion": "шумовка, можно взять или качать"
+    }
+   },
+   "collision_boxes": [
+    [
+     1.2,
+     0.85,
+     1.15,
+     0,
+     0.42,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "muzlatgich",
+   "file": "inbox/props/muzlatgich/muzlatgich.glb",
+   "english": "Ice cream fridge",
+   "group": "базар",
+   "size_m": [
+    1.31,
+    0.92,
+    0.71
+   ],
+   "triangles": 580,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {
+    "LidR": {
+     "pivot": [
+      -0.305,
+      0.904,
+      0.0
+     ],
+     "motion": "крышка едет влево: сдвиг X до +0,6 м"
+    },
+    "LidL": {
+     "pivot": [
+      0.305,
+      0.878,
+      0.0
+     ],
+     "motion": "крышка под ней, сдвиг X до −0,6 м"
+    }
+   },
+   "collision_boxes": [
+    [
+     1.31,
+     0.916,
+     0.707,
+     0.0,
+     0.458,
+     -0.012
+    ]
+   ]
+  },
+  {
+   "name": "mangal",
+   "file": "inbox/props/mangal/mangal.glb",
+   "english": "Shashlik grill",
+   "group": "базар",
+   "size_m": [
+    1.11,
+    0.9,
+    0.69
+   ],
+   "triangles": 770,
+   "movable": false,
+   "mass_kg": null,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     1.114,
+     0.905,
+     0.69,
+     0.0,
+     0.452,
+     -0.115
+    ]
+   ]
+  },
+  {
+   "name": "karton_quti",
+   "file": "inbox/props/karton_quti/karton_quti.glb",
+   "english": "Cardboard box",
+   "group": "мелочь",
+   "size_m": [
+    0.51,
+    0.36,
+    0.38
+   ],
+   "triangles": 66,
+   "movable": true,
+   "mass_kg": 3,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     0.506,
+     0.364,
+     0.384,
+     0.0,
+     0.182,
+     -0.002
+    ]
+   ]
+  },
+  {
+   "name": "chamadon",
+   "file": "inbox/props/chamadon/chamadon.glb",
+   "english": "Suitcase",
+   "group": "мелочь",
+   "size_m": [
+    0.63,
+    0.49,
+    0.21
+   ],
+   "triangles": 218,
+   "movable": true,
+   "mass_kg": 6,
+   "moving_nodes": {
+    "Lid": {
+     "pivot": [
+      0.0,
+      0.01,
+      0.0
+     ],
+     "motion": "передняя половина: поворот вокруг X до −90°, ложится на землю"
+    }
+   },
+   "collision_boxes": [
+    [
+     0.63,
+     0.485,
+     0.214,
+     0.0,
+     0.243,
+     0.009
+    ]
+   ]
+  },
+  {
+   "name": "kanistra",
+   "file": "inbox/props/kanistra/kanistra.glb",
+   "english": "Fuel can",
+   "group": "мелочь",
+   "size_m": [
+    0.37,
+    0.48,
+    0.17
+   ],
+   "triangles": 180,
+   "movable": true,
+   "mass_kg": 5,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     0.374,
+     0.485,
+     0.166,
+     0.017,
+     0.242,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "ot_ochirgich",
+   "file": "inbox/props/ot_ochirgich/ot_ochirgich.glb",
+   "english": "Fire extinguisher",
+   "group": "мелочь",
+   "size_m": [
+    0.22,
+    0.57,
+    0.22
+   ],
+   "triangles": 282,
+   "movable": true,
+   "mass_kg": 6,
+   "moving_nodes": {},
+   "collision_boxes": [
+    [
+     0.216,
+     0.57,
+     0.218,
+     0.025,
+     0.285,
+     0.007
+    ]
+   ]
+  }
+ ]
+}

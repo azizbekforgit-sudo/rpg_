@@ -1,0 +1,6774 @@
+{
+  "schema_version": 1,
+  "project": "Navoi / Godot",
+  "count": 140,
+  "people_count": 40,
+  "props_count": 100,
+  "units": {
+    "size_m": "metres",
+    "size_order": [
+      "width_x",
+      "height_y",
+      "depth_z"
+    ],
+    "person_json": "studs (1 stud = 0.28 m)",
+    "prop_glb": "metres",
+    "direction": "front -Z, up +Y",
+    "collision_box_order": [
+      "width",
+      "height",
+      "depth",
+      "centre_x",
+      "centre_y",
+      "centre_z",
+      "rotation_x_degrees_optional"
+    ]
+  },
+  "collision_note": "Коробки props из исходных метаданных художника; не встроены в GLB. Для людей использовать существующий игровой коллайдер.",
+  "moving_parts_note": "Позиции узлов в GLB прочитаны из данных; подсказки о движении не проверены в Godot.",
+  "tested_in_game": false,
+  "check": {
+    "passed": 140,
+    "failed": [],
+    "warnings": []
+  },
+  "items": [
+    {
+      "name": "choyxona_ofitsiant",
+      "type": "person",
+      "file": "inbox/people/choyxona_ofitsiant/choyxona_ofitsiant.json",
+      "preview": "inbox/people/choyxona_ofitsiant/preview.png",
+      "passport": "inbox/people/choyxona_ofitsiant/PASSPORT.md",
+      "batch": 1,
+      "sha256": "f6efebf07e9cd3cf497d9ebb30184658b14d0003a18926ed73e45d8218d0eb69",
+      "display_name": "Malika Sobirova",
+      "role": "seller",
+      "stat": "shy",
+      "size_m": [
+        1.242022,
+        1.729552,
+        0.626715
+      ],
+      "height_m": 1.582,
+      "height_studs": 5.65,
+      "source_units": "studs",
+      "details": 31,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "gul_sotuvchi",
+      "type": "person",
+      "file": "inbox/people/gul_sotuvchi/gul_sotuvchi.json",
+      "preview": "inbox/people/gul_sotuvchi/preview.png",
+      "passport": "inbox/people/gul_sotuvchi/PASSPORT.md",
+      "batch": 1,
+      "sha256": "2f19f9fbc50a8d6d1a0dacb832b5fe31c9e68d82d22599f549554b0ae783f8ec",
+      "display_name": "Gulbahor Nazarova",
+      "role": "seller",
+      "stat": "shopper",
+      "size_m": [
+        1.285065,
+        1.737777,
+        0.493435
+      ],
+      "height_m": 1.652,
+      "height_studs": 5.9,
+      "source_units": "studs",
+      "details": 35,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "meva_sotuvchi",
+      "type": "person",
+      "file": "inbox/people/meva_sotuvchi/meva_sotuvchi.json",
+      "preview": "inbox/people/meva_sotuvchi/preview.png",
+      "passport": "inbox/people/meva_sotuvchi/PASSPORT.md",
+      "batch": 1,
+      "sha256": "7c1ac28b260c0210bfdbf8c3be2e6f8cb4b96560b8f26b20bd05c97c1d63d018",
+      "display_name": "Rustam Hasanov",
+      "role": "seller",
+      "stat": "shopper",
+      "size_m": [
+        1.373918,
+        1.797115,
+        0.683173
+      ],
+      "height_m": 1.75,
+      "height_studs": 6.25,
+      "source_units": "studs",
+      "details": 29,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "osh_paz",
+      "type": "person",
+      "file": "inbox/people/osh_paz/osh_paz.json",
+      "preview": "inbox/people/osh_paz/preview.png",
+      "passport": "inbox/people/osh_paz/PASSPORT.md",
+      "batch": 1,
+      "sha256": "5e04fc507e16b4132285be18ca6a22ad3d6df33f4abb99ac7ae592ba103c1346",
+      "display_name": "Javlon Tursunov",
+      "role": "seller",
+      "stat": "sensible",
+      "size_m": [
+        1.350408,
+        1.922954,
+        0.75224
+      ],
+      "height_m": 1.736,
+      "height_studs": 6.2,
+      "source_units": "studs",
+      "details": 27,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "qassob",
+      "type": "person",
+      "file": "inbox/people/qassob/qassob.json",
+      "preview": "inbox/people/qassob/preview.png",
+      "passport": "inbox/people/qassob/PASSPORT.md",
+      "batch": 1,
+      "sha256": "5d5c6509452b175b6fd9220b69617533e1ce09ce11f75aedf50f7bdedadfe73e",
+      "display_name": "Nargiza Ismoilova",
+      "role": "seller",
+      "stat": "sensible",
+      "size_m": [
+        1.295956,
+        1.821387,
+        0.49179
+      ],
+      "height_m": 1.666,
+      "height_studs": 5.95,
+      "source_units": "studs",
+      "details": 28,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "qovun_sotuvchi",
+      "type": "person",
+      "file": "inbox/people/qovun_sotuvchi/qovun_sotuvchi.json",
+      "preview": "inbox/people/qovun_sotuvchi/preview.png",
+      "passport": "inbox/people/qovun_sotuvchi/PASSPORT.md",
+      "batch": 1,
+      "sha256": "e0510f14ba00fe4875b1bd906e45e44c926a350080ee9966c2e48a23d32eb272",
+      "display_name": "Bekzod Ergashev",
+      "role": "seller",
+      "stat": "street",
+      "size_m": [
+        1.41962,
+        1.858096,
+        0.704638
+      ],
+      "height_m": 1.806,
+      "height_studs": 6.45,
+      "source_units": "studs",
+      "details": 30,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "shashlik_paz",
+      "type": "person",
+      "file": "inbox/people/shashlik_paz/shashlik_paz.json",
+      "preview": "inbox/people/shashlik_paz/preview.png",
+      "passport": "inbox/people/shashlik_paz/PASSPORT.md",
+      "batch": 1,
+      "sha256": "63666e43d73528d7079bbdb9b44f40dbaace90e21ef77161d6bb91cba4842fc0",
+      "display_name": "Sardor Rahimov",
+      "role": "seller",
+      "stat": "street",
+      "size_m": [
+        1.306846,
+        1.725231,
+        0.642923
+      ],
+      "height_m": 1.68,
+      "height_studs": 6.0,
+      "source_units": "studs",
+      "details": 28,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "shirinlik_sotuvchi",
+      "type": "person",
+      "file": "inbox/people/shirinlik_sotuvchi/shirinlik_sotuvchi.json",
+      "preview": "inbox/people/shirinlik_sotuvchi/preview.png",
+      "passport": "inbox/people/shirinlik_sotuvchi/PASSPORT.md",
+      "batch": 1,
+      "sha256": "7dda167862fc645c2e2b3653c3a797d191c05aa45d27f39a7e779a477ccbbfa1",
+      "display_name": "Zarina Murodova",
+      "role": "seller",
+      "stat": "shopper",
+      "size_m": [
+        1.263285,
+        1.702077,
+        0.585577
+      ],
+      "height_m": 1.624,
+      "height_studs": 5.8,
+      "source_units": "studs",
+      "details": 30,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "yuk_tashuvchi",
+      "type": "person",
+      "file": "inbox/people/yuk_tashuvchi/yuk_tashuvchi.json",
+      "preview": "inbox/people/yuk_tashuvchi/preview.png",
+      "passport": "inbox/people/yuk_tashuvchi/PASSPORT.md",
+      "batch": 1,
+      "sha256": "e5f1da0aaed26da59c400ea89a4a83770454872939590cbb47f370416017302a",
+      "display_name": "Timur Akhmetov",
+      "role": "builder",
+      "stat": "tough",
+      "size_m": [
+        1.459312,
+        1.958977,
+        0.636758
+      ],
+      "height_m": 1.876,
+      "height_studs": 6.7,
+      "source_units": "studs",
+      "details": 30,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "ziravor_sotuvchi",
+      "type": "person",
+      "file": "inbox/people/ziravor_sotuvchi/ziravor_sotuvchi.json",
+      "preview": "inbox/people/ziravor_sotuvchi/preview.png",
+      "passport": "inbox/people/ziravor_sotuvchi/PASSPORT.md",
+      "batch": 1,
+      "sha256": "0b94c036763dd13a921d3ce437cb56ef91e30ffb11e0888b4e9a09e637b0d934",
+      "display_name": "Dilnoza Qodirova",
+      "role": "seller",
+      "stat": "shopper",
+      "size_m": [
+        1.264005,
+        1.693596,
+        0.643439
+      ],
+      "height_m": 1.61,
+      "height_studs": 5.75,
+      "source_units": "studs",
+      "details": 30,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "avtobus_haydovchi",
+      "type": "person",
+      "file": "inbox/people/avtobus_haydovchi/avtobus_haydovchi.json",
+      "preview": "inbox/people/avtobus_haydovchi/preview.png",
+      "passport": "inbox/people/avtobus_haydovchi/PASSPORT.md",
+      "batch": 2,
+      "sha256": "962a6d96eff7de86f81562bdbb4bc6306434fa92bcdca7b66ffa215bd31c28d8",
+      "display_name": "Anvar Sattorov",
+      "role": "taxi",
+      "stat": "taxi",
+      "size_m": [
+        1.383079,
+        1.825869,
+        0.574431
+      ],
+      "height_m": 1.778,
+      "height_studs": 6.35,
+      "source_units": "studs",
+      "details": 31,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "bogbon",
+      "type": "person",
+      "file": "inbox/people/bogbon/bogbon.json",
+      "preview": "inbox/people/bogbon/preview.png",
+      "passport": "inbox/people/bogbon/PASSPORT.md",
+      "batch": 2,
+      "sha256": "2cd348c2500da99f78c50aab3b88faa8cd7646bbc6fb94e5cea285e826e74c6f",
+      "display_name": "Oydin Xolmatova",
+      "role": "janitor",
+      "stat": "sensible",
+      "size_m": [
+        1.263285,
+        1.708323,
+        0.723988
+      ],
+      "height_m": 1.624,
+      "height_studs": 5.8,
+      "source_units": "studs",
+      "details": 32,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "boyoqchi",
+      "type": "person",
+      "file": "inbox/people/boyoqchi/boyoqchi.json",
+      "preview": "inbox/people/boyoqchi/preview.png",
+      "passport": "inbox/people/boyoqchi/PASSPORT.md",
+      "batch": 2,
+      "sha256": "f4a03896e49c63558bfae93d56a7e2e88fbbd3800105dfdf32a83dfe2682210a",
+      "display_name": "Ilya Petrov",
+      "role": "builder",
+      "stat": "sensible",
+      "size_m": [
+        1.393969,
+        1.840246,
+        0.742646
+      ],
+      "height_m": 1.792,
+      "height_studs": 6.4,
+      "source_units": "studs",
+      "details": 27,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "elektrik",
+      "type": "person",
+      "file": "inbox/people/elektrik/elektrik.json",
+      "preview": "inbox/people/elektrik/preview.png",
+      "passport": "inbox/people/elektrik/PASSPORT.md",
+      "batch": 2,
+      "sha256": "2c957dbf3e9f007d389f3e65ffe04fbf6e40a5b0d1da65f859d9b8d7b7652dae",
+      "display_name": "Farhod Yusupov",
+      "role": "builder",
+      "stat": "sensible",
+      "size_m": [
+        1.361298,
+        1.891346,
+        0.58137
+      ],
+      "height_m": 1.75,
+      "height_studs": 6.25,
+      "source_units": "studs",
+      "details": 28,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "etikdoz",
+      "type": "person",
+      "file": "inbox/people/etikdoz/etikdoz.json",
+      "preview": "inbox/people/etikdoz/preview.png",
+      "passport": "inbox/people/etikdoz/PASSPORT.md",
+      "batch": 2,
+      "sha256": "84090cfdf154be88339e6b10cc2125b2eb03613435c1930911c790c9635b36b8",
+      "display_name": "Davron Toirov",
+      "role": "seller",
+      "stat": "sensible",
+      "size_m": [
+        1.306846,
+        1.728462,
+        0.615464
+      ],
+      "height_m": 1.68,
+      "height_studs": 6.0,
+      "source_units": "studs",
+      "details": 29,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "kochani_supuruvchi",
+      "type": "person",
+      "file": "inbox/people/kochani_supuruvchi/kochani_supuruvchi.json",
+      "preview": "inbox/people/kochani_supuruvchi/preview.png",
+      "passport": "inbox/people/kochani_supuruvchi/PASSPORT.md",
+      "batch": 2,
+      "sha256": "5c4fe2ebe680a5698cf9d1cabe56dc6b2714af6e6481d2b8eda99e1cf7f1fa59",
+      "display_name": "Sayyora Usmonova",
+      "role": "janitor",
+      "stat": "sensible",
+      "size_m": [
+        1.274175,
+        1.72305,
+        0.577454
+      ],
+      "height_m": 1.638,
+      "height_studs": 5.85,
+      "source_units": "studs",
+      "details": 32,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "santexnik",
+      "type": "person",
+      "file": "inbox/people/santexnik/santexnik.json",
+      "preview": "inbox/people/santexnik/preview.png",
+      "passport": "inbox/people/santexnik/PASSPORT.md",
+      "batch": 2,
+      "sha256": "3911f9d3195a67c92d18832f16653ecbbbe6f855c1e0b1c0dde51da3b16c61c7",
+      "display_name": "Mansur Jalilov",
+      "role": "builder",
+      "stat": "street",
+      "size_m": [
+        1.328627,
+        1.783546,
+        0.701265
+      ],
+      "height_m": 1.708,
+      "height_studs": 6.1,
+      "source_units": "studs",
+      "details": 29,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "sartarosh",
+      "type": "person",
+      "file": "inbox/people/sartarosh/sartarosh.json",
+      "preview": "inbox/people/sartarosh/preview.png",
+      "passport": "inbox/people/sartarosh/PASSPORT.md",
+      "batch": 2,
+      "sha256": "19003194aa9539f66ed3860174babc2e494d6ca42c98b5d0c58cb8953dcece19",
+      "display_name": "Elena Sokolova",
+      "role": "seller",
+      "stat": "shy",
+      "size_m": [
+        1.252394,
+        1.760163,
+        0.582077
+      ],
+      "height_m": 1.61,
+      "height_studs": 5.75,
+      "source_units": "studs",
+      "details": 31,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "telefon_ustasi",
+      "type": "person",
+      "file": "inbox/people/telefon_ustasi/telefon_ustasi.json",
+      "preview": "inbox/people/telefon_ustasi/preview.png",
+      "passport": "inbox/people/telefon_ustasi/PASSPORT.md",
+      "batch": 2,
+      "sha256": "80e7d0bbb5cb0050f1bff267920b7603a2cc0d0151ec7af01e1ecbc091f0c90f",
+      "display_name": "Madina Mahmudova",
+      "role": "seller",
+      "stat": "sensible",
+      "size_m": [
+        1.295956,
+        1.746096,
+        0.470965
+      ],
+      "height_m": 1.666,
+      "height_studs": 5.95,
+      "source_units": "studs",
+      "details": 29,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "tikuvchi",
+      "type": "person",
+      "file": "inbox/people/tikuvchi/tikuvchi.json",
+      "preview": "inbox/people/tikuvchi/preview.png",
+      "passport": "inbox/people/tikuvchi/PASSPORT.md",
+      "batch": 2,
+      "sha256": "d800f061def1439dee204d3819391028322badddac2d269cca42fcbc22336a3a",
+      "display_name": "Munisa Alimova",
+      "role": "seller",
+      "stat": "shy",
+      "size_m": [
+        1.241504,
+        1.744858,
+        0.506423
+      ],
+      "height_m": 1.596,
+      "height_studs": 5.7,
+      "source_units": "studs",
+      "details": 35,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "atlas_buvi",
+      "type": "person",
+      "file": "inbox/people/atlas_buvi/atlas_buvi.json",
+      "preview": "inbox/people/atlas_buvi/preview.png",
+      "passport": "inbox/people/atlas_buvi/PASSPORT.md",
+      "batch": 3,
+      "sha256": "1d36ace34490b75b6ad32abd78b83c2b2b812247a11e484c34e24e4e43dd5f39",
+      "display_name": "Muhabbat Abdullayeva",
+      "role": "pensioner",
+      "stat": "old",
+      "size_m": [
+        1.176162,
+        1.590508,
+        0.451619
+      ],
+      "height_m": 1.512,
+      "height_studs": 5.4,
+      "source_units": "studs",
+      "details": 36,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "chapan_bobo",
+      "type": "person",
+      "file": "inbox/people/chapan_bobo/chapan_bobo.json",
+      "preview": "inbox/people/chapan_bobo/preview.png",
+      "passport": "inbox/people/chapan_bobo/PASSPORT.md",
+      "batch": 3,
+      "sha256": "e22a66f0664ca009491325b9dcbfd9dab4d551adcbc34cb928dae6bd951c6544",
+      "display_name": "Rahmatillo Qosimov",
+      "role": "pensioner",
+      "stat": "old",
+      "size_m": [
+        1.339517,
+        1.771673,
+        0.469245
+      ],
+      "height_m": 1.722,
+      "height_studs": 6.15,
+      "source_units": "studs",
+      "details": 34,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "dorixona_xodimi",
+      "type": "person",
+      "file": "inbox/people/dorixona_xodimi/dorixona_xodimi.json",
+      "preview": "inbox/people/dorixona_xodimi/preview.png",
+      "passport": "inbox/people/dorixona_xodimi/PASSPORT.md",
+      "batch": 3,
+      "sha256": "74752f107b363f6c8199aa3472fcbdbeca6dae8721f72f682e6a8771a4b0a36f",
+      "display_name": "Shahnoza Yuldasheva",
+      "role": "medic",
+      "stat": "medic",
+      "size_m": [
+        1.263285,
+        1.775469,
+        0.512185
+      ],
+      "height_m": 1.624,
+      "height_studs": 5.8,
+      "source_units": "studs",
+      "details": 31,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "kutubxonachi",
+      "type": "person",
+      "file": "inbox/people/kutubxonachi/kutubxonachi.json",
+      "preview": "inbox/people/kutubxonachi/preview.png",
+      "passport": "inbox/people/kutubxonachi/PASSPORT.md",
+      "batch": 3,
+      "sha256": "068f9c9e3a452ac5d9a3249571fd974dbbbbba9685a51794c106915e165d5ff6",
+      "display_name": "Irina Volkova",
+      "role": "official",
+      "stat": "shy",
+      "size_m": [
+        1.274175,
+        1.71675,
+        0.537075
+      ],
+      "height_m": 1.638,
+      "height_studs": 5.85,
+      "source_units": "studs",
+      "details": 33,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "muhandis",
+      "type": "person",
+      "file": "inbox/people/muhandis/muhandis.json",
+      "preview": "inbox/people/muhandis/preview.png",
+      "passport": "inbox/people/muhandis/PASSPORT.md",
+      "batch": 3,
+      "sha256": "90f5feabea1c171c192bc1f1bff4a540a7314324b518287cf8319893e6532672",
+      "display_name": "Bahodir Mirzayev",
+      "role": "builder",
+      "stat": "sensible",
+      "size_m": [
+        1.42664,
+        1.982131,
+        0.59605
+      ],
+      "height_m": 1.834,
+      "height_studs": 6.55,
+      "source_units": "studs",
+      "details": 27,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "ofis_xodimi",
+      "type": "person",
+      "file": "inbox/people/ofis_xodimi/ofis_xodimi.json",
+      "preview": "inbox/people/ofis_xodimi/preview.png",
+      "passport": "inbox/people/ofis_xodimi/PASSPORT.md",
+      "batch": 3,
+      "sha256": "546e8ddb3d03847e8668e83a51d14148f7868b87359725b591635f609880fc05",
+      "display_name": "Otabek Nurmatov",
+      "role": "official",
+      "stat": "suit",
+      "size_m": [
+        1.372188,
+        1.842023,
+        0.496125
+      ],
+      "height_m": 1.764,
+      "height_studs": 6.3,
+      "source_units": "studs",
+      "details": 31,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "oqituvchi",
+      "type": "person",
+      "file": "inbox/people/oqituvchi/oqituvchi.json",
+      "preview": "inbox/people/oqituvchi/preview.png",
+      "passport": "inbox/people/oqituvchi/PASSPORT.md",
+      "batch": 3,
+      "sha256": "8e823af8fe274cd485280cc014b18a8294f432361bf01192a0ee632230f8d8eb",
+      "display_name": "Nodira Rasulova",
+      "role": "official",
+      "stat": "sensible",
+      "size_m": [
+        1.285065,
+        1.806081,
+        0.479715
+      ],
+      "height_m": 1.652,
+      "height_studs": 5.9,
+      "source_units": "studs",
+      "details": 28,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "shaxmat_faxriysi",
+      "type": "person",
+      "file": "inbox/people/shaxmat_faxriysi/shaxmat_faxriysi.json",
+      "preview": "inbox/people/shaxmat_faxriysi/preview.png",
+      "passport": "inbox/people/shaxmat_faxriysi/PASSPORT.md",
+      "batch": 3,
+      "sha256": "afd1ec45615f63ead09b7bb781ae110f03d9ed0f08f364d751a0728933dcfa9f",
+      "display_name": "Viktor Smirnov",
+      "role": "pensioner",
+      "stat": "old",
+      "size_m": [
+        1.317737,
+        1.739608,
+        0.571725
+      ],
+      "height_m": 1.694,
+      "height_studs": 6.05,
+      "source_units": "studs",
+      "details": 30,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "talaba",
+      "type": "person",
+      "file": "inbox/people/talaba/talaba.json",
+      "preview": "inbox/people/talaba/preview.png",
+      "passport": "inbox/people/talaba/PASSPORT.md",
+      "batch": 3,
+      "sha256": "a1821497ecea990cc80f21f891efb11871ad9d0eeff40f2da1ed5701d93354c3",
+      "display_name": "Sevara Normatova",
+      "role": "student",
+      "stat": "sensible",
+      "size_m": [
+        1.241504,
+        1.744858,
+        0.575481
+      ],
+      "height_m": 1.596,
+      "height_studs": 5.7,
+      "source_units": "studs",
+      "details": 32,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "yuguruvchi",
+      "type": "person",
+      "file": "inbox/people/yuguruvchi/yuguruvchi.json",
+      "preview": "inbox/people/yuguruvchi/preview.png",
+      "passport": "inbox/people/yuguruvchi/PASSPORT.md",
+      "batch": 3,
+      "sha256": "05598af8b962b190e3c83f2e1210edc80ef8aad389c5e04214d68e668dd66091",
+      "display_name": "Daniyar Beketov",
+      "role": "athlete",
+      "stat": "sport",
+      "size_m": [
+        1.41575,
+        1.9005,
+        0.53375
+      ],
+      "height_m": 1.82,
+      "height_studs": 6.5,
+      "source_units": "studs",
+      "details": 35,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "doira_chi",
+      "type": "person",
+      "file": "inbox/people/doira_chi/doira_chi.json",
+      "preview": "inbox/people/doira_chi/preview.png",
+      "passport": "inbox/people/doira_chi/PASSPORT.md",
+      "batch": 4,
+      "sha256": "cdf4b5e442d945df2d547511725bf932f6b2be901610560fd8bf859161f08c4a",
+      "display_name": "Lola Abdurasulova",
+      "role": "musician",
+      "stat": "sensible",
+      "size_m": [
+        1.284413,
+        1.790775,
+        0.509683
+      ],
+      "height_m": 1.638,
+      "height_studs": 5.85,
+      "source_units": "studs",
+      "details": 32,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "dutor_chi",
+      "type": "person",
+      "file": "inbox/people/dutor_chi/dutor_chi.json",
+      "preview": "inbox/people/dutor_chi/preview.png",
+      "passport": "inbox/people/dutor_chi/PASSPORT.md",
+      "batch": 4,
+      "sha256": "352d4084a0dba3123eb1d75e4bedfc1dc1469e5baeeecb60919aef9db2250831",
+      "display_name": "Hasan Shomurodov",
+      "role": "musician",
+      "stat": "sensible",
+      "size_m": [
+        1.328627,
+        1.757269,
+        0.585709
+      ],
+      "height_m": 1.708,
+      "height_studs": 6.1,
+      "source_units": "studs",
+      "details": 32,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "fotograf",
+      "type": "person",
+      "file": "inbox/people/fotograf/fotograf.json",
+      "preview": "inbox/people/fotograf/preview.png",
+      "passport": "inbox/people/fotograf/PASSPORT.md",
+      "batch": 4,
+      "sha256": "185857498538a72db4789800cddf43b1b99eb12e639021aabf9a1dda91d50a7c",
+      "display_name": "Artur Kim",
+      "role": "tourist",
+      "stat": "tourist",
+      "size_m": [
+        1.328627,
+        1.753985,
+        0.610117
+      ],
+      "height_m": 1.708,
+      "height_studs": 6.1,
+      "source_units": "studs",
+      "details": 30,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "karnay_chi",
+      "type": "person",
+      "file": "inbox/people/karnay_chi/karnay_chi.json",
+      "preview": "inbox/people/karnay_chi/preview.png",
+      "passport": "inbox/people/karnay_chi/PASSPORT.md",
+      "batch": 4,
+      "sha256": "75953c8a13bef6971f6529b0d48acdf513eba50676cf6dd2357d69c3659611e2",
+      "display_name": "Sherzod Qobilov",
+      "role": "musician",
+      "stat": "street",
+      "size_m": [
+        1.393969,
+        1.843692,
+        0.90272
+      ],
+      "height_m": 1.792,
+      "height_studs": 6.4,
+      "source_units": "studs",
+      "details": 31,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "kelin",
+      "type": "person",
+      "file": "inbox/people/kelin/kelin.json",
+      "preview": "inbox/people/kelin/preview.png",
+      "passport": "inbox/people/kelin/PASSPORT.md",
+      "batch": 4,
+      "sha256": "5fa50c198c2324a4becd62c15a8af1d86ead1ca09b277674395868ed93a927fc",
+      "display_name": "Marjona Hamidova",
+      "role": "buyer",
+      "stat": "shy",
+      "size_m": [
+        1.252394,
+        1.760163,
+        0.514406
+      ],
+      "height_m": 1.61,
+      "height_studs": 5.75,
+      "source_units": "studs",
+      "details": 36,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "kuyov",
+      "type": "person",
+      "file": "inbox/people/kuyov/kuyov.json",
+      "preview": "inbox/people/kuyov/preview.png",
+      "passport": "inbox/people/kuyov/PASSPORT.md",
+      "batch": 4,
+      "sha256": "bd49a8695802bb86e29fc40649b983ddba11357baf03d9ff55027b72ae2c750a",
+      "display_name": "Jamshid Hakimov",
+      "role": "buyer",
+      "stat": "suit",
+      "size_m": [
+        1.372188,
+        1.842023,
+        0.493581
+      ],
+      "height_m": 1.764,
+      "height_studs": 6.3,
+      "source_units": "studs",
+      "details": 30,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "qorbobo",
+      "type": "person",
+      "file": "inbox/people/qorbobo/qorbobo.json",
+      "preview": "inbox/people/qorbobo/preview.png",
+      "passport": "inbox/people/qorbobo/PASSPORT.md",
+      "batch": 4,
+      "sha256": "9ed89200e52f18af5eea8522631ca1b4ccbed735fc9cbb61dea48679c2a78e7c",
+      "display_name": "Nuriddin Xudoyberdiyev",
+      "role": "musician",
+      "stat": "old",
+      "size_m": [
+        1.448421,
+        2.164575,
+        0.642748
+      ],
+      "height_m": 1.862,
+      "height_studs": 6.65,
+      "source_units": "studs",
+      "details": 37,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "qorqiz",
+      "type": "person",
+      "file": "inbox/people/qorqiz/qorqiz.json",
+      "preview": "inbox/people/qorqiz/preview.png",
+      "passport": "inbox/people/qorqiz/PASSPORT.md",
+      "batch": 4,
+      "sha256": "605c4de87955318ddcdf3555853c92d29aa0f2e1a92a11104f344504b3885844",
+      "display_name": "Shirin Akramova",
+      "role": "musician",
+      "stat": "shy",
+      "size_m": [
+        1.274175,
+        1.819125,
+        0.5229
+      ],
+      "height_m": 1.638,
+      "height_studs": 5.85,
+      "source_units": "studs",
+      "details": 35,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "raqqosa",
+      "type": "person",
+      "file": "inbox/people/raqqosa/raqqosa.json",
+      "preview": "inbox/people/raqqosa/preview.png",
+      "passport": "inbox/people/raqqosa/PASSPORT.md",
+      "batch": 4,
+      "sha256": "0d6506a5d57447aaa7adb7786b1d006ecf5c8efa9d48ceabf851b376c73335b2",
+      "display_name": "Nilufar Eshonqulova",
+      "role": "musician",
+      "stat": "sport",
+      "size_m": [
+        1.2768,
+        1.744858,
+        0.395931
+      ],
+      "height_m": 1.596,
+      "height_studs": 5.7,
+      "source_units": "studs",
+      "details": 37,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "toy_boshlovchi",
+      "type": "person",
+      "file": "inbox/people/toy_boshlovchi/toy_boshlovchi.json",
+      "preview": "inbox/people/toy_boshlovchi/preview.png",
+      "passport": "inbox/people/toy_boshlovchi/PASSPORT.md",
+      "batch": 4,
+      "sha256": "635b4c7b2d817527b304f8ed4771c25380a1450d508eb12aedb9e79765e5e9ff",
+      "display_name": "Gavhar Saidova",
+      "role": "musician",
+      "stat": "sensible",
+      "size_m": [
+        1.285065,
+        1.731423,
+        0.483659
+      ],
+      "height_m": 1.652,
+      "height_studs": 5.9,
+      "source_units": "studs",
+      "details": 29,
+      "movable": true,
+      "collision_boxes": [],
+      "moving_parts": [],
+      "collision_policy": "Использовать штатный коллайдер NPC; JSON одежды не содержит коллайдеров.",
+      "moving_parts_policy": "Использовать штатный скелет из 15 частей; не создавать отдельные узлы движения из JSON.",
+      "detail_attachment_parts": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        12,
+        15
+      ],
+      "size_source": "Габарит нейтральной позы по геометрии из исходного render.py; height_m отдельно из JSON; фактический игровой габарит не проверен.",
+      "check_passed": true,
+      "movable_note": "Да — NPC может перемещаться штатной системой персонажей; не физический переносимый предмет."
+    },
+    {
+      "name": "archa_yulduzi",
+      "type": "prop",
+      "file": "inbox/props/archa_yulduzi/archa_yulduzi.glb",
+      "preview": "inbox/props/archa_yulduzi/preview.png",
+      "passport": "inbox/props/archa_yulduzi/PASSPORT.md",
+      "batch": 5,
+      "sha256": "5c483cacbad16bdaa4ba50b1b3c9e3386fcc576430078cb6cb14d5eaed04fb25",
+      "display_name": "Tree topper",
+      "size_m": [
+        0.532592,
+        0.59,
+        0.0705
+      ],
+      "source_units": "metres",
+      "triangles": 108,
+      "movable": true,
+      "mass_kg": 0.3,
+      "collision_boxes": [
+        [
+          0.533,
+          0.59,
+          0.071,
+          0.0,
+          0.295,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.266296,
+          0.0,
+          -0.03525
+        ],
+        "max": [
+          0.266296,
+          0.59,
+          0.03525
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "bayram_chiroqlari",
+      "type": "prop",
+      "file": "inbox/props/bayram_chiroqlari/bayram_chiroqlari.glb",
+      "preview": "inbox/props/bayram_chiroqlari/preview.png",
+      "passport": "inbox/props/bayram_chiroqlari/PASSPORT.md",
+      "batch": 5,
+      "sha256": "287f892b341a1778f94c2a3a5eaa014c7b4b2d3d1128b0bc36db2835c123a052",
+      "display_name": "String lamps",
+      "size_m": [
+        2.52,
+        1.07,
+        0.28
+      ],
+      "source_units": "metres",
+      "triangles": 512,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          0.28,
+          1.05,
+          0.28,
+          -1.12,
+          0.525,
+          0
+        ],
+        [
+          0.28,
+          1.05,
+          0.28,
+          1.12,
+          0.525,
+          0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -1.26,
+          0.0,
+          -0.14
+        ],
+        "max": [
+          1.26,
+          1.07,
+          0.14
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "chana",
+      "type": "prop",
+      "file": "inbox/props/chana/chana.glb",
+      "preview": "inbox/props/chana/preview.png",
+      "passport": "inbox/props/chana/PASSPORT.md",
+      "batch": 5,
+      "sha256": "92bdcafb19a7a54cfb1a52c6c619f0564bb0c3b0bd72d2516ce8f4daff198357",
+      "display_name": "Sledge",
+      "size_m": [
+        0.62,
+        0.302276,
+        1.190059
+      ],
+      "source_units": "metres",
+      "triangles": 232,
+      "movable": true,
+      "mass_kg": 6,
+      "collision_boxes": [
+        [
+          0.62,
+          0.302,
+          1.19,
+          0.0,
+          0.151,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.31,
+          0.0,
+          -0.59503
+        ],
+        "max": [
+          0.31,
+          0.302276,
+          0.59503
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "kichik_archa",
+      "type": "prop",
+      "file": "inbox/props/kichik_archa/kichik_archa.glb",
+      "preview": "inbox/props/kichik_archa/preview.png",
+      "passport": "inbox/props/kichik_archa/PASSPORT.md",
+      "batch": 5,
+      "sha256": "c9673a96d832781b7ba3774cf529267de976e23e38bd0398fc674a1f68b4c31c",
+      "display_name": "Table fir",
+      "size_m": [
+        0.54,
+        0.855,
+        0.54
+      ],
+      "source_units": "metres",
+      "triangles": 220,
+      "movable": true,
+      "mass_kg": 2,
+      "collision_boxes": [
+        [
+          0.54,
+          0.855,
+          0.54,
+          0.0,
+          0.427,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.27,
+          0.0,
+          -0.27
+        ],
+        "max": [
+          0.27,
+          0.855,
+          0.27
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "qand_tayoq",
+      "type": "prop",
+      "file": "inbox/props/qand_tayoq/qand_tayoq.glb",
+      "preview": "inbox/props/qand_tayoq/preview.png",
+      "passport": "inbox/props/qand_tayoq/PASSPORT.md",
+      "batch": 5,
+      "sha256": "b7f23a77156d79bd5a17225fe7408b95b937ffba50964259378c9fbd44345ce9",
+      "display_name": "Candy cane",
+      "size_m": [
+        0.431986,
+        0.89206,
+        0.26
+      ],
+      "source_units": "metres",
+      "triangles": 300,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.432,
+          0.892,
+          0.26,
+          0.0,
+          0.446,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.215993,
+          0.0,
+          -0.13
+        ],
+        "max": [
+          0.215993,
+          0.89206,
+          0.13
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "qogoz_fonar",
+      "type": "prop",
+      "file": "inbox/props/qogoz_fonar/qogoz_fonar.glb",
+      "preview": "inbox/props/qogoz_fonar/preview.png",
+      "passport": "inbox/props/qogoz_fonar/PASSPORT.md",
+      "batch": 5,
+      "sha256": "60387a6f9fa80a3c2f47702e2d4ccbd8153df7c876d045c4e5408cfb87e571a9",
+      "display_name": "Paper lantern",
+      "size_m": [
+        0.404129,
+        0.428,
+        0.402772
+      ],
+      "source_units": "metres",
+      "triangles": 288,
+      "movable": true,
+      "mass_kg": 0.2,
+      "collision_boxes": [
+        [
+          0.404,
+          0.428,
+          0.403,
+          0.0,
+          0.214,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.202064,
+          0.0,
+          -0.201386
+        ],
+        "max": [
+          0.202064,
+          0.428,
+          0.201386
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "qor_odam",
+      "type": "prop",
+      "file": "inbox/props/qor_odam/qor_odam.glb",
+      "preview": "inbox/props/qor_odam/preview.png",
+      "passport": "inbox/props/qor_odam/PASSPORT.md",
+      "batch": 5,
+      "sha256": "feee898e4f3b12bd4864f63b68d60a9aa9de1f5bd6e29ec5d6782e0827139225",
+      "display_name": "Snowman",
+      "size_m": [
+        1.219452,
+        1.57,
+        0.695623
+      ],
+      "source_units": "metres",
+      "triangles": 496,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          1.219,
+          1.57,
+          0.696,
+          0.0,
+          0.785,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.609726,
+          0.0,
+          -0.347812
+        ],
+        "max": [
+          0.609726,
+          1.57,
+          0.347812
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "shar_arkasi",
+      "type": "prop",
+      "file": "inbox/props/shar_arkasi/shar_arkasi.glb",
+      "preview": "inbox/props/shar_arkasi/preview.png",
+      "passport": "inbox/props/shar_arkasi/PASSPORT.md",
+      "batch": 5,
+      "sha256": "bf6b569ef4c14157cb8949fce888f4de9f00f11aaa31af5dd8e58df27425cee9",
+      "display_name": "Balloon arch",
+      "size_m": [
+        2.943731,
+        2.81,
+        0.623731
+      ],
+      "source_units": "metres",
+      "triangles": 1336,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          0.5,
+          1.4,
+          0.6,
+          -1.25,
+          0.7,
+          0
+        ],
+        [
+          0.5,
+          1.4,
+          0.6,
+          1.25,
+          0.7,
+          0
+        ],
+        [
+          2.6,
+          0.45,
+          0.6,
+          0,
+          2.56,
+          0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -1.471865,
+          0.0,
+          -0.311865
+        ],
+        "max": [
+          1.471865,
+          2.81,
+          0.311865
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "sovga_garami",
+      "type": "prop",
+      "file": "inbox/props/sovga_garami/sovga_garami.glb",
+      "preview": "inbox/props/sovga_garami/preview.png",
+      "passport": "inbox/props/sovga_garami/PASSPORT.md",
+      "batch": 5,
+      "sha256": "555fd9ab3853c23bc1ead3800abe913c30f3d382135232b1af9ff92b5795f0e9",
+      "display_name": "Stack of gifts",
+      "size_m": [
+        0.678,
+        0.668086,
+        0.488
+      ],
+      "source_units": "metres",
+      "triangles": 180,
+      "movable": true,
+      "mass_kg": 2,
+      "collision_boxes": [
+        [
+          0.678,
+          0.668,
+          0.488,
+          0.0,
+          0.334,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.339,
+          0.0,
+          -0.244
+        ],
+        "max": [
+          0.339,
+          0.668086,
+          0.244
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "sovga_qutisi",
+      "type": "prop",
+      "file": "inbox/props/sovga_qutisi/sovga_qutisi.glb",
+      "preview": "inbox/props/sovga_qutisi/preview.png",
+      "passport": "inbox/props/sovga_qutisi/PASSPORT.md",
+      "batch": 5,
+      "sha256": "7804db661e2d5fb8aadad39a26f54749b4d3bc7432ec4f23cfb3e25272f226b3",
+      "display_name": "Gift box",
+      "size_m": [
+        0.388,
+        0.397606,
+        0.348
+      ],
+      "source_units": "metres",
+      "triangles": 72,
+      "movable": true,
+      "mass_kg": 0.6,
+      "collision_boxes": [
+        [
+          0.388,
+          0.398,
+          0.348,
+          0.0,
+          0.199,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.194,
+          0.0,
+          -0.174
+        ],
+        "max": [
+          0.194,
+          0.397606,
+          0.174
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "choynak_piyola",
+      "type": "prop",
+      "file": "inbox/props/choynak_piyola/choynak_piyola.glb",
+      "preview": "inbox/props/choynak_piyola/preview.png",
+      "passport": "inbox/props/choynak_piyola/PASSPORT.md",
+      "batch": 6,
+      "sha256": "6d2c05f9efdc34d9a916465f5ad9e932922fee1ae60d36d86a109eedfc6247b3",
+      "display_name": "Tea tray",
+      "size_m": [
+        0.52,
+        0.247,
+        0.52
+      ],
+      "source_units": "metres",
+      "triangles": 292,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.52,
+          0.247,
+          0.52,
+          0.0,
+          0.123,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.26,
+          0.0,
+          -0.26
+        ],
+        "max": [
+          0.26,
+          0.247,
+          0.26
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "korpacha_rulon",
+      "type": "prop",
+      "file": "inbox/props/korpacha_rulon/korpacha_rulon.glb",
+      "preview": "inbox/props/korpacha_rulon/preview.png",
+      "passport": "inbox/props/korpacha_rulon/PASSPORT.md",
+      "batch": 6,
+      "sha256": "b4dc7cca8c4ece9161c7e78bd7164fc3b2d7d2618c8ea421499f31c1ff1b80c3",
+      "display_name": "Rolled korpacha",
+      "size_m": [
+        0.498,
+        0.426351,
+        0.59
+      ],
+      "source_units": "metres",
+      "triangles": 324,
+      "movable": true,
+      "mass_kg": 3,
+      "collision_boxes": [
+        [
+          0.498,
+          0.426,
+          0.59,
+          0.0,
+          0.213,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.249,
+          0.0,
+          -0.295
+        ],
+        "max": [
+          0.249,
+          0.426351,
+          0.295
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "meva_kosasi",
+      "type": "prop",
+      "file": "inbox/props/meva_kosasi/meva_kosasi.glb",
+      "preview": "inbox/props/meva_kosasi/preview.png",
+      "passport": "inbox/props/meva_kosasi/PASSPORT.md",
+      "batch": 6,
+      "sha256": "eeb5daf4c1e9dbc2d13f55a93ba370407bddb0232d939e29db90ed9a7bdc8f43",
+      "display_name": "Fruit bowl",
+      "size_m": [
+        0.36,
+        0.303,
+        0.34238
+      ],
+      "source_units": "metres",
+      "triangles": 216,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.36,
+          0.303,
+          0.342,
+          0.0,
+          0.151,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.18,
+          0.0,
+          -0.17119
+        ],
+        "max": [
+          0.18,
+          0.303,
+          0.17119
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "navvot_idishi",
+      "type": "prop",
+      "file": "inbox/props/navvot_idishi/navvot_idishi.glb",
+      "preview": "inbox/props/navvot_idishi/preview.png",
+      "passport": "inbox/props/navvot_idishi/PASSPORT.md",
+      "batch": 6,
+      "sha256": "4b60f9fc64491c7370a52d144e65358af1325408f0e27511f0999d8765007ecc",
+      "display_name": "Navvot bowl",
+      "size_m": [
+        0.262,
+        0.188562,
+        0.249177
+      ],
+      "source_units": "metres",
+      "triangles": 236,
+      "movable": true,
+      "mass_kg": 0.4,
+      "collision_boxes": [
+        [
+          0.262,
+          0.189,
+          0.249,
+          0.0,
+          0.094,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.131,
+          0.0,
+          -0.124588
+        ],
+        "max": [
+          0.131,
+          0.188562,
+          0.124588
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "non_savat",
+      "type": "prop",
+      "file": "inbox/props/non_savat/non_savat.glb",
+      "preview": "inbox/props/non_savat/preview.png",
+      "passport": "inbox/props/non_savat/PASSPORT.md",
+      "batch": 6,
+      "sha256": "792687b37a123db2aeb97efe775166b871cea438c2e1af03f55eb94ffcf0f308",
+      "display_name": "Bread basket",
+      "size_m": [
+        0.528,
+        0.17,
+        0.44
+      ],
+      "source_units": "metres",
+      "triangles": 268,
+      "movable": true,
+      "mass_kg": 0.8,
+      "collision_boxes": [
+        [
+          0.528,
+          0.17,
+          0.44,
+          0.0,
+          0.085,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.264,
+          0.0,
+          -0.22
+        ],
+        "max": [
+          0.264,
+          0.17,
+          0.22
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "osh_lagani",
+      "type": "prop",
+      "file": "inbox/props/osh_lagani/osh_lagani.glb",
+      "preview": "inbox/props/osh_lagani/preview.png",
+      "passport": "inbox/props/osh_lagani/PASSPORT.md",
+      "batch": 6,
+      "sha256": "95b2788ccd1a3141f4c7503bc79e60a535e59432c01e174af623394774362897",
+      "display_name": "Plov dish",
+      "size_m": [
+        0.41,
+        0.123277,
+        0.41
+      ],
+      "source_units": "metres",
+      "triangles": 284,
+      "movable": true,
+      "mass_kg": 0.8,
+      "collision_boxes": [
+        [
+          0.41,
+          0.123,
+          0.41,
+          0.0,
+          0.062,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.205,
+          0.0,
+          -0.205
+        ],
+        "max": [
+          0.205,
+          0.123277,
+          0.205
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "pol_yostiq",
+      "type": "prop",
+      "file": "inbox/props/pol_yostiq/pol_yostiq.glb",
+      "preview": "inbox/props/pol_yostiq/preview.png",
+      "passport": "inbox/props/pol_yostiq/PASSPORT.md",
+      "batch": 6,
+      "sha256": "b31cc351015564ba117a215886d664d075b3c003e76103c1c20180383971386e",
+      "display_name": "Floor cushion",
+      "size_m": [
+        0.606,
+        0.19,
+        0.506
+      ],
+      "source_units": "metres",
+      "triangles": 140,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.606,
+          0.19,
+          0.506,
+          0.0,
+          0.095,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.303,
+          0.0,
+          -0.253
+        ],
+        "max": [
+          0.303,
+          0.19,
+          0.253
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "shaxmat_taxtasi",
+      "type": "prop",
+      "file": "inbox/props/shaxmat_taxtasi/shaxmat_taxtasi.glb",
+      "preview": "inbox/props/shaxmat_taxtasi/preview.png",
+      "passport": "inbox/props/shaxmat_taxtasi/PASSPORT.md",
+      "batch": 6,
+      "sha256": "dc0bfa9b559311b3a51c5b013a903c0376df12e1533d2caed953c898c5bf353a",
+      "display_name": "Chess board",
+      "size_m": [
+        0.42,
+        0.106,
+        0.42
+      ],
+      "source_units": "metres",
+      "triangles": 184,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.42,
+          0.106,
+          0.42,
+          0.0,
+          0.053,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.21,
+          0.0,
+          -0.21
+        ],
+        "max": [
+          0.21,
+          0.106,
+          0.21
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "somsa_lagani",
+      "type": "prop",
+      "file": "inbox/props/somsa_lagani/somsa_lagani.glb",
+      "preview": "inbox/props/somsa_lagani/preview.png",
+      "passport": "inbox/props/somsa_lagani/PASSPORT.md",
+      "batch": 6,
+      "sha256": "5ff049ec5109f4d423d3c64dcb7ece566e9819eecefbe8a6e06dfc1aa91b7553",
+      "display_name": "Somsa plate",
+      "size_m": [
+        0.41,
+        0.107,
+        0.389933
+      ],
+      "source_units": "metres",
+      "triangles": 174,
+      "movable": true,
+      "mass_kg": 0.5,
+      "collision_boxes": [
+        [
+          0.41,
+          0.107,
+          0.39,
+          0.0,
+          0.053,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.205,
+          0.0,
+          -0.194967
+        ],
+        "max": [
+          0.205,
+          0.107,
+          0.194967
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "xontaxta",
+      "type": "prop",
+      "file": "inbox/props/xontaxta/xontaxta.glb",
+      "preview": "inbox/props/xontaxta/preview.png",
+      "passport": "inbox/props/xontaxta/PASSPORT.md",
+      "batch": 6,
+      "sha256": "367b063107d87b70eea4dd0d43211b4f913c32eee0032091f4669b4c862e00ef",
+      "display_name": "Xontaxta",
+      "size_m": [
+        0.98,
+        0.372,
+        0.74
+      ],
+      "source_units": "metres",
+      "triangles": 108,
+      "movable": true,
+      "mass_kg": 9,
+      "collision_boxes": [
+        [
+          0.98,
+          0.372,
+          0.74,
+          0.0,
+          0.186,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.49,
+          0.0,
+          -0.37
+        ],
+        "max": [
+          0.49,
+          0.372,
+          0.37
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "beshik",
+      "type": "prop",
+      "file": "inbox/props/beshik/beshik.glb",
+      "preview": "inbox/props/beshik/preview.png",
+      "passport": "inbox/props/beshik/PASSPORT.md",
+      "batch": 7,
+      "sha256": "98eb5d3b3fbdcd49208fc8f9a7c7a3f823aa9eb0b841ce4328428b0b7d112ed7",
+      "display_name": "Beshik",
+      "size_m": [
+        0.781406,
+        0.767798,
+        1.08812
+      ],
+      "source_units": "metres",
+      "triangles": 396,
+      "movable": true,
+      "mass_kg": 12,
+      "collision_boxes": [
+        [
+          0.781,
+          0.768,
+          1.088,
+          0.0,
+          0.384,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.390703,
+          0.0,
+          -0.54406
+        ],
+        "max": [
+          0.390703,
+          0.767798,
+          0.54406
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "doira",
+      "type": "prop",
+      "file": "inbox/props/doira/doira.glb",
+      "preview": "inbox/props/doira/preview.png",
+      "passport": "inbox/props/doira/PASSPORT.md",
+      "batch": 7,
+      "sha256": "0af50baeb5e3efa6b207af0b8cc60e3eefcf31e4f028a6009641004c4de51801",
+      "display_name": "Doira",
+      "size_m": [
+        0.48,
+        0.48,
+        0.072
+      ],
+      "source_units": "metres",
+      "triangles": 260,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.48,
+          0.48,
+          0.072,
+          0.0,
+          0.24,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.24,
+          0.0,
+          -0.036
+        ],
+        "max": [
+          0.24,
+          0.48,
+          0.036
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "dutor",
+      "type": "prop",
+      "file": "inbox/props/dutor/dutor.glb",
+      "preview": "inbox/props/dutor/preview.png",
+      "passport": "inbox/props/dutor/PASSPORT.md",
+      "batch": 7,
+      "sha256": "d2a74122845c7203eedf1ad7187052ce7e4d00b90ad211c12968424f21c94005",
+      "display_name": "Dutor",
+      "size_m": [
+        0.28,
+        1.26,
+        0.2305
+      ],
+      "source_units": "metres",
+      "triangles": 220,
+      "movable": true,
+      "mass_kg": 1.1,
+      "collision_boxes": [
+        [
+          0.28,
+          1.26,
+          0.231,
+          0.0,
+          0.63,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.14,
+          0.0,
+          -0.11525
+        ],
+        "max": [
+          0.14,
+          1.26,
+          0.11525
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "gilam_rulon",
+      "type": "prop",
+      "file": "inbox/props/gilam_rulon/gilam_rulon.glb",
+      "preview": "inbox/props/gilam_rulon/preview.png",
+      "passport": "inbox/props/gilam_rulon/PASSPORT.md",
+      "batch": 7,
+      "sha256": "92df8a02fa81ef1adefa062b05f78f9ca1ea714a4e55c02ed6c673228d11e4cd",
+      "display_name": "Rolled carpet",
+      "size_m": [
+        0.33,
+        0.3325,
+        1.015
+      ],
+      "source_units": "metres",
+      "triangles": 288,
+      "movable": true,
+      "mass_kg": 6,
+      "collision_boxes": [
+        [
+          0.33,
+          0.333,
+          1.015,
+          0.0,
+          0.166,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.165,
+          0.0,
+          -0.5075
+        ],
+        "max": [
+          0.165,
+          0.3325,
+          0.5075
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "karnay",
+      "type": "prop",
+      "file": "inbox/props/karnay/karnay.glb",
+      "preview": "inbox/props/karnay/preview.png",
+      "passport": "inbox/props/karnay/PASSPORT.md",
+      "batch": 7,
+      "sha256": "5c7ed0b00e603c7da74db418239986e016a754d384a6ef8d3746ff71e4e6c406",
+      "display_name": "Karnay",
+      "size_m": [
+        0.44,
+        0.418465,
+        2.16
+      ],
+      "source_units": "metres",
+      "triangles": 240,
+      "movable": true,
+      "mass_kg": 4,
+      "collision_boxes": [
+        [
+          0.44,
+          0.418,
+          2.16,
+          0.0,
+          0.209,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.22,
+          0.0,
+          -1.08
+        ],
+        "max": [
+          0.22,
+          0.418465,
+          1.08
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "rubob",
+      "type": "prop",
+      "file": "inbox/props/rubob/rubob.glb",
+      "preview": "inbox/props/rubob/preview.png",
+      "passport": "inbox/props/rubob/PASSPORT.md",
+      "batch": 7,
+      "sha256": "2394d2e3150c674c38bc8641a606bc1b3a7f4205fee2078030722c098632b9ef",
+      "display_name": "Rubob",
+      "size_m": [
+        0.474552,
+        1.0,
+        0.2305
+      ],
+      "source_units": "metres",
+      "triangles": 244,
+      "movable": true,
+      "mass_kg": 1.8,
+      "collision_boxes": [
+        [
+          0.475,
+          1.0,
+          0.231,
+          0.0,
+          0.5,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.237276,
+          0.0,
+          -0.11525
+        ],
+        "max": [
+          0.237276,
+          1.0,
+          0.11525
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "sandiq",
+      "type": "prop",
+      "file": "inbox/props/sandiq/sandiq.glb",
+      "preview": "inbox/props/sandiq/preview.png",
+      "passport": "inbox/props/sandiq/PASSPORT.md",
+      "batch": 7,
+      "sha256": "0a97ad93690eb18f6c018d36463c1818d0e45bf8b42735a173924be079e145f6",
+      "display_name": "Wooden chest",
+      "size_m": [
+        0.84,
+        0.59,
+        0.489
+      ],
+      "source_units": "metres",
+      "triangles": 180,
+      "movable": true,
+      "mass_kg": 16,
+      "collision_boxes": [
+        [
+          0.84,
+          0.59,
+          0.489,
+          0.0,
+          0.295,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Lid",
+          "node_path": "sandiq/Lid",
+          "pivot_m": [
+            0.0,
+            0.5,
+            0.2245
+          ],
+          "local_translation_m": [
+            0.0,
+            0.5,
+            0.2245
+          ],
+          "motion_hint": "открывается вокруг X",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.42,
+          0.0,
+          -0.2445
+        ],
+        "max": [
+          0.42,
+          0.59,
+          0.2445
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "sopol_koza",
+      "type": "prop",
+      "file": "inbox/props/sopol_koza/sopol_koza.glb",
+      "preview": "inbox/props/sopol_koza/preview.png",
+      "passport": "inbox/props/sopol_koza/PASSPORT.md",
+      "batch": 7,
+      "sha256": "d29707ec25811d77f678a861e7202b36906f45f42dec12397d293f370e1a1a0d",
+      "display_name": "Clay jug",
+      "size_m": [
+        0.376823,
+        0.38,
+        0.298
+      ],
+      "source_units": "metres",
+      "triangles": 264,
+      "movable": true,
+      "mass_kg": 1.2,
+      "collision_boxes": [
+        [
+          0.377,
+          0.38,
+          0.298,
+          0.0,
+          0.19,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.188412,
+          0.0,
+          -0.149
+        ],
+        "max": [
+          0.188412,
+          0.38,
+          0.149
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "sopol_lagan",
+      "type": "prop",
+      "file": "inbox/props/sopol_lagan/sopol_lagan.glb",
+      "preview": "inbox/props/sopol_lagan/preview.png",
+      "passport": "inbox/props/sopol_lagan/PASSPORT.md",
+      "batch": 7,
+      "sha256": "99e52c837aa4b18ca47d707b85d7d8fb8b35319fa450b2f25c9dea316eaec38a",
+      "display_name": "Ceramic plate",
+      "size_m": [
+        0.46,
+        0.514863,
+        0.205155
+      ],
+      "source_units": "metres",
+      "triangles": 260,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.46,
+          0.515,
+          0.205,
+          0.0,
+          0.257,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.23,
+          0.0,
+          -0.102578
+        ],
+        "max": [
+          0.23,
+          0.514863,
+          0.102578
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "toqimachilik_dastgohi",
+      "type": "prop",
+      "file": "inbox/props/toqimachilik_dastgohi/toqimachilik_dastgohi.glb",
+      "preview": "inbox/props/toqimachilik_dastgohi/preview.png",
+      "passport": "inbox/props/toqimachilik_dastgohi/PASSPORT.md",
+      "batch": 7,
+      "sha256": "01f322fcc7e83a1839b1a1f0c6d12cf958e3ba89b10a3fdac93fc0a3d0e61a66",
+      "display_name": "Loom",
+      "size_m": [
+        1.36,
+        1.42,
+        0.65
+      ],
+      "source_units": "metres",
+      "triangles": 276,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          1.36,
+          1.42,
+          0.65,
+          0.0,
+          0.71,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Shuttle",
+          "node_path": "toqimachilik_dastgohi/Shuttle",
+          "pivot_m": [
+            0.0,
+            0.811,
+            -0.03
+          ],
+          "local_translation_m": [
+            0.0,
+            0.811,
+            -0.03
+          ],
+          "motion_hint": "смещение по X",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.68,
+          0.0,
+          -0.325
+        ],
+        "max": [
+          0.68,
+          1.42,
+          0.325
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "chelak",
+      "type": "prop",
+      "file": "inbox/props/chelak/chelak.glb",
+      "preview": "inbox/props/chelak/preview.png",
+      "passport": "inbox/props/chelak/PASSPORT.md",
+      "batch": 8,
+      "sha256": "9d6f586b82a3a15219cbe13d0e65dcb47bf40ca2ce821b070e6874f4069a934e",
+      "display_name": "Bucket",
+      "size_m": [
+        0.312294,
+        0.386147,
+        0.285317
+      ],
+      "source_units": "metres",
+      "triangles": 176,
+      "movable": true,
+      "mass_kg": 1.2,
+      "collision_boxes": [
+        [
+          0.312,
+          0.386,
+          0.285,
+          0.0,
+          0.193,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Handle",
+          "node_path": "chelak/Handle",
+          "pivot_m": [
+            0.0,
+            0.23,
+            0.0
+          ],
+          "local_translation_m": [
+            0.0,
+            0.23,
+            0.0
+          ],
+          "motion_hint": "вращение вокруг Z",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.156147,
+          0.0,
+          -0.142658
+        ],
+        "max": [
+          0.156147,
+          0.386147,
+          0.142658
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "kir_ipi",
+      "type": "prop",
+      "file": "inbox/props/kir_ipi/kir_ipi.glb",
+      "preview": "inbox/props/kir_ipi/preview.png",
+      "passport": "inbox/props/kir_ipi/PASSPORT.md",
+      "batch": 8,
+      "sha256": "7e88b10751a928cb128ee5eaed1e359ac2423ff38c4683b39d7b25f13ece5f38",
+      "display_name": "Clothesline",
+      "size_m": [
+        3.14,
+        1.8576,
+        0.24
+      ],
+      "source_units": "metres",
+      "triangles": 268,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          0.24,
+          1.85,
+          0.24,
+          -1.45,
+          0.925,
+          0
+        ],
+        [
+          0.24,
+          1.85,
+          0.24,
+          1.45,
+          0.925,
+          0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -1.57,
+          0.0,
+          -0.12
+        ],
+        "max": [
+          1.57,
+          1.8576,
+          0.12
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "leyka",
+      "type": "prop",
+      "file": "inbox/props/leyka/leyka.glb",
+      "preview": "inbox/props/leyka/preview.png",
+      "passport": "inbox/props/leyka/PASSPORT.md",
+      "batch": 8,
+      "sha256": "0055d2e86e4a6ba35fc9a6e4d7f51f10ec280887f53c2b23d798cc352536ef75",
+      "display_name": "Watering can",
+      "size_m": [
+        0.642141,
+        0.378233,
+        0.29
+      ],
+      "source_units": "metres",
+      "triangles": 184,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.642,
+          0.378,
+          0.29,
+          0.0,
+          0.189,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.32107,
+          0.0,
+          -0.145
+        ],
+        "max": [
+          0.32107,
+          0.378233,
+          0.145
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "narvon",
+      "type": "prop",
+      "file": "inbox/props/narvon/narvon.glb",
+      "preview": "inbox/props/narvon/preview.png",
+      "passport": "inbox/props/narvon/PASSPORT.md",
+      "batch": 8,
+      "sha256": "6a61aa7399aecba54ef679caca93b02ef8763b034d6af1df2769401d905e26da",
+      "display_name": "Ladder",
+      "size_m": [
+        0.62,
+        2.174361,
+        0.404966
+      ],
+      "source_units": "metres",
+      "triangles": 156,
+      "movable": true,
+      "mass_kg": 7,
+      "collision_boxes": [
+        [
+          0.62,
+          2.174,
+          0.405,
+          0.0,
+          1.087,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.31,
+          0.0,
+          -0.202483
+        ],
+        "max": [
+          0.31,
+          2.174361,
+          0.202483
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "otin_garami",
+      "type": "prop",
+      "file": "inbox/props/otin_garami/otin_garami.glb",
+      "preview": "inbox/props/otin_garami/preview.png",
+      "passport": "inbox/props/otin_garami/PASSPORT.md",
+      "batch": 8,
+      "sha256": "2d5a5b49322f43a1bfcc4279e06ea59947a2e3f7b41f22af502c471751ac5f27",
+      "display_name": "Firewood",
+      "size_m": [
+        0.792,
+        0.677,
+        0.66
+      ],
+      "source_units": "metres",
+      "triangles": 624,
+      "movable": true,
+      "mass_kg": 15,
+      "collision_boxes": [
+        [
+          0.792,
+          0.677,
+          0.66,
+          0.0,
+          0.339,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.396,
+          0.0,
+          -0.33
+        ],
+        "max": [
+          0.396,
+          0.677,
+          0.33
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "supurgi",
+      "type": "prop",
+      "file": "inbox/props/supurgi/supurgi.glb",
+      "preview": "inbox/props/supurgi/preview.png",
+      "passport": "inbox/props/supurgi/PASSPORT.md",
+      "batch": 8,
+      "sha256": "2d592e556ddac03fb85103959e8dabe21111e76e936691efebfb9d18ef051676",
+      "display_name": "Broom",
+      "size_m": [
+        0.36,
+        1.5,
+        0.184205
+      ],
+      "source_units": "metres",
+      "triangles": 92,
+      "movable": true,
+      "mass_kg": 0.7,
+      "collision_boxes": [
+        [
+          0.36,
+          1.5,
+          0.184,
+          0.0,
+          0.75,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.18,
+          0.0,
+          -0.092103
+        ],
+        "max": [
+          0.18,
+          1.5,
+          0.092103
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "togora_taglik",
+      "type": "prop",
+      "file": "inbox/props/togora_taglik/togora_taglik.glb",
+      "preview": "inbox/props/togora_taglik/preview.png",
+      "passport": "inbox/props/togora_taglik/PASSPORT.md",
+      "batch": 8,
+      "sha256": "3576c8eccf04b1449636383ab9b72b9353aad95ab3bf1c22093518e24dc7cb43",
+      "display_name": "Wash basin",
+      "size_m": [
+        0.61,
+        0.91,
+        0.6
+      ],
+      "source_units": "metres",
+      "triangles": 216,
+      "movable": true,
+      "mass_kg": 7,
+      "collision_boxes": [
+        [
+          0.61,
+          0.91,
+          0.6,
+          0.0,
+          0.455,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.305,
+          0.0,
+          -0.3
+        ],
+        "max": [
+          0.305,
+          0.91,
+          0.3
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "tok_sori",
+      "type": "prop",
+      "file": "inbox/props/tok_sori/tok_sori.glb",
+      "preview": "inbox/props/tok_sori/preview.png",
+      "passport": "inbox/props/tok_sori/PASSPORT.md",
+      "batch": 8,
+      "sha256": "ff3d163400a90cb02dab795ad97195ef4d3fa90a71c1102a506f01f9aff225a3",
+      "display_name": "Vine trellis",
+      "size_m": [
+        2.313013,
+        2.3,
+        1.17
+      ],
+      "source_units": "metres",
+      "triangles": 600,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          0.15,
+          2.05,
+          0.15,
+          -1,
+          1.025,
+          -0.5
+        ],
+        [
+          0.15,
+          2.05,
+          0.15,
+          -1,
+          1.025,
+          0.5
+        ],
+        [
+          0.15,
+          2.05,
+          0.15,
+          1,
+          1.025,
+          -0.5
+        ],
+        [
+          0.15,
+          2.05,
+          0.15,
+          1,
+          1.025,
+          0.5
+        ],
+        [
+          2.2,
+          0.2,
+          1.1,
+          0,
+          2.1,
+          0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -1.156506,
+          0.0,
+          -0.585
+        ],
+        "max": [
+          1.156506,
+          2.3,
+          0.585
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "tovuq_uyasi",
+      "type": "prop",
+      "file": "inbox/props/tovuq_uyasi/tovuq_uyasi.glb",
+      "preview": "inbox/props/tovuq_uyasi/preview.png",
+      "passport": "inbox/props/tovuq_uyasi/PASSPORT.md",
+      "batch": 8,
+      "sha256": "73b12c72c24e96e4b85ba981a1173aab40b7494c40966c40f80735257da74cfb",
+      "display_name": "Chicken coop",
+      "size_m": [
+        1.380385,
+        1.489442,
+        1.41175
+      ],
+      "source_units": "metres",
+      "triangles": 316,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          1.38,
+          1.489,
+          1.412,
+          0.0,
+          0.745,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.690193,
+          0.0,
+          -0.705875
+        ],
+        "max": [
+          0.690193,
+          1.489442,
+          0.705875
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "zambil_arava",
+      "type": "prop",
+      "file": "inbox/props/zambil_arava/zambil_arava.glb",
+      "preview": "inbox/props/zambil_arava/preview.png",
+      "passport": "inbox/props/zambil_arava/PASSPORT.md",
+      "batch": 8,
+      "sha256": "98c0131bcd83f4186e1c6697360300abbc8f48a3059b6670b32a587f2d26ea5a",
+      "display_name": "Wheelbarrow",
+      "size_m": [
+        0.67,
+        0.72,
+        1.435048
+      ],
+      "source_units": "metres",
+      "triangles": 328,
+      "movable": true,
+      "mass_kg": 12,
+      "collision_boxes": [
+        [
+          0.67,
+          0.72,
+          1.435,
+          0.0,
+          0.36,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Wheel",
+          "node_path": "zambil_arava/Wheel",
+          "pivot_m": [
+            0.0,
+            0.23,
+            -0.48752384
+          ],
+          "local_translation_m": [
+            0.0,
+            0.23,
+            -0.4875238376568661
+          ],
+          "motion_hint": "вращение вокруг X",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.335,
+          -0.0,
+          -0.717524
+        ],
+        "max": [
+          0.335,
+          0.72,
+          0.717524
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "asbob_qutisi",
+      "type": "prop",
+      "file": "inbox/props/asbob_qutisi/asbob_qutisi.glb",
+      "preview": "inbox/props/asbob_qutisi/preview.png",
+      "passport": "inbox/props/asbob_qutisi/PASSPORT.md",
+      "batch": 9,
+      "sha256": "015f2916f2b1e68cec8899f9cd0602a39273de368ebf5ca80885c9a1adecc282",
+      "display_name": "Tool box",
+      "size_m": [
+        0.5,
+        0.339399,
+        0.2925
+      ],
+      "source_units": "metres",
+      "triangles": 132,
+      "movable": true,
+      "mass_kg": 5,
+      "collision_boxes": [
+        [
+          0.5,
+          0.339,
+          0.292,
+          0.0,
+          0.17,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Lid",
+          "node_path": "asbob_qutisi/Lid",
+          "pivot_m": [
+            0.0,
+            0.2295,
+            0.13125
+          ],
+          "local_translation_m": [
+            0.0,
+            0.22949999999999998,
+            0.13124999999999998
+          ],
+          "motion_hint": "открывается вокруг X",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.25,
+          0.0,
+          -0.14625
+        ],
+        "max": [
+          0.25,
+          0.339399,
+          0.14625
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "boyoq_bankalari",
+      "type": "prop",
+      "file": "inbox/props/boyoq_bankalari/boyoq_bankalari.glb",
+      "preview": "inbox/props/boyoq_bankalari/preview.png",
+      "passport": "inbox/props/boyoq_bankalari/PASSPORT.md",
+      "batch": 9,
+      "sha256": "8646a58aa6dc524bab47420d64c8ca7147b3f7f03c33c24f6f76203af7f1bbfd",
+      "display_name": "Paint cans",
+      "size_m": [
+        0.486856,
+        0.336928,
+        0.37
+      ],
+      "source_units": "metres",
+      "triangles": 240,
+      "movable": true,
+      "mass_kg": 7,
+      "collision_boxes": [
+        [
+          0.487,
+          0.337,
+          0.37,
+          0.0,
+          0.168,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.243428,
+          0.0,
+          -0.185
+        ],
+        "max": [
+          0.243428,
+          0.336928,
+          0.185
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "domkrat",
+      "type": "prop",
+      "file": "inbox/props/domkrat/domkrat.glb",
+      "preview": "inbox/props/domkrat/preview.png",
+      "passport": "inbox/props/domkrat/PASSPORT.md",
+      "batch": 9,
+      "sha256": "93fba1e6b94295f76313a01901adc38f3641c341b92a25d4b7bc8098cf4c2a16",
+      "display_name": "Car jack",
+      "size_m": [
+        0.58,
+        0.3975,
+        0.22
+      ],
+      "source_units": "metres",
+      "triangles": 152,
+      "movable": true,
+      "mass_kg": 4,
+      "collision_boxes": [
+        [
+          0.58,
+          0.398,
+          0.22,
+          0.0,
+          0.199,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Screw",
+          "node_path": "domkrat/Screw",
+          "pivot_m": [
+            -0.07,
+            0.2,
+            0.0
+          ],
+          "local_translation_m": [
+            -0.06999999999999999,
+            0.2,
+            0.0
+          ],
+          "motion_hint": "вращение вокруг X",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.29,
+          0.0,
+          -0.11
+        ],
+        "max": [
+          0.29,
+          0.3975,
+          0.11
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "generator",
+      "type": "prop",
+      "file": "inbox/props/generator/generator.glb",
+      "preview": "inbox/props/generator/preview.png",
+      "passport": "inbox/props/generator/PASSPORT.md",
+      "batch": 9,
+      "sha256": "0a92484dcce6d7a2f37504a697bb2650c024c153ccbba9b97a4f33e0bc5c5099",
+      "display_name": "Generator",
+      "size_m": [
+        0.788776,
+        0.643776,
+        0.535
+      ],
+      "source_units": "metres",
+      "triangles": 340,
+      "movable": true,
+      "mass_kg": 32,
+      "collision_boxes": [
+        [
+          0.789,
+          0.644,
+          0.535,
+          0.0,
+          0.322,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.394388,
+          0.0,
+          -0.2675
+        ],
+        "max": [
+          0.394388,
+          0.643776,
+          0.2675
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "gisht_taxlami",
+      "type": "prop",
+      "file": "inbox/props/gisht_taxlami/gisht_taxlami.glb",
+      "preview": "inbox/props/gisht_taxlami/preview.png",
+      "passport": "inbox/props/gisht_taxlami/PASSPORT.md",
+      "batch": 9,
+      "sha256": "4253a1cb8be623522def93bde306932b9117ed4b32ec74bb28b18916dd23c0b4",
+      "display_name": "Brick stack",
+      "size_m": [
+        0.7,
+        0.355,
+        0.5
+      ],
+      "source_units": "metres",
+      "triangles": 300,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          0.7,
+          0.355,
+          0.5,
+          0.0,
+          0.177,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.35,
+          0.0,
+          -0.25
+        ],
+        "max": [
+          0.35,
+          0.355,
+          0.25
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "ish_chirogi",
+      "type": "prop",
+      "file": "inbox/props/ish_chirogi/ish_chirogi.glb",
+      "preview": "inbox/props/ish_chirogi/preview.png",
+      "passport": "inbox/props/ish_chirogi/PASSPORT.md",
+      "batch": 9,
+      "sha256": "affbec4b193bc703710212fd7b7e46030b173e3e45612c61548b76c49bcb2896",
+      "display_name": "Tripod light",
+      "size_m": [
+        0.715,
+        1.71,
+        0.805404
+      ],
+      "source_units": "metres",
+      "triangles": 148,
+      "movable": true,
+      "mass_kg": 5,
+      "collision_boxes": [
+        [
+          0.715,
+          1.71,
+          0.805,
+          0.0,
+          0.855,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Lamp",
+          "node_path": "ish_chirogi/Lamp",
+          "pivot_m": [
+            -0.1075,
+            1.56,
+            -0.0
+          ],
+          "local_translation_m": [
+            -0.10749999999999987,
+            1.56,
+            -8.326672684688674e-17
+          ],
+          "motion_hint": "наклон вокруг X",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.3575,
+          0.0,
+          -0.402702
+        ],
+        "max": [
+          0.3575,
+          1.71,
+          0.402702
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "kabel_galtak",
+      "type": "prop",
+      "file": "inbox/props/kabel_galtak/kabel_galtak.glb",
+      "preview": "inbox/props/kabel_galtak/preview.png",
+      "passport": "inbox/props/kabel_galtak/PASSPORT.md",
+      "batch": 9,
+      "sha256": "131de9af7e8418d15a2b838ebefe148b2e082e4eccda3d564bdbd765718840b8",
+      "display_name": "Cable reel",
+      "size_m": [
+        0.52,
+        0.57,
+        0.52
+      ],
+      "source_units": "metres",
+      "triangles": 460,
+      "movable": true,
+      "mass_kg": 8,
+      "collision_boxes": [
+        [
+          0.52,
+          0.57,
+          0.52,
+          0.0,
+          0.285,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Reel",
+          "node_path": "kabel_galtak/Reel",
+          "pivot_m": [
+            0.0,
+            0.31,
+            0.0
+          ],
+          "local_translation_m": [
+            0.0,
+            0.31,
+            0.0
+          ],
+          "motion_hint": "вращение вокруг X",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.26,
+          0.0,
+          -0.26
+        ],
+        "max": [
+          0.26,
+          0.57,
+          0.26
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "sement_qopi",
+      "type": "prop",
+      "file": "inbox/props/sement_qopi/sement_qopi.glb",
+      "preview": "inbox/props/sement_qopi/preview.png",
+      "passport": "inbox/props/sement_qopi/PASSPORT.md",
+      "batch": 9,
+      "sha256": "61b59802999ae78852f294a8dfa1647b934e8eed0e87870779346d92bf3586f6",
+      "display_name": "Cement bag",
+      "size_m": [
+        0.42,
+        0.165,
+        0.64
+      ],
+      "source_units": "metres",
+      "triangles": 108,
+      "movable": true,
+      "mass_kg": 25,
+      "collision_boxes": [
+        [
+          0.42,
+          0.165,
+          0.64,
+          0.0,
+          0.083,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.21,
+          0.0,
+          -0.32
+        ],
+        "max": [
+          0.21,
+          0.165,
+          0.32
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "shina_taxlami",
+      "type": "prop",
+      "file": "inbox/props/shina_taxlami/shina_taxlami.glb",
+      "preview": "inbox/props/shina_taxlami/preview.png",
+      "passport": "inbox/props/shina_taxlami/PASSPORT.md",
+      "batch": 9,
+      "sha256": "7aefddce70dc5e64aea53be8be6b9a603d3acc080ce80887bd3b32c1cbafc719",
+      "display_name": "Stack of tyres",
+      "size_m": [
+        0.67,
+        0.565,
+        0.67
+      ],
+      "source_units": "metres",
+      "triangles": 900,
+      "movable": true,
+      "mass_kg": 24,
+      "collision_boxes": [
+        [
+          0.67,
+          0.565,
+          0.67,
+          0.0,
+          0.282,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.335,
+          0.0,
+          -0.335
+        ],
+        "max": [
+          0.335,
+          0.565,
+          0.335
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "ustaxona_stoli",
+      "type": "prop",
+      "file": "inbox/props/ustaxona_stoli/ustaxona_stoli.glb",
+      "preview": "inbox/props/ustaxona_stoli/preview.png",
+      "passport": "inbox/props/ustaxona_stoli/PASSPORT.md",
+      "batch": 9,
+      "sha256": "99ac3976e0ae626ddde66d6c9fdc70dfc5e87b4b8b1a7cf8acff80bab85f494f",
+      "display_name": "Workbench",
+      "size_m": [
+        1.48,
+        1.055,
+        0.735
+      ],
+      "source_units": "metres",
+      "triangles": 172,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          1.48,
+          1.055,
+          0.735,
+          0.0,
+          0.527,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Drawer",
+          "node_path": "ustaxona_stoli/Drawer",
+          "pivot_m": [
+            0.43,
+            0.65,
+            -0.2025
+          ],
+          "local_translation_m": [
+            0.43,
+            0.65,
+            -0.20249999999999999
+          ],
+          "motion_hint": "выдвигается вдоль −Z",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.74,
+          0.0,
+          -0.3675
+        ],
+        "max": [
+          0.74,
+          1.055,
+          0.3675
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "basketbol_stendi",
+      "type": "prop",
+      "file": "inbox/props/basketbol_stendi/basketbol_stendi.glb",
+      "preview": "inbox/props/basketbol_stendi/preview.png",
+      "passport": "inbox/props/basketbol_stendi/PASSPORT.md",
+      "batch": 10,
+      "sha256": "85ce0ee49b74dfd165041364b040cb4c3aec6ddc265543a7446eeaf1a2ddd0de",
+      "display_name": "Basketball hoop",
+      "size_m": [
+        1.2,
+        3.61,
+        1.240953
+      ],
+      "source_units": "metres",
+      "triangles": 320,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          1.2,
+          3.61,
+          1.241,
+          0.0,
+          1.805,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.6,
+          0.0,
+          -0.620476
+        ],
+        "max": [
+          0.6,
+          3.61,
+          0.620476
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "foto_shtativ",
+      "type": "prop",
+      "file": "inbox/props/foto_shtativ/foto_shtativ.glb",
+      "preview": "inbox/props/foto_shtativ/preview.png",
+      "passport": "inbox/props/foto_shtativ/PASSPORT.md",
+      "batch": 10,
+      "sha256": "8946730251bb3f240dd0ff57d6e94eaf8f206617b74763edfa3bf1ae4648be2f",
+      "display_name": "Camera tripod",
+      "size_m": [
+        0.73377,
+        1.650014,
+        0.838744
+      ],
+      "source_units": "metres",
+      "triangles": 164,
+      "movable": true,
+      "mass_kg": 3,
+      "collision_boxes": [
+        [
+          0.734,
+          1.65,
+          0.839,
+          0.0,
+          0.825,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Camera",
+          "node_path": "foto_shtativ/Camera",
+          "pivot_m": [
+            -0.11442812,
+            1.44851359,
+            -0.00177735
+          ],
+          "local_translation_m": [
+            -0.11442812465418475,
+            1.4485135881358606,
+            -0.0017773498212526329
+          ],
+          "motion_hint": "вращение вокруг оси; уточнить при интеграции",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.366885,
+          0.0,
+          -0.419372
+        ],
+        "max": [
+          0.366885,
+          1.650014,
+          0.419372
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "futbol_tupi",
+      "type": "prop",
+      "file": "inbox/props/futbol_tupi/futbol_tupi.glb",
+      "preview": "inbox/props/futbol_tupi/preview.png",
+      "passport": "inbox/props/futbol_tupi/PASSPORT.md",
+      "batch": 10,
+      "sha256": "fd6fe7e491f52795599598361f690d9854bf3e3351850f3696841c0bf7e9c036",
+      "display_name": "Football",
+      "size_m": [
+        0.215475,
+        0.215475,
+        0.215475
+      ],
+      "source_units": "metres",
+      "triangles": 180,
+      "movable": true,
+      "mass_kg": 0.43,
+      "collision_boxes": [
+        [
+          0.215,
+          0.215,
+          0.215,
+          0.0,
+          0.108,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.107738,
+          0.0,
+          -0.107738
+        ],
+        "max": [
+          0.107738,
+          0.215475,
+          0.107738
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "gantella_javoni",
+      "type": "prop",
+      "file": "inbox/props/gantella_javoni/gantella_javoni.glb",
+      "preview": "inbox/props/gantella_javoni/preview.png",
+      "passport": "inbox/props/gantella_javoni/PASSPORT.md",
+      "batch": 10,
+      "sha256": "830b4a39571766499fa6ae0ae4de0c5d708f3d4286e69c41c9e7f9c797032cc0",
+      "display_name": "Dumbbell rack",
+      "size_m": [
+        1.155,
+        0.942,
+        0.52
+      ],
+      "source_units": "metres",
+      "triangles": 680,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          1.155,
+          0.942,
+          0.52,
+          0.0,
+          0.471,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.5775,
+          0.0,
+          -0.26
+        ],
+        "max": [
+          0.5775,
+          0.942,
+          0.26
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "kichik_darvoza",
+      "type": "prop",
+      "file": "inbox/props/kichik_darvoza/kichik_darvoza.glb",
+      "preview": "inbox/props/kichik_darvoza/preview.png",
+      "passport": "inbox/props/kichik_darvoza/PASSPORT.md",
+      "batch": 10,
+      "sha256": "4b4abb14d61bc6b1a4bd57e491b91b9b7e96d6e7b9b58ec985337172f2bddbe5",
+      "display_name": "Small goal",
+      "size_m": [
+        2.62,
+        1.555,
+        0.785
+      ],
+      "source_units": "metres",
+      "triangles": 340,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          0.12,
+          1.55,
+          0.12,
+          -1.25,
+          0.775,
+          -0.36
+        ],
+        [
+          0.12,
+          1.55,
+          0.12,
+          1.25,
+          0.775,
+          -0.36
+        ],
+        [
+          2.57,
+          0.07,
+          0.07,
+          0,
+          1.52,
+          -0.36
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -1.31,
+          0.0,
+          -0.3925
+        ],
+        "max": [
+          1.31,
+          1.555,
+          0.3925
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "ovoz_kolonka",
+      "type": "prop",
+      "file": "inbox/props/ovoz_kolonka/ovoz_kolonka.glb",
+      "preview": "inbox/props/ovoz_kolonka/preview.png",
+      "passport": "inbox/props/ovoz_kolonka/PASSPORT.md",
+      "batch": 10,
+      "sha256": "9c9ea6c9f68a0e3fe887b05d7efc69fdd429d3a75da0ce5644dcbb504f0595db",
+      "display_name": "Loudspeaker",
+      "size_m": [
+        0.4,
+        0.67,
+        0.361
+      ],
+      "source_units": "metres",
+      "triangles": 208,
+      "movable": true,
+      "mass_kg": 8,
+      "collision_boxes": [
+        [
+          0.4,
+          0.67,
+          0.361,
+          0.0,
+          0.335,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.2,
+          0.0,
+          -0.1805
+        ],
+        "max": [
+          0.2,
+          0.67,
+          0.1805
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "soyabon_stul",
+      "type": "prop",
+      "file": "inbox/props/soyabon_stul/soyabon_stul.glb",
+      "preview": "inbox/props/soyabon_stul/preview.png",
+      "passport": "inbox/props/soyabon_stul/PASSPORT.md",
+      "batch": 10,
+      "sha256": "c8bd31c43051c0334152b3ddecbcb3afda6a83a65fcac0f7b91d26d0902a333c",
+      "display_name": "Folding chair",
+      "size_m": [
+        1.56,
+        2.02,
+        1.56
+      ],
+      "source_units": "metres",
+      "triangles": 240,
+      "movable": true,
+      "mass_kg": 6,
+      "collision_boxes": [
+        [
+          1.56,
+          2.02,
+          1.56,
+          0.0,
+          1.01,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.78,
+          0.0,
+          -0.78
+        ],
+        "max": [
+          0.78,
+          2.02,
+          0.78
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "stol_tennisi",
+      "type": "prop",
+      "file": "inbox/props/stol_tennisi/stol_tennisi.glb",
+      "preview": "inbox/props/stol_tennisi/preview.png",
+      "passport": "inbox/props/stol_tennisi/PASSPORT.md",
+      "batch": 10,
+      "sha256": "1efc948a65fefd7d8256c5a28974183ada5caa1334072adb201d12f1b34ae413",
+      "display_name": "Table tennis",
+      "size_m": [
+        1.662,
+        0.93,
+        2.74
+      ],
+      "source_units": "metres",
+      "triangles": 208,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          1.662,
+          0.93,
+          2.74,
+          0.0,
+          0.465,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.831,
+          0.0,
+          -1.37
+        ],
+        "max": [
+          0.831,
+          0.93,
+          1.37
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "turniklar",
+      "type": "prop",
+      "file": "inbox/props/turniklar/turniklar.glb",
+      "preview": "inbox/props/turniklar/preview.png",
+      "passport": "inbox/props/turniklar/PASSPORT.md",
+      "batch": 10,
+      "sha256": "f7dc0fe75fb5d06c6ebe5c9396079302cdd10f02abeafb00dce40e6cfb1e5665",
+      "display_name": "Exercise bars",
+      "size_m": [
+        2.7,
+        2.15,
+        1.645
+      ],
+      "source_units": "metres",
+      "triangles": 376,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          2.7,
+          2.15,
+          1.645,
+          0.0,
+          1.075,
+          -0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -1.35,
+          0.0,
+          -0.8225
+        ],
+        "max": [
+          1.35,
+          2.15,
+          0.8225
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "varrak",
+      "type": "prop",
+      "file": "inbox/props/varrak/varrak.glb",
+      "preview": "inbox/props/varrak/preview.png",
+      "passport": "inbox/props/varrak/PASSPORT.md",
+      "batch": 10,
+      "sha256": "302f1266e580fd1436719243da4ad6d2e4d5f98e060b35c6c6d587b26dc74bb1",
+      "display_name": "Kite",
+      "size_m": [
+        0.5,
+        0.918332,
+        0.078877
+      ],
+      "source_units": "metres",
+      "triangles": 56,
+      "movable": true,
+      "mass_kg": 0.2,
+      "collision_boxes": [
+        [
+          0.5,
+          0.918,
+          0.079,
+          0.0,
+          0.459,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.25,
+          0.0,
+          -0.039439
+        ],
+        "max": [
+          0.25,
+          0.918332,
+          0.039439
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "devor_soati",
+      "type": "prop",
+      "file": "inbox/props/devor_soati/devor_soati.glb",
+      "preview": "inbox/props/devor_soati/preview.png",
+      "passport": "inbox/props/devor_soati/PASSPORT.md",
+      "batch": 11,
+      "sha256": "fd3205d4b58de7ea49e9aab0a32cbe6cd7419393807a5de247af842df96b8648",
+      "display_name": "Wall clock",
+      "size_m": [
+        0.33,
+        0.33,
+        0.081364
+      ],
+      "source_units": "metres",
+      "triangles": 288,
+      "movable": true,
+      "mass_kg": 0.8,
+      "collision_boxes": [
+        [
+          0.33,
+          0.33,
+          0.081,
+          0.0,
+          0.165,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.165,
+          0.0,
+          -0.040682
+        ],
+        "max": [
+          0.165,
+          0.33,
+          0.040682
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "globus",
+      "type": "prop",
+      "file": "inbox/props/globus/globus.glb",
+      "preview": "inbox/props/globus/preview.png",
+      "passport": "inbox/props/globus/PASSPORT.md",
+      "batch": 11,
+      "sha256": "bea2d369227c39072f43a1ba95ca26eda83ad208e32c03610d01b3845a6fd0a2",
+      "display_name": "Globe",
+      "size_m": [
+        0.293933,
+        0.391267,
+        0.26
+      ],
+      "source_units": "metres",
+      "triangles": 300,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.294,
+          0.391,
+          0.26,
+          0.0,
+          0.196,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.146967,
+          0.0,
+          -0.13
+        ],
+        "max": [
+          0.146967,
+          0.391267,
+          0.13
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "hujjat_javoni",
+      "type": "prop",
+      "file": "inbox/props/hujjat_javoni/hujjat_javoni.glb",
+      "preview": "inbox/props/hujjat_javoni/preview.png",
+      "passport": "inbox/props/hujjat_javoni/PASSPORT.md",
+      "batch": 11,
+      "sha256": "db6664008d025dc43c901d83bc6bc4cf77f64db094c3aa0f0be967daa65c3a24",
+      "display_name": "Filing cabinet",
+      "size_m": [
+        0.47,
+        1.22,
+        0.6335
+      ],
+      "source_units": "metres",
+      "triangles": 156,
+      "movable": true,
+      "mass_kg": 45,
+      "collision_boxes": [
+        [
+          0.47,
+          1.22,
+          0.633,
+          0.0,
+          0.61,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Drawer",
+          "node_path": "hujjat_javoni/Drawer",
+          "pivot_m": [
+            0.0,
+            0.17,
+            -0.25825
+          ],
+          "local_translation_m": [
+            0.0,
+            0.17,
+            -0.25825
+          ],
+          "motion_hint": "выдвигается вдоль −Z",
+          "verified_in_game": false
+        },
+        {
+          "node": "Drawer2",
+          "node_path": "hujjat_javoni/Drawer2",
+          "pivot_m": [
+            0.0,
+            0.465,
+            -0.25825
+          ],
+          "local_translation_m": [
+            0.0,
+            0.46499999999999997,
+            -0.25825
+          ],
+          "motion_hint": "выдвигается вдоль −Z (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        },
+        {
+          "node": "Drawer3",
+          "node_path": "hujjat_javoni/Drawer3",
+          "pivot_m": [
+            0.0,
+            0.76,
+            -0.25825
+          ],
+          "local_translation_m": [
+            0.0,
+            0.76,
+            -0.25825
+          ],
+          "motion_hint": "выдвигается вдоль −Z (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        },
+        {
+          "node": "Drawer4",
+          "node_path": "hujjat_javoni/Drawer4",
+          "pivot_m": [
+            0.0,
+            1.055,
+            -0.25825
+          ],
+          "local_translation_m": [
+            0.0,
+            1.055,
+            -0.25825
+          ],
+          "motion_hint": "выдвигается вдоль −Z (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.235,
+          0.0,
+          -0.31675
+        ],
+        "max": [
+          0.235,
+          1.22,
+          0.31675
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "kitoblar_garami",
+      "type": "prop",
+      "file": "inbox/props/kitoblar_garami/kitoblar_garami.glb",
+      "preview": "inbox/props/kitoblar_garami/preview.png",
+      "passport": "inbox/props/kitoblar_garami/PASSPORT.md",
+      "batch": 11,
+      "sha256": "fd6abc81a664963be1f408666171cf9bc5a8d2cbc0fc04c3146289fc47ea0d05",
+      "display_name": "Book stack",
+      "size_m": [
+        0.2825,
+        0.1325,
+        0.21
+      ],
+      "source_units": "metres",
+      "triangles": 144,
+      "movable": true,
+      "mass_kg": 2,
+      "collision_boxes": [
+        [
+          0.283,
+          0.133,
+          0.21,
+          0.0,
+          0.066,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.14125,
+          0.0,
+          -0.105
+        ],
+        "max": [
+          0.14125,
+          0.1325,
+          0.105
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "kompyuter",
+      "type": "prop",
+      "file": "inbox/props/kompyuter/kompyuter.glb",
+      "preview": "inbox/props/kompyuter/preview.png",
+      "passport": "inbox/props/kompyuter/PASSPORT.md",
+      "batch": 11,
+      "sha256": "eac40d3fa5c2d3976b1bd254e7d50d4aa1c00b408ce284ee998512a6ef818510",
+      "display_name": "Computer keyboard",
+      "size_m": [
+        0.48,
+        0.545,
+        0.405
+      ],
+      "source_units": "metres",
+      "triangles": 108,
+      "movable": true,
+      "mass_kg": 5,
+      "collision_boxes": [
+        [
+          0.48,
+          0.545,
+          0.405,
+          0.0,
+          0.273,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.24,
+          0.0,
+          -0.2025
+        ],
+        "max": [
+          0.24,
+          0.545,
+          0.2025
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "maktab_partasi",
+      "type": "prop",
+      "file": "inbox/props/maktab_partasi/maktab_partasi.glb",
+      "preview": "inbox/props/maktab_partasi/preview.png",
+      "passport": "inbox/props/maktab_partasi/PASSPORT.md",
+      "batch": 11,
+      "sha256": "d0bd348dd77117304d84d513877e849ee4b082332375e473b38aa83d9c31d37c",
+      "display_name": "School desk",
+      "size_m": [
+        1.16,
+        0.89,
+        1.167
+      ],
+      "source_units": "metres",
+      "triangles": 192,
+      "movable": true,
+      "mass_kg": 22,
+      "collision_boxes": [
+        [
+          1.16,
+          0.89,
+          1.167,
+          0.0,
+          0.445,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.58,
+          0.0,
+          -0.5835
+        ],
+        "max": [
+          0.58,
+          0.89,
+          0.5835
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "ofis_kreslosi",
+      "type": "prop",
+      "file": "inbox/props/ofis_kreslosi/ofis_kreslosi.glb",
+      "preview": "inbox/props/ofis_kreslosi/preview.png",
+      "passport": "inbox/props/ofis_kreslosi/PASSPORT.md",
+      "batch": 11,
+      "sha256": "389b320ef790f1e4915fdec92e15359e9c5e46090e4a47dd4af2af8452faae5d",
+      "display_name": "Office chair",
+      "size_m": [
+        0.6,
+        1.001981,
+        0.552909
+      ],
+      "source_units": "metres",
+      "triangles": 320,
+      "movable": true,
+      "mass_kg": 9,
+      "collision_boxes": [
+        [
+          0.6,
+          1.002,
+          0.553,
+          0.0,
+          0.501,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.3,
+          0.0,
+          -0.276455
+        ],
+        "max": [
+          0.3,
+          1.001981,
+          0.276455
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "printer",
+      "type": "prop",
+      "file": "inbox/props/printer/printer.glb",
+      "preview": "inbox/props/printer/preview.png",
+      "passport": "inbox/props/printer/PASSPORT.md",
+      "batch": 11,
+      "sha256": "ef4c85f38afdf50b2cf7d6627c8b32b5123819982c5f4ffa1ffccdde0b8f9ede",
+      "display_name": "Printer",
+      "size_m": [
+        0.43,
+        0.268,
+        0.505
+      ],
+      "source_units": "metres",
+      "triangles": 96,
+      "movable": true,
+      "mass_kg": 6,
+      "collision_boxes": [
+        [
+          0.43,
+          0.268,
+          0.505,
+          0.0,
+          0.134,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.215,
+          0.0,
+          -0.2525
+        ],
+        "max": [
+          0.215,
+          0.268,
+          0.2525
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "sinf_doskasi",
+      "type": "prop",
+      "file": "inbox/props/sinf_doskasi/sinf_doskasi.glb",
+      "preview": "inbox/props/sinf_doskasi/preview.png",
+      "passport": "inbox/props/sinf_doskasi/PASSPORT.md",
+      "batch": 11,
+      "sha256": "5256b803ac50e0080ec8e79d797ba6efefad3f70df296378951e114d142a9380",
+      "display_name": "Blackboard",
+      "size_m": [
+        1.83,
+        1.86,
+        0.62
+      ],
+      "source_units": "metres",
+      "triangles": 132,
+      "movable": true,
+      "mass_kg": 25,
+      "collision_boxes": [
+        [
+          1.83,
+          1.86,
+          0.62,
+          0.0,
+          0.93,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.915,
+          0.0,
+          -0.31
+        ],
+        "max": [
+          0.915,
+          1.86,
+          0.31
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "tortmali_stol",
+      "type": "prop",
+      "file": "inbox/props/tortmali_stol/tortmali_stol.glb",
+      "preview": "inbox/props/tortmali_stol/preview.png",
+      "passport": "inbox/props/tortmali_stol/PASSPORT.md",
+      "batch": 11,
+      "sha256": "06fd93d6c1777f21cd0e10c3b74d322560f2a72e60df08d29f5e053a9200c403",
+      "display_name": "Desk with drawer",
+      "size_m": [
+        1.3,
+        0.75,
+        0.6695
+      ],
+      "source_units": "metres",
+      "triangles": 120,
+      "movable": true,
+      "mass_kg": 33,
+      "collision_boxes": [
+        [
+          1.3,
+          0.75,
+          0.669,
+          0.0,
+          0.375,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Drawer",
+          "node_path": "tortmali_stol/Drawer",
+          "pivot_m": [
+            0.38,
+            0.59,
+            -0.28025
+          ],
+          "local_translation_m": [
+            0.38,
+            0.59,
+            -0.28025
+          ],
+          "motion_hint": "выдвигается вдоль −Z",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.65,
+          0.0,
+          -0.33475
+        ],
+        "max": [
+          0.65,
+          0.75,
+          0.33475
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "bir_kishilik_karavot",
+      "type": "prop",
+      "file": "inbox/props/bir_kishilik_karavot/bir_kishilik_karavot.glb",
+      "preview": "inbox/props/bir_kishilik_karavot/preview.png",
+      "passport": "inbox/props/bir_kishilik_karavot/PASSPORT.md",
+      "batch": 12,
+      "sha256": "414b40843af520ddc217e1950f8741c7fcecd640195eec589ae702ae19b04341",
+      "display_name": "Single bed",
+      "size_m": [
+        1.04,
+        0.81,
+        2.05
+      ],
+      "source_units": "metres",
+      "triangles": 120,
+      "movable": true,
+      "mass_kg": 37,
+      "collision_boxes": [
+        [
+          1.04,
+          0.81,
+          2.05,
+          0.0,
+          0.405,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.52,
+          0.0,
+          -1.025
+        ],
+        "max": [
+          0.52,
+          0.81,
+          1.025
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "divan",
+      "type": "prop",
+      "file": "inbox/props/divan/divan.glb",
+      "preview": "inbox/props/divan/preview.png",
+      "passport": "inbox/props/divan/PASSPORT.md",
+      "batch": 12,
+      "sha256": "f729912bd5bfa36046581179698d7549ff17d0570a3fe63ac9b98a915eb86159",
+      "display_name": "Sofa",
+      "size_m": [
+        1.95,
+        0.835708,
+        0.797299
+      ],
+      "source_units": "metres",
+      "triangles": 180,
+      "movable": true,
+      "mass_kg": 48,
+      "collision_boxes": [
+        [
+          1.95,
+          0.836,
+          0.797,
+          0.0,
+          0.418,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.975,
+          0.0,
+          -0.39865
+        ],
+        "max": [
+          0.975,
+          0.835708,
+          0.39865
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "kiyim_shkafi",
+      "type": "prop",
+      "file": "inbox/props/kiyim_shkafi/kiyim_shkafi.glb",
+      "preview": "inbox/props/kiyim_shkafi/preview.png",
+      "passport": "inbox/props/kiyim_shkafi/PASSPORT.md",
+      "batch": 12,
+      "sha256": "c5d1181f1d14fb3829075b6b5bcd70c8d051f4f08ece994dd3231992e226814e",
+      "display_name": "Wardrobe",
+      "size_m": [
+        1.18,
+        2.0225,
+        0.668
+      ],
+      "source_units": "metres",
+      "triangles": 144,
+      "movable": true,
+      "mass_kg": 65,
+      "collision_boxes": [
+        [
+          1.18,
+          2.022,
+          0.668,
+          0.0,
+          1.011,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "LeftDoor",
+          "node_path": "kiyim_shkafi/LeftDoor",
+          "pivot_m": [
+            -0.55,
+            0.9975,
+            -0.271
+          ],
+          "local_translation_m": [
+            -0.55,
+            0.9975,
+            -0.271
+          ],
+          "motion_hint": "вращение вокруг Y (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        },
+        {
+          "node": "RightDoor",
+          "node_path": "kiyim_shkafi/RightDoor",
+          "pivot_m": [
+            0.55,
+            0.9975,
+            -0.271
+          ],
+          "local_translation_m": [
+            0.55,
+            0.9975,
+            -0.271
+          ],
+          "motion_hint": "вращение вокруг Y (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.59,
+          0.0,
+          -0.334
+        ],
+        "max": [
+          0.59,
+          2.0225,
+          0.334
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "oyna_stendi",
+      "type": "prop",
+      "file": "inbox/props/oyna_stendi/oyna_stendi.glb",
+      "preview": "inbox/props/oyna_stendi/preview.png",
+      "passport": "inbox/props/oyna_stendi/PASSPORT.md",
+      "batch": 12,
+      "sha256": "61f8de1e5c044ec07121c18aad10e0954fef5258c3a75d3166c4963f8bc95e8b",
+      "display_name": "Mirror stand",
+      "size_m": [
+        0.7,
+        1.7905,
+        0.53
+      ],
+      "source_units": "metres",
+      "triangles": 116,
+      "movable": true,
+      "mass_kg": 12,
+      "collision_boxes": [
+        [
+          0.7,
+          1.79,
+          0.53,
+          0.0,
+          0.895,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.35,
+          0.0,
+          -0.265
+        ],
+        "max": [
+          0.35,
+          1.7905,
+          0.265
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "pol_lampasi",
+      "type": "prop",
+      "file": "inbox/props/pol_lampasi/pol_lampasi.glb",
+      "preview": "inbox/props/pol_lampasi/preview.png",
+      "passport": "inbox/props/pol_lampasi/PASSPORT.md",
+      "batch": 12,
+      "sha256": "ee39eaa7af15e9a38901ba6cd1daf38d93f19a7692ffbda0b27e97152c1441b7",
+      "display_name": "Floor lamp",
+      "size_m": [
+        0.48,
+        1.59,
+        0.456507
+      ],
+      "source_units": "metres",
+      "triangles": 176,
+      "movable": true,
+      "mass_kg": 4,
+      "collision_boxes": [
+        [
+          0.48,
+          1.59,
+          0.457,
+          0.0,
+          0.795,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.24,
+          0.0,
+          -0.228254
+        ],
+        "max": [
+          0.24,
+          1.59,
+          0.228254
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "televizor_tumba",
+      "type": "prop",
+      "file": "inbox/props/televizor_tumba/televizor_tumba.glb",
+      "preview": "inbox/props/televizor_tumba/preview.png",
+      "passport": "inbox/props/televizor_tumba/PASSPORT.md",
+      "batch": 12,
+      "sha256": "c723769da2a8eaa1b146d6a7a3bed97d1c6f8db365a0288d85786add8ff8bd71",
+      "display_name": "Television stand",
+      "size_m": [
+        1.25,
+        1.0755,
+        0.425
+      ],
+      "source_units": "metres",
+      "triangles": 132,
+      "movable": true,
+      "mass_kg": 26,
+      "collision_boxes": [
+        [
+          1.25,
+          1.075,
+          0.425,
+          0.0,
+          0.538,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.625,
+          0.0,
+          -0.2125
+        ],
+        "max": [
+          0.625,
+          1.0755,
+          0.2125
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "tikuv_mashinasi",
+      "type": "prop",
+      "file": "inbox/props/tikuv_mashinasi/tikuv_mashinasi.glb",
+      "preview": "inbox/props/tikuv_mashinasi/preview.png",
+      "passport": "inbox/props/tikuv_mashinasi/PASSPORT.md",
+      "batch": 12,
+      "sha256": "0a82b06f0c992f0bcc6fc8a51c23a699546d198ebd9864570d38062d0225f3c6",
+      "display_name": "Sewing table",
+      "size_m": [
+        0.92,
+        1.21,
+        0.48
+      ],
+      "source_units": "metres",
+      "triangles": 204,
+      "movable": true,
+      "mass_kg": 22,
+      "collision_boxes": [
+        [
+          0.92,
+          1.21,
+          0.48,
+          0.0,
+          0.605,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.46,
+          0.0,
+          -0.24
+        ],
+        "max": [
+          0.46,
+          1.21,
+          0.24
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "ventilyator",
+      "type": "prop",
+      "file": "inbox/props/ventilyator/ventilyator.glb",
+      "preview": "inbox/props/ventilyator/preview.png",
+      "passport": "inbox/props/ventilyator/PASSPORT.md",
+      "batch": 12,
+      "sha256": "9db60064f6e05ed68efe91a1ef98088fdf22e888e80f958365c3384d997e689f",
+      "display_name": "Electric fan",
+      "size_m": [
+        0.58,
+        1.47,
+        0.380423
+      ],
+      "source_units": "metres",
+      "triangles": 420,
+      "movable": true,
+      "mass_kg": 5,
+      "collision_boxes": [
+        [
+          0.58,
+          1.47,
+          0.38,
+          0.0,
+          0.735,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Blades",
+          "node_path": "ventilyator/Blades",
+          "pivot_m": [
+            0.0,
+            1.18,
+            -0.012
+          ],
+          "local_translation_m": [
+            0.0,
+            1.18,
+            -0.012
+          ],
+          "motion_hint": "вращение вокруг Z (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.29,
+          0.0,
+          -0.190211
+        ],
+        "max": [
+          0.29,
+          1.47,
+          0.190211
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "xona_guli",
+      "type": "prop",
+      "file": "inbox/props/xona_guli/xona_guli.glb",
+      "preview": "inbox/props/xona_guli/preview.png",
+      "passport": "inbox/props/xona_guli/PASSPORT.md",
+      "batch": 12,
+      "sha256": "571e3a9ab38def931351dbb40fc6688ccd5a6d9060b235907179069b61e7c018",
+      "display_name": "House plant",
+      "size_m": [
+        0.621306,
+        0.67817,
+        0.531331
+      ],
+      "source_units": "metres",
+      "triangles": 288,
+      "movable": true,
+      "mass_kg": 4,
+      "collision_boxes": [
+        [
+          0.621,
+          0.678,
+          0.531,
+          0.0,
+          0.339,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.310653,
+          0.0,
+          -0.265666
+        ],
+        "max": [
+          0.310653,
+          0.67817,
+          0.265666
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "yumshoq_kreslo",
+      "type": "prop",
+      "file": "inbox/props/yumshoq_kreslo/yumshoq_kreslo.glb",
+      "preview": "inbox/props/yumshoq_kreslo/preview.png",
+      "passport": "inbox/props/yumshoq_kreslo/PASSPORT.md",
+      "batch": 12,
+      "sha256": "e22620a2639133324a2a739c63e31973c45778fff65bec915a2b45ff786e4a10",
+      "display_name": "Armchair",
+      "size_m": [
+        0.85,
+        0.835708,
+        0.797299
+      ],
+      "source_units": "metres",
+      "triangles": 132,
+      "movable": true,
+      "mass_kg": 20,
+      "collision_boxes": [
+        [
+          0.85,
+          0.836,
+          0.797,
+          0.0,
+          0.418,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.425,
+          0.0,
+          -0.39865
+        ],
+        "max": [
+          0.425,
+          0.835708,
+          0.39865
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "elektr_choynak",
+      "type": "prop",
+      "file": "inbox/props/elektr_choynak/elektr_choynak.glb",
+      "preview": "inbox/props/elektr_choynak/preview.png",
+      "passport": "inbox/props/elektr_choynak/PASSPORT.md",
+      "batch": 13,
+      "sha256": "39a55f2e97fe48e3d1a1495752709076522d81fab8e2641992b48a27f34036ca",
+      "display_name": "Electric kettle",
+      "size_m": [
+        0.321035,
+        0.222,
+        0.190211
+      ],
+      "source_units": "metres",
+      "triangles": 232,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.321,
+          0.222,
+          0.19,
+          0.0,
+          0.111,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.160518,
+          0.0,
+          -0.095106
+        ],
+        "max": [
+          0.160518,
+          0.222,
+          0.095106
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "gaz_plita",
+      "type": "prop",
+      "file": "inbox/props/gaz_plita/gaz_plita.glb",
+      "preview": "inbox/props/gaz_plita/preview.png",
+      "passport": "inbox/props/gaz_plita/PASSPORT.md",
+      "batch": 13,
+      "sha256": "1d61b73f793e507872314e1e9467be8204b623e4a5bb86eeb824c17779d9f407",
+      "display_name": "Gas stove",
+      "size_m": [
+        0.6,
+        0.907,
+        0.6775
+      ],
+      "source_units": "metres",
+      "triangles": 440,
+      "movable": true,
+      "mass_kg": 38,
+      "collision_boxes": [
+        [
+          0.6,
+          0.907,
+          0.677,
+          0.0,
+          0.454,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Door",
+          "node_path": "gaz_plita/Door",
+          "pivot_m": [
+            0.0,
+            0.13,
+            -0.27125
+          ],
+          "local_translation_m": [
+            0.0,
+            0.13,
+            -0.27125
+          ],
+          "motion_hint": "вращение вокруг X (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.3,
+          0.0,
+          -0.33875
+        ],
+        "max": [
+          0.3,
+          0.907,
+          0.33875
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "gosht_qiymalagich",
+      "type": "prop",
+      "file": "inbox/props/gosht_qiymalagich/gosht_qiymalagich.glb",
+      "preview": "inbox/props/gosht_qiymalagich/preview.png",
+      "passport": "inbox/props/gosht_qiymalagich/PASSPORT.md",
+      "batch": 13,
+      "sha256": "4d9a7beaca563a5669da8133ab3df8a92a94e58a0111d3e7d552d81a65940cc4",
+      "display_name": "Meat grinder",
+      "size_m": [
+        0.237,
+        0.28,
+        0.299
+      ],
+      "source_units": "metres",
+      "triangles": 220,
+      "movable": true,
+      "mass_kg": 2,
+      "collision_boxes": [
+        [
+          0.237,
+          0.28,
+          0.299,
+          0.0,
+          0.14,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Handle",
+          "node_path": "gosht_qiymalagich/Handle",
+          "pivot_m": [
+            -0.0235,
+            0.15,
+            0.0345
+          ],
+          "local_translation_m": [
+            -0.023499999999999993,
+            0.15,
+            0.034499999999999996
+          ],
+          "motion_hint": "вращение вокруг Z",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.1185,
+          0.0,
+          -0.1495
+        ],
+        "max": [
+          0.1185,
+          0.28,
+          0.1495
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "mikroto_lqinli_pech",
+      "type": "prop",
+      "file": "inbox/props/mikroto_lqinli_pech/mikroto_lqinli_pech.glb",
+      "preview": "inbox/props/mikroto_lqinli_pech/preview.png",
+      "passport": "inbox/props/mikroto_lqinli_pech/PASSPORT.md",
+      "batch": 13,
+      "sha256": "f87f3befd397c829ed5d43be6e67ec44fa6cff98ad483edb431d464e3555622a",
+      "display_name": "Microwave oven",
+      "size_m": [
+        0.49,
+        0.3,
+        0.428
+      ],
+      "source_units": "metres",
+      "triangles": 156,
+      "movable": true,
+      "mass_kg": 12,
+      "collision_boxes": [
+        [
+          0.49,
+          0.3,
+          0.428,
+          0.0,
+          0.15,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Door",
+          "node_path": "mikroto_lqinli_pech/Door",
+          "pivot_m": [
+            -0.24,
+            0.15,
+            -0.161
+          ],
+          "local_translation_m": [
+            -0.24,
+            0.15,
+            -0.161
+          ],
+          "motion_hint": "вращение вокруг Y (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.245,
+          0.0,
+          -0.214
+        ],
+        "max": [
+          0.245,
+          0.3,
+          0.214
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "oshxona_tarozisi",
+      "type": "prop",
+      "file": "inbox/props/oshxona_tarozisi/oshxona_tarozisi.glb",
+      "preview": "inbox/props/oshxona_tarozisi/preview.png",
+      "passport": "inbox/props/oshxona_tarozisi/PASSPORT.md",
+      "batch": 13,
+      "sha256": "d4a2cc5f9904771e366da315416f13635ec9f2aabea33c2b42e0998e245d797f",
+      "display_name": "Kitchen scales",
+      "size_m": [
+        0.25,
+        0.195,
+        0.229077
+      ],
+      "source_units": "metres",
+      "triangles": 108,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.25,
+          0.195,
+          0.229,
+          0.0,
+          0.098,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.125,
+          0.0,
+          -0.114538
+        ],
+        "max": [
+          0.125,
+          0.195,
+          0.114538
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "qozonlar_garami",
+      "type": "prop",
+      "file": "inbox/props/qozonlar_garami/qozonlar_garami.glb",
+      "preview": "inbox/props/qozonlar_garami/preview.png",
+      "passport": "inbox/props/qozonlar_garami/PASSPORT.md",
+      "batch": 13,
+      "sha256": "0d0b5f37a362741fcca0fa79ff2fa95b64700bd217174efd78c7a19766c87a8f",
+      "display_name": "Pot stack",
+      "size_m": [
+        0.446,
+        0.405,
+        0.34
+      ],
+      "source_units": "metres",
+      "triangles": 274,
+      "movable": true,
+      "mass_kg": 4,
+      "collision_boxes": [
+        [
+          0.446,
+          0.405,
+          0.34,
+          0.0,
+          0.203,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.223,
+          0.0,
+          -0.17
+        ],
+        "max": [
+          0.223,
+          0.405,
+          0.17
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "rakovina_tumba",
+      "type": "prop",
+      "file": "inbox/props/rakovina_tumba/rakovina_tumba.glb",
+      "preview": "inbox/props/rakovina_tumba/preview.png",
+      "passport": "inbox/props/rakovina_tumba/PASSPORT.md",
+      "batch": 13,
+      "sha256": "d6aaba35b0122b29361116c86c070526f742ebbd88b173f71bfd336ee74f37bd",
+      "display_name": "Sink cabinet",
+      "size_m": [
+        0.85,
+        1.078,
+        0.583
+      ],
+      "source_units": "metres",
+      "triangles": 312,
+      "movable": true,
+      "mass_kg": 30,
+      "collision_boxes": [
+        [
+          0.85,
+          1.078,
+          0.583,
+          0.0,
+          0.539,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.425,
+          0.0,
+          -0.2915
+        ],
+        "max": [
+          0.425,
+          1.078,
+          0.2915
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "tova",
+      "type": "prop",
+      "file": "inbox/props/tova/tova.glb",
+      "preview": "inbox/props/tova/preview.png",
+      "passport": "inbox/props/tova/PASSPORT.md",
+      "batch": 13,
+      "sha256": "862aae42771d81640f5f6d115458a1377064d69c8967db3ad91fe0e07b1c8c0c",
+      "display_name": "Frying pan",
+      "size_m": [
+        0.451164,
+        0.070713,
+        0.28
+      ],
+      "source_units": "metres",
+      "triangles": 250,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.451,
+          0.071,
+          0.28,
+          0.0,
+          0.035,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.225582,
+          0.0,
+          -0.14
+        ],
+        "max": [
+          0.225582,
+          0.070713,
+          0.14
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "tuzlama_tokchasi",
+      "type": "prop",
+      "file": "inbox/props/tuzlama_tokchasi/tuzlama_tokchasi.glb",
+      "preview": "inbox/props/tuzlama_tokchasi/preview.png",
+      "passport": "inbox/props/tuzlama_tokchasi/PASSPORT.md",
+      "batch": 13,
+      "sha256": "a438b54b25d7121db36d3f88d41a5d719c34228d0d420ad6f27fd636ec3976e3",
+      "display_name": "Pickle shelf",
+      "size_m": [
+        0.59,
+        0.343,
+        0.2
+      ],
+      "source_units": "metres",
+      "triangles": 264,
+      "movable": true,
+      "mass_kg": 6,
+      "collision_boxes": [
+        [
+          0.59,
+          0.343,
+          0.2,
+          0.0,
+          0.172,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.295,
+          0.0,
+          -0.1
+        ],
+        "max": [
+          0.295,
+          0.343,
+          0.1
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "xamir_taxtasi",
+      "type": "prop",
+      "file": "inbox/props/xamir_taxtasi/xamir_taxtasi.glb",
+      "preview": "inbox/props/xamir_taxtasi/preview.png",
+      "passport": "inbox/props/xamir_taxtasi/PASSPORT.md",
+      "batch": 13,
+      "sha256": "5f3ab20894d2d71b2de202a5c3e030d68d6cf8d48952832779ab0c90c8e93e83",
+      "display_name": "Rolling pin board",
+      "size_m": [
+        0.48,
+        0.111,
+        0.38
+      ],
+      "source_units": "metres",
+      "triangles": 148,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.48,
+          0.111,
+          0.38,
+          0.0,
+          0.056,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.24,
+          0.0,
+          -0.19
+        ],
+        "max": [
+          0.24,
+          0.111,
+          0.19
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "bolalar_aravachasi",
+      "type": "prop",
+      "file": "inbox/props/bolalar_aravachasi/bolalar_aravachasi.glb",
+      "preview": "inbox/props/bolalar_aravachasi/preview.png",
+      "passport": "inbox/props/bolalar_aravachasi/PASSPORT.md",
+      "batch": 14,
+      "sha256": "61d84140d412cac90ec168fa024367b9f5276eb1927467a4cd811fee1c8863b6",
+      "display_name": "Empty pram",
+      "size_m": [
+        0.556,
+        0.984727,
+        0.935161
+      ],
+      "source_units": "metres",
+      "triangles": 516,
+      "movable": true,
+      "mass_kg": 11,
+      "collision_boxes": [
+        [
+          0.556,
+          0.985,
+          0.935,
+          0.0,
+          0.492,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.278,
+          0.0,
+          -0.467581
+        ],
+        "max": [
+          0.278,
+          0.984727,
+          0.467581
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "gazeta_javoni",
+      "type": "prop",
+      "file": "inbox/props/gazeta_javoni/gazeta_javoni.glb",
+      "preview": "inbox/props/gazeta_javoni/preview.png",
+      "passport": "inbox/props/gazeta_javoni/PASSPORT.md",
+      "batch": 14,
+      "sha256": "c3e06f9236de354ac1a4bcfbb6f5e5674bbcb441c5db189bec0d24513f0a4130",
+      "display_name": "Newspaper stand",
+      "size_m": [
+        0.765,
+        1.412575,
+        0.46
+      ],
+      "source_units": "metres",
+      "triangles": 444,
+      "movable": true,
+      "mass_kg": 15,
+      "collision_boxes": [
+        [
+          0.765,
+          1.413,
+          0.46,
+          0.0,
+          0.706,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.3825,
+          0.0,
+          -0.23
+        ],
+        "max": [
+          0.3825,
+          1.412575,
+          0.23
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "nogironlar_aravachasi",
+      "type": "prop",
+      "file": "inbox/props/nogironlar_aravachasi/nogironlar_aravachasi.glb",
+      "preview": "inbox/props/nogironlar_aravachasi/preview.png",
+      "passport": "inbox/props/nogironlar_aravachasi/PASSPORT.md",
+      "batch": 14,
+      "sha256": "354ca7ff4a33a346dcb5eb9f8bab1ac78d7c96fedd8506d877aac88f1d9a7a13",
+      "display_name": "Wheelchair",
+      "size_m": [
+        0.71,
+        0.935,
+        0.822228
+      ],
+      "source_units": "metres",
+      "triangles": 768,
+      "movable": true,
+      "mass_kg": 17,
+      "collision_boxes": [
+        [
+          0.71,
+          0.935,
+          0.822,
+          0.0,
+          0.467,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "WheelLeft",
+          "node_path": "nogironlar_aravachasi/WheelLeft",
+          "pivot_m": [
+            -0.275,
+            0.31,
+            0.10888617
+          ],
+          "local_translation_m": [
+            -0.275,
+            0.31,
+            0.10888617361181735
+          ],
+          "motion_hint": "вращение вокруг X (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        },
+        {
+          "node": "WheelRight",
+          "node_path": "nogironlar_aravachasi/WheelRight",
+          "pivot_m": [
+            0.275,
+            0.31,
+            0.10888617
+          ],
+          "local_translation_m": [
+            0.275,
+            0.31,
+            0.10888617361181735
+          ],
+          "motion_hint": "вращение вокруг X (по конструкции; проверить в игре)",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.355,
+          -0.0,
+          -0.411114
+        ],
+        "max": [
+          0.355,
+          0.935,
+          0.411114
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "ochiq_cholgu_gilofi",
+      "type": "prop",
+      "file": "inbox/props/ochiq_cholgu_gilofi/ochiq_cholgu_gilofi.glb",
+      "preview": "inbox/props/ochiq_cholgu_gilofi/preview.png",
+      "passport": "inbox/props/ochiq_cholgu_gilofi/PASSPORT.md",
+      "batch": 14,
+      "sha256": "9443df6385aaae0dde05d32acdc9ba31c4ecf86e96b07391ccb7ec2de1dfb683",
+      "display_name": "Open instrument case",
+      "size_m": [
+        0.473056,
+        0.445556,
+        0.939497
+      ],
+      "source_units": "metres",
+      "triangles": 282,
+      "movable": true,
+      "mass_kg": 3,
+      "collision_boxes": [
+        [
+          0.473,
+          0.446,
+          0.939,
+          0.0,
+          0.223,
+          0.0
+        ]
+      ],
+      "moving_parts": [
+        {
+          "node": "Lid",
+          "node_path": "ochiq_cholgu_gilofi/Lid",
+          "pivot_m": [
+            -0.20097183,
+            0.03,
+            -0.225
+          ],
+          "local_translation_m": [
+            -0.20097182540694797,
+            0.03,
+            -0.225
+          ],
+          "motion_hint": "вращение вокруг Z (по конструкции модели; не проверено в игре)",
+          "verified_in_game": false
+        }
+      ],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.236528,
+          0.0,
+          -0.469749
+        ],
+        "max": [
+          0.236528,
+          0.445556,
+          0.469749
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "oyoq_kiyim_tozalash",
+      "type": "prop",
+      "file": "inbox/props/oyoq_kiyim_tozalash/oyoq_kiyim_tozalash.glb",
+      "preview": "inbox/props/oyoq_kiyim_tozalash/preview.png",
+      "passport": "inbox/props/oyoq_kiyim_tozalash/PASSPORT.md",
+      "batch": 14,
+      "sha256": "fd3e92c9c14631ac8434c1c77438d859c01cec5e62f4280cd1bf3ad0ed3defb6",
+      "display_name": "Shoe shine",
+      "size_m": [
+        0.865,
+        0.4525,
+        0.33
+      ],
+      "source_units": "metres",
+      "triangles": 108,
+      "movable": true,
+      "mass_kg": 6,
+      "collision_boxes": [
+        [
+          0.865,
+          0.453,
+          0.33,
+          0.0,
+          0.226,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.4325,
+          0.0,
+          -0.165
+        ],
+        "max": [
+          0.4325,
+          0.4525,
+          0.165
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "posilka_shkafi",
+      "type": "prop",
+      "file": "inbox/props/posilka_shkafi/posilka_shkafi.glb",
+      "preview": "inbox/props/posilka_shkafi/preview.png",
+      "passport": "inbox/props/posilka_shkafi/PASSPORT.md",
+      "batch": 14,
+      "sha256": "b75cf876db7f5db0c95def03b9d636a64de1f80225900e6f83784a2af601691e",
+      "display_name": "Parcel locker",
+      "size_m": [
+        1.42,
+        1.86,
+        0.554
+      ],
+      "source_units": "metres",
+      "triangles": 372,
+      "movable": false,
+      "mass_kg": 0,
+      "collision_boxes": [
+        [
+          1.42,
+          1.86,
+          0.554,
+          0.0,
+          0.93,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.71,
+          0.0,
+          -0.277
+        ],
+        "max": [
+          0.71,
+          1.86,
+          0.277
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "reklama_doskasi",
+      "type": "prop",
+      "file": "inbox/props/reklama_doskasi/reklama_doskasi.glb",
+      "preview": "inbox/props/reklama_doskasi/preview.png",
+      "passport": "inbox/props/reklama_doskasi/PASSPORT.md",
+      "batch": 14,
+      "sha256": "7324ae3d308e49d0aa91342b2775786f7d2ac221546b6cacd26db3d09306dca6",
+      "display_name": "Blank ad board",
+      "size_m": [
+        0.615,
+        0.917092,
+        0.606201
+      ],
+      "source_units": "metres",
+      "triangles": 140,
+      "movable": true,
+      "mass_kg": 7,
+      "collision_boxes": [
+        [
+          0.615,
+          0.917,
+          0.606,
+          0.0,
+          0.459,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.3075,
+          0.0,
+          -0.3031
+        ],
+        "max": [
+          0.3075,
+          0.917092,
+          0.3031
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "ryukzak",
+      "type": "prop",
+      "file": "inbox/props/ryukzak/ryukzak.glb",
+      "preview": "inbox/props/ryukzak/preview.png",
+      "passport": "inbox/props/ryukzak/PASSPORT.md",
+      "batch": 14,
+      "sha256": "d2deebafd2aef28a8f5e4a21b234dc5293f96dc9dead627f5905227e3013805a",
+      "display_name": "Backpack",
+      "size_m": [
+        0.32,
+        0.468485,
+        0.338138
+      ],
+      "source_units": "metres",
+      "triangles": 156,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.32,
+          0.468,
+          0.338,
+          0.0,
+          0.234,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.16,
+          0.0,
+          -0.169069
+        ],
+        "max": [
+          0.16,
+          0.468485,
+          0.169069
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "safar_sumkasi",
+      "type": "prop",
+      "file": "inbox/props/safar_sumkasi/safar_sumkasi.glb",
+      "preview": "inbox/props/safar_sumkasi/preview.png",
+      "passport": "inbox/props/safar_sumkasi/PASSPORT.md",
+      "batch": 14,
+      "sha256": "0f943947b14e4df35199380c5beef2802b2cf8d611e88d89822beb80e1fc7723",
+      "display_name": "Travel bag",
+      "size_m": [
+        0.54,
+        0.453485,
+        0.35
+      ],
+      "source_units": "metres",
+      "triangles": 240,
+      "movable": true,
+      "mass_kg": 2,
+      "collision_boxes": [
+        [
+          0.54,
+          0.453,
+          0.35,
+          0.0,
+          0.227,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.27,
+          0.0,
+          -0.175
+        ],
+        "max": [
+          0.27,
+          0.453485,
+          0.175
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    },
+    {
+      "name": "xarid_savati",
+      "type": "prop",
+      "file": "inbox/props/xarid_savati/xarid_savati.glb",
+      "preview": "inbox/props/xarid_savati/preview.png",
+      "passport": "inbox/props/xarid_savati/PASSPORT.md",
+      "batch": 14,
+      "sha256": "87e06e8ea5f9edf1b3acb6ba507bbfdd8194d61cfa3611d9a3d506d4dfe1fe8a",
+      "display_name": "Shopping basket",
+      "size_m": [
+        0.447978,
+        0.396766,
+        0.3
+      ],
+      "source_units": "metres",
+      "triangles": 276,
+      "movable": true,
+      "mass_kg": 1,
+      "collision_boxes": [
+        [
+          0.448,
+          0.397,
+          0.3,
+          0.0,
+          0.198,
+          0.0
+        ]
+      ],
+      "moving_parts": [],
+      "collision_policy": "Рекомендованные коробки из исходных objects_batch_N.json, не встроенные в GLB. Проверить в игре.",
+      "bounds_m": {
+        "min": [
+          -0.223989,
+          0.0,
+          -0.15
+        ],
+        "max": [
+          0.223989,
+          0.396766,
+          0.15
+        ]
+      },
+      "size_source": "Из действительных POSITION вершин GLB с учётом переносов узлов.",
+      "check_passed": true,
+      "movable_note": "Рекомендация художника из исходных метаданных, не проверена в игре."
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import numpy as np
 for _s in (sys.stdout, sys.stderr): _s.reconfigure(encoding='utf-8', errors='replace')
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from rbxl import Place
-import green, landmarks
+import green, landmarks, city_new
 
 STUD = 1 / 3.571          # метров в одном studs
 CHUNK = 64.0              # метров
@@ -50,6 +50,12 @@ def main(src, out):
     # под центром лежат плиты земли и бетона на одной высоте: мерцают. Бетон на 3 см ниже, подложку на 6
     slab = (d['mat'] == 816) & (d['size'][:, 0] > 900) & (d['size'][:, 2] > 900)
     pos[slab, 1] -= np.where(d['size'][slab, 0] > 1500, 0.06, 0.03)
+    # новые места города: старое под ними убрать, новое добавить к деталям карты
+    drop, fresh, new_extra = city_new.prepare(p, d['ref'], R, pos, size, d['tr']); city_new.trim(out)
+    removed |= drop; gone = set(d['ref'][removed].tolist())
+    R = np.concatenate([R, fresh['R']]); pos = np.concatenate([pos, fresh['pos']]); size = np.concatenate([size, fresh['size']]); sh = np.concatenate([sh, fresh['shape']])
+    for k in ('mat', 'rgb', 'tr', 'cc'): d[k] = np.concatenate([d[k], fresh[k].astype(d[k].dtype)])
+    removed = np.concatenate([removed, np.zeros(len(fresh['pos']), bool)]); n = len(pos); rep['added'] = len(fresh['pos'])
     mx = size.max(1); srgb = d['rgb'] / 255.0
     lin = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
     cls = np.array([CLASSES.index(CLASS.get(int(x), 'plastic')) for x in range(2400)])[d['mat']]
@@ -65,7 +71,7 @@ def main(src, out):
         RR, PP = p.get(cn, 'CFrame'); P[cn] = (RR, PP, p.get(cn, 'size'))
     def place(ref):
         while ref != -1 and p.kind[ref] != 'Part': ref = int(p.par[ref])
-        if ref == -1 or not keep[ref]: return None
+        if ref == -1 or not keep[ref] or ref in gone: return None
         i = p.idx[ref]; return P['Part'][0][i], P['Part'][1][i] * STUD, P['Part'][2][i] * STUD
     def ck(q): return '%d_%d' % (int(np.floor(q[0] / CHUNK)), int(np.floor(q[2] / CHUNK)))
     FACE = {0: (1, 0, 0), 1: (0, 1, 0), 2: (0, 0, 1), 3: (-1, 0, 0), 4: (0, -1, 0), 5: (0, 0, -1)}
@@ -89,6 +95,8 @@ def main(src, out):
         extra[ck(a[1])]['signs'].append({'text': tx[k].decode('utf8', 'replace'), 'pos': (a[1] + nrm * (a[2][ax] / 2 + 0.01)).round(3).tolist(), 'normal': nrm.round(4).tolist(), 'up': up.round(4).tolist(),
             'w': round(float(w), 3), 'h': round(float(h), 3), 'color': tc[k].round(3).tolist()})
         if bt[k] < 0.5: extra[ck(a[1])]['signs'][-1]['bg'] = bg[k].round(3).tolist()   # фон щита
+    for what, rows in new_extra.items():
+        for q in rows: extra[ck(q['pos'])][what].append(q)
     # куски
     ko = key[order]; cut = np.flatnonzero(np.any(ko[1:] != ko[:-1], 1)) + 1; index, vis, col = {}, 0, 0
     for part in np.split(order, cut):

@@ -11,6 +11,7 @@ const SYSTEMS := {
 	city = "res://scripts/world/city.gd",
 	props = "res://scripts/world/props.gd",
 	rooms = "res://scripts/world/rooms.gd",
+	objects = "res://scripts/world/objects.gd",
 	night = "res://scripts/world/night.gd",
 	player = "res://scripts/people/player.gd",
 	people = "res://scripts/people/people.gd",

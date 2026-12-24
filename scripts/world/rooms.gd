@@ -120,7 +120,7 @@ func _furnish(room: Dictionary) -> void:
 		var light := OmniLight3D.new()
 		light.position = Vector3(d[0], d[1], d[2]) * U.STUD
 		light.omni_range = minf(60.0, float(d[3]) * 1.4) * U.STUD
-		light.light_energy = float(d[4]) * (1.8 if big else 0.5) # большие залы: фойе и вход светятся ночью
+		light.light_energy = float(d[4]) * 0.5
 		var rgb: Array = room.data.COLORS[int(d[5]) - 1]
 		light.light_color = Color8(int(rgb[0]), int(rgb[1]), int(rgb[2]))
 		light.distance_fade_enabled = true

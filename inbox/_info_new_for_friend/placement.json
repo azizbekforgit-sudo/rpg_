@@ -1,0 +1,267 @@
+{
+ "axes": "+X восток, -Z север, +Y вверх; метры от точки 40.1060, 65.3680; 1 stud = 0.28 м",
+ "places": [
+  {
+   "place": "Весь парк у озера",
+   "files": [
+    "park_akva_kirish",
+    "park_akvapark",
+    "park_attraksion",
+    "park_bayroq",
+    "park_charxpalak",
+    "park_chiroq",
+    "park_choyxona",
+    "park_daraxt_1",
+    "park_daraxt_2",
+    "park_daraxt_3",
+    "park_daraxt_4",
+    "park_daraxt_5",
+    "park_daraxt_6",
+    "park_hovli",
+    "park_janubiy",
+    "park_kol",
+    "park_majmua",
+    "park_sohil",
+    "park_sport_texnika",
+    "park_xiyobon",
+    "park_yodgorlik",
+    "park_yollar"
+   ],
+   "lat": 40.106,
+   "lon": 65.368,
+   "front_azimuth_deg": 180,
+   "rotation_y_deg": 0,
+   "x_m": 0.0,
+   "z_m": -0.0,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "Вход в парк",
+   "files": [
+    "bog_favvorasi",
+    "bog_kirish_maydoni",
+    "bog_xiyoboni"
+   ],
+   "lat": 40.10435,
+   "lon": 65.3735,
+   "front_azimuth_deg": 113.5,
+   "rotation_y_deg": 66.5,
+   "x_m": 468.9,
+   "z_m": 183.2,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "Мечеть",
+   "files": [
+    "masjid",
+    "masjid_gumbazi",
+    "masjid_hovlisi"
+   ],
+   "lat": 40.0888,
+   "lon": 65.3876,
+   "front_azimuth_deg": 66,
+   "rotation_y_deg": 114,
+   "x_m": 1671.1,
+   "z_m": 1909.8,
+   "y_m": 0,
+   "note": "координаты до 4 знаков, ошибка до 10 м, сверить по карте"
+  },
+  {
+   "place": "Церковь",
+   "files": [
+    "sergiy_ibodatxonasi",
+    "sergiy_hovlisi"
+   ],
+   "lat": 40.08859,
+   "lon": 65.37854,
+   "front_azimuth_deg": 270,
+   "rotation_y_deg": -90,
+   "x_m": 898.7,
+   "z_m": 1933.1,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "Ворота церкви",
+   "files": [
+    "sergiy_darvozasi"
+   ],
+   "lat": 40.08848,
+   "lon": 65.3779,
+   "front_azimuth_deg": 211,
+   "rotation_y_deg": -31,
+   "x_m": 843.9,
+   "z_m": 1944.8,
+   "y_m": 0,
+   "note": "место приблизительное"
+  },
+  {
+   "place": "Вокзал",
+   "files": [
+    "navoiy_vokzali",
+    "navoiy_vokzali_ichi",
+    "navoiy_vokzali_maydoni"
+   ],
+   "lat": 40.07321,
+   "lon": 65.39652,
+   "front_azimuth_deg": 0,
+   "rotation_y_deg": -180,
+   "x_m": 2431.7,
+   "z_m": 3640.8,
+   "y_m": 0,
+   "note": "место приблизительное, по старому зданию"
+  },
+  {
+   "place": "Стадион",
+   "files": [
+    "sogdiyona_darvozasi",
+    "sogdiyona_stadioni"
+   ],
+   "lat": 40.09555,
+   "lon": 65.37658,
+   "front_azimuth_deg": 68.5,
+   "rotation_y_deg": 111.5,
+   "x_m": 731.5,
+   "z_m": 1160.3,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "Горный университет",
+   "files": [
+    "kon_universiteti",
+    "kon_universiteti_korpuslari"
+   ],
+   "lat": 40.09612,
+   "lon": 65.3862,
+   "front_azimuth_deg": 203.5,
+   "rotation_y_deg": -23.5,
+   "x_m": 1551.8,
+   "z_m": 1097.0,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "Центральный базар",
+   "files": [
+    "markaziy_bozor",
+    "markaziy_bozor_janub",
+    "markaziy_bozor_rastalari",
+    "markaziy_bozor_savdo_markazi",
+    "markaziy_bozor_savdosi",
+    "markaziy_bozor_sharq",
+    "markaziy_bozor_shimol"
+   ],
+   "lat": 40.10622,
+   "lon": 65.38017,
+   "front_azimuth_deg": 201.7,
+   "rotation_y_deg": -21.69999999999999,
+   "x_m": 1037.6,
+   "z_m": -24.4,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "Детский театр",
+   "files": [
+    "bolalar_teatri"
+   ],
+   "lat": 40.10718,
+   "lon": 65.38696,
+   "front_azimuth_deg": 341,
+   "rotation_y_deg": -161,
+   "x_m": 1616.6,
+   "z_m": -131.0,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "Гостиница «Навои»",
+   "files": [
+    "navoiy_mehmonxonasi",
+    "navoiy_mehmonxonasi_maydoni"
+   ],
+   "lat": 40.1016,
+   "lon": 65.37405,
+   "front_azimuth_deg": 339,
+   "rotation_y_deg": -159,
+   "x_m": 515.8,
+   "z_m": 488.6,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "Гостиница у озера",
+   "files": [
+    "kol_mehmonxonasi"
+   ],
+   "lat": 40.10697,
+   "lon": 65.36998,
+   "front_azimuth_deg": 229,
+   "rotation_y_deg": -49,
+   "x_m": 168.8,
+   "z_m": -107.7,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "Управление комбината",
+   "files": [
+    "kombinat_idorasi"
+   ],
+   "lat": 40.10118,
+   "lon": 65.36297,
+   "front_azimuth_deg": 159,
+   "rotation_y_deg": 21,
+   "x_m": -428.9,
+   "z_m": 535.2,
+   "y_m": 0,
+   "note": ""
+  },
+  {
+   "place": "ЦУМ (прислан раньше)",
+   "files": [
+    "tsum"
+   ],
+   "lat": 40.1001,
+   "lon": 65.3749,
+   "front_azimuth_deg": 69,
+   "rotation_y_deg": 111,
+   "x_m": 588.3,
+   "z_m": 655.1,
+   "y_m": 0,
+   "note": "азимут оценён по проспекту, координаты до 4 знаков"
+  },
+  {
+   "place": "Дворец «Фарход» (прислан раньше)",
+   "files": [
+    "farhod_saroyi"
+   ],
+   "lat": 40.09442,
+   "lon": 65.38035,
+   "front_azimuth_deg": 249,
+   "rotation_y_deg": -69,
+   "x_m": 1053.0,
+   "z_m": 1285.8,
+   "y_m": 0,
+   "note": "статуя: см. паспорт farhod_haykali"
+  },
+  {
+   "place": "Спорт-сарай (прислан раньше)",
+   "files": [
+    "sport_saroyi",
+    "sport_saroyi_maydoni"
+   ],
+   "lat": 40.09382,
+   "lon": 65.37835,
+   "front_azimuth_deg": 68,
+   "rotation_y_deg": 112,
+   "x_m": 882.5,
+   "z_m": 1352.4,
+   "y_m": 0,
+   "note": ""
+  }
+ ]
+}

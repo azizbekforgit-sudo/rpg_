@@ -1,0 +1,565 @@
+ПОВТОРНАЯ ПРОВЕРКА ОРИГИНАЛЬНЫМ tools/check.py
+
+[01] inbox/people/choyxona_ofitsiant/choyxona_ofitsiant.json
+Фигурка Malika Sobirova | деталей 31
+OK, можно сдавать
+
+[01] inbox/people/gul_sotuvchi/gul_sotuvchi.json
+Фигурка Gulbahor Nazarova | деталей 35
+OK, можно сдавать
+
+[01] inbox/people/meva_sotuvchi/meva_sotuvchi.json
+Фигурка Rustam Hasanov | деталей 29
+OK, можно сдавать
+
+[01] inbox/people/osh_paz/osh_paz.json
+Фигурка Javlon Tursunov | деталей 27
+OK, можно сдавать
+
+[01] inbox/people/qassob/qassob.json
+Фигурка Nargiza Ismoilova | деталей 28
+OK, можно сдавать
+
+[01] inbox/people/qovun_sotuvchi/qovun_sotuvchi.json
+Фигурка Bekzod Ergashev | деталей 30
+OK, можно сдавать
+
+[01] inbox/people/shashlik_paz/shashlik_paz.json
+Фигурка Sardor Rahimov | деталей 28
+OK, можно сдавать
+
+[01] inbox/people/shirinlik_sotuvchi/shirinlik_sotuvchi.json
+Фигурка Zarina Murodova | деталей 30
+OK, можно сдавать
+
+[01] inbox/people/yuk_tashuvchi/yuk_tashuvchi.json
+Фигурка Timur Akhmetov | деталей 30
+OK, можно сдавать
+
+[01] inbox/people/ziravor_sotuvchi/ziravor_sotuvchi.json
+Фигурка Dilnoza Qodirova | деталей 30
+OK, можно сдавать
+
+[02] inbox/people/avtobus_haydovchi/avtobus_haydovchi.json
+Фигурка Anvar Sattorov | деталей 31
+OK, можно сдавать
+
+[02] inbox/people/bogbon/bogbon.json
+Фигурка Oydin Xolmatova | деталей 32
+OK, можно сдавать
+
+[02] inbox/people/boyoqchi/boyoqchi.json
+Фигурка Ilya Petrov | деталей 27
+OK, можно сдавать
+
+[02] inbox/people/elektrik/elektrik.json
+Фигурка Farhod Yusupov | деталей 28
+OK, можно сдавать
+
+[02] inbox/people/etikdoz/etikdoz.json
+Фигурка Davron Toirov | деталей 29
+OK, можно сдавать
+
+[02] inbox/people/kochani_supuruvchi/kochani_supuruvchi.json
+Фигурка Sayyora Usmonova | деталей 32
+OK, можно сдавать
+
+[02] inbox/people/santexnik/santexnik.json
+Фигурка Mansur Jalilov | деталей 29
+OK, можно сдавать
+
+[02] inbox/people/sartarosh/sartarosh.json
+Фигурка Elena Sokolova | деталей 31
+OK, можно сдавать
+
+[02] inbox/people/telefon_ustasi/telefon_ustasi.json
+Фигурка Madina Mahmudova | деталей 29
+OK, можно сдавать
+
+[02] inbox/people/tikuvchi/tikuvchi.json
+Фигурка Munisa Alimova | деталей 35
+OK, можно сдавать
+
+[03] inbox/people/atlas_buvi/atlas_buvi.json
+Фигурка Muhabbat Abdullayeva | деталей 36
+OK, можно сдавать
+
+[03] inbox/people/chapan_bobo/chapan_bobo.json
+Фигурка Rahmatillo Qosimov | деталей 34
+OK, можно сдавать
+
+[03] inbox/people/dorixona_xodimi/dorixona_xodimi.json
+Фигурка Shahnoza Yuldasheva | деталей 31
+OK, можно сдавать
+
+[03] inbox/people/kutubxonachi/kutubxonachi.json
+Фигурка Irina Volkova | деталей 33
+OK, можно сдавать
+
+[03] inbox/people/muhandis/muhandis.json
+Фигурка Bahodir Mirzayev | деталей 27
+OK, можно сдавать
+
+[03] inbox/people/ofis_xodimi/ofis_xodimi.json
+Фигурка Otabek Nurmatov | деталей 31
+OK, можно сдавать
+
+[03] inbox/people/oqituvchi/oqituvchi.json
+Фигурка Nodira Rasulova | деталей 28
+OK, можно сдавать
+
+[03] inbox/people/shaxmat_faxriysi/shaxmat_faxriysi.json
+Фигурка Viktor Smirnov | деталей 30
+OK, можно сдавать
+
+[03] inbox/people/talaba/talaba.json
+Фигурка Sevara Normatova | деталей 32
+OK, можно сдавать
+
+[03] inbox/people/yuguruvchi/yuguruvchi.json
+Фигурка Daniyar Beketov | деталей 35
+OK, можно сдавать
+
+[04] inbox/people/doira_chi/doira_chi.json
+Фигурка Lola Abdurasulova | деталей 32
+OK, можно сдавать
+
+[04] inbox/people/dutor_chi/dutor_chi.json
+Фигурка Hasan Shomurodov | деталей 32
+OK, можно сдавать
+
+[04] inbox/people/fotograf/fotograf.json
+Фигурка Artur Kim | деталей 30
+OK, можно сдавать
+
+[04] inbox/people/karnay_chi/karnay_chi.json
+Фигурка Sherzod Qobilov | деталей 31
+OK, можно сдавать
+
+[04] inbox/people/kelin/kelin.json
+Фигурка Marjona Hamidova | деталей 36
+OK, можно сдавать
+
+[04] inbox/people/kuyov/kuyov.json
+Фигурка Jamshid Hakimov | деталей 30
+OK, можно сдавать
+
+[04] inbox/people/qorbobo/qorbobo.json
+Фигурка Nuriddin Xudoyberdiyev | деталей 37
+OK, можно сдавать
+
+[04] inbox/people/qorqiz/qorqiz.json
+Фигурка Shirin Akramova | деталей 35
+OK, можно сдавать
+
+[04] inbox/people/raqqosa/raqqosa.json
+Фигурка Nilufar Eshonqulova | деталей 37
+OK, можно сдавать
+
+[04] inbox/people/toy_boshlovchi/toy_boshlovchi.json
+Фигурка Gavhar Saidova | деталей 29
+OK, можно сдавать
+
+[05] inbox/props/archa_yulduzi/archa_yulduzi.glb
+inbox/props/archa_yulduzi/archa_yulduzi.glb | треугольников 108 | размер [0.53, 0.59, 0.07] | материалов 3
+OK, можно сдавать
+
+[05] inbox/props/bayram_chiroqlari/bayram_chiroqlari.glb
+inbox/props/bayram_chiroqlari/bayram_chiroqlari.glb | треугольников 512 | размер [2.52, 1.07, 0.28] | материалов 5
+OK, можно сдавать
+
+[05] inbox/props/chana/chana.glb
+inbox/props/chana/chana.glb | треугольников 232 | размер [0.62, 0.3, 1.19] | материалов 3
+OK, можно сдавать
+
+[05] inbox/props/kichik_archa/kichik_archa.glb
+inbox/props/kichik_archa/kichik_archa.glb | треугольников 220 | размер [0.54, 0.86, 0.54] | материалов 4
+OK, можно сдавать
+
+[05] inbox/props/qand_tayoq/qand_tayoq.glb
+inbox/props/qand_tayoq/qand_tayoq.glb | треугольников 300 | размер [0.43, 0.89, 0.26] | материалов 3
+OK, можно сдавать
+
+[05] inbox/props/qogoz_fonar/qogoz_fonar.glb
+inbox/props/qogoz_fonar/qogoz_fonar.glb | треугольников 288 | размер [0.4, 0.43, 0.4] | материалов 3
+OK, можно сдавать
+
+[05] inbox/props/qor_odam/qor_odam.glb
+inbox/props/qor_odam/qor_odam.glb | треугольников 496 | размер [1.22, 1.57, 0.7] | материалов 5
+OK, можно сдавать
+
+[05] inbox/props/shar_arkasi/shar_arkasi.glb
+inbox/props/shar_arkasi/shar_arkasi.glb | треугольников 1336 | размер [2.94, 2.81, 0.62] | материалов 5
+OK, можно сдавать
+
+[05] inbox/props/sovga_garami/sovga_garami.glb
+inbox/props/sovga_garami/sovga_garami.glb | треугольников 180 | размер [0.68, 0.67, 0.49] | материалов 4
+OK, можно сдавать
+
+[05] inbox/props/sovga_qutisi/sovga_qutisi.glb
+inbox/props/sovga_qutisi/sovga_qutisi.glb | треугольников 72 | размер [0.39, 0.4, 0.35] | материалов 3
+OK, можно сдавать
+
+[06] inbox/props/choynak_piyola/choynak_piyola.glb
+inbox/props/choynak_piyola/choynak_piyola.glb | треугольников 292 | размер [0.52, 0.25, 0.52] | материалов 4
+OK, можно сдавать
+
+[06] inbox/props/korpacha_rulon/korpacha_rulon.glb
+inbox/props/korpacha_rulon/korpacha_rulon.glb | треугольников 324 | размер [0.5, 0.43, 0.59] | материалов 3
+OK, можно сдавать
+
+[06] inbox/props/meva_kosasi/meva_kosasi.glb
+inbox/props/meva_kosasi/meva_kosasi.glb | треугольников 216 | размер [0.36, 0.3, 0.34] | материалов 4
+OK, можно сдавать
+
+[06] inbox/props/navvot_idishi/navvot_idishi.glb
+inbox/props/navvot_idishi/navvot_idishi.glb | треугольников 236 | размер [0.26, 0.19, 0.25] | материалов 3
+OK, можно сдавать
+
+[06] inbox/props/non_savat/non_savat.glb
+inbox/props/non_savat/non_savat.glb | треугольников 268 | размер [0.53, 0.17, 0.44] | материалов 3
+OK, можно сдавать
+
+[06] inbox/props/osh_lagani/osh_lagani.glb
+inbox/props/osh_lagani/osh_lagani.glb | треугольников 284 | размер [0.41, 0.12, 0.41] | материалов 4
+OK, можно сдавать
+
+[06] inbox/props/pol_yostiq/pol_yostiq.glb
+inbox/props/pol_yostiq/pol_yostiq.glb | треугольников 140 | размер [0.61, 0.19, 0.51] | материалов 3
+OK, можно сдавать
+
+[06] inbox/props/shaxmat_taxtasi/shaxmat_taxtasi.glb
+inbox/props/shaxmat_taxtasi/shaxmat_taxtasi.glb | треугольников 184 | размер [0.42, 0.11, 0.42] | материалов 4
+OK, можно сдавать
+
+[06] inbox/props/somsa_lagani/somsa_lagani.glb
+inbox/props/somsa_lagani/somsa_lagani.glb | треугольников 174 | размер [0.41, 0.11, 0.39] | материалов 3
+OK, можно сдавать
+
+[06] inbox/props/xontaxta/xontaxta.glb
+inbox/props/xontaxta/xontaxta.glb | треугольников 108 | размер [0.98, 0.37, 0.74] | материалов 3
+OK, можно сдавать
+
+[07] inbox/props/beshik/beshik.glb
+inbox/props/beshik/beshik.glb | треугольников 396 | размер [0.78, 0.77, 1.09] | материалов 4
+OK, можно сдавать
+
+[07] inbox/props/doira/doira.glb
+inbox/props/doira/doira.glb | треугольников 260 | размер [0.48, 0.48, 0.07] | материалов 3
+OK, можно сдавать
+
+[07] inbox/props/dutor/dutor.glb
+inbox/props/dutor/dutor.glb | треугольников 220 | размер [0.28, 1.26, 0.23] | материалов 4
+OK, можно сдавать
+
+[07] inbox/props/gilam_rulon/gilam_rulon.glb
+inbox/props/gilam_rulon/gilam_rulon.glb | треугольников 288 | размер [0.33, 0.33, 1.01] | материалов 3
+OK, можно сдавать
+
+[07] inbox/props/karnay/karnay.glb
+inbox/props/karnay/karnay.glb | треугольников 240 | размер [0.44, 0.42, 2.16] | материалов 3
+OK, можно сдавать
+
+[07] inbox/props/rubob/rubob.glb
+inbox/props/rubob/rubob.glb | треугольников 244 | размер [0.47, 1.0, 0.23] | материалов 4
+OK, можно сдавать
+
+[07] inbox/props/sandiq/sandiq.glb
+inbox/props/sandiq/sandiq.glb | треугольников 180 | размер [0.84, 0.59, 0.49] | материалов 4
+OK, можно сдавать
+
+[07] inbox/props/sopol_koza/sopol_koza.glb
+inbox/props/sopol_koza/sopol_koza.glb | треугольников 264 | размер [0.38, 0.38, 0.3] | материалов 3
+OK, можно сдавать
+
+[07] inbox/props/sopol_lagan/sopol_lagan.glb
+inbox/props/sopol_lagan/sopol_lagan.glb | треугольников 260 | размер [0.46, 0.51, 0.21] | материалов 4
+OK, можно сдавать
+
+[07] inbox/props/toqimachilik_dastgohi/toqimachilik_dastgohi.glb
+inbox/props/toqimachilik_dastgohi/toqimachilik_dastgohi.glb | треугольников 276 | размер [1.36, 1.42, 0.65] | материалов 4
+OK, можно сдавать
+
+[08] inbox/props/chelak/chelak.glb
+inbox/props/chelak/chelak.glb | треугольников 176 | размер [0.31, 0.39, 0.29] | материалов 3
+OK, можно сдавать
+
+[08] inbox/props/kir_ipi/kir_ipi.glb
+inbox/props/kir_ipi/kir_ipi.glb | треугольников 268 | размер [3.14, 1.86, 0.24] | материалов 5
+OK, можно сдавать
+
+[08] inbox/props/leyka/leyka.glb
+inbox/props/leyka/leyka.glb | треугольников 184 | размер [0.64, 0.38, 0.29] | материалов 3
+OK, можно сдавать
+
+[08] inbox/props/narvon/narvon.glb
+inbox/props/narvon/narvon.glb | треугольников 156 | размер [0.62, 2.17, 0.4] | материалов 3
+OK, можно сдавать
+
+[08] inbox/props/otin_garami/otin_garami.glb
+inbox/props/otin_garami/otin_garami.glb | треугольников 624 | размер [0.79, 0.68, 0.66] | материалов 3
+OK, можно сдавать
+
+[08] inbox/props/supurgi/supurgi.glb
+inbox/props/supurgi/supurgi.glb | треугольников 92 | размер [0.36, 1.5, 0.18] | материалов 3
+OK, можно сдавать
+
+[08] inbox/props/togora_taglik/togora_taglik.glb
+inbox/props/togora_taglik/togora_taglik.glb | треугольников 216 | размер [0.61, 0.91, 0.6] | материалов 3
+OK, можно сдавать
+
+[08] inbox/props/tok_sori/tok_sori.glb
+inbox/props/tok_sori/tok_sori.glb | треугольников 600 | размер [2.31, 2.3, 1.17] | материалов 4
+OK, можно сдавать
+
+[08] inbox/props/tovuq_uyasi/tovuq_uyasi.glb
+inbox/props/tovuq_uyasi/tovuq_uyasi.glb | треугольников 316 | размер [1.38, 1.49, 1.41] | материалов 4
+OK, можно сдавать
+
+[08] inbox/props/zambil_arava/zambil_arava.glb
+inbox/props/zambil_arava/zambil_arava.glb | треугольников 328 | размер [0.67, 0.72, 1.44] | материалов 4
+OK, можно сдавать
+
+[09] inbox/props/asbob_qutisi/asbob_qutisi.glb
+inbox/props/asbob_qutisi/asbob_qutisi.glb | треугольников 132 | размер [0.5, 0.34, 0.29] | материалов 3
+OK, можно сдавать
+
+[09] inbox/props/boyoq_bankalari/boyoq_bankalari.glb
+inbox/props/boyoq_bankalari/boyoq_bankalari.glb | треугольников 240 | размер [0.49, 0.34, 0.37] | материалов 4
+OK, можно сдавать
+
+[09] inbox/props/domkrat/domkrat.glb
+inbox/props/domkrat/domkrat.glb | треугольников 152 | размер [0.58, 0.4, 0.22] | материалов 3
+OK, можно сдавать
+
+[09] inbox/props/generator/generator.glb
+inbox/props/generator/generator.glb | треугольников 340 | размер [0.79, 0.64, 0.54] | материалов 4
+OK, можно сдавать
+
+[09] inbox/props/gisht_taxlami/gisht_taxlami.glb
+inbox/props/gisht_taxlami/gisht_taxlami.glb | треугольников 300 | размер [0.7, 0.35, 0.5] | материалов 3
+OK, можно сдавать
+
+[09] inbox/props/ish_chirogi/ish_chirogi.glb
+inbox/props/ish_chirogi/ish_chirogi.glb | треугольников 148 | размер [0.71, 1.71, 0.81] | материалов 4
+OK, можно сдавать
+
+[09] inbox/props/kabel_galtak/kabel_galtak.glb
+inbox/props/kabel_galtak/kabel_galtak.glb | треугольников 460 | размер [0.52, 0.57, 0.52] | материалов 3
+OK, можно сдавать
+
+[09] inbox/props/sement_qopi/sement_qopi.glb
+inbox/props/sement_qopi/sement_qopi.glb | треугольников 108 | размер [0.42, 0.17, 0.64] | материалов 3
+OK, можно сдавать
+
+[09] inbox/props/shina_taxlami/shina_taxlami.glb
+inbox/props/shina_taxlami/shina_taxlami.glb | треугольников 900 | размер [0.67, 0.56, 0.67] | материалов 3
+OK, можно сдавать
+
+[09] inbox/props/ustaxona_stoli/ustaxona_stoli.glb
+inbox/props/ustaxona_stoli/ustaxona_stoli.glb | треугольников 172 | размер [1.48, 1.05, 0.74] | материалов 4
+OK, можно сдавать
+
+[10] inbox/props/basketbol_stendi/basketbol_stendi.glb
+inbox/props/basketbol_stendi/basketbol_stendi.glb | треугольников 320 | размер [1.2, 3.61, 1.24] | материалов 5
+OK, можно сдавать
+
+[10] inbox/props/foto_shtativ/foto_shtativ.glb
+inbox/props/foto_shtativ/foto_shtativ.glb | треугольников 164 | размер [0.73, 1.65, 0.84] | материалов 4
+OK, можно сдавать
+
+[10] inbox/props/futbol_tupi/futbol_tupi.glb
+inbox/props/futbol_tupi/futbol_tupi.glb | треугольников 180 | размер [0.22, 0.22, 0.22] | материалов 3
+OK, можно сдавать
+
+[10] inbox/props/gantella_javoni/gantella_javoni.glb
+inbox/props/gantella_javoni/gantella_javoni.glb | треугольников 680 | размер [1.15, 0.94, 0.52] | материалов 4
+OK, можно сдавать
+
+[10] inbox/props/kichik_darvoza/kichik_darvoza.glb
+inbox/props/kichik_darvoza/kichik_darvoza.glb | треугольников 340 | размер [2.62, 1.55, 0.79] | материалов 3
+OK, можно сдавать
+
+[10] inbox/props/ovoz_kolonka/ovoz_kolonka.glb
+inbox/props/ovoz_kolonka/ovoz_kolonka.glb | треугольников 208 | размер [0.4, 0.67, 0.36] | материалов 4
+OK, можно сдавать
+
+[10] inbox/props/soyabon_stul/soyabon_stul.glb
+inbox/props/soyabon_stul/soyabon_stul.glb | треугольников 240 | размер [1.56, 2.02, 1.56] | материалов 5
+OK, можно сдавать
+
+[10] inbox/props/stol_tennisi/stol_tennisi.glb
+inbox/props/stol_tennisi/stol_tennisi.glb | треугольников 208 | размер [1.66, 0.93, 2.74] | материалов 4
+OK, можно сдавать
+
+[10] inbox/props/turniklar/turniklar.glb
+inbox/props/turniklar/turniklar.glb | треугольников 376 | размер [2.7, 2.15, 1.64] | материалов 3
+OK, можно сдавать
+
+[10] inbox/props/varrak/varrak.glb
+inbox/props/varrak/varrak.glb | треугольников 56 | размер [0.5, 0.92, 0.08] | материалов 4
+OK, можно сдавать
+
+[11] inbox/props/devor_soati/devor_soati.glb
+inbox/props/devor_soati/devor_soati.glb | треугольников 288 | размер [0.33, 0.33, 0.08] | материалов 4
+OK, можно сдавать
+
+[11] inbox/props/globus/globus.glb
+inbox/props/globus/globus.glb | треугольников 300 | размер [0.29, 0.39, 0.26] | материалов 4
+OK, можно сдавать
+
+[11] inbox/props/hujjat_javoni/hujjat_javoni.glb
+inbox/props/hujjat_javoni/hujjat_javoni.glb | треугольников 156 | размер [0.47, 1.22, 0.63] | материалов 4
+OK, можно сдавать
+
+[11] inbox/props/kitoblar_garami/kitoblar_garami.glb
+inbox/props/kitoblar_garami/kitoblar_garami.glb | треугольников 144 | размер [0.28, 0.13, 0.21] | материалов 4
+OK, можно сдавать
+
+[11] inbox/props/kompyuter/kompyuter.glb
+inbox/props/kompyuter/kompyuter.glb | треугольников 108 | размер [0.48, 0.55, 0.41] | материалов 4
+OK, можно сдавать
+
+[11] inbox/props/maktab_partasi/maktab_partasi.glb
+inbox/props/maktab_partasi/maktab_partasi.glb | треугольников 192 | размер [1.16, 0.89, 1.17] | материалов 3
+OK, можно сдавать
+
+[11] inbox/props/ofis_kreslosi/ofis_kreslosi.glb
+inbox/props/ofis_kreslosi/ofis_kreslosi.glb | треугольников 320 | размер [0.6, 1.0, 0.55] | материалов 3
+OK, можно сдавать
+
+[11] inbox/props/printer/printer.glb
+inbox/props/printer/printer.glb | треугольников 96 | размер [0.43, 0.27, 0.5] | материалов 4
+OK, можно сдавать
+
+[11] inbox/props/sinf_doskasi/sinf_doskasi.glb
+inbox/props/sinf_doskasi/sinf_doskasi.glb | треугольников 132 | размер [1.83, 1.86, 0.62] | материалов 4
+OK, можно сдавать
+
+[11] inbox/props/tortmali_stol/tortmali_stol.glb
+inbox/props/tortmali_stol/tortmali_stol.glb | треугольников 120 | размер [1.3, 0.75, 0.67] | материалов 4
+OK, можно сдавать
+
+[12] inbox/props/bir_kishilik_karavot/bir_kishilik_karavot.glb
+inbox/props/bir_kishilik_karavot/bir_kishilik_karavot.glb | треугольников 120 | размер [1.04, 0.81, 2.05] | материалов 4
+OK, можно сдавать
+
+[12] inbox/props/divan/divan.glb
+inbox/props/divan/divan.glb | треугольников 180 | размер [1.95, 0.84, 0.8] | материалов 4
+OK, можно сдавать
+
+[12] inbox/props/kiyim_shkafi/kiyim_shkafi.glb
+inbox/props/kiyim_shkafi/kiyim_shkafi.glb | треугольников 144 | размер [1.18, 2.02, 0.67] | материалов 4
+OK, можно сдавать
+
+[12] inbox/props/oyna_stendi/oyna_stendi.glb
+inbox/props/oyna_stendi/oyna_stendi.glb | треугольников 116 | размер [0.7, 1.79, 0.53] | материалов 4
+OK, можно сдавать
+
+[12] inbox/props/pol_lampasi/pol_lampasi.glb
+inbox/props/pol_lampasi/pol_lampasi.glb | треугольников 176 | размер [0.48, 1.59, 0.46] | материалов 4
+OK, можно сдавать
+
+[12] inbox/props/televizor_tumba/televizor_tumba.glb
+inbox/props/televizor_tumba/televizor_tumba.glb | треугольников 132 | размер [1.25, 1.08, 0.43] | материалов 4
+OK, можно сдавать
+
+[12] inbox/props/tikuv_mashinasi/tikuv_mashinasi.glb
+inbox/props/tikuv_mashinasi/tikuv_mashinasi.glb | треугольников 204 | размер [0.92, 1.21, 0.48] | материалов 5
+OK, можно сдавать
+
+[12] inbox/props/ventilyator/ventilyator.glb
+inbox/props/ventilyator/ventilyator.glb | треугольников 420 | размер [0.58, 1.47, 0.38] | материалов 4
+OK, можно сдавать
+
+[12] inbox/props/xona_guli/xona_guli.glb
+inbox/props/xona_guli/xona_guli.glb | треугольников 288 | размер [0.62, 0.68, 0.53] | материалов 4
+OK, можно сдавать
+
+[12] inbox/props/yumshoq_kreslo/yumshoq_kreslo.glb
+inbox/props/yumshoq_kreslo/yumshoq_kreslo.glb | треугольников 132 | размер [0.85, 0.84, 0.8] | материалов 4
+OK, можно сдавать
+
+[13] inbox/props/elektr_choynak/elektr_choynak.glb
+inbox/props/elektr_choynak/elektr_choynak.glb | треугольников 232 | размер [0.32, 0.22, 0.19] | материалов 4
+OK, можно сдавать
+
+[13] inbox/props/gaz_plita/gaz_plita.glb
+inbox/props/gaz_plita/gaz_plita.glb | треугольников 440 | размер [0.6, 0.91, 0.68] | материалов 5
+OK, можно сдавать
+
+[13] inbox/props/gosht_qiymalagich/gosht_qiymalagich.glb
+inbox/props/gosht_qiymalagich/gosht_qiymalagich.glb | треугольников 220 | размер [0.24, 0.28, 0.3] | материалов 4
+OK, можно сдавать
+
+[13] inbox/props/mikroto_lqinli_pech/mikroto_lqinli_pech.glb
+inbox/props/mikroto_lqinli_pech/mikroto_lqinli_pech.glb | треугольников 156 | размер [0.49, 0.3, 0.43] | материалов 5
+OK, можно сдавать
+
+[13] inbox/props/oshxona_tarozisi/oshxona_tarozisi.glb
+inbox/props/oshxona_tarozisi/oshxona_tarozisi.glb | треугольников 108 | размер [0.25, 0.19, 0.23] | материалов 4
+OK, можно сдавать
+
+[13] inbox/props/qozonlar_garami/qozonlar_garami.glb
+inbox/props/qozonlar_garami/qozonlar_garami.glb | треугольников 274 | размер [0.45, 0.41, 0.34] | материалов 3
+OK, можно сдавать
+
+[13] inbox/props/rakovina_tumba/rakovina_tumba.glb
+inbox/props/rakovina_tumba/rakovina_tumba.glb | треугольников 312 | размер [0.85, 1.08, 0.58] | материалов 5
+OK, можно сдавать
+
+[13] inbox/props/tova/tova.glb
+inbox/props/tova/tova.glb | треугольников 250 | размер [0.45, 0.07, 0.28] | материалов 3
+OK, можно сдавать
+
+[13] inbox/props/tuzlama_tokchasi/tuzlama_tokchasi.glb
+inbox/props/tuzlama_tokchasi/tuzlama_tokchasi.glb | треугольников 264 | размер [0.59, 0.34, 0.2] | материалов 5
+OK, можно сдавать
+
+[13] inbox/props/xamir_taxtasi/xamir_taxtasi.glb
+inbox/props/xamir_taxtasi/xamir_taxtasi.glb | треугольников 148 | размер [0.48, 0.11, 0.38] | материалов 3
+OK, можно сдавать
+
+[14] inbox/props/bolalar_aravachasi/bolalar_aravachasi.glb
+inbox/props/bolalar_aravachasi/bolalar_aravachasi.glb | треугольников 516 | размер [0.56, 0.98, 0.94] | материалов 5
+OK, можно сдавать
+
+[14] inbox/props/gazeta_javoni/gazeta_javoni.glb
+inbox/props/gazeta_javoni/gazeta_javoni.glb | треугольников 444 | размер [0.76, 1.41, 0.46] | материалов 4
+OK, можно сдавать
+
+[14] inbox/props/nogironlar_aravachasi/nogironlar_aravachasi.glb
+inbox/props/nogironlar_aravachasi/nogironlar_aravachasi.glb | треугольников 768 | размер [0.71, 0.94, 0.82] | материалов 4
+OK, можно сдавать
+
+[14] inbox/props/ochiq_cholgu_gilofi/ochiq_cholgu_gilofi.glb
+inbox/props/ochiq_cholgu_gilofi/ochiq_cholgu_gilofi.glb | треугольников 282 | размер [0.47, 0.45, 0.94] | материалов 4
+OK, можно сдавать
+
+[14] inbox/props/oyoq_kiyim_tozalash/oyoq_kiyim_tozalash.glb
+inbox/props/oyoq_kiyim_tozalash/oyoq_kiyim_tozalash.glb | треугольников 108 | размер [0.87, 0.45, 0.33] | материалов 4
+OK, можно сдавать
+
+[14] inbox/props/posilka_shkafi/posilka_shkafi.glb
+inbox/props/posilka_shkafi/posilka_shkafi.glb | треугольников 372 | размер [1.42, 1.86, 0.55] | материалов 4
+OK, можно сдавать
+
+[14] inbox/props/reklama_doskasi/reklama_doskasi.glb
+inbox/props/reklama_doskasi/reklama_doskasi.glb | треугольников 140 | размер [0.62, 0.92, 0.61] | материалов 3
+OK, можно сдавать
+
+[14] inbox/props/ryukzak/ryukzak.glb
+inbox/props/ryukzak/ryukzak.glb | треугольников 156 | размер [0.32, 0.47, 0.34] | материалов 4
+OK, можно сдавать
+
+[14] inbox/props/safar_sumkasi/safar_sumkasi.glb
+inbox/props/safar_sumkasi/safar_sumkasi.glb | треугольников 240 | размер [0.54, 0.45, 0.35] | материалов 4
+OK, можно сдавать
+
+[14] inbox/props/xarid_savati/xarid_savati.glb
+inbox/props/xarid_savati/xarid_savati.glb | треугольников 276 | размер [0.45, 0.4, 0.3] | материалов 3
+OK, можно сдавать
+
+ИТОГО: 140/140 OK; ошибок: 0; предупреждений: 0.
+Не прошли: нет
+Предупреждения: нет
