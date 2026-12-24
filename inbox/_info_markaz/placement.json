@@ -1,0 +1,28 @@
+{
+ "place": "Центр: хокимият, площадь, гостиница «Навои»",
+ "files": [
+  "markaz_yer",
+  "markaz_maydon",
+  "markaz_pochta",
+  "markaz_hovli",
+  "markaz_uzun_uy",
+  "markaz_uylar_1",
+  "markaz_uylar_2",
+  "markaz_uylar_3",
+  "markaz_uylar_4",
+  "markaz_uylar_5",
+  "markaz_bog",
+  "markaz_kocha",
+  "markaz_bayram",
+  "markaz_daraxt_1",
+  "markaz_daraxt_2"
+ ],
+ "lat": 40.1022,
+ "lon": 65.374,
+ "front_azimuth_deg": 159,
+ "rotation_y_deg": 21,
+ "x_m": 511.5,
+ "z_m": 421.9,
+ "y_m": 0,
+ "note": "первым markaz_yer; башня хокимията ваша, markaz_hovli это её двор; markaz_bayram (Новый год) по желанию; дороги, дома и деревья карты внутри спрятать; около 10 деревьев park_daraxt_5 на стоянке севернее улицы тоже"
+}

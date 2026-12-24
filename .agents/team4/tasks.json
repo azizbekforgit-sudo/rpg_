@@ -1,0 +1,104 @@
+{
+ "tasks": [
+  {
+   "id": 10,
+   "who": "A1",
+   "text": "shops: магазины своей зоны на новые места (docs/plan6/PLAN.md, «Особое по зонам»)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 11,
+   "who": "A1",
+   "text": "roads и yards: проезды для машин в новых кварталах",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 12,
+   "who": "A1",
+   "text": "walks: дорожки жителей; clear: остатки старой карты",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 13,
+   "who": "A1",
+   "text": "people и objects: жители и предметы, логично, как в жизни",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 21,
+   "who": "A2",
+   "text": "roads и yards: проезды для машин в новых кварталах",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 22,
+   "who": "A2",
+   "text": "walks: дорожки жителей; clear: остатки старой карты",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 23,
+   "who": "A2",
+   "text": "people и objects: жители и предметы, логично, как в жизни",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 30,
+   "who": "A3",
+   "text": "shops: магазины своей зоны на новые места (docs/plan6/PLAN.md, «Особое по зонам»)",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 31,
+   "who": "A3",
+   "text": "roads и yards: проезды для машин в новых кварталах",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 32,
+   "who": "A3",
+   "text": "walks: дорожки жителей; clear: остатки старой карты",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 33,
+   "who": "A3",
+   "text": "people и objects: жители и предметы, логично, как в жизни",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 41,
+   "who": "A4",
+   "text": "roads и yards: проезды для машин в новых кварталах",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 42,
+   "who": "A4",
+   "text": "walks: дорожки жителей; clear: остатки старой карты",
+   "status": "todo",
+   "note": ""
+  },
+  {
+   "id": 43,
+   "who": "A4",
+   "text": "people и objects: жители и предметы, логично, как в жизни",
+   "status": "todo",
+   "note": ""
+  }
+ ],
+ "seen": {},
+ "alive": {}
+}

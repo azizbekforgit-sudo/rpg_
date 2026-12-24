@@ -1,0 +1,23 @@
+{
+ "place": "Круглый мост у базара",
+ "files": [
+  "aylana_kopriq_yer",
+  "aylana_kopriq_jihoz",
+  "aylana_kopriq_halqa_bozor",
+  "aylana_kopriq_burchak_bozor",
+  "aylana_kopriq_halqa_garb",
+  "aylana_kopriq_burchak_garb",
+  "aylana_kopriq_halqa_janub",
+  "aylana_kopriq_burchak_janub",
+  "aylana_kopriq_halqa_sharq",
+  "aylana_kopriq_burchak_sharq"
+ ],
+ "lat": 40.105608,
+ "lon": 65.379806,
+ "front_azimuth_deg": 180,
+ "rotation_y_deg": 0,
+ "x_m": 1006.6,
+ "z_m": 43.6,
+ "y_m": 0,
+ "note": "первым aylana_kopriq_yer; вместе с ним заменить markaziy_bozor; дороги и деревья карты внутри спрятать"
+}

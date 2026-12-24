@@ -1,0 +1,55 @@
+{
+ "places": [
+  {
+   "place": "Проспект: от ЦУМа до бассейна «Дельфин»",
+   "files": [
+    "shoh_yer",
+    "shoh_xiyobon",
+    "shoh_bog",
+    "shoh_delfin",
+    "shoh_musiqa",
+    "shoh_anor",
+    "shoh_grand",
+    "shoh_avenyu_1",
+    "shoh_avenyu_2",
+    "shoh_avenyu_3",
+    "shoh_dokonlar",
+    "shoh_ozbekiston",
+    "shoh_minora",
+    "shoh_uylar_1",
+    "shoh_uylar_2",
+    "shoh_uylar_3",
+    "shoh_uylar_4",
+    "shoh_uylar_5",
+    "shoh_bogcha",
+    "shoh_kocha",
+    "shoh_daraxt_1",
+    "shoh_daraxt_2",
+    "shoh_daraxt_3",
+    "shoh_daraxt_4"
+   ],
+   "lat": 40.099245,
+   "lon": 65.376796,
+   "front_azimuth_deg": 180,
+   "rotation_y_deg": 0,
+   "x_m": 750,
+   "z_m": 750,
+   "y_m": 0,
+   "note": "первым shoh_yer; внутри стоит ЦУМ (его место исправлено, см. строку ЦУМ); дороги, дома и деревья карты внутри района спрятать"
+  },
+  {
+   "place": "ЦУМ (прислан раньше)",
+   "files": [
+    "tsum"
+   ],
+   "lat": 40.100246,
+   "lon": 65.374913,
+   "front_azimuth_deg": 69,
+   "rotation_y_deg": 111,
+   "x_m": 589.4,
+   "z_m": 638.9,
+   "y_m": 0,
+   "note": "место уточнено по спутнику 24.12.2026 (раньше было на 16 м южнее, z 655)"
+  }
+ ]
+}

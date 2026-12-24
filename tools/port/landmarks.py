@@ -10,7 +10,7 @@ PLACES = [
     {'id': 'farhod', 'kind': 'Farhod', 'src': 'farhod_saroyi', 'x': 1969.4, 'z': 3509.0, 'yaw': -68.9, 'name': 'Дворец культуры «Фарход»'},
     {'id': 'sport', 'kind': 'SportPalace', 'src': 'sport_saroyi', 'x': 1369.8, 'z': 3753.3, 'yaw': 111.2, 'name': 'Дворец спорта'},
     {'id': 'sport_square', 'kind': 'SportSquare', 'src': 'sport_saroyi_maydoni', 'x': 1369.8, 'z': 3753.3, 'yaw': 111.2, 'name': 'Площадь спорта'},
-    {'id': 'tsum', 'kind': 'Tsum', 'src': 'tsum', 'x': 322.7, 'z': 1213.3, 'yaw': 111.7, 'name': 'ЦУМ'},
+    {'id': 'tsum', 'kind': 'Tsum', 'src': 'tsum', 'x': 320.2, 'z': 1213.4, 'yaw': 111, 'name': 'ЦУМ'},
 ]
 # группы старой карты, которые уходят целиком: Map/<участок>/Landmarks/<имя>
 OLD = {('xd_s1', 'farhod'), ('xd_s1', 's1_b27'), ('xd_s1', 's1_b25'), ('xd_s1', 'sport'), ('xd_s2', 's2_b21'), ('xd_s3', 's3_b27'), ('xd_s3', 's3_b17')}

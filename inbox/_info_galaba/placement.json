@@ -1,0 +1,24 @@
+{
+ "place": "Квадрат K13: проспект Галаба, сквер с фонтаном, перекрёсток с Толстого",
+ "files": [
+  "galaba_yer",
+  "galaba_bog",
+  "galaba_uylar_1",
+  "galaba_uylar_2",
+  "galaba_uylar_3",
+  "galaba_uylar_4",
+  "galaba_uylar_5",
+  "galaba_bogcha",
+  "galaba_kocha",
+  "galaba_daraxt_1",
+  "galaba_daraxt_2"
+ ],
+ "lat": 40.09609,
+ "lon": 65.38442,
+ "front_azimuth_deg": 158,
+ "rotation_y_deg": 22,
+ "x_m": 1400,
+ "z_m": 1100,
+ "y_m": 0,
+ "note": "первым galaba_yer; университет kon_* стоит как раньше; дороги, дома и деревья карты внутри спрятать"
+}

@@ -12,6 +12,10 @@ LAT0, LON0 = 40.10332, 65.37386     # точка 0,0 карты
 KX, KZ = 111320 * math.cos(math.radians(LAT0)), 110540
 SHIFT = {'Детский театр': (2.6, 7.6)}    # место: (x, z) м, если надо сдвинуть всё место целиком
 SKIP = set()                         # папки, которые не ставить
+SKIP_GROUPS = {'markaz_bayram': {'Archa', 'Panjara'}}      # ёлка уже есть: p14 из places.json, стоит на этом же месте
+KEEP = {'Core', 'Roof', 'Podium'}    # башня хокимията старой карты остаётся, двор и ограда новые (markaz_hovli)
+BRIDGE = 'Круглый мост'              # держим над дорогой всё, что не лежит на ней
+LIFE = ROOT / 'docs/plan6/life'      # правки команды 4: zone_*.json
 MAT = {'p': 256, 'g': 1568, 'n': 288, 'w': 512, 'm': 1088, 'b': 800, 'f': 1312, 'c': 800}
 SMALL_ROADS = {'footway', 'service', 'living_street', 'pedestrian', 'steps', 'path', 'cycleway', 'track', 'residential', 'unclassified'}
 CELL = 0.5                           # м, клетка пятна
@@ -29,14 +33,22 @@ def turn(x, y, z):
     return X @ Y @ Z
 
 
+def life(key):
+    """списки key из всех docs/plan6/life/zone_*.json подряд"""
+    out = []
+    for f in sorted(LIFE.glob('zone_*.json')): out += json.load(open(f, encoding='utf-8')).get(key) or []
+    return out
+
+
 def places():
+    skip = SKIP | set(life('skip'))
     out = []
     for f in sorted((ROOT / 'inbox').glob('_info_*/placement.json')):
         d = json.load(open(f, encoding='utf-8'))
         for p in d.get('places', [d]):
             if 'раньше' in p['place']: continue      # ЦУМ, «Фарход», спорт ставит landmarks.py
             dx, dz = SHIFT.get(p['place'], (0, 0))
-            out.append({'name': p['place'], 'files': [n for n in p['files'] if n not in SKIP], 'yaw': p['rotation_y_deg'],
+            out.append({'name': p['place'], 'files': [n for n in p['files'] if n not in skip], 'yaw': p['rotation_y_deg'],
                         'x': (p['lon'] - LON0) * KX + dx, 'z': -(p['lat'] - LAT0) * KZ + dz})
     return out
 
@@ -49,13 +61,13 @@ def load():
         for name in p['files']:
             data = json.load(open(ROOT / f'inbox/buildings/{name}/{name}.json', encoding='utf-8')); col = data['COLORS']
             for g in data['GROUPS']:
-                if isinstance(g['set'], dict) and g['set'].get('Auto'): continue      # двери открыты
+                if isinstance(g['set'], dict) and g['set'].get('Auto') or g['name'] in SKIP_GROUPS.get(name, ()): continue      # двери открыты
                 for q in g['parts']:
                     code = q[7]
                     d['R'].append(Y @ turn(*q[8:11]) if len(q) > 8 else Y); d['pos'].append(Y @ np.array(q[3:6], float) * STUD + o)
                     d['size'].append(np.array(q[:3], float) * STUD); d['shape'].append('BCSW'.index(code[0])); d['rgb'].append(col[int(q[6]) - 1])
                     d['mat'].append(1280 if g['name'] in ('Grass', 'Green') and q[1] < 1 else MAT[code[1]]); d['tr'].append(.7 if code[1] == 'g' else 0.)
-                    d['cc'].append(code[2:] != 'n'); d['place'].append(n)
+                    d['cc'].append(code[2:] != 'n'); d['place'].append(n); d['park'].append(name.startswith('park_daraxt'))
             for s in data['SIGNS']:
                 a = math.radians(s[3]) + math.pi; nrm = Y @ np.array([math.sin(a), 0, math.cos(a)])
                 extra['signs'].append({'text': s[6], 'pos': (Y @ np.array(s[:3], float) * STUD + o + nrm * .04).round(3).tolist(), 'normal': nrm.round(4).tolist(), 'up': [0, 1, 0],
@@ -63,7 +75,7 @@ def load():
             for s in data['LIGHTS']:
                 extra['lights'].append({'kind': 'PointLight', 'pos': (Y @ np.array(s[:3], float) * STUD + o).round(3).tolist(), 'dir': None,
                                         'color': [round(c / 255, 3) for c in col[int(s[5]) - 1]], 'energy': s[4], 'range': round(min(60, s[3]) * STUD, 2)})
-    kind = {'shape': int, 'mat': int, 'cc': bool, 'place': int, 'rgb': np.uint8}
+    kind = {'shape': int, 'mat': int, 'cc': bool, 'place': int, 'rgb': np.uint8, 'park': bool}
     return {k: np.array(v, kind.get(k, float)) for k, v in d.items()}, extra, spots
 
 
@@ -108,6 +120,8 @@ def prepare(p, refs, R, pos, size, tr):
     new, extra, spots = load(); low, top = tops(new['R'], new['pos'], new['size']); area = new['size'][:, 0] * new['size'][:, 2]
     pad = 20; box = (new['pos'][:, 0].min() - 500, new['pos'][:, 2].min() - 500, new['pos'][:, 0].max() + 500, new['pos'][:, 2].max() + 500)
     ground = Spot(box); m = (low < 1.5) & (area > 4); ground.add(new['R'][m], new['pos'][m], new['size'][m]); ground.done(close=8, fill=True)
+    for cx, cz, r in life('clear'):     # остатки старой карты, которые команда велела убрать: круг x, z, радиус
+        zz, xx = np.ogrid[:ground.a.shape[0], :ground.a.shape[1]]; ground.a |= (xx * CELL + ground.x - cx) ** 2 + (zz * CELL + ground.z - cz) ** 2 < r * r
     memo = {}
     def path(r):
         r = int(r)
@@ -132,22 +146,32 @@ def prepare(p, refs, R, pos, size, tr):
         a = names[i]
         if a[0][1] != 'Map' or a[1][1] in ('RoadV2', 'CityLight') or i in hold: continue
         if len(a) > 2 and a[2][1] in ('Ground',): continue
-        if len(a) > 3 and a[2][1] in ('DetailedBuildings', 'Buildings', 'Landmarks', 'Hokimiyat'): houses[a[3][0]].append(i); continue
+        if len(a) > 3 and a[2][1] in ('DetailedBuildings', 'Buildings', 'Landmarks', 'Hokimiyat'):
+            if a[2][1] != 'Hokimiyat' or a[3][1] not in KEEP: houses[a[3][0]].append(i)
+            continue
         if size[i].max() > 4:      # длинное: убираем, если под новым местом больше половины
             q = (GRID * size[i]) @ R[i].T + pos[i]
             if cut(q[:, 0], q[:, 2]).mean() > .5: gone[i] = True; count['дорог и дорожек'] += 1
         elif free[i]: gone[i] = True; count['мелочь'] += 1
+    over = bridge()(x, z)
+    for i in near:
+        a = names[i]
+        if over[i] and len(a) > 3 and a[0][1] == 'Map' and a[1][1] == 'RoadV2' and a[2][1] == 'Props': gone[i] = True; count['столбы у моста'] += 1
     for rows in houses.values():
         if under[rows].mean() > .3: gone[rows] = True; count['домов'] += 1
     # новое на проезжей части и её обочине: мелкое и плоское не ставим
     on = road[((new['pos'][:, 2] - box[1]) / CELL).astype(int), ((new['pos'][:, 0] - box[0]) / CELL).astype(int)]
     drop = on & ((np.maximum(new['size'][:, 0], new['size'][:, 2]) < 6) | (top < .5))
+    b = np.array([p['name'].startswith(BRIDGE) for p in spots])[new['place']]; drop &= ~b | (top < 1.6)
+    c = [i for i, p in enumerate(spots) if p['name'].startswith('Центр: хокимият')]
+    if c:                               # деревья парка на новой стоянке у хокимията
+        q = Spot(box); m = (new['place'] == c[0]) & (low < 1.5) & (area > 4); q.add(new['R'][m], new['pos'][m], new['size'][m]); q.done(close=8); drop |= new['park'] & q(new['pos'][:, 0], new['pos'][:, 2])
     count['новых деталей на проспектах'] = int(drop.sum())
     wall = Spot(box); m = ~drop & new['cc'] & (top > 1) & (low < 1.6) & (new['size'].max(1) > .8); wall.add(new['R'][m], new['pos'][m], new['size'][m]); wall.done()
     out = ROOT / 'assets/map/spots.npz'; out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out, box=np.array(box), cut=cut.a, wall=wall.a, road=road)
     print('Новые места:', len(spots), '| новых деталей', int((~drop).sum()), '| убрано', dict(count))
-    return gone, {k: v[~drop] for k, v in new.items()}, extra
+    return gone, {k: v[~drop] for k, v in new.items() if k != 'park'}, extra
 
 
 def spots():
@@ -156,10 +180,16 @@ def spots():
     return out
 
 
+def bridge(r=62):
+    """круг у моста, где старые деревья, фонари и провода проткнули бы навес"""
+    c = next(((p['x'], p['z']) for p in places() if p['name'].startswith(BRIDGE)), None)
+    return lambda x, z: np.zeros(np.shape(x), bool) if c is None else (np.asarray(x) - c[0]) ** 2 + (np.asarray(z) - c[1]) ** 2 < r * r
+
+
 def trim(folder):
     """новые деревья и фонари карты, которые попали под новые места"""
     import green
-    cut = spots()['cut']; f = pathlib.Path(folder) / 'green.json'; g = json.load(open(f, encoding='utf-8')); n = [0, 0]
+    area = spots()['cut']; over = bridge(); cut = lambda x, z: bool(area(x, z)) or bool(over(x, z)); f = pathlib.Path(folder) / 'green.json'; g = json.load(open(f, encoding='utf-8')); n = [0, 0]
     for c in g['chunks'].values():
         for i, (key, ix, iz) in enumerate((('t', 1, 3), ('l', 2, 4))):
             keep = [t for t in c[key] if not cut(t[ix], t[iz])]; n[i] += len(c[key]) - len(keep); c[key] = keep
