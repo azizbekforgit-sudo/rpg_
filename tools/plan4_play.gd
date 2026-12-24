@@ -222,7 +222,7 @@ func _shot(name_: String) -> void:
 		return
 	_shot_n += 1
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_jpg("res://docs/proof/plan4/%s_%02d_%s.jpg" % [shots, _shot_n, name_], 0.85)
+	root.get_texture().get_image().save_jpg("res://docs/proof/plan5/%s_%02d_%s.jpg" % [shots, _shot_n, name_], 0.85)
 
 
 func _frame() -> float:

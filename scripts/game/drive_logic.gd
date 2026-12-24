@@ -12,7 +12,6 @@ const OPEN := [4157] ## выезд улицы из ролика на просп�
 const LOST := 200.0 ## дальше: переставить за спину игрока
 const STUCK := 2.0
 const BACK := 1.0
-const LOOP := 1100.0 ## дальше от центра погони поворачиваем обратно
 
 
 static func player_rammed(taxi_toward: float, enemy_toward: float) -> bool:
@@ -71,7 +70,7 @@ static func stuck(state: Dictionary, speed: float, dt: float) -> bool:
 
 ## езда без тупиков: цель сзади - разворот в три приёма, упёрлись - назад с рулём, каждый раз дольше.
 ## state: {slow, back, turn, jams, side}; машина и робот-игрок ездят этим же
-static func maneuver(state: Dictionary, x: float, z: float, forward: float, speed: float, real: float, dt: float) -> Array:
+static func maneuver(state: Dictionary, x: float, z: float, forward: float, speed: float, real: float, dt: float, patience := STUCK) -> Array:
 	var angle := atan2(x, -z)
 	var out := drive(x, z, forward, speed)
 	if state.back > 0.0:
@@ -88,7 +87,7 @@ static func maneuver(state: Dictionary, x: float, z: float, forward: float, spee
 		return [0.75, signf(x) if x != 0.0 else 1.0]
 	state.turn = 0.0
 	state.slow = state.slow + dt if absf(real) < 4.0 and speed > 6.0 else 0.0
-	if state.slow >= STUCK:
+	if state.slow >= patience:
 		state.slow = 0.0
 		state.jams = mini(state.jams + 1, 4)
 		state.back = 0.8 + 0.6 * state.jams
@@ -206,32 +205,3 @@ static func lost(held: float, studs: float, enemies: Array, dt: float) -> float:
 		if not e.broken and e.distance <= studs:
 			return 0.0
 	return held + dt
-
-
-## куда убегать с конца связи: от игрока, не в тупик, петлёй у центра; {link, dir}
-static func flee_exit(graph: Variant, link: int, dir: int, player: Vector3, center: Vector3) -> Dictionary:
-	var node := far_node(graph, link, dir)
-	var exits: Array = graph.exits(node, link)
-	if exits.is_empty():
-		return {link = link, dir = -dir}
-	var here: Vector3 = graph.nodes[node].pos
-	var back := here.distance_to(center) > LOOP
-	var best: Dictionary = exits[0]
-	var score := -INF
-	for e: Dictionary in exits:
-		var far := far_node(graph, e.link, e.dir)
-		var at: Vector3 = graph.nodes[far].pos
-		var along := (at - here).normalized()
-		var s := (at - player).normalized().dot(along) * 100.0
-		if back: # далеко от центра: важнее вернуться
-			s = s * 0.4 + (center - here).normalized().dot(along) * 100.0
-		if graph.exits(far, e.link).is_empty():
-			s -= 10000.0 # тупик
-		if graph.links[e.link].get("flags") != null and int(graph.links[e.link].flags) & (2 + 16):
-			s -= 10000.0 # перекрыто или помеха: там вязнет (в старом коде нет, сделал так)
-		if narrow(graph, e.link):
-			s -= 70.0 # узкий проезд во двор: погоня там вязнет
-		if s > score:
-			best = e
-			score = s
-	return {link = best.link, dir = best.dir}

@@ -8,6 +8,7 @@ const Drive := preload("res://scripts/game/stages/drive_to.gd")
 const PROF_LEAVES := 60.0 ## с: профессор у drop уходит
 const NEAR := 90.0 ## studs: ближе красная прибавляет
 const FAR := 240.0 ## дальше ждёт
+const CRAWL := 0.24 ## и ждёт на ходу, чтобы не было видно
 const GONE := 250.0 ## м
 const GONE_FOR := 10.0
 const PIN_FOR := 6.0 ## с: красная зажата игроком и не движется
@@ -61,7 +62,8 @@ func run(ctx: Object) -> void:
 	_pilot = Escape.make_pilot(ctx)
 	ctx.story.add_child(_pilot)
 	ctx.cars.hold(target.car, false)
-	_pilot.flee(target.car, target.speed)
+	var line := func(list: Array) -> Array: return list.map(func(p: Array) -> Vector3: return Vector3(p[0], 0.66, p[1]))
+	_pilot.track(target.car, target.speed, line.call(ctx.stage.track.lead), line.call(ctx.stage.track.loop))
 	ctx.cars.launch(target.car, ctx.stage.launch.kmh + 8.0)
 	ctx.say(ctx.stage.lines)
 	_unhit = ctx.cars.on_hit(_on_hit)
@@ -219,7 +221,7 @@ func step(dt: float) -> void:
 func _speed(base: float, away: float) -> float:
 	var k := clampf(remap(away, NEAR, FAR, 1.12, 0.3), 0.3, 1.12)
 	if away > FAR: # совсем отстал: почти стоит, пока игрок не догонит
-		k = clampf(remap(away, FAR, FAR * 2.0, 0.3, 0.06), 0.06, 0.3)
+		k = CRAWL
 	if _level >= 3:
 		k *= 0.72
 	return Logic.enemy_speed(base, _ctx.try_n) * k
