@@ -28,7 +28,9 @@ const DRIVER_IN := 70.0 ## м
 const DRIVER_OUT := 80.0
 const JACK := 18.0 ## studs
 const POOL := 2 ## копий одного вида про запас
-const WEIGHTS := {sedan = 17, city = 14, coupe = 11, van = 9, truck = 6, taxi = 12, hill_suv = 10, pickup = 9, tiny_car = 12}
+const WEIGHTS := {sedan = 17, city = 14, coupe = 11, van = 9, truck = 6, taxi = 12, hill_suv = 10, pickup = 9, tiny_car = 12,
+	oila_sedani = 20, xetchbek = 10, yumaloq_sedan = 8, universal = 8, eski_sedan = 8, kichik_xetchbek = 7, krossover = 7,
+	quticha = 6, elektro = 5, miniven = 5, furgoncha = 5, oila_jipi = 4, biznes_sedan = 3, kupe_krossover = 2, sport_sedan = 2}
 
 var game: Game
 var enabled := true

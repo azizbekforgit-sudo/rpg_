@@ -1,6 +1,7 @@
 extends Node3D
 ## Все машины игры. Ряд у старта и возврат брошенных: CarSpawnService.luau.
 
+const RoadGraph := preload("res://scripts/cars/road_graph.gd")
 const GAP := 6.0 ## studs: зазор, чтобы открывались двери
 const PER_ROW := 5
 const AISLE := 14.0 ## проезд между рядами
@@ -8,6 +9,14 @@ const AISLE := 14.0 ## проезд между рядами
 const GENTRA_AT := Vector3(121.04, 0.9, 21.31)
 const GENTRA_BACK := Vector2(0.32, 0.95)
 
+## стоянки новых машин у мест из new_places.json
+const LOTS := {"Вокзал": ["oila_sedani", "miniven"], "Центральный базар": ["furgoncha", "eski_sedan"],
+	"Гостиница «Навои»": ["biznes_sedan", "elektro"], "Гостиница у озера": ["kupe_krossover", "sport_sedan"],
+	"Горный университет": ["quticha", "kichik_xetchbek"], "Стадион": ["oila_jipi", "krossover"]}
+const LOT_NEAR := 55.0 ## м: ближе столкновения города уже есть (City.solid)
+
+var lots := {} ## место -> Vector3, пока машины не поставлены
+var _look := 0.0
 var game: Game
 var all: Array[Car] = []
 var _homes := {} ## Car -> {xform: Transform3D, idle: float}
@@ -20,6 +29,9 @@ func start() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	park_row(Game.SPAWN)
+	var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/new_places.json"))
+	for place: String in LOTS:
+		lots[place] = Vector3(places[place].x, 1.0, places[place].z)
 
 
 ## pos: точка на дороге, yaw: 0 смотрит в -Z. opts.color: цвет кузова
@@ -56,6 +68,41 @@ func nearest(pos: Vector3, r: float) -> Car:
 			r = d
 			best = car
 	return best
+
+
+## поставить машины на стоянки рядом с игроком
+func fill_lots(pos: Vector3) -> void:
+	for place: String in lots.keys():
+		var base: Vector3 = lots[place]
+		if Vector2(pos.x - base.x, pos.z - base.z).length() > LOT_NEAR:
+			continue
+		var spots := _find_lot(base, LOTS[place])
+		for kind: String in spots:
+			var car := spawn(kind, spots[kind][0], spots[kind][1])
+			_homes[car] = {xform = car.transform, idle = 0.0}
+		if not spots.is_empty():
+			lots.erase(place)
+
+
+## свободное ровное место под открытым небом и не на дороге
+func _find_lot(base: Vector3, row: Array) -> Dictionary:
+	for distance in range(6, 33, 4):
+		for step in 12:
+			var a := deg_to_rad(step * 30.0)
+			var away := Vector3(cos(a), 0, sin(a))
+			var found := _try_row(row, base + away * distance, away, false)
+			if not found.is_empty() and found.values().all(func(s: Array) -> bool: return _open(s[0])):
+				return found
+	return {}
+
+
+func _open(at: Vector3) -> bool:
+	var road := RoadGraph.nearest_link(at / U.STUD)
+	if not road.is_empty() and road.dist < RoadGraph.links[road.link].w / 2.0 + 10.0:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 30.0, at + Vector3.DOWN)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return not hit.is_empty() and absf(hit.position.y - at.y) < 0.3
 
 
 ## ровное свободное место рядом со спавном: по кругу всё дальше, как findPlace
@@ -156,6 +203,10 @@ static func idle_step(idle: float, lost: bool, used: bool, distance: float, up_y
 
 func _physics_process(dt: float) -> void:
 	_tick += dt
+	_look += dt
+	if _look > 1.0 and not lots.is_empty():
+		_look = 0.0
+		fill_lots(game.focus().global_position)
 	if _tick < 10.0:
 		return
 	_tick = 0.0
