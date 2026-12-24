@@ -554,7 +554,7 @@ func _paint_center(v: Vector2) -> void:
 		_box(Rect2((v.x - w) / 2 - 16, v.y * 0.12, w + 32, 34))
 		_text(Vector2(v.x / 2, v.y * 0.12 + 23), _toast, 18, Color.WHITE, 0)
 	if _busted > 0.0:
-		_text(Vector2(v.x / 2, v.y * 0.38), "BUSTED", 80, Color(0.35, 0.59, 1.0), 0, true)
+		_text(Vector2(v.x / 2, v.y * 0.38), "ПОЙМАЛИ", 72, Color(0.35, 0.59, 1.0), 0, true)
 	if _title[3] > 0.0:
 		var box := Rect2(v.x * 0.2, v.y * 0.26, v.x * 0.6, 130 if _title[1] != "" else 90)
 		_box(box)

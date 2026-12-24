@@ -206,7 +206,7 @@ static func _round_head() -> Mesh:
 			var p: Array = []
 			for q: Array in [[i, a], [i + 1, a], [i + 1, b], [i, b]]:
 				p.append(Vector3(cos(q[1]) * line[q[0]].x, line[q[0]].y, sin(q[1]) * line[q[0]].x))
-			for v: Vector3 in [p[0], p[1], p[2], p[0], p[2], p[3]]:
+			for v: Vector3 in [p[0], p[2], p[1], p[0], p[3], p[2]]: # наружу, иначе сквозь затылок видно лицо
 				st.add_vertex(v)
 	st.index()
 	st.generate_normals()

@@ -1,10 +1,10 @@
 extends CharacterBody3D
-## Игрок: таксист (модель 21). Ходьба, бег, прыжок, здоровье. Числа Humanoid старой игры.
+## Игрок: таксист, герой ролика. Ходьба, бег, прыжок, здоровье. Числа Humanoid старой игры.
 
 signal died
 signal landed_hit(target)
 
-const MODEL := 21
+const MODEL := 133 ## герой ролика (tools/plan4_people.py)
 const RADIUS := 0.33
 const HEIGHT := 1.68
 const WALK := 16.0 * U.STUD ## 4.48 м/с

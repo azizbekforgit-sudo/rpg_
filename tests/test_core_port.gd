@@ -15,7 +15,7 @@ func test_map(t: Object) -> void:
 
 func test_people(t: Object) -> void:
 	PersonMesh.data(1)
-	t.near(PersonMesh.people.size(), 132, 0, "жителей") # 92 старых и 40 новых (new_things.py)
+	t.near(PersonMesh.people.size(), 137, 0, "жителей") # 92 старых, 40 новых (new_things.py) и 5 людей сюжета (plan4_people.py)
 	var sk := PersonMesh.build(15)
 	t.near(sk.get_bone_count(), 15, 0, "суставов")
 	var box: AABB = (sk.get_child(0) as MeshInstance3D).mesh.get_aabb()
