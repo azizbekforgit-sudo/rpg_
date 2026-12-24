@@ -3,8 +3,10 @@ class_name NpcStates
 ## step возвращает "", "done" или имя следующего состояния.
 
 const S := U.STUD
-const WINDUP := 0.38
-const QUICK := ["cop", "guard", "criminal"] ## замах 0,30 с
+const WINDUP := 0.45 ## с: замах видно, можно успеть закрыться
+const WINDUP_QUICK := 0.4
+const TURN_REST := 1.5 ## с: ударил, уступает очередь другому
+const QUICK := ["cop", "guard", "criminal"] ## замах WINDUP_QUICK
 
 
 static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
@@ -300,7 +302,7 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 	return ""
 
 
-## подошёл на 1,2 м, замах 0,38 с, удар, пауза 0,6–1,2 с; одного бьют не больше двух
+## подошёл на 1,2 м, замах, удар, пауза 0,6–1,2 с; одного бьёт один, остальные ждут очереди
 static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 	d.t += dt
 	var enemy: Dictionary = d.get("enemy", {})
@@ -342,7 +344,7 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 				b.play(n, "pull")
 				b.eject(ride.car)
 		return ""
-	var slot: bool = b.take_slot(n, enemy)
+	var slot: bool = b.now() >= d.get("rest", 0.0) and b.take_slot(n, enemy)
 	# без места у врага ходим кругом в 2,5 м и дразним
 	if not slot and dist <= 3.5:
 		d.wind = -1.0
@@ -370,11 +372,14 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			d.wind = -1.0
 			d.pause = 0.6 + 0.6 * b.random()
 			b.damage(enemy, (12.0 if d.get("heavy", false) else 6.0) * b.stat(n).punch * b.punch_of(n), n)
+			if b.rivals(n, enemy):
+				b.free_slot(n)
+				d.rest = b.now() + TURN_REST
 	elif d.pause <= 0:
 		d.wind = 0.0
 		b.fighting(n) # прохожие слышат драку
 		var flags: Dictionary = b.stat(n).flags
-		d.windup = 0.3 if n.stat in QUICK else WINDUP
+		d.windup = WINDUP_QUICK if n.stat in QUICK else WINDUP
 		d.heavy = not flags.has("punchOnly") and b.random() < 0.25
 		if fx:
 			fx.npc_swing(n.id, d.heavy, d.windup)

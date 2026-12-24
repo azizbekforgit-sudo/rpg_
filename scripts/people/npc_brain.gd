@@ -643,11 +643,21 @@ func take_slot(n: Variant, enemy: Dictionary) -> bool:
 		return true
 	free_slot(n)
 	var taken: Dictionary = _slots.get_or_add(key, {})
-	if taken.size() >= 2:
+	if taken.size() >= 1: # бьёт один, остальные обходят
 		return false
 	taken[n.id] = true
 	_slot_of[n.id] = key
 	return true
+
+
+## того же врага бьёт кто-то ещё рядом
+func rivals(n: Variant, enemy: Dictionary) -> bool:
+	for r: Dictionary in _recs.values():
+		if r.state == "Fight" and r.npc != n and r.npc.hp > 0 and r.npc.pos.distance_to(n.pos) <= 6.0:
+			var other: Dictionary = r.data.get("enemy", {})
+			if other.get("kind") == enemy.get("kind") and other.get("id", 1) == enemy.get("id", 1):
+				return true
+	return false
 
 
 func free_slot(n: Variant) -> void:
