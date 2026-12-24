@@ -75,7 +75,7 @@ func records(at: Vector2, radius: float) -> Array:
 		if box.size == Vector3.ZERO or at.distance_to(flat) > radius + Vector2(box.size.x, box.size.z).length() / 2.0 / U.STUD:
 			continue
 		out.append({id = -1 - i, kind = r.n, at = flat, y = pos.y, yaw = turn.get_euler().y, trunk = 0.0, source = "Objects", key = "",
-			pos = Vector3(middle.x, pos.y, middle.z), fall = w.fall, hold = w.hold, kg = w.kg, box = box,
+			pos = Vector3(middle.x, pos.y, middle.z), fall = w.fall, from = w.from, kg = w.kg, box = box,
 			half = Vector2(box.size.x, box.size.z) / 2.0 / U.STUD})
 	return out
 

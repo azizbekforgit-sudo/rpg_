@@ -4,11 +4,28 @@ extends RefCounted
 const Props := preload("res://scripts/world/props.gd")
 
 
-## [скорость studs/с, масса, держит, остаток] по формулам старого PropStrength
-func test_like_roblox(t: Object) -> void:
-	for r: Array in [[10, 1, 0.6, 6.399109442952778], [10, 1, 2, -1], [20, 1, 6, -1], [40, 1, 6, 31.77240967614628], [40, 1, 30, -1], [60, 1, 30, 25.44464743603986], [25, 2, 9, 13.494981010422189], [50, 0.6, 20, -1], [70, 1.4, 36, 48.674693481852735], [5, 1, 0.6, -1]]:
-		t.near(PropStrength.after(r[0], r[1], r[2]), r[3], 0.001, "остаток при " + str(r))
-	t.near(float(PropStrength.hold("tree", 1.5) == INF), 1, 0, "толстое дерево не сносится")
+## план 7, п. 11: с какой скорости сбивается и сколько скорости уходит
+func test_speeds(t: Object) -> void:
+	for r: Array in [["bin", 0.0, 10.0], ["bench", 0.0, 10.0], ["lamp_post", 0.0, 25.0], ["tree", 1.0, 25.0], ["tree", 1.3, 40.0]]:
+		var need := PropStrength.from(r[0], r[1], 1)
+		t.near(need, r[2], 0.001, "порог " + r[0])
+		t.ok(PropStrength.after((need - 1.0) / PropStrength.KMH, 1.0, need) < 0.0, r[0] + ": медленнее порога стоит")
+		for k: float in [1.01, 1.7, 5.0]:
+			var speed := need * k / PropStrength.KMH
+			var lost := 1.0 - PropStrength.after(speed, 1.0, need) / speed
+			t.ok(lost >= 0.0999 and lost <= 0.4001, "%s: ушло %.2f скорости" % [r[0], lost])
+
+
+func test_thick_trees(t: Object) -> void:
+	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
+	var all := 0
+	var thick := 0
+	for key: String in chunks:
+		for row: Array in chunks[key].t:
+			if int(row[6]) != 2:
+				all += 1
+				thick += int(PropStrength.from("tree", float(row[5]), int(row[0])) == INF)
+	t.ok(thick > 0 and thick <= all * 0.1, "стоят насмерть %d из %d" % [thick, all])
 
 
 func test_touches(t: Object) -> void:

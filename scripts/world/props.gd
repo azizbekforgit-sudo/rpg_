@@ -18,7 +18,7 @@ const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
 signal knocked(kind: String, pos: Vector3, kg: float, speed: float) ## сбит предмет; speed машины, м/с (для звука)
 
 var game
-var struck: Array = [] ## что сбил последний hit: {pos (м), hold}; читает и чистит crash.gd
+var struck: Array = [] ## что сбил последний hit: {pos (м)}; читает и чистит crash.gd
 var _grid := {} ## Vector2i -> [запись]
 var _map_props := {} ## Vector2i -> [Vector3(x, z, досягаемость)] в studs: предметы, собранные из деталей карты
 var _words: Array[String] = []
@@ -51,7 +51,8 @@ func load_index() -> void:
 	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	for key: String in chunks:
 		for t: Array in chunks[key].t:
-			_add({id = int(t[0]), kind = "tree", at = Vector2(t[1], t[3]) / U.STUD, y = float(t[2]), yaw = t[4], trunk = float(t[5]), source = "Trees", key = key})
+			# куст машине не мешает: для props его как дерева нет
+			_add({id = int(t[0]), kind = "bush" if int(t[6]) == 2 else "tree", at = Vector2(t[1], t[3]) / U.STUD, y = float(t[2]), yaw = t[4], trunk = float(t[5]), source = "Trees", key = key})
 		for l: Array in chunks[key].l:
 			var kind: String = kinds.get(int(l[0]), "")
 			if not kind.begins_with("lamp_"):
@@ -155,17 +156,17 @@ func hit(car: RigidBody3D, velocity: Vector3, mass: float) -> float:
 				r = maxf(r, record.trunk / 2.0)
 			if not PropStrength.touches(record.at - at, right, look, v, half, r, AHEAD):
 				continue
-		var hold: float = record.hold if record.has("hold") else PropStrength.hold(record.kind, record.trunk)
+		var need: float = record.from if record.has("from") else PropStrength.from(record.kind, record.trunk, record.id)
 		if _loose.get(record.id, 0.0) > _clock:
-			hold *= PropStrength.LOOSE
-		var rest := PropStrength.after(speed, mass, hold)
+			need *= PropStrength.LOOSE
+		var rest := PropStrength.after(speed, mass, need)
 		if rest >= 0.0:
 			# пусто (предмет ещё не подгружен): об пустоту не тормозим
 			if knock(record, car, velocity):
 				speed = rest
-				struck.append({pos = record.pos, hold = hold})
+				struck.append({pos = record.pos})
 				knocked.emit(record.kind, record.pos, _kg(record), velocity.length())
-		elif hold < INF and _shaken.get(record.id, 0.0) < _clock:
+		elif need < INF and _shaken.get(record.id, 0.0) < _clock:
 			# не хватило: качнулся и расшатан
 			_shaken[record.id] = _clock + 1.5
 			_loose[record.id] = _clock + PropStrength.LOOSE_TIME
@@ -286,7 +287,7 @@ func knock(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> bool:
 	var dir := Vector3(velocity.x, 0, velocity.z).normalized()
 	lifted.merge({left = BACK, fall = fall, t = 0.0, axis = Vector3.UP.cross(dir).normalized(), base = lifted.node.transform})
 	if fall == "fly":
-		_throw(lifted, car, velocity)
+		_throw(lifted, velocity)
 	elif fall == "bend":
 		for mesh: Node in lifted.node.get_children():
 			if mesh.get_meta("glass", false):
@@ -296,7 +297,7 @@ func knock(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> bool:
 
 
 ## лёгкое летит телом физики: чем тяжелее, тем ниже и медленнее, потом катится
-func _throw(lifted: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
+func _throw(lifted: Dictionary, velocity: Vector3) -> void:
 	var node: Node3D = lifted.node
 	var record: Dictionary = lifted.record
 	var turn := Basis(Vector3.UP, record.yaw) # коробка вдоль предмета, а не вдоль осей карты
@@ -315,8 +316,9 @@ func _throw(lifted: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
 	body.mass = maxf(kg, 1.0)
 	body.linear_damp = 0.3
 	body.angular_damp = 0.5
-	body.collision_layer = Layers.FLYING
-	body.collision_mask = Layers.FLYING_MASK
+	# сбитое больше никому не мешает: ни эта машина, ни другие в него не упираются
+	body.collision_layer = 0
+	body.collision_mask = Layers.CITY | Layers.PROPS
 	body.position = node.position
 	var shape := CollisionShape3D.new()
 	var form := BoxShape3D.new()
@@ -327,18 +329,9 @@ func _throw(lifted: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
 	for mesh: Node in node.get_children():
 		mesh.reparent(body, false)
 	add_child(body)
-	body.add_collision_exception_with(car)
 	var fast := clampf(velocity.length() / 14.0, 0.3, 1.0) # на малой скорости только отпихнуло
 	body.linear_velocity = velocity * FLY_SPEED * light + Vector3(randf_range(-1.5, 1.5), randf_range(0.6, 1.0) * FLY_UP * light, randf_range(-1.5, 1.5)) * fast
 	body.angular_velocity = Vector3.UP.cross(velocity.normalized()) * randf_range(1.0, 4.0) * fast + Vector3(randf_range(-2, 2), randf_range(-3, 3), randf_range(-2, 2)) * fast
-	# потом машина снова может его подвинуть. По номерам: и машину, и предмет могут убрать раньше
-	var car_id := car.get_instance_id()
-	var body_id := body.get_instance_id()
-	get_tree().create_timer(1.0).timeout.connect(func() -> void:
-		var one := instance_from_id(body_id) as RigidBody3D
-		var two := instance_from_id(car_id) as RigidBody3D
-		if one and two:
-			one.remove_collision_exception_with(two))
 	node.queue_free()
 	lifted.node = body
 	var flying := _down.values().filter(func(d: Dictionary) -> bool: return d.fall == "fly" and not (d.node as RigidBody3D).freeze)

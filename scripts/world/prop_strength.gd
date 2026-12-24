@@ -1,31 +1,39 @@
 class_name PropStrength
-## Сколько держит предмет и что остаётся от скорости (из shared/Car/PropStrength, числа один в один).
-## Всё в studs, как в старой игре.
+## С какой скорости машина сбивает предмет и сколько скорости на это уходит (план 7, п. 11).
+## Размеры в studs, как в старой игре, пороги в км/ч.
 
 const KMH := 0.28 * 3.6 ## studs/с -> км/ч
-const THIN_TRUNK := 1.2 ## дерево толще не сносится
-const LOOSE := 0.6 ## расшатанный держит на 40 % меньше
+# ===== что можно крутить =====
+const LIGHT_FROM := 10.0 ## км/ч: урна, скамейка, знак
+const POST_FROM := 25.0 ## столб, тонкое дерево
+const TREE_FROM := 40.0 ## обычное дерево, остановка, щит
+const THIN_TRUNK := 1.1 ## studs: дерево тоньше падает как столб
+const THICK_TRUNK := 1.5 ## из таких самые большие стоят как стена...
+const THICK_SIZE := 0.7 ## ...у кого размер (Trees.size_of, 0..1) больше этого. Сейчас это 9,5 % всех деревьев
+const LOST_MOST := 0.4 ## доля скорости, которая уходит, если еле хватило
+const LOST_LEAST := 0.1 ## и если скорость больше порога в LOST_EASY раз
+const LOST_EASY := 2.5
+# ==============================
+const LOOSE := 0.8 ## расшатанный предмет падает уже от этой доли порога
 const LOOSE_TIME := 20.0
 const LIGHT := 100.0 ## кг: до этого предмет летит и катится
 const MIDDLE := 220.0 ## кг: до этого падает, тяжелее стоит как стена
 const DENSITY := 120.0 ## кг/м³ коробки: предметы внутри почти пустые
-const HOLD_LIGHT := 50.0 ## сколько кг лёгкого предмета держат единицу энергии (меньше: крепче)
-const HOLD_MIDDLE := 20.0
 
-## hold: энергия; fall: как падает; r: где машина его касается; reach: где искать детали;
+## from: км/ч, от которых сбивается; fall: как падает; r: где машина его касается; reach: где искать детали;
 ## half: полуразмеры вдоль и поперёк (длинный предмет круглым r не описать); kg: масса летящего
 const KINDS := {
-	bin = {hold = 0.6, fall = "fly", r = 0.8, reach = 1.6, kg = 25.0},
-	bench = {hold = 1.2, fall = "fly", r = 2.2, reach = 4.0, half = Vector2(3.3, 1.0), kg = 60.0}, # 15 км/ч хватает и самой лёгкой машине
-	flagpole = {hold = 2.3, fall = "fall", r = 0.4, reach = 4.0},
-	lamp_post = {hold = 6.0, fall = "fall", r = 0.5, reach = 2.5},
-	lamp_double = {hold = 6.0, fall = "fall", r = 0.5, reach = 4.0},
-	traffic_light = {hold = 6.0, fall = "fall", r = 0.5, reach = 3.0},
-	lamp_palm = {hold = 9.0, fall = "fall", r = 0.6, reach = 5.0},
-	bus_stop = {hold = 20.0, fall = "bend", r = 4.0, reach = 9.0},
-	billboard = {hold = 20.0, fall = "bend", r = 2.5, reach = 7.0},
-	tree = {hold = 30.0, fall = "fall", r = 0.6, reach = 7.0},
-	atm = {hold = 36.0, fall = "tilt", r = 1.2, reach = 2.5},
+	bin = {from = LIGHT_FROM, fall = "fly", r = 0.8, reach = 1.6, kg = 25.0},
+	bench = {from = LIGHT_FROM, fall = "fly", r = 2.2, reach = 4.0, half = Vector2(3.3, 1.0), kg = 60.0},
+	flagpole = {from = POST_FROM, fall = "fall", r = 0.4, reach = 4.0},
+	lamp_post = {from = POST_FROM, fall = "fall", r = 0.5, reach = 2.5},
+	lamp_double = {from = POST_FROM, fall = "fall", r = 0.5, reach = 4.0},
+	traffic_light = {from = POST_FROM, fall = "fall", r = 0.5, reach = 3.0},
+	lamp_palm = {from = POST_FROM, fall = "fall", r = 0.6, reach = 5.0},
+	bus_stop = {from = TREE_FROM, fall = "bend", r = 4.0, reach = 9.0},
+	billboard = {from = TREE_FROM, fall = "bend", r = 2.5, reach = 7.0},
+	tree = {from = TREE_FROM, fall = "fall", r = 1.1, reach = 7.0},
+	atm = {from = TREE_FROM, fall = "tilt", r = 1.2, reach = 2.5},
 }
 
 ## Предметы objects.gd, у которых масса по коробке неверная: [кг, "fly" | "fall" | "stand"]. Остальным масса по размеру.
@@ -42,7 +50,7 @@ const NEW := {
 }
 
 
-## новый предмет по коробкам столкновений [[размер xyz, центр xyz, ...]] в метрах: {kg, fall, hold, box}
+## новый предмет по коробкам столкновений [[размер xyz, центр xyz, ...]] в метрах: {kg, fall, from, box}
 static func weigh(name_: String, boxes: Array) -> Dictionary:
 	var kg := 0.0
 	var box := AABB()
@@ -55,31 +63,27 @@ static func weigh(name_: String, boxes: Array) -> Dictionary:
 	if NEW.has(name_):
 		kg = NEW[name_][0]
 		fall = NEW[name_][1]
-	var hold_ := INF
-	if fall == "fly":
-		hold_ = kg / HOLD_LIGHT
-	elif fall == "fall":
-		hold_ = kg / HOLD_MIDDLE
-	return {kg = kg, fall = fall, hold = hold_, box = box}
+	return {kg = kg, fall = fall, from = {fly = LIGHT_FROM, fall = POST_FROM}.get(fall, INF), box = box}
 
 
-static func hold(kind: String, trunk: float) -> float:
-	if not KINDS.has(kind) or (kind == "tree" and trunk >= THIN_TRUNK):
+## с какой скорости (км/ч) сбивается; INF: стоит как стена. id нужен дереву: по нему его размер
+static func from(kind: String, trunk: float, id := 0) -> float:
+	if not KINDS.has(kind):
 		return INF
-	return KINDS[kind].hold
+	if kind == "tree":
+		if trunk >= THICK_TRUNK and Trees.size_of(id) > THICK_SIZE:
+			return INF
+		return POST_FROM if trunk < THIN_TRUNK else TREE_FROM
+	return KINDS[kind].from
 
 
-## масса 1.0 = Gentra
-static func energy(speed: float, mass: float) -> float:
-	return mass * pow(speed * KMH / 10.0, 2)
-
-
-## новая скорость или -1: не снесли
-static func after(speed: float, mass: float, hold_: float) -> float:
-	var e := energy(speed, mass)
-	if not e > hold_:
+## новая скорость (studs/с) или -1: не снесли. Тяжёлой машине (mass больше 1.0 = Gentra) хватает меньшей
+static func after(speed: float, mass: float, need: float) -> float:
+	need /= sqrt(maxf(mass, 1.0))
+	var kmh := speed * KMH
+	if kmh < need:
 		return -1.0
-	return speed * sqrt(1.0 - hold_ / e)
+	return speed * (1.0 - lerpf(LOST_MOST, LOST_LEAST, clampf((kmh / need - 1.0) / (LOST_EASY - 1.0), 0.0, 1.0)))
 
 
 ## дойдёт ли машина до точки за ahead секунд; right/look: оси кузова на плоскости, half: (полуширина, полудлина)

@@ -11,11 +11,11 @@ const WIND := 0.09 ## м, размах кроны на ветру
 var near := 80.0 ## м до середины куска: ближе 45 м у соседнего куска всегда целая модель
 var far_from := 220.0
 var chunks := {} ## ключ куска -> Array записей [id, x, y, z, yaw, ствол, вид]
-var _bodies := {} ## ключ -> {body: RID, shapes: Array}
+var _bodies := {} ## ключ -> {body: RID, shapes: Array, ids: PackedInt32Array}
 var _meshes := {}
 var _material: ShaderMaterial
 var _blob: Mesh
-var hidden := {} ## id сбитых
+var hidden := {} ## id сбитого -> [[номер узла MultiMesh, место в нём, прежний Transform3D]]
 var _phone := false
 
 
@@ -61,16 +61,12 @@ func build(big: Vector2i, detailed: bool) -> Array:
 			if hidden.has(id):
 				continue
 			var kind := TreeMesh.species(id, int(t[6]), street)
-			var scale := 0.85 + 0.35 * fmod(id * 0.618, 1.0)
-			var at := Vector3(t[1], t[2], t[3])
-			var turn := Basis(Vector3.UP, float(t[4]))
 			var color := tint(id, kind)
 			if detailed:
-				var row := [Transform3D(turn.scaled(Vector3.ONE * scale), at), color]
+				var row := [_place(t, kind, false), color, id]
 				_push(groups, [kind, id % 3], row)
 				_push(simple, kind, row)
-			var size := Vector3(TreeMesh.WIDTH[kind], TreeMesh.HEIGHT[kind], TreeMesh.WIDTH[kind]) * scale
-			far.append([Transform3D(turn.scaled_local(size), at), color * (Color(0.6, 0.65, 0.8) if kind == TreeMesh.SPRUCE else Color.WHITE)])
+			far.append([_place(t, kind, true), color * (Color(0.6, 0.65, 0.8) if kind == TreeMesh.SPRUCE else Color.WHITE), id])
 		var box := AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 14, CHUNK))
 		for g: Array in groups:
 			var mi := _spawn(_mesh(g[0], g[1], 0), groups[g], box, true)
@@ -90,6 +86,21 @@ func build(big: Vector2i, detailed: bool) -> Array:
 		for mi: MultiMeshInstance3D in close: # пока виден дальний, ближние этой клетки скрыты
 			mi.visibility_parent = mi.get_path_to(distant)
 	return [[distant], close]
+
+
+## размер дерева 0..1: у самых толстых и высоких ближе к 1
+static func size_of(id: int) -> float:
+	return fmod(id * 0.618, 1.0)
+
+
+## где стоит дерево: ближняя и средняя модели в метрах, дальняя вытянута из единичной
+static func _place(t: PackedFloat64Array, kind: int, distant: bool) -> Transform3D:
+	var scale := 0.85 + 0.35 * size_of(int(t[0]))
+	var turn := Basis(Vector3.UP, t[4])
+	var at := Vector3(t[1], t[2], t[3])
+	if distant:
+		return Transform3D(turn.scaled_local(Vector3(TreeMesh.WIDTH[kind], TreeMesh.HEIGHT[kind], TreeMesh.WIDTH[kind]) * scale), at)
+	return Transform3D(turn.scaled(Vector3.ONE * scale), at)
 
 
 func _exit_tree() -> void:
@@ -124,30 +135,46 @@ func _process(dt: float) -> void:
 ## копия одного дерева в начале координат (основание в нуле)
 func piece(key: String, id: int) -> MultiMeshInstance3D:
 	var street := street_trunk(chunks.get(key, []))
-	for t: Array in chunks.get(key, []):
+	for t: PackedFloat64Array in chunks.get(key, []):
 		if int(t[0]) != id:
 			continue
 		var kind := TreeMesh.species(id, int(t[6]), street)
-		var scale := 0.85 + 0.35 * fmod(id * 0.618, 1.0)
-		var row := [Transform3D(Basis(Vector3.UP, float(t[4])).scaled(Vector3.ONE * scale), Vector3.ZERO), tint(id, kind)]
+		var row := [Transform3D(_place(t, kind, false).basis, Vector3.ZERO), tint(id, kind), id]
 		var mi := _spawn(_mesh(kind, id % 3, 0), [row], AABB(Vector3(-6, -6, -6), Vector3(12, 18, 12)), true)
 		remove_child(mi)
 		return mi
 	return null
 
 
+## убрать одно дерево или вернуть. Клетку не пересобираем: это сотни деревьев и рывок в миг удара
 func set_hidden(key: String, id: int, on: bool) -> void:
-	if on:
-		hidden[id] = true
-	else:
-		hidden.erase(id)
+	if on == hidden.has(id):
+		return
 	var p := key.split("_")
 	var big := Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / cell).floor())
-	if _built.has(big):
-		_make(big, _built[big].detail)
+	if on:
+		var spots: Array = []
+		if _built.has(big):
+			for mi: MultiMeshInstance3D in _built[big].near + _built[big].far:
+				var i: int = (mi.get_meta("ids") as PackedInt32Array).find(id)
+				if i >= 0:
+					var was := mi.multimesh.get_instance_transform(i)
+					spots.append([mi.get_instance_id(), i, was])
+					mi.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), was.origin))
+		hidden[id] = spots
+	else:
+		var spots: Array = hidden[id]
+		hidden.erase(id)
+		if _built.has(big):
+			if not spots.is_empty() and spots.all(func(s: Array) -> bool: return is_instance_id_valid(s[0]) and not (instance_from_id(s[0]) as Node).is_queued_for_deletion()):
+				for s: Array in spots:
+					(instance_from_id(s[0]) as MultiMeshInstance3D).multimesh.set_instance_transform(s[1], s[2])
+			else: # пока лежало, клетку построили заново уже без него
+				_make(big, _built[big].detail)
 	if _bodies.has(key):
-		_free(key)
-		_solid(key)
+		var n: int = _bodies[key].ids.find(id)
+		if n >= 0:
+			PhysicsServer3D.body_set_shape_disabled(_bodies[key].body, n, on)
 
 
 ## самый частый ствол куска: по нему выбирается порода всей улицы
@@ -191,10 +218,13 @@ func _spawn(mesh: Mesh, rows: Array, box: AABB, shadow: bool) -> MultiMeshInstan
 	mm.use_custom_data = true
 	mm.mesh = mesh
 	mm.instance_count = rows.size()
+	var ids := PackedInt32Array()
 	for i in rows.size():
 		mm.set_instance_transform(i, rows[i][0])
 		mm.set_instance_custom_data(i, rows[i][1])
+		ids.append(rows[i][2])
 	var mi := MultiMeshInstance3D.new()
+	mi.set_meta("ids", ids) # чьё место в сетке: по нему прячем сбитое
 	mi.multimesh = mm
 	mi.material_override = _material
 	mi.custom_aabb = box # одна середина у ближней и средней модели: переключаются вместе
@@ -219,18 +249,20 @@ func _solid(key: String) -> void:
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 	PhysicsServer3D.body_set_collision_layer(body, Layers.PROPS)
 	var shapes: Array = []
+	var ids := PackedInt32Array()
 	var street := street_trunk(chunks[key])
 	for t: PackedFloat64Array in chunks[key]:
 		var kind := TreeMesh.species(int(t[0]), int(t[6]), street)
-		if TreeMesh.TRUNK_R[kind] <= 0.0 or hidden.has(int(t[0])):
+		if TreeMesh.TRUNK_R[kind] <= 0.0:
 			continue
 		var shape := PhysicsServer3D.cylinder_shape_create()
 		PhysicsServer3D.shape_set_data(shape, {radius = TreeMesh.TRUNK_R[kind], height = 3.0})
-		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis.IDENTITY, Vector3(t[1], float(t[2]) + 1.5, t[3])))
+		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis.IDENTITY, Vector3(t[1], float(t[2]) + 1.5, t[3])), hidden.has(int(t[0])))
 		shapes.append(shape)
+		ids.append(int(t[0]))
 	PhysicsServer3D.body_attach_object_instance_id(body, city.get_instance_id())
 	PhysicsServer3D.body_set_space(body, get_world_3d().space)
-	_bodies[key] = {body = body, shapes = shapes}
+	_bodies[key] = {body = body, shapes = shapes, ids = ids}
 
 
 func _free(key: String) -> void:

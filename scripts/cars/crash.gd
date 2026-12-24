@@ -78,7 +78,7 @@ func _physics_process(dt: float) -> void:
 				var at := _wall_point(car, v, push)
 				crash(car, null, R.zone_at(at, car.half.x / S, car.half.z / S), push.length(), at)
 				samples.clear()
-		if car.driver != "" and v.length() > 10.0:
+		if v.length() > 5.0:
 			_hit_props(car)
 
 
