@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const Words := preload("res://scripts/game/words.gd")
 const Guide := preload("res://scripts/game/guide.gd")
+const Meter := preload("res://scripts/game/meter.gd")
 const CARD_TIME := 5.0 ## с: сколько висит подсказка в начале этапа
 const FAIL_TIME := 4.0 ## с: сколько видно, почему провал и что попробовать
 const LINE := Color(0.72, 0.36, 1.0) ## линия маршрута на мини-карте
@@ -197,6 +198,9 @@ func _ready() -> void:
 	if chapter is Dictionary:
 		_cast = chapter.get("cast", {})
 	_load_roads()
+	var meter := Meter.new() # счётчик по F3
+	meter.game = game
+	add_child(meter)
 	_guide = Guide.new()
 	add_child(_guide)
 
