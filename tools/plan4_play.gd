@@ -1,6 +1,7 @@
 extends SceneTree
 ## Робот-игрок плана 4: проходит главу или миссию ТОЛЬКО действиями управления. Без телепортов и подмены здоровья.
 ## python tools/plan4_run.py plan4_play 600 <глава> [этап, с которого начать] [этап, после которого стоп] [--shots имя] [--slow]
+## <глава> = all: все пять миссий подряд одним заходом, между ними робот едет на своей машине в кружок.
 ## С этапа из середины начинает сама игра (как аргумент --stage), это для отладки; отчёт только по проходу с начала.
 
 const Logic := preload("res://scripts/game/drive_logic.gd")
@@ -65,8 +66,15 @@ func _initialize() -> void:
 	Engine.physics_ticks_per_second = int(60 * speed_up)
 	Engine.max_physics_steps_per_frame = 32
 	await create_timer(2.0).timeout
+	if chapter == "all":
+		await _play_chain()
+		quit()
+		return
 	if chapter != "chapter_one" and not story.passed("chapter_one"):
-		game.sys("economy").chapter("chapter_one", 500000) # миссии открыты после главы 1
+		for id: String in story.chapters: # миссия открыта после предыдущих
+			if id == chapter:
+				break
+			game.sys("economy").chapter(id, 0)
 		story._unstand()
 		story._stand_up()
 		await create_timer(1.0).timeout
@@ -86,12 +94,39 @@ func _initialize() -> void:
 	quit()
 
 
+func _play_chain() -> void:
+	for id: String in story.chapters:
+		var money: int = game.sys("economy").money
+		if not await _start(id):
+			return
+		await _play_all("")
+		_release()
+		await create_timer(1.5).timeout
+		say("== МИССИЯ %s: %s, награда +%d, всего %d с" % [id, "пройдена" if story.passed(id) else "НЕ ПРОЙДЕНА", game.sys("economy").money - money, int(clock)])
+		if not story.passed(id):
+			return
+	say("ВСЕ МИССИИ ПОДРЯД ПРОЙДЕНЫ")
+
+
 ## подойти к началу главы: пешком, а далеко - как игрок, на своей машине из гаража города нельзя, поэтому бегом
 func _start(chapter: String) -> bool:
 	for s: Object in story._stands:
 		if s._data.id != chapter:
 			continue
-		var at: Vector3 = s._at
+		var at: Vector3 = s.spot()
+		if story.own_car() and at.distance_to(game.focus().global_position) > 10.0: # на своей машине в кружок
+			say("еду в кружок: %d м" % game.focus().global_position.distance_to(at))
+			var spent := 0.0
+			while spent < 400.0 and not story.busy():
+				var dt := await _frame()
+				spent += dt
+				if game.sys("enter").car_of_player() == null:
+					_board(story.own_car())
+				else:
+					_drive(at / U.STUD, dt, true, 95.0)
+			_release()
+			say("начал за %d с: %s" % [int(spent), story.busy()])
+			return story.busy()
 		say("иду к началу: %d м" % game.focus().global_position.distance_to(at))
 		var t := 0.0
 		while t < 400.0 and story.ask(game.focus().global_position).is_empty():
@@ -419,8 +454,8 @@ func _drive(to: Vector3, dt: float, stop: bool, top := 95.0, direct := false) ->
 	_press("handbrake", 1.0 if stop and away < 22.0 and absf(forward) < 8.0 else 0.0)
 
 
-func _board() -> void:
-	var taxi: Object = story._run.cars.get_car(story._run.get("ride", "taxi"))
+func _board(car: Object = null) -> void:
+	var taxi: Object = car if car else story._run.cars.get_car("taxi")
 	if taxi == null:
 		_release()
 		return

@@ -30,6 +30,21 @@ p.update(launch=dict(place='crash', x=6.2, z=-20, kmh=30), behind=[40, 50, 60], 
     reinforce_until=110, most=4, health=140, yards=['yard_1', 'yard_2', 'yard_3'], talk=[[38, 'Police_1'], [76, 'Page_3']],
     goal='Уходи от полиции! Дворы отмечены на карте', goal_seen='Скройся с глаз: спрячься во дворе', goal_hidden='Не показывайся, звёзды гаснут')
 st['library'].update(waits='karim', waits_x=17)
+# подсказка в начале этапа: что делать и как. {gas} и другие метки игра заменит на клавиши или кнопки телефона
+HOW = {
+    'ride': ("{gas} газ, {turn} руль, {brake} тормоз. Едь по линии на карте, стрелка сверху покажет поворот", "{gas} gaz, {turn} rul, {brake} tormoz. Xaritadagi chiziq bo'ylab yuring, tepadagi strelka burilishni ko'rsatadi"),
+    'drive': ("Едь по стрелке и слушай разговор", "Strelka bo'ylab yuring va suhbatni tinglang"),
+    'ambush': ("Бей чёрные машины бортом или носом. Полоска «Твоя машина»: твоё здоровье. Не можешь разбить: уезжай, {gas} держи до конца", "Qora mashinalarni uring. «Mashinangiz» chizig'i: sizning sog'lig'ingiz. Yenga olmasangiz: {gas} bosib qoching"),
+    'drop': ("Чёрные отстали. Едь по стрелке и остановись в кружке", "Qoralar ortda qoldi. Strelka bo'ylab yurib, doirada to'xtang"),
+    'chase': ("Догони красную машину и тарань её. Полоска слева: её здоровье", "Qizil mashinaga yetib oling va uring. Chapdagi chiziq: uning sog'lig'i"),
+    'fight': ("{hit} удар, {block} держи: блок. Дерись с одним, от двоих отходи", "{hit} zarba, {block} bosib turing: himoya. Bittasi bilan urishing, ikkitasidan chekining"),
+    'page': ("Подойди к золотому листу на земле", "Yerdagi oltin varaqqa yaqinlashing"),
+    'police': ("Не останавливайся. Оторвись и спрячься во дворе: метка «Д» на карте. Без полиции рядом звёзды гаснут", "To'xtamang. Qochib, hovliga yashirining: xaritada «Д» belgisi. Politsiya ko'rmasa, yulduzlar o'chadi"),
+    'library': ("Едь по стрелке и остановись у Карима-бобо", "Strelka bo'ylab yurib, Karim bobo yonida to'xtang"),
+}
+for k, (ru, uz) in HOW.items(): st[k].update(how=ru, how_uz=uz)
+a.update(goal_uz="Chidang! Qora mashinalarni uring", goal_late_uz="Ularni uring yoki 120 m uzoqlashing")
+p.update(goal_seen_uz="Ko'zdan yo'qoling: hovliga yashirining", goal_hidden_uz="Ko'rinmang, yulduzlar o'chyapti")
 order = ['meet', 'ride', 'film_intro', 'drive', 'film_ambush', 'ambush', 'drop', 'film_snatch', 'chase', 'film_crash', 'fight', 'page', 'film_page', 'police', 'library', 'film_ending']
 d['stages'] = [st[i] for i in order]
 json.dump(d, open(F, 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)

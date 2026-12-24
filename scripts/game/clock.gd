@@ -2,6 +2,8 @@ extends RefCounted
 ## Часы миссии: сколько осталось до конца смены. Опоздать не провал, а другие слова и без надбавки.
 ## Один счёт на все поездки миссии лежит в story.facts.left; повтор этапа возвращает время его начала.
 
+const Words := preload("res://scripts/game/words.gd")
+
 var _ctx: Object
 
 
@@ -21,7 +23,7 @@ func step(dt: float) -> void:
 	facts.left -= dt
 	var hud: Node = _ctx.game.sys("hud")
 	if hud:
-		hud.info("До конца смены " + text(facts.left) if facts.left > 0 else "Смена кончилась, но едем!")
+		hud.info(Words.f("До конца смены %s", [text(facts.left)]) if facts.left > 0 else Words.t("Смена кончилась, но едем!"))
 
 
 static func text(left: float) -> String:

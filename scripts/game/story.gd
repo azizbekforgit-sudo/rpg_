@@ -5,13 +5,19 @@ extends Node
 ##   run(ctx)       начать; step(dt)? каждый кадр; cleanup()? убрать за собой; finish()? расстановка после главы
 ## go_to ещё умеет stand(story) / unstand() / ask(pos): профессор ждёт вне главы.
 
+const Words := preload("res://scripts/game/words.gd")
+const Places := preload("res://scripts/game/places.gd")
 const ORDER_TYPES := ["go_to", "video", "drive_to", "escape", "chase", "police", "fight", "pickup",
 	"scene", "talk", "choice", "race", "firefight"]
 const SHOWS := ["video", "scene"] ## ролик и сценка: под ними расставляется следующий этап
 const CONTENT := ["res://assets/data/chapter_one.json", "res://assets/data/missions.json"]
-const RETRY := 2.0 ## с перед повтором этапа
+const RETRY := 3.5 ## с перед повтором этапа: игрок читает, почему не вышло
+const FILM_HOUR := 16.6 ## время суток в роликах: пока идёт глава с роликом, в городе столько же
 const BROKEN := 1.5 ## с: этапа нет, идём дальше
-const STAND_AGAIN := 12.0 ## с после конца главы на карте снова метки
+const STAND_AGAIN := 12.0 ## с после конца главы убираем её людей и чужие машины
+const SEATS := 2 ## в машине меньше мест: миссия даёт такси
+const OWN_NEAR := 70.0 ## м: ближе дорога уже твёрдая, такси не провалится
+const LEFT_FAR := 120.0 ## м: отсюда не видно, как убирают пожарную машину
 
 
 class Ctx extends RefCounted:
@@ -36,6 +42,10 @@ class Ctx extends RefCounted:
 		if hud:
 			hud.marker(at)
 			hud.goal(text)
+
+	## слова этапа на языке игрока: goal, goal_late и так далее
+	func text(key: String) -> String:
+		return Words.of(stage, key)
 
 	func say(ids: Array) -> void:
 		if alive():
@@ -71,6 +81,10 @@ var _attempt := {} ## {module, ctx, closed, result, reason}
 var _stands: Array = [] ## ждут игрока вне главы: [модуль]
 var _later: Array = [] ## [[осталось, поколение, что]]
 var _generation := 0
+var own: Object = null ## машина игрока: на ней он ездит между миссиями, миссия берёт её же
+var _left_car: Object = null ## пожарная после миссии: уберём, когда игрок уедет
+var _ended := {} ## прошлая миссия: её люди и чужие машины ещё в городе
+var _look := 0.0 ## с до проверки своей машины
 
 
 func _init() -> void:
@@ -121,9 +135,72 @@ func passed(id: String) -> bool:
 	return economy != null and economy.chapter_done(id)
 
 
-## миссии открывает глава 1 (в данных after)
+## миссия открыта, когда пройдена та, что в after; пройденная открыта всегда (старые сохранения)
 func opened(chapter: Dictionary) -> bool:
-	return not chapter.has("after") or passed(str(chapter.after))
+	return not chapter.has("after") or passed(str(chapter.after)) or passed(chapter.id)
+
+
+## первая открытая и ещё не пройденная: {} если пройдено всё
+func next_chapter() -> Dictionary:
+	for chapter: Dictionary in chapters.values():
+		if opened(chapter) and not passed(chapter.id):
+			return chapter
+	return {}
+
+
+## куда вести игрока между миссиями: {pos (м), text}. Пешком сначала к своей машине
+func next_goal() -> Dictionary:
+	var next := next_chapter()
+	if next.is_empty() or game == null or game.focus() == null:
+		return {}
+	for s: Object in _stands:
+		if s.has_method("spot") and s._data.id == next.id:
+			var at: Vector3 = s.spot()
+			var me := game.focus().global_position
+			var enter := game.sys("enter")
+			var on_foot: bool = enter != null and enter.car_of_player() == null
+			if not next.has("after"):
+				return {pos = at, text = Words.f("Сядь в жёлтое такси: подойди и нажми %s", ["E"])}
+			if on_foot and own_car() and at.distance_to(me) > 60.0 and own.global_position.distance_to(me) < at.distance_to(me):
+				return {pos = own.global_position, text = Words.t("Садись в своё такси")}
+			if at.distance_to(me) < 25.0 and not on_foot:
+				return {pos = at, text = Words.t("Въезжай в жёлтый кружок и остановись")}
+			return {pos = at, text = Words.f("Следующая миссия: %s", [title_of(next)])}
+	return {}
+
+
+static func title_of(chapter: Dictionary) -> String:
+	return Words.of(chapter, "title")
+
+
+## машина игрока, если она ещё есть
+func own_car() -> Object:
+	if own != null and (not is_instance_valid(own) or own.is_queued_for_deletion()):
+		own = null
+	return own
+
+
+## машина, в которой игрок сидит за рулём и которая годится миссии; иначе null
+func driven() -> Object:
+	var enter := game.sys("enter") if game else null
+	var car: Object = enter.car_of_player() if enter else null
+	return car if car and car.driver == "player" and car.seats.size() >= SEATS and not car.has_meta("story_locked") else null
+
+
+## загрузил сохранение, а такси нет: ставим у дороги рядом с игроком
+func _own_nearby() -> void:
+	if not game.is_ready or own_car() or driven() or not passed("chapter_one"):
+		return
+	var menu := game.sys("menu")
+	var cars := game.sys("cars")
+	if cars == null or menu and menu.mode != "":
+		return
+	var graph: Object = preload("res://scripts/game/pilot.gd").load_graph()
+	var place: Dictionary = Places.pick(graph, game.focus().global_position / U.STUD, 0.66) if graph else {}
+	if place.is_empty() or (place.pos * U.STUD).distance_to(game.focus().global_position) > OWN_NEAR:
+		_look = -4.0 # дорога далеко: спросим позже
+	else:
+		own = cars.spawn("taxi", place.pos * U.STUD, place.yaw, {})
 
 
 func busy() -> bool:
@@ -233,20 +310,28 @@ func after_scene() -> void:
 func begin(id := "") -> bool:
 	if busy() or data.is_empty():
 		return false
+	if driven():
+		own = driven()
 	_choose(chapters.get(id, chapters.values()[0]))
 	if not _by_id.has(data.stages[0].next):
 		return false
+	_retire()
 	_unstand()
+	_sweep(true)
 	_generation += 1
 	_run = {try = 1, errors = 0, prepared = "", crew = _part("crew"), cars = _part("story_cars"), places = _part("places")}
+	if own_car() and _run.cars: # второе такси не появляется: этапы ставят и ведут эту
+		_run.cars.adopt("taxi", own)
+		_run.fresh = true # первый этап поставит её на место и посадит игрока
 	stage_id = data.stages[0].next
+	_film_light(data.stages.any(func(stage: Dictionary) -> bool: return stage.type == "video"))
 	facts = {}
 	bonus = 0
 	var hud := game.sys("hud")
 	if hud:
 		if hud.has_method("cast"):
 			hud.cast(data.get("cast", {}))
-		hud.title(("Миссия. " if data.has("after") else "Глава 1. ") + data.title, 3.0)
+		hud.title(Words.t("Миссия. " if data.has("after") else "Глава 1. ") + title_of(data), 3.0)
 	_after(0.0, _play) # после ответа на E
 	return true
 
@@ -263,9 +348,33 @@ func abort() -> void:
 	if not busy():
 		return
 	var run := _free()
+	_take_car(run)
 	_clear_world(run)
 	_screen_clear()
 	_stand_up()
+
+
+## свет в городе как в ролике, иначе после вечернего кадра наступает ночь
+func _film_light(on: bool) -> void:
+	var night := game.sys("night") if game and not Game.testing else null
+	if night:
+		night.forced = FILM_HOUR if on else -1.0
+
+
+## сценка или ролик начались: миссия с чистого листа
+func opened_show(stage: Dictionary) -> void:
+	if stage.get("reset", false):
+		facts = {}
+		bonus = 0
+
+
+## сценка или ролик кончились: премия, своя награда и что запомнить
+func closed_show(stage: Dictionary) -> void:
+	bonus += int(stage.get("bonus", 0))
+	if stage.has("reward"):
+		facts.reward = int(stage.reward)
+	if stage.has("remember"):
+		facts.get_or_add("remember", []).append(stage.remember)
 
 
 func _part(name_: String, chapter: Dictionary = data) -> Object:
@@ -329,6 +438,10 @@ func _play() -> void:
 		_run.fresh = false
 	var mine := _attempt
 	module.run(_attempt.ctx)
+	if stage.has("how") and _run.try == 1 and not mine.closed:
+		var hud := game.sys("hud")
+		if hud:
+			hud.card(Words.of(stage, "goal"), Words.of(stage, "how"))
 	var camera := game.sys("camera")
 	if camera and camera.has_method("snap") and stage.type not in SHOWS and stage.type != "choice" and _run.try > 1: # повтор: камера сразу за машиной
 		camera.snap()
@@ -391,6 +504,7 @@ func _advance(attempt: Dictionary) -> void:
 
 func _free() -> Dictionary:
 	_close()
+	_film_light(false)
 	var run := _run
 	_run = {}
 	stage_id = ""
@@ -418,16 +532,51 @@ func _complete() -> void:
 	_screen_clear()
 	var hud := game.sys("hud")
 	if hud:
-		hud.done(data.title, paid if paid > 0 else sum)
+		hud.done(title_of(data), paid if paid > 0 else sum)
 	if data.has("after"):
 		_remember_facts()
-		if chapters.values().all(func(c: Dictionary) -> bool: return passed(c.id)):
+		if next_chapter().is_empty():
 			_after(7.0, _to_be_continued)
 	if modules.has("go_to"):
 		var ending: Object = modules.go_to.new()
 		if ending.has_method("finish"):
 			ending.finish(game, run)
-	_after(STAND_AGAIN, _retire.bind(run))
+	_take_car(run)
+	_stand_up() # следующая миссия видна сразу
+	_ended = run
+	_after(STAND_AGAIN, _retire)
+
+
+## машина миссии снова просто машина игрока. Пожарную не отдаём: своя ждёт рядом
+func _take_car(run: Dictionary) -> void:
+	var cars: Object = run.get("cars")
+	if cars == null or not cars.has_method("release"):
+		return
+	var car: Object = cars.get_car("taxi")
+	cars.release("taxi")
+	if car == null:
+		return
+	if cars.parked and is_instance_valid(cars.parked): # своё такси ставим к концу миссии
+		own = cars.parked
+		cars.bring_parked(car)
+		_left_car = car
+	else:
+		own = car
+
+
+## пожарную убираем, когда игрок вышел и уехал; now: сразу, началась другая миссия
+func _sweep(now := false) -> void:
+	if _left_car == null:
+		return
+	if not is_instance_valid(_left_car):
+		_left_car = null
+		return
+	var enter := game.sys("enter")
+	if enter and enter.car_of_player() == _left_car:
+		return
+	if now or _left_car.global_position.distance_to(game.focus().global_position) > LEFT_FAR:
+		game.sys("cars").remove(_left_car)
+		_left_car = null
 
 
 ## лотки, свадьба, радио и старый дом появляются, когда миссии открылись, и остаются в городе
@@ -455,7 +604,7 @@ func _build_props(chapter: Dictionary) -> void:
 func _to_be_continued() -> void:
 	var hud := game.sys("hud")
 	if hud:
-		hud.title("Продолжение следует", 6.0, "Davomi bor")
+		hud.title("Продолжение следует", 6.0)
 
 
 ## что миссия велит запомнить (щенок, помощники): лежит в сохранении
@@ -469,13 +618,10 @@ func _remember_facts() -> void:
 	save.store("story_flags", flags)
 
 
-## машины прошлой главы убираем, только когда игрок вышел из такси
-func _retire(run: Dictionary) -> void:
-	var cars: Object = run.get("cars")
-	if cars and cars.has_method("release") and (data.has("after") or cars.player_in_taxi()):
-		cars.release("taxi") # игрок уехал на такси: оно теперь обычная машина
-	_clear_world(run)
-	_stand_up()
+## люди и чужие машины прошлой главы
+func _retire() -> void:
+	_clear_world(_ended)
+	_ended = {}
 
 
 func _stand_up() -> void:
@@ -494,7 +640,7 @@ func _stand_up() -> void:
 func _unstand() -> void:
 	for s: Object in _stands:
 		s.unstand()
-	_stands = []
+	_stands.clear()
 
 
 func _process(dt: float) -> void:
@@ -519,7 +665,12 @@ func step(dt: float) -> void:
 		if item[1] == _generation:
 			item[2].call()
 	_speak(dt)
-	for s: Object in _stands:
+	_look += dt
+	if _look > 1.0 and game and not busy():
+		_look = 0.0
+		_sweep()
+		_own_nearby()
+	for s: Object in _stands.duplicate(): # въезд в кружок начинает миссию и убирает список
 		if s.has_method("step"):
 			s.step(dt)
 	var module: Object = _attempt.get("module")

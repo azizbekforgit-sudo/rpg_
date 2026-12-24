@@ -4,6 +4,7 @@ extends RefCounted
 
 const Props := preload("res://scripts/game/mission_props.gd")
 const Escape := preload("res://scripts/game/stages/escape.gd")
+const Words := preload("res://scripts/game/words.gd")
 const SMOOTH := 0.2 ## с
 
 var _ctx: Object
@@ -63,7 +64,7 @@ func _lose(amount: float, lines: String) -> void:
 func _bars() -> void:
 	var hud: Node = _ctx.game.sys("hud")
 	if hud:
-		hud.bars([{name = "%s %d %%" % [_rule.bar, ceili(_left)], k = _left / _rule.full, own = _left >= 70.0}])
+		hud.bars([{name = "%s %d %%" % [Words.of(_rule, "bar"), ceili(_left)], k = _left / _rule.full, own = _left >= 70.0}])
 
 
 func step(dt: float) -> void:

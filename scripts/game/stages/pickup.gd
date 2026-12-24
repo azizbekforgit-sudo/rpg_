@@ -61,7 +61,7 @@ func run(ctx: Object) -> void:
 	sheet.rotation = Vector3(deg_to_rad(20), deg_to_rad(30), 0)
 	ctx.story.add_child(sheet)
 	_sheet = sheet
-	ctx.goal(ctx.stage.goal, _at * U.STUD)
+	ctx.goal(ctx.text("goal"), _at * U.STUD)
 
 
 func step(dt: float) -> void:

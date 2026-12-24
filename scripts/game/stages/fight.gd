@@ -77,7 +77,7 @@ func run(ctx: Object) -> void:
 		if ctx.crew and not ctx.crew.npc_id(e.who):
 			_put_enemies()
 			break
-	ctx.goal(ctx.stage.goal, _zero.pos * U.STUD)
+	ctx.goal(ctx.text("goal"), _zero.pos * U.STUD)
 	ctx.say(ctx.stage.lines)
 
 

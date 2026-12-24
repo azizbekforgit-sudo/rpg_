@@ -44,6 +44,7 @@ func start() -> void:
 
 
 func apply(with_quality: bool = true) -> void:
+	preload("res://scripts/game/words.gd").uz = settings.lang == "uz"
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(settings.volume), 0.0001)))
 	if with_quality:
 		Game.quality = settings.quality
@@ -234,7 +235,7 @@ func _build_settings() -> void:
 	q = _button("Качество: " + ("телефон" if settings.quality == "phone" else "ПК"), func() -> void:
 		_change("quality", "pc" if settings.quality == "phone" else "phone")
 		_build.call_deferred())
-	_button("Реплики: " + ("o‘zbekcha" if settings.lang == "uz" else "русский"), func() -> void:
+	_button("Язык: " + ("o‘zbekcha" if settings.lang == "uz" else "русский"), func() -> void:
 		_change("lang", "ru" if settings.lang == "uz" else "uz")
 		_build.call_deferred())
 	for row: Array in [["Громкость", "volume", 0.0, 1.0], ["Чувствительность", "sensitivity", 0.3, 2.5]]:

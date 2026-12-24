@@ -108,9 +108,9 @@ func _current() -> Dictionary:
 			var low := prompt.to_lower()
 			if "поговорить" in low or "пройти ещё" in low:
 				label = "ГОВОРИТЬ"
-			elif "начать" in low or "помочь" in low:
+			elif "начать" in low or "помочь" in low or "boshlash" in low or "yordam" in low:
 				label = "НАЧАТЬ"
-			elif "вывести" in low or "кота" in low:
+			elif "вывести" in low or "кота" in low or "olib chiqish" in low or "mushuk" in low:
 				label = "ЗАБРАТЬ"
 			elif "заказ" in low:
 				label = "ЗАКАЗ"
@@ -201,7 +201,7 @@ func _paint() -> void:
 		var r := rect(name_, size)
 		var held: bool = name_ in _fingers.values()
 		_ui.draw_circle(r.get_center(), r.size.x / 2.0, Color(0.055, 0.063, 0.078, 1.0 if held else 0.7))
-		var label: String = _shown[name_]
+		var label: String = preload("res://scripts/game/words.gd").t(_shown[name_])
 		var fs := 28 if label.length() <= 3 else (11 if label.length() > 7 else 13)
 		var w := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		_ui.draw_string(_font, r.get_center() + Vector2(-w / 2.0, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

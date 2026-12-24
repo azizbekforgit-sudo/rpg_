@@ -41,7 +41,7 @@ static func bars(ctx: Object, enemies: Array) -> void:
 	var hud: Node = ctx.game.sys("hud")
 	if hud == null:
 		return
-	var list := [{name = "Такси", k = ctx.cars.health("taxi") / maxf(1.0, ctx.cars.top("taxi")), own = true}]
+	var list := [{name = "Твоя машина", k = ctx.cars.health("taxi") / maxf(1.0, ctx.cars.top("taxi")), own = true}]
 	for e: Array in enemies:
 		if ctx.cars.get_car(e[0]) and ctx.cars.top(e[0]) > 0:
 			list.append({name = e[1], k = ctx.cars.health(e[0]) / ctx.cars.top(e[0]), own = false})
@@ -97,7 +97,6 @@ func step(dt: float) -> void:
 		return
 	var rule: Dictionary = _ctx.stage.lost_when
 	var early: bool = _elapsed < rule.from_second
-	_ctx.goal(_ctx.stage.goal if early else _ctx.stage.goal_late)
 	var list := []
 	var alive := []
 	for e: Dictionary in _ctx.stage.enemies:
@@ -111,6 +110,12 @@ func step(dt: float) -> void:
 		var speed: float = Logic.enemy_speed(e.speed, _ctx.try_n) * (EASE if _elapsed > rule.ease_second else 1.0)
 		var attacks: bool = alive.size() == 1 or int(_elapsed / TURN) % 2 == i
 		_pilot.tune(e.car, speed, 0.0 if attacks else KEEP, early)
+	var close: Variant = null # стрелка ведёт к ближней чёрной; потом надо уезжать, и вести некуда
+	for e: Dictionary in alive:
+		var at: Vector3 = _ctx.cars.get_car(e.car).global_position
+		if close == null or at.distance_to(taxi.global_position) < close.distance_to(taxi.global_position):
+			close = at
+	_ctx.goal(_ctx.text("goal" if early else "goal_late"), close if early else null)
 	bars(_ctx, [["black_1", "Чёрная 1"], ["black_2", "Чёрная 2"]])
 	_held = Logic.lost(_held, rule.studs, list, passed) if not early else 0.0
 	if alive.is_empty() or _held >= rule.seconds:

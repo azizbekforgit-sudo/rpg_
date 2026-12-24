@@ -1,18 +1,28 @@
 extends RefCounted
-## Начало главы или миссии (go_to): кто-то или что-то ждёт игрока вне главы, E начинает.
-## Глава 1: пустое жёлтое такси у хокимията, «Начать сюжет». Миссия: человек, который просит помочь.
+## Начало главы или миссии (go_to): кружок на дороге и тот, кто просит помочь, рядом.
+## Игрок въезжает в кружок на своей машине и останавливается: миссия началась, выходить не надо. Пешком: E у кружка.
+## Глава 1 у нового игрока: пустое жёлтое такси у хокимията, «Начать сюжет»; оно и станет его машиной.
 
-const NEAR := 3.4 ## м
+const Words := preload("res://scripts/game/words.gd")
+const NEAR := 5.0 ## м: пешком E отсюда
+const RING := 5.5 ## м от середины кружка до машины
+const SLOW := 1.5 ## м/с: остановился
+const HOLD := 0.4 ## с стоит, чтобы проезд мимо не считался
+const AWAY := 14.0 ## м: выехал из кружка, можно начинать снова
 const WAVE := 4.0
 const COLOR := Color(0.75, 0.51, 1.0)
+const DONE := Color(0.55, 0.57, 0.62) ## пройденная, можно повторить
 
 var story: Node
 var _data := {}
 var _crew: Object
 var _cars: Object
 var _who := ""
-var _at := Vector3.ZERO ## м
+var _at := Vector3.ZERO ## м: человек или такси
+var _ring := Vector3.ZERO ## м: кружок
 var _wave := 0.0
+var _still := 0.0
+var _armed := false ## игрок был снаружи кружка
 
 
 func stand(owner_: Node, chapter := {}) -> void:
@@ -25,19 +35,16 @@ func stand(owner_: Node, chapter := {}) -> void:
 		push_warning("[story] нет места " + str(first.place))
 		return
 	_at = zero.pos * U.STUD
+	_ring = _at
 	_who = first.get("who", "")
-	if _who != "": # человек на тротуаре, его машина рядом
-		_at = places.offset(zero, story.lane_of(first.place) + 6.3 + 9.0, 0).pos * U.STUD
-		_cars = story._part("story_cars", _data)
-		if _cars:
-			var car: Object = _cars.put("taxi", places.offset(zero, story.lane_of(first.place), 0))
-			if car:
-				car.set_meta("story_locked", true)
-	if _who != "":
+	if _who != "": # человек на тротуаре, кружок на дороге рядом
+		var lane: float = story.lane_of(first.place)
+		_ring = places.offset(zero, lane, 0).pos * U.STUD
+		_at = places.offset(zero, lane + 6.3 + 9.0, 0).pos * U.STUD
 		_crew = story._part("crew", _data)
 		if _crew:
 			_crew.put(_who, _at / U.STUD, zero.pos)
-	else:
+	elif story.own_car() == null and not story.passed(_data.id): # новый игрок: его будущее такси
 		_cars = story._part("story_cars", _data)
 		if _cars:
 			var taxi: Object = _cars.put("taxi", zero)
@@ -45,7 +52,13 @@ func stand(owner_: Node, chapter := {}) -> void:
 				taxi.set_meta("story_locked", true) # сесть можно только кнопкой «Начать сюжет»
 
 
+## началась миссия: такси главы 1 отдаём ей, остальное убираем
 func unstand() -> void:
+	if _cars:
+		var taxi: Object = _cars.get_car("taxi")
+		if taxi and story.own_car() == null:
+			_cars.release("taxi")
+			story.own = taxi
 	for part: Object in [_crew, _cars]:
 		if part:
 			part.clear()
@@ -55,23 +68,30 @@ func unstand() -> void:
 	_cars = null
 
 
+func spot() -> Vector3:
+	return _ring
+
+
 func mark() -> Dictionary:
-	return {text = _data.get("mark", "1"), pos = _at, color = COLOR}
+	return {text = _data.get("mark", "1"), pos = _ring, color = DONE if story.passed(_data.id) else COLOR}
 
 
 func ask(pos: Vector3) -> Dictionary:
-	var d := Vector2(pos.x - _at.x, pos.z - _at.z).length()
-	if d > NEAR or absf(pos.y - _at.y) > 3.0:
+	var d := INF
+	for at: Vector3 in [_at, _ring]:
+		if absf(pos.y - at.y) < 3.0:
+			d = minf(d, Vector2(pos.x - at.x, pos.z - at.z).length())
+	if d > NEAR:
 		return {}
-	var name_: String = _data.get("cast", {}).get(_who, {}).get("name", "")
+	var who: Dictionary = _data.get("cast", {}).get(_who, {})
 	# кнопка сюжета важнее соседних: сесть в стоящую рядом машину, поговорить с прохожим
-	return {dist = d * 0.1, text = prompt_text(story.passed(_data.id), name_), call = story.begin.bind(_data.id)}
+	return {dist = d * 0.1, text = prompt_text(story.passed(_data.id), str(who.get("uz" if Words.uz and who.has("uz") else "name", ""))), call = story.begin.bind(_data.id)}
 
 
 static func prompt_text(done: bool, who := "") -> String:
 	if who == "":
-		return "E — начать сюжет заново" if done else "E — Начать сюжет"
-	return "E — %s (%s)" % ["помочь ещё раз" if done else "помочь", who]
+		return Words.t("E — начать сюжет заново" if done else "E — Начать сюжет")
+	return Words.f("E — помочь ещё раз (%s)" if done else "E — помочь (%s)", [who])
 
 
 func step(dt: float) -> void:
@@ -79,6 +99,16 @@ func step(dt: float) -> void:
 	if _crew and _wave <= 0:
 		_wave = WAVE
 		_crew.play(_who, "wave")
+	if story.game == null or story.busy():
+		return
+	var car: Object = story.driven()
+	var me: Vector3 = story.game.focus().global_position
+	var away := Vector2(me.x - _ring.x, me.z - _ring.z).length()
+	_armed = _armed or away > AWAY
+	_still = _still + dt if car and _armed and away < RING and car.linear_velocity.length() < SLOW else 0.0
+	if _still > HOLD:
+		_still = 0.0
+		story.begin(_data.id)
 
 
 func run(ctx: Object) -> void:

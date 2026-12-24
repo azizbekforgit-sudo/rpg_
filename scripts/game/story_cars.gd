@@ -3,9 +3,12 @@ extends Node
 ## Чужие ведёт pilot.gd, сесть в них нельзя (мета story_locked). Здоровье своё: у Car только 0..100.
 
 const Logic := preload("res://scripts/game/drive_logic.gd")
+const Places := preload("res://scripts/game/places.gd")
 const KINDS := {Taxi = "taxi", HillSUV = "hill_suv", CityCar = "city", SportsCoupe = "coupe", PoliceCar = "police", FireEngine = "fire"}
+const PARK_BACK := 60.0 ## studs: на столько позади пожарной ждёт своё такси
 
 var game: Game
+var parked: Object = null ## своё такси игрока, пока миссия идёт на пожарной
 var cars := {} ## name -> {car, health, top, hurt_at, bank, vel, was}
 
 var _defs := {}
@@ -28,6 +31,16 @@ func put(name_: String, place: Dictionary) -> Object:
 	if system == null or def.is_empty() or place.is_empty():
 		push_warning("[story_cars] не поставить " + name_)
 		return null
+	var same := get_car(name_)
+	if name_ == "taxi" and same and (def.model == "Taxi" or same.kind == KINDS.get(def.model)):
+		_shift(same, place)
+		return same
+	if name_ == "taxi" and same: # нужна другая машина: своя отъезжает назад к обочине и ждёт
+		release("taxi")
+		_leave_seat(same)
+		parked = same
+		_set(same, Places.offset(place, 0.0, PARK_BACK))
+		same.wake()
 	remove(name_)
 	var opts := {}
 	if def.has("color"):
@@ -35,10 +48,54 @@ func put(name_: String, place: Dictionary) -> Object:
 	var car: Object = system.spawn(KINDS.get(def.model, "sedan"), place.pos * U.STUD, place.yaw, opts)
 	if name_ != "taxi":
 		car.set_meta("story_locked", true)
-	car.set_meta("story_car", name_)
-	car.crashed.connect(_crash)
-	cars[name_] = {car = car, health = Logic.TAXI_HEALTH, top = Logic.TAXI_HEALTH, hurt_at = 0.0, bank = 0.0, vel = Vector3.ZERO, was = Vector3.ZERO}
+	_list(name_, car)
 	return car
+
+
+func _list(name_: String, car: Object) -> void:
+	car.set_meta("story_car", name_)
+	if not car.crashed.is_connected(_crash):
+		car.crashed.connect(_crash)
+	cars[name_] = {car = car, health = Logic.TAXI_HEALTH, top = Logic.TAXI_HEALTH, hurt_at = 0.0, bank = 0.0, vel = Vector3.ZERO, was = Vector3.ZERO}
+
+
+## машина игрока становится машиной миссии, стоит где стояла
+func adopt(name_: String, car: Object) -> void:
+	if car.has_meta("story_locked"):
+		car.remove_meta("story_locked")
+	_list(name_, car)
+
+
+func _leave_seat(car: Object) -> void:
+	var enter := game.sys("enter")
+	if enter and enter.car_of_player() == car:
+		enter.eject()
+
+
+func _set(car: Object, place: Dictionary) -> void:
+	car.global_transform = Transform3D(Basis(Vector3.UP, place.yaw), place.pos * U.STUD + Vector3(0, car.height, 0))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+
+
+## та же машина на новом месте, целая. Игрок выходит, как раньше при замене машины
+func _shift(car: Object, place: Dictionary) -> void:
+	_leave_seat(car)
+	_set(car, place)
+	_list("taxi", car)
+	burn("taxi", "")
+	repair("taxi")
+	car.wake()
+
+
+## своё такси игрока встаёт позади пожарной: миссия кончилась здесь
+func bring_parked(near: Object) -> void:
+	var yaw: float = near.global_rotation.y
+	var at: Vector3 = near.global_position / U.STUD - Vector3(0, near.height / U.STUD, 0)
+	_set(parked, Places.offset({pos = at, yaw = yaw}, 0.0, PARK_BACK))
+	parked.wake()
+	parked = null
 
 
 func get_car(name_: String) -> Object:
@@ -100,10 +157,7 @@ func move(name_: String, place: Dictionary) -> void:
 	var car := get_car(name_)
 	if car == null or name_ == "taxi" or place.is_empty():
 		return
-	car.global_transform = Transform3D(Basis(Vector3.UP, place.yaw), place.pos * U.STUD + Vector3(0, car.height, 0))
-	car.linear_velocity = Vector3.ZERO
-	car.angular_velocity = Vector3.ZERO
-	car.reset_physics_interpolation()
+	_set(car, place)
 	car.wake()
 
 
@@ -122,7 +176,12 @@ func release(name_: String) -> void:
 	var car := get_car(name_)
 	cars.erase(name_)
 	if car:
-		car.remove_meta("story_car")
+		if car.has_meta("story_car"):
+			car.remove_meta("story_car")
+		for child: String in ["StorySmoke", "StoryFire"]:
+			var node: Node = car.get_node_or_null(child)
+			if node:
+				node.queue_free()
 		if car.crashed.is_connected(_crash):
 			car.crashed.disconnect(_crash)
 

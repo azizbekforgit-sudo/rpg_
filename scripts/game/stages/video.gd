@@ -1,6 +1,7 @@
 extends RefCounted
 ## Этап video: раздел from..to ролика на весь экран, мир на паузе. Старое: Stages/video, VideoShow, VideoLogic.
 
+const Words := preload("res://scripts/game/words.gd")
 const LOAD_WAIT := 8.0 ## с: не открылось, показываем текст
 const EARLY := 0.15 ## с до конца раздела
 const EXTRA := 15.0 ## с сверх длины: считаем, что кончилось
@@ -64,6 +65,7 @@ func run(ctx: RefCounted) -> void:
 	_ctx = ctx
 	var game: Game = ctx.game
 	var stage: Dictionary = ctx.stage
+	ctx.story.opened_show(stage)
 	_layer = CanvasLayer.new()
 	_layer.layer = 30
 	_layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -93,7 +95,7 @@ func run(ctx: RefCounted) -> void:
 	_line = _label(_cover, 0.46, 0.72)
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_skip = Button.new()
-	_skip.text = "Пропустить"
+	_skip.text = preload("res://scripts/game/words.gd").t("Пропустить")
 	_skip.custom_minimum_size = Vector2(170, 56)
 	_skip.add_theme_font_size_override("font_size", 20)
 	_skip.visible = false
@@ -165,6 +167,7 @@ func step(dt: float) -> void:
 	var position := _video.stream_position if _video else 0.0
 	var ended: bool = _video != null and not _video.is_playing() and _state.seen
 	if _skipped or advance(_state, _time, _video != null and _video.is_playing(), position, ended) or _time >= stage.to - stage.from + EXTRA:
+		_ctx.story.closed_show(stage)
 		_ctx.done()
 		return
 	if _ctx.game.testing and int(_time) != int(_time - dt):
@@ -177,8 +180,8 @@ func step(dt: float) -> void:
 		if n > 0:
 			var line: Dictionary = _ctx.data.lines[stage.lines[n - 1]]
 			var who: Dictionary = _ctx.data.cast.get(line.who, {})
-			_name.text = "Вы" if line.who == "player" else str(who.get("name", ""))
-			_line.text = line.text
+			_name.text = Words.t("Вы") if line.who == "player" else (str(who.uz) if Words.uz and who.has("uz") else str(who.get("name", "")))
+			_line.text = line.uz if Words.uz and line.has("uz") else line.text
 
 
 func cleanup() -> void:

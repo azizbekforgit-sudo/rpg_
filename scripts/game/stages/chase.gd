@@ -196,8 +196,8 @@ func step(dt: float) -> void:
 	if red == null: # пропала не по вине игрока: этап заново
 		_ctx.fail("time")
 		return
-	_ctx.goal(_ctx.stage.goal, red.global_position)
-	Escape.bars(_ctx, [["red", "Красная"], ["black_1", "Чёрная"]])
+	_ctx.goal(_ctx.text("goal"), red.global_position)
+	Escape.bars(_ctx, [["red", "Красная машина"], ["black_1", "Чёрная машина"]])
 	var away: float = red.global_position.distance_to(taxi.global_position)
 	_pilot.tune(target.car, _speed(target.speed, away / U.STUD), 0.0, false)
 	# зажал её и держит: мотор глохнет, здоровье уходит само. Иначе две машины толкаются в тупике без конца

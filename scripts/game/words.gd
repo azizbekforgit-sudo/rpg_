@@ -1,0 +1,87 @@
+extends RefCounted
+## Слова экрана по-русски и по-узбекски. В коде пишем русские, t() и f() переводят, если в настройках узбекский.
+## keys(): {gas} и другие метки превращаются в клавиши или кнопки телефона, смотря чем играют.
+
+static var uz := false ## ставит menu.gd из настроек
+
+const UZ := {
+	"Не вышло": "Bo'lmadi", "Вы": "Siz", "сум": "so'm", "км/ч": "km/soat", "м": "m", "ФАРЫ": "CHIROQ", "ПОЙМАЛИ": "QO'LGA TUSHDINGIZ",
+	"Следующая миссия: %s": "Keyingi missiya: %s", "Следующая миссия": "Keyingi missiya", "Миссия. ": "Missiya. ", "Глава 1. ": "1-bob. ",
+	"Сядь в жёлтое такси: подойди и нажми %s": "Sariq taksiga o'tiring: yaqin borib %s bosing",
+	"Садись в своё такси": "Taksingizga o'tiring", "Вернись в машину": "Mashinaga qayting",
+	"Въезжай в жёлтый кружок и остановись": "Sariq doiraga kirib to'xtang",
+	"Прямо": "To'g'ri", "Налево": "Chapga", "Направо": "O'ngga", "Развернись": "Orqaga buriling", "Цель рядом": "Manzil yaqin",
+	"через %d м": "%d m dan keyin", "до цели %s": "manzilgacha %s", "%d м": "%d m", "%.1f км": "%.1f km",
+	"Продолжение следует": "Davomi bor",
+	"Твоё такси": "Taksingiz", "Твоя машина": "Mashinangiz", "Красная машина": "Qizil mashina", "Чёрная машина": "Qora mashina", "Чёрная 1": "Qora 1", "Чёрная 2": "Qora 2", "ПЛОВ": "OSH",
+	"Машина разбита": "Mashina ishdan chiqdi", "Вас вырубили": "Sizni yiqitishdi", "Вас поймали": "Sizni tutishdi", "Время вышло": "Vaqt tugadi",
+	"Упустили": "Qochirib yubordingiz", "Плов пролился": "Osh to'kildi", "Вас обогнали": "Sizdan o'tib ketishdi",
+	"E — Начать сюжет": "E — Hikoyani boshlash", "E — начать сюжет заново": "E — hikoyani qaytadan boshlash", "E — помочь (%s)": "E — yordam berish (%s)", "E — помочь ещё раз (%s)": "E — yana yordam berish (%s)",
+	"E — вывести из дома": "E — uydan olib chiqish", "E — взять кота": "E — mushukni olish", "Сначала потуши огонь рядом": "Avval yondagi olovni o'chiring", "Сначала выведи людей": "Avval odamlarni olib chiqing",
+	"ВПЕРЁД!": "OLG'A!", "Круг %d из %d · место %d": "%d-aylana, jami %d · o'rin %d",
+	"До конца смены %s": "Smena oxirigacha %s", "Смена кончилась, но едем!": "Smena tugadi, lekin ketdik!",
+	"Держи {water}: вода": "{water} bosib turing: suv", "Держи {water}: огнетушитель": "{water} bosib turing: o't o'chirgich",
+	"Вернись в пожарную машину: огонь снаружи": "O't o'chirish mashinasiga qayting: olov tashqarida", "Подъедь ближе к дому": "Uyga yaqinroq boring",
+	"Туши дом из пушки: осталось %d": "Uyni suv bilan o'chiring: %d ta qoldi", "Выйди из машины и зайди в дом": "Mashinadan tushib, uyga kiring",
+	"Отведи в сад, подальше от огня": "Bog'ga, olovdan uzoqroqqa olib boring", "Туши огонь в комнатах: осталось %d": "Xonalardagi olovni o'chiring: %d ta qoldi",
+	"Выведи людей: E рядом с человеком": "Odamlarni olib chiqing: yonida E", "Остался кот!": "Mushuk qoldi!",
+	"Время %d:%02d · огонь %d · вывел %d из 4": "Vaqt %d:%02d · olov %d · qutqarildi %d/4",
+	"Пропустить": "O'tkazib yuborish", "Сесть за руль": "Rulga o'tirish", "взять заказ": "buyurtma olish",
+	"газ / тормоз и назад": "gaz / tormoz va orqaga", "руль": "rul", "ручник": "qo'l tormozi", "камера: 1-е / 3-е лицо": "kamera", "взгляд назад": "orqaga qarash",
+	"выйти": "chiqish", "фары": "chiroqlar", "на колёса": "g'ildirakka turg'izish", "скрыть подсказки": "yordamni yashirish", "Пробел": "Probel",
+	"ГАЗ": "GAZ", "ТОРМ": "TORMOZ", "РУЧНИК": "QO'L T.", "КАМЕРА": "KAMERA", "ВЫЙТИ": "CHIQISH", "НИТРО": "NITRO", "ЗАНОС": "DRIFT", "ПРЫЖОК": "SAKRASH", "КРЫША": "TOM", "СИРЕНА": "SIRENA",
+	"НА КОЛЁСА": "TURG'IZ", "УДАР": "ZARBA", "УКЛОН": "CHETGA", "БЛОК": "BLOK", "ГОВОРИТЬ": "GAPLASH", "БЕГ": "YUGUR", "ВОДА": "SUV", "НАЧАТЬ": "BOSHLA", "ЗАБРАТЬ": "OLISH", "ЗАКАЗ": "BUYURTMA", "СЕСТЬ": "O'TIR",
+}
+## причина провала -> [что попробовать, по-узбекски]
+const TIPS := {
+	"car_destroyed": ["Не бейся о стены. Отъедь на 5 с: машина чинится сама", "Devorga urilmang. 5 soniya chetda turing: mashina o'zi tuzaladi"],
+	"knocked_out": ["Держи {block}: блок. Отходи, когда бьют двое", "{block} bosib turing: himoya. Ikkitasi ursa, chekining"],
+	"busted": ["Не останавливайся рядом с полицией. Заезжай во двор: метка «Д»", "Politsiya yonida to'xtamang. «Д» belgili hovliga kiring"],
+	"time": ["Езжай по линии на карте, не сворачивай", "Xaritadagi chiziq bo'ylab yuring"],
+	"target_lost": ["Держись ближе 200 м: смотри на стрелку сверху", "200 metrdan uzoqlashmang: tepadagi strelkaga qarang"],
+	"cargo_lost": ["Тормози заранее, поворачивай мягко", "Oldindan tormoz bering, yumshoq buriling"],
+	"race_lost": ["Тормози до поворота, а не в нём", "Burilishdan oldin tormoz bering"],
+}
+## метка -> [клавиша, кнопка телефона]
+const KEYS := {
+	gas = ["W", "ГАЗ"], brake = ["S", "ТОРМ"], turn = ["A и D", "◄ ►"], hand = ["Пробел", "РУЧНИК"], move = ["W A S D", "джойстик"],
+	act = ["E", "E"], exit = ["E", "ВЫЙТИ"], hit = ["ЛКМ", "УДАР"], block = ["ПКМ", "БЛОК"], water = ["ЛКМ", "ВОДА"], run = ["Shift", "БЕГ"],
+}
+const KEYS_UZ := {"A и D": "A va D", "джойстик": "joystik", "ЛКМ": "sichqoncha chap tugmasi", "ПКМ": "sichqoncha o'ng tugmasi", "Пробел": "probel"}
+
+
+static func t(text: String) -> String:
+	if not uz or text == "":
+		return text
+	if UZ.has(text):
+		return UZ[text]
+	for part: String in ["Сесть за руль", "взять заказ"]: # подсказки других систем: перевод куска
+		if text.contains(part):
+			return text.replace(part, UZ[part])
+	return text
+
+
+static func f(text: String, args: Array) -> String:
+	return t(text) % args
+
+
+## поле данных этапа: goal или goal_uz
+static func of(from: Dictionary, key: String) -> String:
+	return str(from.get(key + "_uz" if uz and from.has(key + "_uz") else key, ""))
+
+
+static func keys(text: String, phone: bool) -> String:
+	for key: String in KEYS:
+		var name_: String = KEYS[key][1 if phone else 0]
+		if uz:
+			name_ = KEYS_UZ.get(name_, t(name_))
+		text = text.replace("{%s}" % key, name_)
+	return text
+
+
+static func tip(reason: String) -> String:
+	return TIPS.get(reason, ["", ""])[1 if uz else 0]
+
+
+static func far(metres: float) -> String:
+	return f("%.1f км", [metres / 1000.0]) if metres >= 1000.0 else f("%d м", [int(metres / 10.0) * 10 if metres > 50.0 else int(metres)])

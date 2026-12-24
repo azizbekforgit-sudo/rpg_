@@ -4,6 +4,7 @@ extends RefCounted
 
 const Escape := preload("res://scripts/game/stages/escape.gd")
 const Drive := preload("res://scripts/game/stages/drive_to.gd")
+const Words := preload("res://scripts/game/words.gd")
 const Props := preload("res://scripts/game/mission_props.gd")
 const H := Props.HOME
 ## [x, y, z] в осях дома, м
@@ -149,7 +150,7 @@ func step(dt: float) -> void:
 	var me: Vector3 = taxi.global_position if inside else player.global_position
 	var outs := _alive(true)
 	var ins := _alive(false)
-	var button := "ВОДА" if _ctx.game.sys("touch") and _ctx.game.sys("touch").on else "ЛКМ"
+	var phone: bool = _ctx.game.sys("touch") != null and _ctx.game.sys("touch").on
 	var water: bool = Input.is_action_pressed("attack")
 	_jet.visible = false
 	_tool.visible = not inside
@@ -175,10 +176,10 @@ func step(dt: float) -> void:
 					sounds.play("step", from, 0.0)
 	_burn(player, inside, dt)
 	_people(player, inside)
-	_words(outs, ins, inside, button, me)
+	_words(outs, ins, inside, phone, me)
 	var hud: Node = _ctx.game.sys("hud")
 	if hud:
-		hud.info("Время %d:%02d · огонь %d · вывел %d из 4" % [int(_left) / 60, int(_left) % 60, outs.size() + ins.size(), _saved.size() + int(_cat_done)])
+		hud.info(Words.f("Время %d:%02d · огонь %d · вывел %d из 4", [int(_left) / 60, int(_left) % 60, outs.size() + ins.size(), _saved.size() + int(_cat_done)]))
 	if outs.is_empty() and ins.is_empty() and _saved.size() == WHO.size() and _cat_done:
 		_over = true
 		_ctx.done()
@@ -249,16 +250,16 @@ func ask(pos: Vector3) -> Dictionary:
 
 
 ## что делать сейчас: одна строка и одна метка
-func _words(outs: Array, ins: Array, inside: bool, button: String, me: Vector3) -> void:
+func _words(outs: Array, ins: Array, inside: bool, phone: bool, me: Vector3) -> void:
 	if not outs.is_empty():
 		var f := _nearest(outs, me)
-		_hint("Держи %s: вода" % button)
+		_hint(Words.keys(Words.t("Держи {water}: вода"), phone))
 		if not inside:
 			_ctx.goal("Вернись в пожарную машину: огонь снаружи", _ctx.cars.get_car("taxi").global_position)
 		elif f.node.global_position.distance_to(me) > CANNON:
 			_ctx.goal("Подъедь ближе к дому", f.node.global_position)
 		else:
-			_ctx.goal("Туши дом из пушки: осталось %d" % outs.size(), f.node.global_position)
+			_ctx.goal(Words.f("Туши дом из пушки: осталось %d", [outs.size()]), f.node.global_position)
 		return
 	if inside:
 		_ctx.goal("Выйди из машины и зайди в дом", _at(Vector3(0, 0, -H.z / 2)))
@@ -268,8 +269,8 @@ func _words(outs: Array, ins: Array, inside: bool, button: String, me: Vector3) 
 		return
 	if not ins.is_empty():
 		var f := _nearest(ins, me)
-		_hint("Держи %s: огнетушитель" % button)
-		_ctx.goal("Туши огонь в комнатах: осталось %d" % ins.size(), f.node.global_position)
+		_hint(Words.keys(Words.t("Держи {water}: огнетушитель"), phone))
+		_ctx.goal(Words.f("Туши огонь в комнатах: осталось %d", [ins.size()]), f.node.global_position)
 		return
 	for who: String in WHO:
 		if who not in _saved and who not in _follow:

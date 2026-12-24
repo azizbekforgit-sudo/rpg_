@@ -121,7 +121,9 @@
     "car_destroyed",
     "knocked_out"
    ],
-   "next": "film_intro"
+   "next": "film_intro",
+   "how": "{gas} газ, {turn} руль, {brake} тормоз. Едь по линии на карте, стрелка сверху покажет поворот",
+   "how_uz": "{gas} gaz, {turn} rul, {brake} tormoz. Xaritadagi chiziq bo'ylab yuring, tepadagi strelka burilishni ko'rsatadi"
   },
   {
    "id": "film_intro",
@@ -174,7 +176,9 @@
     "kmh": 40
    },
    "passenger": "aziz",
-   "min_studs": 1250
+   "min_studs": 1250,
+   "how": "Едь по стрелке и слушай разговор",
+   "how_uz": "Strelka bo'ylab yuring va suhbatni tinglang"
   },
   {
    "id": "film_ambush",
@@ -239,7 +243,11 @@
     "kmh": 60
    },
    "passenger": "aziz",
-   "goal_late": "Разбей их или оторвись на 120 м"
+   "goal_late": "Разбей их или оторвись на 120 м",
+   "how": "Бей чёрные машины бортом или носом. Полоска «Твоя машина»: твоё здоровье. Не можешь разбить: уезжай, {gas} держи до конца",
+   "how_uz": "Qora mashinalarni uring. «Mashinangiz» chizig'i: sizning sog'lig'ingiz. Yenga olmasangiz: {gas} bosib qoching",
+   "goal_uz": "Chidang! Qora mashinalarni uring",
+   "goal_late_uz": "Ularni uring yoki 120 m uzoqlashing"
   },
   {
    "id": "drop",
@@ -254,7 +262,9 @@
     "knocked_out"
    ],
    "next": "film_snatch",
-   "passenger": "aziz"
+   "passenger": "aziz",
+   "how": "Чёрные отстали. Едь по стрелке и остановись в кружке",
+   "how_uz": "Qoralar ortda qoldi. Strelka bo'ylab yurib, doirada to'xtang"
   },
   {
    "id": "film_snatch",
@@ -3816,7 +3826,9 @@
       1760.0
      ]
     ]
-   }
+   },
+   "how": "Догони красную машину и тарань её. Полоска слева: её здоровье",
+   "how_uz": "Qizil mashinaga yetib oling va uring. Chapdagi chiziq: uning sog'lig'i"
   },
   {
    "id": "film_crash",
@@ -3869,7 +3881,9 @@
    "fail": [
     "knocked_out"
    ],
-   "next": "page"
+   "next": "page",
+   "how": "{hit} удар, {block} держи: блок. Дерись с одним, от двоих отходи",
+   "how_uz": "{hit} zarba, {block} bosib turing: himoya. Bittasi bilan urishing, ikkitasidan chekining"
   },
   {
    "id": "page",
@@ -3878,7 +3892,9 @@
    "item": "страница «Хамсы»: золотистый лист 1,6 на 2,2 студа, мягко светится",
    "goal": "Подбери страницу «Хамсы»",
    "goal_uz": "Xamsaning varag'ini oling",
-   "next": "film_page"
+   "next": "film_page",
+   "how": "Подойди к золотому листу на земле",
+   "how_uz": "Yerdagi oltin varaqqa yaqinlashing"
   },
   {
    "id": "film_page",
@@ -3954,7 +3970,11 @@
     ]
    ],
    "goal_seen": "Скройся с глаз: спрячься во дворе",
-   "goal_hidden": "Не показывайся, звёзды гаснут"
+   "goal_hidden": "Не показывайся, звёзды гаснут",
+   "how": "Не останавливайся. Оторвись и спрячься во дворе: метка «Д» на карте. Без полиции рядом звёзды гаснут",
+   "how_uz": "To'xtamang. Qochib, hovliga yashirining: xaritada «Д» belgisi. Politsiya ko'rmasa, yulduzlar o'chadi",
+   "goal_seen_uz": "Ko'zdan yo'qoling: hovliga yashirining",
+   "goal_hidden_uz": "Ko'rinmang, yulduzlar o'chyapti"
   },
   {
    "id": "library",
@@ -3970,7 +3990,9 @@
    ],
    "next": "film_ending",
    "waits": "karim",
-   "waits_x": 17
+   "waits_x": 17,
+   "how": "Едь по стрелке и остановись у Карима-бобо",
+   "how_uz": "Strelka bo'ylab yurib, Karim bobo yonida to'xtang"
   },
   {
    "id": "film_ending",

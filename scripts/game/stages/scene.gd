@@ -61,9 +61,7 @@ func run(ctx: Object) -> void:
 	_ctx = ctx
 	var stage: Dictionary = ctx.stage
 	var story: Object = ctx.story
-	if stage.get("reset", false):
-		story.facts = {}
-		story.bonus = 0
+	story.opened_show(stage)
 	_zero = _find_zero()
 	var traffic: Node = ctx.game.sys("traffic")
 	if traffic:
@@ -287,7 +285,8 @@ func _next() -> void:
 	if line != "":
 		var entry: Dictionary = _ctx.data.lines[line]
 		var lang: String = _ctx.story.lang()
-		_name.text = str(_ctx.data.cast.get("hero" if entry.who == "player" else entry.who, {}).get("name", ""))
+		var who_: Dictionary = _ctx.data.cast.get("hero" if entry.who == "player" else entry.who, {})
+		_name.text = preload("res://scripts/game/words.gd").t(str(who_.get("uz" if lang == "uz" and who_.has("uz") else "name", "")))
 		_text.text = entry.get("uz" if lang == "uz" else "text", entry.text)
 		_voice.stream = _ctx.story.voice_of(line)
 		if _voice.stream:
@@ -329,7 +328,7 @@ func _screen() -> void:
 	_voice = AudioStreamPlayer.new()
 	_layer.add_child(_voice)
 	_skip = Button.new()
-	_skip.text = "Пропустить"
+	_skip.text = preload("res://scripts/game/words.gd").t("Пропустить")
 	_skip.custom_minimum_size = Vector2(150, 48) * k
 	_skip.add_theme_font_size_override("font_size", int(18 * k))
 	_skip.focus_mode = Control.FOCUS_NONE
@@ -381,11 +380,7 @@ func _finish() -> void:
 	if _over:
 		return
 	_over = true
-	_ctx.story.bonus += int(_ctx.stage.get("bonus", 0))
-	if _ctx.stage.has("reward"):
-		_ctx.story.facts.reward = int(_ctx.stage.reward)
-	if _ctx.stage.has("remember"):
-		_ctx.story.facts.get_or_add("remember", []).append(_ctx.stage.remember)
+	_ctx.story.closed_show(_ctx.stage)
 	_ctx.done()
 
 

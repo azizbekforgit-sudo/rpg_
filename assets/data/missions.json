@@ -98,7 +98,9 @@
     "next": "choose_flowers",
     "passenger": "otabek",
     "stop_within": 43,
-    "clock": true
+    "clock": true,
+    "how": "Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?",
+    "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?"
    },
    {
     "id": "choose_flowers",
@@ -145,7 +147,9 @@
     "next": "choose_cakes",
     "passenger": "otabek",
     "stop_within": 43,
-    "clock": true
+    "clock": true,
+    "how": "Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?",
+    "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?"
    },
    {
     "id": "choose_cakes",
@@ -191,7 +195,9 @@
     "next": "choose_gifts",
     "passenger": "otabek",
     "stop_within": 43,
-    "clock": true
+    "clock": true,
+    "how": "Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?",
+    "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?"
    },
    {
     "id": "choose_gifts",
@@ -236,7 +242,9 @@
     "passenger": "otabek",
     "stop_within": 43,
     "clock": true,
-    "clock_end": true
+    "clock_end": true,
+    "how": "Едь по стрелке и остановись. Справа сверху время до конца смены",
+    "how_uz": "Strelka bo'ylab yurib to'xtang. O'ngda tepada smena oxirigacha vaqt"
    },
    {
     "id": "end",
@@ -471,7 +479,7 @@
    1
   ],
   "reward": 250000,
-  "after": "chapter_one",
+  "after": "birthday",
   "cast": {
    "player": {
     "name": "",
@@ -594,7 +602,9 @@
      "cargo_lost"
     ],
     "next": "arrive",
-    "stop_within": 43
+    "stop_within": 43,
+    "how": "Полоска «ПЛОВ»: сколько осталось. Тормози заранее ({brake}), поворачивай мягко, но не ползи: догонят собаки",
+    "how_uz": "«OSH» chizig'i: qancha qoldi. Oldindan tormoz bering ({brake}), yumshoq buriling, lekin sudralmang: itlar yetib oladi"
    },
    {
     "id": "arrive",
@@ -768,7 +778,7 @@
    1
   ],
   "reward": 250000,
-  "after": "chapter_one",
+  "after": "osh",
   "cast": {
    "player": {
     "name": "",
@@ -1022,7 +1032,9 @@
       -6.25,
       16
      ]
-    }
+    },
+    "how": "Проезжай ворота по порядку, 3 круга. {gas} газ, перед поворотом {brake}",
+    "how_uz": "Darvozalardan ketma-ket o'ting, 3 aylana. {gas} gaz, burilishdan oldin {brake}"
    },
    {
     "id": "help",
@@ -1233,7 +1245,7 @@
    1
   ],
   "reward": 250000,
-  "after": "chapter_one",
+  "after": "race",
   "cast": {
    "player": {
     "name": "",
@@ -1329,7 +1341,9 @@
     "next": "fight_fire",
     "stop_within": 60,
     "bot_speed": 85,
-    "passenger": "komil"
+    "passenger": "komil",
+    "how": "Ты за рулём пожарной. Она тяжёлая: тормози раньше. Едь по стрелке",
+    "how_uz": "Siz o't o'chirish mashinasidasiz. U og'ir: ertaroq tormoz bering. Strelka bo'ylab yuring"
    },
    {
     "id": "fight_fire",
@@ -1356,7 +1370,9 @@
     "garden": [
      24.4,
      30
-    ]
+    ],
+    "how": "Держи {water}: пушка сама бьёт по ближнему огню. Потом выйди ({exit}), потуши комнаты и выведи людей",
+    "how_uz": "{water} bosib turing: suv yaqin olovga o'zi tegadi. Keyin tushing ({exit}), xonalarni o'chiring va odamlarni olib chiqing"
    },
    {
     "id": "end",

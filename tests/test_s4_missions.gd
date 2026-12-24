@@ -13,9 +13,11 @@ func test_data(t: Object) -> void:
 	var list: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/missions.json"))
 	t.ok(list.map(func(m: Dictionary) -> String: return m.id) == ["birthday", "osh", "race", "fire"], "четыре миссии")
 	var places: RefCounted = Places.new()
+	var before := "chapter_one"
 	for m: Dictionary in list:
 		var ids: Array = m.stages.map(func(s: Dictionary) -> String: return s.id)
-		t.ok(int(m.reward) == 250000 and m.after == "chapter_one", m.id + ": награда и после главы 1")
+		t.ok(int(m.reward) == 250000 and m.after == before, m.id + ": награда и открывает её " + before)
+		before = m.id
 		for s: Dictionary in m.stages:
 			t.ok(ResourceLoader.exists("res://scripts/game/stages/%s.gd" % s.type), "%s: этап %s" % [m.id, s.type])
 			t.ok(not s.has("next") or s.next in ids or s.next == "done", "%s: после %s идёт %s" % [m.id, s.id, s.get("next")])

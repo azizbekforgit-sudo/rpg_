@@ -1,6 +1,6 @@
 """Четыре миссии Умара: inbox/story/<id>/story.lua -> assets/data/missions.json, голоса -> assets/story/voice.
 python tools/plan4_missions.py. Слова, выборы, числа и награды берутся из story.lua без правок; здесь только места и постановка сценок."""
-import collections, heapq, json, math, pathlib, re, shutil, struct, sys
+import collections, heapq, json, math, pathlib, re, shutil, struct, subprocess, sys
 import numpy as np
 sys.stdout.reconfigure(encoding='utf-8')
 S = 1 / 3.571
@@ -106,6 +106,7 @@ def after(key, frm, x, z, lo, hi, turns=0):
     PLACES[key] = best[3]; print(key, 'от', frm, round(best[1] * S), 'м, поворотов', best[2], 'в', round(best[3]['x'] * S), round(best[3]['z'] * S)); return True
 
 # ---------- этапы ----------
+CHAIN = ['chapter_one', 'birthday', 'osh', 'race', 'fire']
 def scene(i, place, cast, lines, nxt, **more): return dict(id=i, type='scene', place=place, actors=cast, lines=lines, next=nxt, **more)
 def load(name):
     d = lua((ROOT / name / 'story.lua').read_text(encoding='utf-8'))
@@ -113,7 +114,7 @@ def load(name):
         if w == 'player': c['look'] = 'Hero'
     d['cast']['hero'] = {'name': 'Вы', 'look': 'Hero'}
     if name == 'fire': d['cast'].update(neighbor_1={'name': 'Сосед', 'look': 'Farmer Joseph'}, neighbor_2={'name': 'Соседка', 'look': 'Amina Yusuf'})
-    d['after'] = 'chapter_one'
+    d['after'] = CHAIN[CHAIN.index(name) - 1] # одна открывает следующую
     return d, {s['id']: s for s in d['stages']}
 def start(d, who, mark, car='taxi'):
     d['mark'] = mark
@@ -251,6 +252,47 @@ d['stages'] = [start(d, 'komil', '5', 'fire_engine'),
 d['cars'] = {'taxi': d['cars']['fire_engine']} # машина игрока в коде всегда taxi
 d['props'] = [['home', 'fire_home', '']]
 out.append(d)
+
+# подсказка в начале этапа: что делать и как. {gas} и другие метки игра заменит на клавиши или кнопки телефона
+RADIO = ('Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?', "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?")
+HOW = {
+    ('birthday', 'flowers'): RADIO, ('birthday', 'cakes'): RADIO, ('birthday', 'gifts'): RADIO,
+    ('birthday', 'radio'): ('Едь по стрелке и остановись. Справа сверху время до конца смены', "Strelka bo'ylab yurib to'xtang. O'ngda tepada smena oxirigacha vaqt"),
+    ('osh', 'drive'): ('Полоска «ПЛОВ»: сколько осталось. Тормози заранее ({brake}), поворачивай мягко, но не ползи: догонят собаки', "«OSH» chizig'i: qancha qoldi. Oldindan tormoz bering ({brake}), yumshoq buriling, lekin sudralmang: itlar yetib oladi"),
+    ('race', 'race'): ('Проезжай ворота по порядку, 3 круга. {gas} газ, перед поворотом {brake}', "Darvozalardan ketma-ket o'ting, 3 aylana. {gas} gaz, burilishdan oldin {brake}"),
+    ('fire', 'drive'): ('Ты за рулём пожарной. Она тяжёлая: тормози раньше. Едь по стрелке', "Siz o't o'chirish mashinasidasiz. U og'ir: ertaroq tormoz bering. Strelka bo'ylab yuring"),
+    ('fire', 'fight_fire'): ('Держи {water}: пушка сама бьёт по ближнему огню. Потом выйди ({exit}), потуши комнаты и выведи людей', "{water} bosib turing: suv yaqin olovga o'zi tegadi. Keyin tushing ({exit}), xonalarni o'chiring va odamlarni olib chiqing"),
+}
+# ролики Умара: inbox/story/<id>/film_start.mp4 и film_end.mp4 (или один film.mp4 в начало) вместо сценок. Нет файла: остаётся сценка
+BEGIN, FINAL = 'start', {'birthday': 'end', 'osh': 'arrive', 'race': 'win', 'fire': 'end'}
+LIMIT = 95e6 # байт
+def film(src, name):
+    '''mp4 -> assets/story/<name>.ogv 1280x720 со звуком, не больше LIMIT. Вернёт длину, с'''
+    import imageio_ffmpeg
+    ff = imageio_ffmpeg.get_ffmpeg_exe(); dst = pathlib.Path(f'assets/story/{name}.ogv')
+    if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
+        for q in (7, 5, 3, 1):
+            subprocess.run([ff, '-v', 'error', '-y', '-i', str(src), '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:-1:-1', '-c:v', 'libtheora', '-q:v', str(q), '-g', '30', '-c:a', 'libvorbis', '-q:a', '5', str(dst)], check=True)
+            if dst.stat().st_size < LIMIT: break
+    h, m_, s_ = re.search(r'Duration: (\d+):(\d+):([\d.]+)', subprocess.run([ff, '-i', str(dst)], capture_output=True, text=True, errors='ignore').stderr).groups()
+    return int(h) * 3600 + int(m_) * 60 + float(s_)
+for m in out:
+    by = {s['id']: s for s in m['stages']}; d_ = ROOT / m['id']
+    begin = d_ / 'film_start.mp4' if (d_ / 'film_start.mp4').exists() else d_ / 'film.mp4'
+    for src, part, key in ((begin, 'start', BEGIN), (d_ / 'film_end.mp4', 'end', FINAL[m['id']])):
+        if not src.exists(): print('нет ролика, остаётся сценка:', m['id'], part); continue
+        name = f"{m['id']}_{part}"; sec = film(src, name); s = by[key]
+        words = s['lines'] or s.get('lines_end', [])
+        new = {k: s[k] for k in ('id', 'place', 'next', 'reset', 'bonus', 'reward', 'remember') if k in s}
+        new.update(type='video', video=name, to=round(sec, 1), lines=words, times=[round(sec * i / max(1, len(words)), 1) for i in range(len(words))])
+        new['from'] = 0; s.clear(); s.update(new)
+        after_ = by.get(s['next'], {})
+        if part == 'start' and after_.get('type') == 'drive_to': after_['launch'] = {'place': s['place'], 'x': PLACES[s['place']]['half'] - 6.3, 'z': 0, 'kmh': 0}
+        print('ролик', name, sec, 'с')
+
+for m in out:
+    for s in m['stages']:
+        if (m['id'], s['id']) in HOW: s['how'], s['how_uz'] = HOW[m['id'], s['id']]
 
 old = json.load(open('assets/data/story_places.json', encoding='utf-8')); old.update(PLACES)
 json.dump(old, open('assets/data/story_places.json', 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)

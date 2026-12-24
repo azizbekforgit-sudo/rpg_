@@ -4,6 +4,7 @@ extends RefCounted
 ## waits: кто ждёт на месте и машет; min_studs: раньше не кончается (и пока не сказаны реплики);
 ## stop_within: остановиться у цели; cargo, dogs: груз и собаки (cargo.gd); clock: часы (clock.gd).
 
+const Words := preload("res://scripts/game/words.gd")
 const Logic := preload("res://scripts/game/drive_logic.gd")
 const Pilot := preload("res://scripts/game/pilot.gd")
 const Hud := preload("res://scripts/game/hud.gd")
@@ -72,7 +73,7 @@ func run(ctx: Object) -> void:
 			var extra: Object = load(EXTRAS[key]).new()
 			extra.run(ctx)
 			_extras.append(extra)
-	ctx.goal(ctx.stage.goal, null)
+	ctx.goal(ctx.text("goal"), null)
 	if ctx.stage.has("lines"):
 		ctx.say(ctx.stage.lines)
 		for id: String in ctx.stage.lines:
@@ -106,11 +107,11 @@ func step(dt: float) -> void:
 		_driven += Vector2(pos.x - _last.x, pos.z - _last.z).length() / U.STUD
 	_last = pos
 	if not seated:
-		_ctx.goal("Вернитесь в машину", pos)
+		_ctx.goal(Words.t("Вернись в машину"), pos)
 		return
 	var target: Dictionary = _ctx.places.get_place(_ctx.stage.place)
 	var at: Variant = target.pos * U.STUD if not target.is_empty() else null
-	_ctx.goal(_ctx.stage.goal, at)
+	_ctx.goal(_ctx.text("goal"), at)
 	if _ctx.stage.has("waits") and _ctx.crew and fmod(_elapsed, 3.2) < 0.2:
 		_ctx.crew.play(_ctx.stage.waits, "wave")
 	var done := false

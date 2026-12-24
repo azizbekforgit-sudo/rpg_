@@ -155,7 +155,7 @@ func step(dt: float) -> void:
 		_ctx.say([talk[_say_at][1]])
 		_say_at += 1
 	var left: float = _ctx.stage.first_star_off - _elapsed
-	_ctx.goal(_ctx.stage.goal if left > 0 else (_ctx.stage.goal_seen if by_seen else _ctx.stage.goal_hidden), _yard(taxi))
+	_ctx.goal(_ctx.text("goal") if left > 0 else (_ctx.text("goal_seen") if by_seen else _ctx.text("goal_hidden")), _yard(taxi))
 	Escape.bars(_ctx, [])
 
 

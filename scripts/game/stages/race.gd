@@ -2,6 +2,7 @@ extends RefCounted
 ## Этап race: ворота по кругу, laps кругов, трое соперников с резинкой. На at_part круга гонки Лола глохнет:
 ## остановись рядом (help) или финишируй первым (win). Полиция только для вида, звёзд нет.
 
+const Words := preload("res://scripts/game/words.gd")
 const Logic := preload("res://scripts/game/drive_logic.gd")
 const Escape := preload("res://scripts/game/stages/escape.gd")
 const Drive := preload("res://scripts/game/stages/drive_to.gd")
@@ -114,7 +115,9 @@ func run(ctx: Object) -> void:
 			mid += p / _path.size()
 		traffic.quiet(Vector3(mid.x, 0, mid.y) * U.STUD, (_len * 0.3 + 60.0) * U.STUD, 600.0)
 	_count = float(ctx.stage.start_count) + 1.0
-	ctx.goal(ctx.stage.goal)
+	if ctx.try_n == 1: # сначала игрок читает подсказку, потом отсчёт
+		_count += preload("res://scripts/game/hud.gd").CARD_TIME
+	ctx.goal(ctx.text("goal"))
 	_gate = _arch()
 	ctx.story.add_child(_gate)
 	_move_gate()
@@ -197,7 +200,7 @@ func step(dt: float) -> void:
 		_ctx.fail("car_destroyed")
 		return
 	if not _ctx.cars.player_in_taxi():
-		_ctx.goal("Вернитесь в машину", taxi.global_position)
+		_ctx.goal(Words.t("Вернись в машину"), taxi.global_position)
 		return
 	var pos: Vector3 = taxi.global_position / U.STUD
 	var gate: Dictionary = _place(_gate_s(_passed), 0.0)
@@ -227,12 +230,12 @@ func step(dt: float) -> void:
 	if not _event and mine >= _len * _ctx.stage.laps * _ctx.stage.event.at_part:
 		_stall(mine)
 	var lap: int = mini(int(_ctx.stage.laps), _passed / _gates + 1)
-	var text := "Круг %d из %d · место %d" % [lap, _ctx.stage.laps, place]
+	var text := Words.f("Круг %d из %d · место %d", [lap, _ctx.stage.laps, place])
 	var marker: Vector3 = gate.pos * U.STUD
 	if _event and _rivals.lola_car.stalled:
 		var lola: Object = _ctx.cars.get_car("lola_car")
 		if lola:
-			text += " · " + _ctx.stage.event.hint
+			text += " · " + Words.of(_ctx.stage.event, "hint")
 			# within из сюжета между кузовами, а не между серединами
 			var away: float = lola.global_position.distance_to(taxi.global_position) / U.STUD
 			var rule: Dictionary = _ctx.stage.results[0]
