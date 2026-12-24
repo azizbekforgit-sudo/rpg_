@@ -5,12 +5,18 @@ extends Node3D
 
 const FILE := "res://assets/data/prop_index.json"
 const CELL := 32.0 ## studs
-const AHEAD := 0.25
+const AHEAD := 0.04 ## с: за два шага физики до касания. Раньше: машина тормозила и мялась ещё до столба
+const SAME_FLOOR := 1.6 ## м: выше и ниже этого от дороги предмет не задеть
+const FLY_LAYER := 2 ## летящие предметы машину не толкают и колёсам не дорога
+const FLY_SPEED := 0.85 ## какую долю скорости машины получает самый лёгкий предмет
+const FLY_UP := 4.0 ## м/с вверх у самого лёгкого
 const BACK := 90.0 ## с до возврата
 const CLEAR := 120.0 ## м: возвращаем, когда игрока рядом нет
 const FLYING := 12
 const ARM := 3.5 ## м над дорогой: выше этого рядом со столбом висит только его штанга
 const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
+
+signal knocked(kind: String, pos: Vector3, kg: float, speed: float) ## сбит предмет; speed машины, м/с (для звука)
 
 var game
 var struck: Array = [] ## что сбил последний hit: {pos (м), hold}; читает и чистит crash.gd
@@ -109,15 +115,28 @@ func hit(car: RigidBody3D, velocity: Vector3, mass: float) -> float:
 	var right := Vector2(car.global_basis.x.x, car.global_basis.x.z).normalized()
 	var look := Vector2(car.global_basis.z.x, car.global_basis.z.z).normalized()
 	var half := half_size(car) / U.STUD
-	for record: Dictionary in _around(at, half.y + start * AHEAD + 6.0):
-		if _down.has(record.id) or not PropStrength.KINDS.has(record.kind):
+	var around := _around(at, half.y + start * AHEAD + 6.0)
+	var objects: Node = game.sys("objects")
+	if objects:
+		around.append_array(objects.records(at, half.y + start * AHEAD + 6.0))
+	var road: float = car.global_position.y - (car.height if car is Car else 0.0)
+	for record: Dictionary in around:
+		var known: bool = PropStrength.KINDS.has(record.kind)
+		if _down.has(record.id) or not (known or record.has("fall")):
 			continue
-		var r: float = PropStrength.KINDS[record.kind].r
-		if record.kind == "tree":
-			r = maxf(r, record.trunk / 2.0)
-		if not PropStrength.touches(record.at - at, right, look, v, half, r, AHEAD):
+		if record.has("fall") and absf(record.y - road) > SAME_FLOOR:
 			continue
-		var hold := PropStrength.hold(record.kind, record.trunk)
+		var long: Variant = record.get("half", PropStrength.KINDS[record.kind].get("half") if known else null)
+		if long != null:
+			if not _meets(record, long, at, look, v, half):
+				continue
+		else:
+			var r: float = PropStrength.KINDS[record.kind].r
+			if record.kind == "tree":
+				r = maxf(r, record.trunk / 2.0)
+			if not PropStrength.touches(record.at - at, right, look, v, half, r, AHEAD):
+				continue
+		var hold: float = record.hold if record.has("hold") else PropStrength.hold(record.kind, record.trunk)
 		if _loose.get(record.id, 0.0) > _clock:
 			hold *= PropStrength.LOOSE
 		var rest := PropStrength.after(speed, mass, hold)
@@ -126,6 +145,7 @@ func hit(car: RigidBody3D, velocity: Vector3, mass: float) -> float:
 			if knock(record, car, velocity):
 				speed = rest
 				struck.append({pos = record.pos, hold = hold})
+				knocked.emit(record.kind, record.pos, _kg(record), velocity.length())
 		elif hold < INF and _shaken.get(record.id, 0.0) < _clock:
 			# не хватило: качнулся и расшатан
 			_shaken[record.id] = _clock + 1.5
@@ -134,12 +154,30 @@ func hit(car: RigidBody3D, velocity: Vector3, mass: float) -> float:
 	return speed * U.STUD if speed < start else -1.0
 
 
+## длинный предмет (скамейка, прилавок): коробка против коробки кузова сейчас и через AHEAD. Всё в studs
+static func _meets(record: Dictionary, half_prop: Vector2, at: Vector2, look: Vector2, v: Vector2, half: Vector2) -> bool:
+	var away: Vector2 = record.at - at
+	if away.dot(v) <= 0.0:
+		return false
+	var it := CrashRules.body(Vector3(record.at.x, 0, record.at.y), Vector3(sin(record.yaw), 0, cos(record.yaw)), half_prop.x, half_prop.y, Vector3.ZERO, 1.0)
+	for t: float in [0.0, 0.5, 1.0]:
+		var p := at + v * AHEAD * t
+		if CrashRules.touching(CrashRules.body(Vector3(p.x, 0, p.y), Vector3(look.x, 0, look.y), half.x, half.y, Vector3.ZERO, 1.0), it, 0.1):
+			return true
+	return false
+
+
+static func _kg(record: Dictionary) -> float:
+	return record.kg if record.has("kg") else PropStrength.KINDS[record.kind].get("kg", 150.0)
+
+
 ## снимает предмет с карты и собирает такой же из тех же деталей в его основании
 func _lift(record: Dictionary, car_y: float) -> Dictionary:
 	var city: City = game.sys("city")
 	if city == null:
 		return {}
 	var node := Node3D.new()
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF # падает и качается в _process
 	var taken: Array = []
 	var base := Vector3(record.pos.x, record.y if not is_nan(record.y) else car_y, record.pos.z)
 	if record.source == "Trees":
@@ -156,6 +194,13 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 			return {}
 		node.add_child(piece)
 		lamps.set_hidden(record.key, record.id, true)
+	elif record.source == "Objects":
+		var piece: Node3D = game.sys("objects").take(record.id)
+		if piece == null:
+			return {}
+		var shift: Vector3 = piece.basis * Vector3(record.box.get_center().x, 0, record.box.get_center().z)
+		piece.position = -shift # начало в середине основания: вокруг него и падает
+		node.add_child(piece)
 	else:
 		var reach: float = PropStrength.KINDS[record.kind].reach
 		var others := _around(record.at, reach * 2.0)
@@ -173,13 +218,13 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 			return record.kind == "traffic_light" and p.y > high and flat.distance_to(record.at) * U.STUD <= SignalLamps.HEAD
 		taken = city.take(base, wide, mine)
 		var seen := taken.filter(func(d: Dictionary) -> bool: return not d.has("solid")) # остальное это столкновения
-		if seen.is_empty():
-			city.give_back(taken)
+		if taken.is_empty(): # ни вида, ни столкновения: мешать нечему
 			return {}
 		var low := INF
 		for part: Dictionary in seen:
 			low = minf(low, part.low)
-		base.y = low
+		if low < INF: # осталось одно столкновение без вида: убираем и его
+			base.y = low
 		for part: Dictionary in seen:
 			var mesh := MeshInstance3D.new()
 			mesh.mesh = part.mesh
@@ -197,6 +242,8 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 
 
 func _put_back(lifted: Dictionary) -> void:
+	if lifted.has("post"):
+		lifted.post.queue_free()
 	lifted.node.queue_free()
 	var city: City = game.sys("city")
 	var record: Dictionary = lifted.record
@@ -204,6 +251,8 @@ func _put_back(lifted: Dictionary) -> void:
 		(city.get_children().filter(func(c: Node) -> bool: return c is Trees)[0] as Trees).set_hidden(record.key, record.id, false)
 	elif record.source == "Lamps":
 		(city.get_node("Lamps") as Lamps).set_hidden(record.key, record.id, false)
+	elif record.source == "Objects":
+		game.sys("objects").give_back(record.id)
 	else:
 		city.give_back(lifted.taken)
 		if record.kind == "billboard":
@@ -214,7 +263,7 @@ func knock(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> bool:
 	var lifted := _lift(record, car.global_position.y)
 	if lifted.is_empty():
 		return false
-	var fall: String = PropStrength.KINDS[record.kind].fall
+	var fall: String = record.fall if record.has("fall") else PropStrength.KINDS[record.kind].fall
 	var dir := Vector3(velocity.x, 0, velocity.z).normalized()
 	lifted.merge({left = BACK, fall = fall, t = 0.0, axis = Vector3.UP.cross(dir).normalized(), base = lifted.node.transform})
 	if fall == "fly":
@@ -227,31 +276,50 @@ func knock(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> bool:
 	return true
 
 
-## урны и скамейки летят телом физики
+## лёгкое летит телом физики: чем тяжелее, тем ниже и медленнее, потом катится
 func _throw(lifted: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
 	var node: Node3D = lifted.node
+	var record: Dictionary = lifted.record
+	var turn := Basis(Vector3.UP, record.yaw) # коробка вдоль предмета, а не вдоль осей карты
 	var box := AABB()
 	var first := true
 	for mesh: Node in node.get_children():
 		if mesh is MeshInstance3D:
-			var b: AABB = mesh.transform * mesh.mesh.get_aabb()
+			var b: AABB = Transform3D(turn.inverse(), Vector3.ZERO) * mesh.transform * mesh.mesh.get_aabb()
 			box = b if first else box.merge(b)
 			first = false
+	if record.has("box"): # новый предмет: коробка из паспорта
+		box = AABB(record.box.position - Vector3(record.box.get_center().x, 0, record.box.get_center().z), record.box.size)
+	var kg := _kg(record)
+	var light := clampf(1.0 - kg / 200.0, 0.4, 1.0)
 	var body := RigidBody3D.new()
-	body.mass = 5.0
+	body.mass = maxf(kg, 1.0)
+	body.linear_damp = 0.3
+	body.angular_damp = 0.5
+	body.collision_layer = FLY_LAYER
+	body.collision_mask = 1 | FLY_LAYER
 	body.position = node.position
 	var shape := CollisionShape3D.new()
 	var form := BoxShape3D.new()
 	form.size = box.size.max(Vector3.ONE * 0.1)
 	shape.shape = form
-	shape.position = box.get_center()
+	shape.transform = Transform3D(turn, turn * box.get_center())
 	body.add_child(shape)
 	for mesh: Node in node.get_children():
 		mesh.reparent(body, false)
 	add_child(body)
 	body.add_collision_exception_with(car)
-	body.linear_velocity = velocity * 0.7 + Vector3(randf_range(-6, 6), randf_range(8, 18), randf_range(-6, 6)) * U.STUD
-	body.angular_velocity = Vector3(randf_range(-4, 4), randf_range(-4, 4), randf_range(-4, 4))
+	var fast := clampf(velocity.length() / 14.0, 0.3, 1.0) # на малой скорости только отпихнуло
+	body.linear_velocity = velocity * FLY_SPEED * light + Vector3(randf_range(-1.5, 1.5), randf_range(0.6, 1.0) * FLY_UP * light, randf_range(-1.5, 1.5)) * fast
+	body.angular_velocity = Vector3.UP.cross(velocity.normalized()) * randf_range(1.0, 4.0) * fast + Vector3(randf_range(-2, 2), randf_range(-3, 3), randf_range(-2, 2)) * fast
+	# потом машина снова может его подвинуть. По номерам: и машину, и предмет могут убрать раньше
+	var car_id := car.get_instance_id()
+	var body_id := body.get_instance_id()
+	get_tree().create_timer(1.0).timeout.connect(func() -> void:
+		var one := instance_from_id(body_id) as RigidBody3D
+		var two := instance_from_id(car_id) as RigidBody3D
+		if one and two:
+			one.remove_collision_exception_with(two))
 	node.queue_free()
 	lifted.node = body
 	var flying := _down.values().filter(func(d: Dictionary) -> bool: return d.fall == "fly" and not (d.node as RigidBody3D).freeze)
@@ -260,11 +328,25 @@ func _throw(lifted: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
 
 
 func _wobble(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
+	if record.source == "Objects": # новый стоит как стоял, только расшатан
+		return
 	var lifted := _lift(record, car.global_position.y)
 	if lifted.is_empty():
 		return
 	lifted.merge({t = 0.0, axis = Vector3.UP.cross(Vector3(velocity.x, 0, velocity.z).normalized()).normalized(), base = lifted.node.transform})
 	_down[record.id] = lifted.merged({fall = "wobble", left = 0.7})
+	# пока качается, он всё ещё твёрдый: столкновение карты снято вместе с деталями
+	var post := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var form := CylinderShape3D.new()
+	form.radius = clampf((record.trunk / 2.0 if record.kind == "tree" else PropStrength.KINDS[record.kind].r * 0.4) * U.STUD, 0.12, 0.6)
+	form.height = 3.0
+	shape.shape = form
+	shape.position.y = 1.5
+	post.add_child(shape)
+	post.position = lifted.node.position
+	add_child(post)
+	_down[record.id].post = post
 
 
 func _process(dt: float) -> void:

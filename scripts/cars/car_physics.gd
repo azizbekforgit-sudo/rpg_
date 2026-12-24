@@ -265,6 +265,7 @@ func cast(dt: float, exclude: Array[RID], round_wheel := true) -> void:
 			var from := origin + ahead * (RAYS[i] * radius)
 			var q := PhysicsRayQueryParameters3D.create(from, from - up * length)
 			q.exclude = exclude
+			q.collision_mask = 1 # летящие предметы (слой 2) колёсам не дорога
 			var h := space.intersect_ray(q)
 			hits.append(h)
 			dists.append(from.distance_to(h.position) / U.STUD if h else -1.0)

@@ -134,7 +134,8 @@ func _hit_props(car: Car) -> void:
 		var dv := minf(sqrt(p.hold / Car.MASS[car.kind]) * 10.0 / PropStrength.KMH, v.length() / S) * POST_DENT
 		var at: Vector3 = R.on_skin(car.to_local(p.pos) / S, car.half.x / S, car.half.z / S)[0]
 		at.y = 0.0
-		crash(car, null, R.zone_at(at, car.half.x / S, car.half.z / S), dv, at)
+		if dv > R.THRESHOLD: # урна и конус следа не оставляют
+			crash(car, null, R.zone_at(at, car.half.x / S, car.half.z / S), dv, at)
 	props.struck.clear()
 
 

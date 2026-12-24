@@ -8,8 +8,9 @@ const FAR := 100.0
 const DIR := "res://assets/props/new/%s.glb"
 
 var game: Game
-var rows: Array = [] ## {n, xform, node}
+var rows: Array = [] ## {n, xform, node, down}; down: сбит машиной, лежит у props.gd
 var _info := {}
+var _weights := {} ## имя -> PropStrength.weigh
 var _scenes := {}
 var _next := 0
 
@@ -28,7 +29,7 @@ func start() -> void:
 			push_warning("[objects] нет места или модели: %s, %s" % [r.at, r.n])
 			continue
 		var local := Transform3D(Basis(Vector3.UP, deg_to_rad(float(r.yaw))), Vector3(r.p[0], r.p[1], r.p[2]))
-		rows.append({n = r.n, xform = frames[r.at] * local, node = null})
+		rows.append({n = r.n, xform = frames[r.at] * local, node = null, down = false})
 
 
 static func _read(file: String, other: Variant) -> Variant:
@@ -44,12 +45,60 @@ func _process(_dt: float) -> void:
 		_next = (_next + 1) % rows.size()
 		var r: Dictionary = rows[_next]
 		var d := at.distance_to(r.xform.origin)
+		if r.down:
+			continue
 		if r.node == null and d < NEAR:
 			r.node = _make(r)
 			return # по одному за кадр
 		elif r.node != null and d > FAR:
 			r.node.queue_free()
 			r.node = null
+
+
+# ===== для props.gd: сбить и вернуть =====
+
+## стоящие рядом предметы как записи props.gd (at в studs). id отрицательные: старые предметы нумеруются с 1
+func records(at: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		if r.node == null or r.down:
+			continue
+		if not _weights.has(r.n):
+			_weights[r.n] = PropStrength.weigh(r.n, _info.get(r.n, []))
+		var w: Dictionary = _weights[r.n]
+		var box: AABB = w.box
+		var turn: Basis = r.xform.basis
+		var pos: Vector3 = r.xform.origin
+		var middle := pos + turn * Vector3(box.get_center().x, 0, box.get_center().z)
+		var flat := Vector2(middle.x, middle.z) / U.STUD
+		if box.size == Vector3.ZERO or at.distance_to(flat) > radius + Vector2(box.size.x, box.size.z).length() / 2.0 / U.STUD:
+			continue
+		out.append({id = -1 - i, kind = r.n, at = flat, y = pos.y, yaw = turn.get_euler().y, trunk = 0.0, source = "Objects", key = "",
+			pos = Vector3(middle.x, pos.y, middle.z), fall = w.fall, hold = w.hold, kg = w.kg, box = box,
+			half = Vector2(box.size.x, box.size.z) / 2.0 / U.STUD})
+	return out
+
+
+## предмет уходит с места вместе со столкновением; начало узла в основании
+func take(id: int) -> Node3D:
+	var r: Dictionary = rows[-1 - id]
+	var node: Node3D = r.node
+	if node == null:
+		return null
+	r.node = null
+	r.down = true
+	for c: Node in node.get_children():
+		if c is StaticBody3D:
+			node.remove_child(c)
+			c.queue_free()
+	remove_child(node)
+	node.transform = Transform3D(r.xform.basis, Vector3.ZERO)
+	return node
+
+
+func give_back(id: int) -> void:
+	rows[-1 - id].down = false
 
 
 func _make(r: Dictionary) -> Node3D:
