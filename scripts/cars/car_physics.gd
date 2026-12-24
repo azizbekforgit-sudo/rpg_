@@ -21,6 +21,7 @@ const SLID := 0.85
 const LOAD_POWER := 0.8
 const DIVE := 3.0
 const ROLL := 4.0
+const LEAN_TIME := 0.08 ## с: за сколько кузов подхватывает клевок и крен
 
 ## Handling.luau: maxSpeed, maxReverse, accel, brake, gripFront, gripRear, drive, steerMax, mass
 const TABLE := {
@@ -61,6 +62,8 @@ var pull := 0.0 ## рад: мятую машину тянет в сторону 
 var comp := {FL = 0.0, FR = 0.0, RL = 0.0, RR = 0.0}
 var hit := {} ## тег -> {normal} колёс на земле
 var spin := 0.0
+var _along := 0.0 ## сглаженные ускорения для клевка и крена
+var _across := 0.0
 var _road := {}
 var _wheelbase := 0.0 ## studs
 var _track := 0.0
@@ -347,11 +350,14 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 		lowest = height / U.STUD
 
 	# клевок и крен: добавляем момент до нужного наклона
+	var k := 1.0 - exp(-dt / LEAN_TIME)
+	_along = lerpf(_along, along, k)
+	_across = lerpf(_across, across, k)
 	if on_ground >= 3:
 		var arm := lowest * 0.25
 		var pitch := lean_arm(cfg, _wheelbase / 2.0, cfg.brake, DIVE, G, 1.0) - arm
 		var roll := lean_arm(cfg, _track, cfg.gripFront, ROLL, G, 1.0 + 2.0 * cfg.antiRoll) - arm
-		var push := look * (along * maxf(0.0, pitch)) + car.global_basis.x * (across * maxf(0.0, roll))
+		var push := look * (_along * maxf(0.0, pitch)) + car.global_basis.x * (_across * maxf(0.0, roll))
 		car.apply_torque_impulse((-up).cross(push) * mass * dt * U.STUD * U.STUD)
 
 

@@ -13,6 +13,7 @@ const WALK := 16.0 * U.STUD
 const CAN_START := 10.0 ## studs/с
 const CAN_JACK := 15.0
 const BAIL_HOLD := 0.3
+const OUT_TIME := 0.3 ## с: с сиденья на землю
 ## фигура крупнее салона: сидя уменьшаем, иначе локоть торчит сквозь дверь
 const SIT_SCALE := 0.85
 ## Gentra уже и ниже остальных: фигура меньше, ниже и ближе к середине [рост, к середине, вниз] studs
@@ -32,6 +33,11 @@ var _from := Transform3D.IDENTITY ## откуда идёт плавное дви
 var _goal := Transform3D.IDENTITY
 var _move_time := 0.0
 var _move_left := 0.0
+var _out_left := 0.0 ## >0: вылезает, от _out_from к _out_to (мир)
+var _out_from := Vector3.ZERO
+var _out_to := Vector3.ZERO
+var _out_at := Vector3.ZERO
+var _grow: Tween
 var _seated := false
 var _exit_left := 0.0 ## >0: дверь открывается перед выходом
 var _close_left := 0.0
@@ -277,14 +283,32 @@ func put(car: Car) -> bool:
 	p.add_collision_exception_with(car)
 	car.ignore = [(p as CollisionObject3D).get_rid()]
 	_sit()
+	p.global_position = _ride_spot() # сразу на место: без полёта через карту
+	p.reset_physics_interpolation()
 	return true
 
 
+## куда player._ride() поставит ступни
+func _ride_spot() -> Vector3:
+	return _car.to_global(seat_top(_car, _seat) - Vector3.UP * 1.5 * 6.0 / PersonMesh.BASE_HEIGHT * S)
+
+
+## рост фигуры меняется плавно, а не щелчком
+func _scale_to(goal: Vector3, time: float) -> void:
+	var person := _player().person as Node3D
+	if _grow:
+		_grow.kill()
+	_grow = person.create_tween()
+	_grow.tween_property(person, "scale", goal, time)
+
+
+## движение в осях машины: она может ещё катиться
 func _move_to(goal: Vector3, look: Vector3, time: float) -> void:
 	var p := _player() as Node3D
 	var dir := look - goal
-	_from = p.global_transform
-	_goal = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), goal)
+	var inv := _car.global_transform.affine_inverse()
+	_from = inv * p.global_transform
+	_goal = inv * Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), goal)
 	_move_time = time
 	_move_left = time
 
@@ -313,9 +337,11 @@ func _apply(result: Array) -> void:
 				_move_to(mid, seat, TIME.climb)
 			"sit_in":
 				p.show_pose("car_half")
-				# таз чуть выше сиденья: от него до ступней 3 студа роста
-				var inside := _car.seat_position(_seat) + Vector3.UP * (2.2 - 3.0) * S
+				var inside := _ride_spot()
 				_move_to(inside, inside - _car.global_basis.z, TIME.half)
+				if _scale == Vector3.ZERO:
+					_scale = p.person.scale
+				_scale_to(_scale * (SIT_GENTRA[0] if _car.kind == "gentra" else SIT_SCALE), TIME.half)
 			"seat":
 				_sit()
 			"finish":
@@ -333,6 +359,8 @@ func _sit() -> void:
 	_pose()
 	if _scale == Vector3.ZERO:
 		_scale = p.person.scale
+	if _grow:
+		_grow.kill()
 	p.person.scale = _scale * (SIT_GENTRA[0] if _car.kind == "gentra" else SIT_SCALE)
 	p.person.visible = not _car.kind in ["supercar", "coupe"] # HidePlayers: в низкой машине тело прячем
 	if _car.seats[_seat].driver:
@@ -346,7 +374,7 @@ func _pose() -> void:
 	var p := _player()
 	var driver: bool = _car.seats[_seat].driver
 	p.show_pose("car_drive" if driver else "car_passenger",
-		{car = _fleet.get(Car.BASE.get(_car.kind, _car.kind), {}).get("Model", "Gentra"), steer = _car.steer if driver else 0.0})
+		{car = _fleet.get(Car.BASE.get(_car.kind, _car.kind), {}).get("Model", "Gentra"), steer = _car.steer_now if driver else 0.0})
 
 
 ## вытащить водителя-жителя: тот же человек встаёт рядом
@@ -382,6 +410,8 @@ func _leave(at: Variant = null) -> void:
 	_hold = -1.0
 	if p:
 		p.person.visible = true
+		if _grow:
+			_grow.kill()
 		if _scale != Vector3.ZERO:
 			p.person.scale = _scale
 		if was_seated:
@@ -479,6 +509,8 @@ func _physics_process(dt: float) -> void:
 		p.active = true
 		game.set_focus(p)
 	_prompts(p)
+	if _out_left > 0.0:
+		_step_out(p, dt)
 	if _car == null:
 		return
 	if p.hp <= 0:
@@ -492,7 +524,10 @@ func _physics_process(dt: float) -> void:
 		if _exit_left <= 0.0:
 			var car := _car
 			var side := _side
+			var from: Vector3 = p.global_position
+			var small: Vector3 = p.person.scale
 			_leave()
+			_start_out(p, from, small)
 			_close = [car, side]
 			_close_left = 0.6
 		return
@@ -500,6 +535,31 @@ func _physics_process(dt: float) -> void:
 	if _car.seats[_seat].driver:
 		_drive(p)
 	_leave_keys(dt)
+
+
+## выход: игрок уже стоит у двери, но показываем его путь с сиденья
+func _start_out(p: Node, from: Vector3, small: Vector3) -> void:
+	if p.global_position.distance_to(from) > 4.0: # его уже забрали в другое место
+		return
+	_out_from = from
+	_out_to = p.global_position
+	_out_at = from
+	_out_left = OUT_TIME
+	p.global_position = from
+	p.reset_physics_interpolation()
+	p.person.scale = small
+	_scale_to(_scale, OUT_TIME)
+
+
+func _step_out(p: Node, dt: float) -> void:
+	if _car != null or p.hp <= 0 or p.global_position.distance_to(_out_at) > 1.0: # снова сел, упал или перенесли
+		_out_left = 0.0
+		return
+	_out_left = maxf(0.0, _out_left - dt)
+	var k := smoothstep(0.0, 1.0, 1.0 - _out_left / OUT_TIME)
+	_out_at = _out_from.lerp(_out_to, k) + Vector3.UP * sin(k * PI) * 0.12
+	p.global_position = _out_at
+	p.velocity = Vector3.ZERO
 
 
 func _step_enter(p: Node, dt: float) -> void:
@@ -532,7 +592,7 @@ func _step_enter(p: Node, dt: float) -> void:
 	if _move_time > 0.0:
 		_move_left = maxf(0.0, _move_left - dt)
 		var k := 1.0 - _move_left / _move_time
-		var t := _from.interpolate_with(_goal, k * (2.0 - k))
+		var t := _car.global_transform * _from.interpolate_with(_goal, smoothstep(0.0, 1.0, k))
 		p.global_position = t.origin
 		p.yaw = t.basis.get_euler().y
 		p.rotation = Vector3(0, p.yaw, 0)

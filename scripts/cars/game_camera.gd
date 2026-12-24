@@ -8,7 +8,13 @@ const CLOSE := 1.2 ## м: ближе камера оказалась бы в г�
 const FOOT_HEIGHT := 1.4
 const FOV := 70.0
 const FOV_FIRST := 78.0
-const BLEND := 0.25 ## переход между видами, с
+const BLEND := 0.35 ## переход между видами, с
+const BLEND_ENTER := 0.5 ## сел или вышел
+const BACK_SPEED := 9.0 ## как быстро поворачивается взгляд назад
+const FOV_SPEED := 6.0 ## как быстро меняется угол обзора
+const BUMP_SPEED := 9.0 ## как быстро камера догоняет машину по высоте: меньше, тем мягче на кочках
+const BUMP_MAX := 0.5 ## м: сильнее от машины по высоте не отстаёт
+const SHAKE_TIME := 0.25 ## с
 const GENTRA_EYE := Vector3(-1.43, 2.36, 0.31) ## studs, CarConfig.EyePoint
 
 var game: Game
@@ -31,7 +37,11 @@ var _shake_left := 0.0
 var _shake_k := 0.0
 var _blend := 1.0
 var _blend_time := BLEND
-var _from := Transform3D()
+var _from := Transform3D() ## откуда переход, в осях машины или игрока
+var _back := 0.0 ## 0 вперёд, 1 назад
+var _high := INF ## сглаженная высота машины
+var _fast := 0.0 ## сглаженная speed_t
+var _clock := 0.0
 var _car: Car
 var _taker: Node
 var _look := Vector3.ZERO
@@ -53,8 +63,9 @@ func start() -> void:
 
 ## тряска: k в studs (удар кулаком 0.08..0.4, авария 0.4)
 func shake(k := 0.4) -> void:
-	_shake_k = k
-	_shake_left = 0.25
+	# слабый толчок не обрывает сильный
+	_shake_k = maxf(k, _shake_k * _shake_left / SHAKE_TIME)
+	_shake_left = SHAKE_TIME
 
 
 ## повернуться к точке и держать sec секунд
@@ -149,7 +160,19 @@ func _unhandled_input(e: InputEvent) -> void:
 func _start_blend(time: float) -> void:
 	_blend = 0.0
 	_blend_time = time
-	_from = camera.global_transform
+	_from = _anchor().affine_inverse() * camera.global_transform
+
+
+## к чему привязан переход: на ходу начало едет вместе с машиной, а не остаётся на дороге
+func _anchor() -> Transform3D:
+	if is_instance_valid(_car):
+		return _car.get_global_transform_interpolated()
+	var player := game.sys("player") as Node3D
+	return Transform3D(Basis(), player.get_global_transform_interpolated().origin) if player else Transform3D()
+
+
+func _fov(want: float, dt: float) -> void:
+	camera.fov = want if _snap_left > 0.0 else lerpf(camera.fov, want, 1.0 - exp(-FOV_SPEED * dt))
 
 
 func _process(dt: float) -> void:
@@ -162,8 +185,12 @@ func _process(dt: float) -> void:
 	var car: Car = enter.car_of_player() if enter else null
 	if car != _car:
 		_fade(null) # прячем только пешком, в машине этим занят enter
+		_car = car
+		_high = INF
+		_back = 0.0
+		_start_blend(BLEND_ENTER) # сел или вышел: переход без скачка
 		if car:
-			_start_blend(0.4) # сел в машину: переход без скачка
+			_fast = 0.0
 			_last_vel = car.linear_velocity
 			_reversing = 0.0
 			_heading = Vector3.ZERO
@@ -173,10 +200,8 @@ func _process(dt: float) -> void:
 		else:
 			_show_head()
 			_foot_yaw = atan2(camera.global_basis.z.x, camera.global_basis.z.z)
-			_blend = 1.0
 			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_car = car
 	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if stick.length() > 0.2:
 		_rotate(stick * 600.0 * dt)
@@ -190,7 +215,7 @@ func _process(dt: float) -> void:
 
 func _on_foot(player: Node3D, dt: float) -> void:
 	mode = "foot"
-	camera.fov = FOV
+	_fov(FOV, dt)
 	var target := player.get_global_transform_interpolated().origin + Vector3.UP * FOOT_HEIGHT
 	if _look_left > 0.0:
 		var to := _look - target
@@ -293,7 +318,8 @@ func _in_car(player: Node3D, dt: float) -> void:
 		_pitch *= k
 	var flat := Vector3(forward.x, 0, forward.z)
 	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
-	var turned := _yaw + (PI if back else 0.0)
+	_back = lerpf(_back, 1.0 if back else 0.0, 1.0 - exp(-BACK_SPEED * dt))
+	var turned := _yaw + PI * _back
 	if first_person:
 		mode = "first"
 		if not get_tree().paused:
@@ -305,7 +331,7 @@ func _in_car(player: Node3D, dt: float) -> void:
 		var part: Dictionary = Car.parts(car.kind)
 		var eye: Vector3 = (Car.vec(part.eye) if part.has("eye") else GENTRA_EYE) * S
 		camera.global_transform = Transform3D(rot * Basis(Vector3.UP, turned) * Basis(Vector3.RIGHT, _pitch), xf * eye)
-		camera.fov = FOV_FIRST
+		_fov(FOV_FIRST, dt)
 		_hide_head(player)
 		return
 	mode = "car"
@@ -318,8 +344,13 @@ func _in_car(player: Node3D, dt: float) -> void:
 		_heading = flat
 	var next := _heading.lerp(flat, 1.0 - exp(-5.0 * dt))
 	_heading = next.normalized() if next.length() > 0.01 else flat
-	var t := speed_t(speed)
-	var target := xf.origin + Vector3.UP * 1.3
+	_fast = lerpf(_fast, speed_t(speed), 1.0 - exp(-5.0 * dt))
+	var t := _fast
+	# кочки и подвеска трясут кузов, а не камеру
+	if _high == INF or _snap_left > 0.0:
+		_high = xf.origin.y
+	_high = clampf(lerpf(_high, xf.origin.y, 1.0 - exp(-BUMP_SPEED * dt)), xf.origin.y - BUMP_MAX, xf.origin.y + BUMP_MAX)
+	var target := Vector3(xf.origin.x, _high + 1.3, xf.origin.z)
 	var down := 4.0 if car.kind == "gentra" else 10.0
 	var look := Basis.looking_at(_heading)
 	look = Basis(Vector3.UP, turned) * look * Basis(Vector3.RIGHT, _pitch - deg_to_rad(down))
@@ -327,22 +358,23 @@ func _in_car(player: Node3D, dt: float) -> void:
 	var want: float = Car.INFO[car.kind].cam + 1.2 * t
 	_dist = ease_dist(_dist, _free(target, away, want, player, car), dt)
 	camera.look_at_from_position(target + away * maxf(_dist, 0.05), target)
-	camera.fov = FOV + 12.0 * t
+	_fov(FOV + 12.0 * t, dt)
 
 
 func _after(dt: float) -> void:
+	_clock += dt
 	_look_left = maxf(0.0, _look_left - dt)
 	if _snap_left > 0.0:
 		_snap_left -= dt
 		_blend = 1.0
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + dt / _blend_time)
-		camera.global_transform = _from.interpolate_with(camera.global_transform, _blend)
+		camera.global_transform = (_anchor() * _from).interpolate_with(camera.global_transform, smoothstep(0.0, 1.0, _blend))
 	if _shake_left > 0.0:
 		_shake_left -= dt
-		# в старой тряске размах (0.25 - t) * 1.6 studs
-		var k := maxf(_shake_left, 0.0) * 4.0 * _shake_k * S
-		camera.global_position += camera.global_basis * Vector3(randf() - 0.5, randf() - 0.5, 0) * k
+		# размах гаснет; дрожь по времени, а не случайная в каждом кадре: одинакова при 30 и 120 FPS
+		var k := maxf(_shake_left, 0.0) / SHAKE_TIME * _shake_k * S * 0.25
+		camera.global_position += camera.global_basis * Vector3(sin(_clock * 83.0) + sin(_clock * 127.0), sin(_clock * 97.0 + 1.0) + sin(_clock * 139.0), 0) * k
 
 
 func _hide_head(player: Node3D) -> void:

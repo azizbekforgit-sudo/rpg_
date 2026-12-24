@@ -60,6 +60,9 @@ const HOP_POWER := 52.0
 const FLIP := {monster = 8.0, truck = 7.0, fire = 7.0, tiny_car = 3.5}
 const CONTACTS := 8 ## сколько касаний кузова физика отдаёт за шаг
 const TOUCH_KEEP := 12 ## шагов физики помним касания: по ним crash.gd ставит вмятину
+const GAS_TIME := 0.18 ## с: газ от нуля до полного
+const BRAKE_TIME := 0.12 ## с: тормоз до полного, и сброс педали
+const STEER_TIME := 0.12 ## с: руль от середины до упора
 const ANIM_DIST := 34.0 ## м: дальше колёса не считаем (AnimDist 120 studs)
 
 static var _parts := {}
@@ -74,6 +77,8 @@ var max_speed: float: ## м/с, без нитро
 	get: return CarPhysics.config(kind).maxSpeed * U.STUD
 var throttle := 0.0
 var steer := 0.0
+var gas_now := 0.0 ## педаль и руль на самом деле: плавно идут к throttle и steer
+var steer_now := 0.0
 var handbrake := false
 var drift := false
 var boosting := false
@@ -325,6 +330,9 @@ func _add_model() -> void:
 		_built[kind] = _read_model(kind, want)
 	model = Node3D.new()
 	model.name = "Model"
+	# колёса, руль, двери и крышки двигаются в кадре, а не в шаге физики: сглаживание двоило бы их.
+	# Сама машина сглаживается, модель едет вместе с ней
+	model.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(model)
 	var groups: Dictionary = _built[kind].groups
 	for group: String in groups:
@@ -367,6 +375,13 @@ func control(t: float, s: float, hand: bool) -> void:
 	handbrake = hand
 
 
+## педаль: через ноль сразу, дальше за GAS_TIME или BRAKE_TIME
+static func pedal(now: float, want: float, dt: float) -> float:
+	if now * want < 0.0:
+		now = 0.0
+	return move_toward(now, want, dt / (GAS_TIME if want > now and want > 0.0 else BRAKE_TIME))
+
+
 ## разбудить стоящую машину (кто-то сел за руль или в неё врезались)
 func wake() -> void:
 	freeze = false
@@ -393,7 +408,9 @@ func _physics_process(dt: float) -> void:
 	var skip: Array[RID] = [get_rid()]
 	skip.append_array(ignore)
 	var driven := driver != ""
-	var input := {throttle = throttle, steer = steer, handbrake = handbrake, drift = drift, boost = 0.0, park = false}
+	gas_now = pedal(gas_now, throttle, dt) if driven else 0.0
+	steer_now = move_toward(steer_now, steer if driven else 0.0, dt / STEER_TIME)
+	var input := {throttle = gas_now, steer = steer_now, handbrake = handbrake, drift = drift, boost = 0.0, park = false}
 	boosting = false
 	if driven:
 		_calm = 0
@@ -429,7 +446,7 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and driver != "player" and cam.global_position.distance_to(global_position) > ANIM_DIST:
 		return
-	physics.animate(steer if driver != "" else 0.0, dt)
+	physics.animate(steer_now if driver != "" else 0.0, dt)
 
 
 ## R: поставить на колёса
