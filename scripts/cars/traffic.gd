@@ -39,7 +39,6 @@ const EMPTY_DIST := 60.0 * M
 const EMPTY_TIME := 60.0
 const EMPTY_MAX := 10
 const ROUTE_LIMIT := 180.0
-const SOLID := 25.0 ## м: ближе копия твёрдая
 const DRIVER_IN := 70.0 ## м
 const DRIVER_OUT := 80.0
 const POOL := 2 ## копий одного вида про запас
@@ -683,7 +682,7 @@ func _show(dt: float) -> void:
 		car.follow(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean.x) * Basis(Vector3.BACK, lean.y), at), c.look * c.speed * S)
 		car.handbrake = c.speed < 1.0 or c.state in ["Light", "Yield"]
 		var d := _flat(at - _viewer.pos * S)
-		car.collision_layer = Layers.CARS if d < SOLID else 0
+		car.collision_layer = Layers.CARS
 		if d < DRIVER_IN:
 			_seat_driver(car)
 		elif d > DRIVER_OUT:
