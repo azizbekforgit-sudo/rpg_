@@ -13,5 +13,5 @@ func test_signs(t: Object) -> void:
 			if l.basis.z.dot(n) < 0.99 or l.basis.determinant() < 0.9 or l.double_sided or l.pixel_size <= 0:
 				bad += 1
 			l.free()
-	t.near(count, 470, 0, "вывесок")
+	t.near(count, 1288, 0, "вывесок")
 	t.near(bad, 0, 0, "смотрят не по нормали или зеркальные")

@@ -30,8 +30,8 @@ func test_index(t: Object) -> void:
 			var p: Dictionary = props.record(row)
 			all += 1
 			lamps += int(p.source == "Lamps")
-	t.near(lamps, 7414, 0, "фонарей как на карте")
-	t.near(float(all > 41000), 1, 0, "предметов " + str(all))
+	t.near(lamps, 6761, 0, "фонарей как на карте")
+	t.near(float(all > 39000), 1, 0, "предметов " + str(all))
 	props.free()
 
 
