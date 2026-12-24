@@ -25,7 +25,11 @@ func test_steps(t: Object) -> void:
 func test_cancel(t: Object) -> void:
 	var E: GDScript = load("res://scripts/cars/enter.gd")
 	var s: Dictionary = E.machine_start(0.0, false, false)[0]
-	t.ok(E.machine_step(s, "tick", 3.0)[0].reason == "stuck", "3 с не дошёл: отмена")
+	var late: Array = E.machine_step(s, "tick", 2.0)
+	t.ok(late[0].name == "drive" and late[1] == ["seat", "close_door"], "2 с не дошёл: сразу за руль")
+	late = E.machine_step(E.machine_start(0.0, true, false)[0], "rush", 0.0)
+	t.ok(late[1] == ["jack", "seat", "close_door"], "занято: сначала высадить")
+	t.near(E.hull_distance(Transform3D(), Vector3(1, 1, 2), Vector3(4, 0, 6)), 5.0, 0.001, "до угла кузова")
 	s = E.machine_step(E.machine_step(s, "arrived", 0.1)[0], "tick", 0.3)[0]
 	var out: Array = E.machine_step(s, "input", 0.4)
 	t.ok(s.name == "reach" and out[1] == ["close_door", "cleanup"], "пошёл сам: дверь закрыть")

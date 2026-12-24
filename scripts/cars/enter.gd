@@ -7,9 +7,9 @@ signal left(car: Car)
 signal stolen(car: Car, victim: int) ## GameEvents CarStolen
 
 const S := U.STUD
-## сколько длится состояние, с; approach: предел ожидания
-const TIME := {approach = 3.0, align = 0.15, reach = 0.35, jack = 0.9, climb = 0.5, half = 0.55, drive = 0.35}
-const WALK := 16.0 * U.STUD
+## сколько длится состояние, с; approach: дольше к двери не идёт, садится сразу
+const TIME := {approach = 2.0, align = 0.15, reach = 0.35, jack = 0.9, climb = 0.5, half = 0.55, drive = 0.35}
+const PACE := 16.0 * U.STUD * 1.4 ## м/с: идёт к двери быстрым шагом, чтобы успеть за approach
 const CAN_START := 10.0 ## studs/с
 const CAN_JACK := 15.0
 const BAIL_HOLD := 0.3
@@ -18,7 +18,7 @@ const OUT_TIME := 0.3 ## с: с сиденья на землю
 const SIT_SCALE := 0.85
 ## Gentra уже и ниже остальных: фигура меньше, ниже и ближе к середине [рост, к середине, вниз] studs
 const SIT_GENTRA := [0.72, 0.5, 0.35]
-const DRIVE_DIST := 18.0 ## studs: E за руль
+const FIND := 5.0 ## м от кузова: E за руль
 const SEAT_DIST := 10.0 ## studs: F пассажиром
 
 var game: Game
@@ -43,6 +43,7 @@ var _exit_left := 0.0 ## >0: дверь открывается перед вых
 var _close_left := 0.0
 var _close: Array = [] ## [car, side]
 var _hold := -1.0 ## держат E на ходу
+var _let_go := false ## после E отпустил ход: новое нажатие отменит посадку
 var _now := 0.0
 var _best := {} ## подсказка этого кадра
 var _fleet := {}
@@ -92,7 +93,7 @@ static func _after(s: Dictionary) -> String:
 	return "done"
 
 
-## event: "tick", "arrived", "input" (игрок сам двинулся), "fail"
+## event: "tick", "arrived", "rush" (сесть сразу), "input" (игрок сам двинулся), "fail"
 static func machine_step(s: Dictionary, event: String, now: float, reason := "") -> Array:
 	if finished(s):
 		return [s, []]
@@ -103,8 +104,11 @@ static func machine_step(s: Dictionary, event: String, now: float, reason := "")
 	if s.name == "approach":
 		if event == "arrived":
 			return _go(s, "align", now)
-		if now - s.since >= TIME.approach:
-			return _go(s, "cleanup", now, "stuck")
+		if event == "rush" or now - s.since >= TIME.approach: # не дошёл или не пройти: сразу на место
+			var got := _go(s, "drive", now, "rush")
+			if s.jack:
+				got[1].push_front("jack")
+			return got
 		return [s, []]
 	if event == "tick" and now - s.since >= TIME[s.name]:
 		return _go(s, _after(s), now)
@@ -148,6 +152,14 @@ static func route(from: Vector2, door: Vector2, hx: float, hz: float, blocked: C
 
 static func can_start(speed: float, jack: bool) -> bool:
 	return speed <= (CAN_JACK if jack else CAN_START)
+
+
+## сколько метров от точки до кузова; другой этаж: INF
+static func hull_distance(xf: Transform3D, half: Vector3, pos: Vector3) -> float:
+	var p := xf.affine_inverse() * pos
+	if absf(p.y) > half.y + 2.5:
+		return INF
+	return Vector2(maxf(absf(p.x) - half.x, 0.0), maxf(absf(p.z) - half.z, 0.0)).length()
 
 
 ## урон при прыжке на ходу
@@ -238,7 +250,7 @@ func enter(car: Car, seat := -1) -> void:
 	if seat < 0:
 		seat = car.driver_seat()
 	var jack: bool = car.seats[seat].driver and car.driver != "" and car.driver != "player"
-	if not can_start(_speed(car), jack) or p.global_position.distance_to(car.seat_position(seat)) > 22.0 * S:
+	if not can_start(_speed(car), jack) or hull_distance(car.global_transform, car.half, p.global_position) > FIND + 1.5:
 		return
 	var side := -1.0 if car.seats[seat].pos.x < 0 else 1.0
 	var spot: Variant = null
@@ -251,21 +263,24 @@ func enter(car: Car, seat := -1) -> void:
 				spot = at
 				side = s
 				break
-	if spot == null:
-		return
 	_car = car
 	_seat = seat
 	_seated = false
 	_side = "L" if side < 0 else "R"
 	if not car.seats[seat].driver and car.seats[seat].pos.z > car.seats[car.driver_seat()].pos.z + S:
 		_side = "2" + _side
-	_spot = spot
+	_spot = spot if spot != null else p.global_position
 	_route = points
+	_let_go = false
 	game.sys("state").hold("enter", "PLAY")
 	p.add_collision_exception_with(car)
 	car.ignore = [(p as CollisionObject3D).get_rid()]
 	var climb: bool = car.seat_position(seat).y - _spot.y > 1.5 * S
+	if jack:
+		car.handbrake = true # пока идём, водитель стоит
 	_apply(machine_start(_now, jack, climb))
+	if spot == null: # у дверей стены, пройти негде
+		_apply(machine_step(_state, "rush", _now))
 
 
 ## сразу за руль, без пути к двери (глава: после видео игрок уже сидит)
@@ -508,6 +523,9 @@ func _physics_process(dt: float) -> void:
 		p.stand(p.global_position)
 		game.sys("state").release("enter")
 		game.set_focus(p)
+	if game.sys("state").playing(): # нажал, пока вылезал или вставал: помним 0,25 с
+		Keys.note("interact")
+		Keys.note("passenger")
 	_prompts(p)
 	if _out_left > 0.0:
 		_step_out(p, dt)
@@ -563,7 +581,9 @@ func _step_out(p: Node, dt: float) -> void:
 
 
 func _step_enter(p: Node, dt: float) -> void:
-	if Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.3:
+	if Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() <= 0.3:
+		_let_go = true
+	elif _let_go: # на бегу нажал E и ещё держит ход: это не отмена
 		_apply(machine_step(_state, "input", _now))
 		if _car == null:
 			return
@@ -584,8 +604,8 @@ func _step_enter(p: Node, dt: float) -> void:
 			to.y = 0
 			to = to.normalized()
 			# player гасит скорость сам (ACCEL), поэтому даём с запасом: выйдет обычный шаг
-			p.velocity.x = to.x * (WALK + 2.0)
-			p.velocity.z = to.z * (WALK + 2.0)
+			p.velocity.x = to.x * (PACE + 2.0)
+			p.velocity.z = to.z * (PACE + 2.0)
 			p.yaw = atan2(-to.x, -to.z)
 			_apply(machine_step(_state, "tick", _now))
 		return
@@ -631,7 +651,7 @@ func _drive(p: Node) -> void:
 func _leave_keys(dt: float) -> void:
 	if _car == null or locked:
 		return
-	if Input.is_action_just_pressed("interact"):
+	if Keys.take("interact"):
 		if _speed(_car) <= CAN_START:
 			exit()
 		else:
@@ -648,22 +668,41 @@ func _leave_keys(dt: float) -> void:
 
 # ===== подсказка «нажми E», одна на всех =====
 
-## {dist, text, call, key} ближайшего: за руль (E) или пассажиром (F)
+## {dist, text, call, key} ближайшей машины из общего списка: поток, стоящие, полиция
 func ask_car(pos: Vector3) -> Dictionary:
-	var best := {}
-	var cars := game.sys("cars")
-	if cars == null:
-		return best
-	for car: Car in cars.all:
-		if car.global_position.distance_to(pos) > car.half.z + DRIVE_DIST * S:
+	var registry := game.sys("registry")
+	if registry == null:
+		return {}
+	var found := []
+	for e: Dictionary in registry.near(pos, FIND + 10.0): # с запасом на длину автобуса
+		if e.car.has_meta("story_locked") or e.driver == "player" or not can_start(e.vel.length() / S, e.driver != ""):
 			continue
-		if car.has_meta("story_locked"):
+		var gap := hull_distance(e.car.global_transform, e.half, pos)
+		if gap <= FIND:
+			found.append([gap, e])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for pair: Array in found:
+		var e: Dictionary = pair[1]
+		if not _in_sight(pos, e.pos):
 			continue
-		var i := car.driver_seat()
-		var d := car.seat_position(i).distance_to(pos)
-		if d <= DRIVE_DIST * S and can_start(_speed(car), car.driver != "") and (best.is_empty() or d < best.dist):
-			best = {dist = d, text = "Сесть за руль · " + title(car), call = enter.bind(car, i), key = "interact"}
-	return best
+		var what := "Угнать" if e.driver != "" else "Сесть за руль"
+		return {dist = e.car.seat_position(e.car.driver_seat()).distance_to(pos), key = "interact", call = _take.bind(e.id),
+			text = "%s — %s · %s" % [Keys.label("interact"), what, title(e.car)]}
+	return {}
+
+
+## между игроком и машиной нет стены
+func _in_sight(from: Vector3, to: Vector3) -> bool:
+	var up := Vector3.UP * 1.2
+	var q := PhysicsRayQueryParameters3D.create(from + up, to + up, Layers.SIGHT_MASK)
+	return (_player() as Node3D).get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## копия потока сначала становится настоящей
+func _take(id: int) -> void:
+	var car: Car = game.sys("registry").make_real(id)
+	if car:
+		enter(car)
 
 
 func _ask_seat(pos: Vector3) -> Dictionary:
@@ -701,7 +740,7 @@ func _prompts(p: Node) -> void:
 	var hud := game.sys("hud")
 	if hud:
 		hud.prompt(_best.get("text", ""))
-	if not _best.is_empty() and Input.is_action_just_pressed("interact"):
+	if not _best.is_empty() and Keys.take("interact"):
 		_best.call.call()
-	elif not passenger.is_empty() and Input.is_action_just_pressed("passenger"):
+	elif not passenger.is_empty() and Keys.take("passenger"):
 		passenger.call.call()

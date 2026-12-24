@@ -26,7 +26,7 @@ const UZ := {
 	"Отведи в сад, подальше от огня": "Bog'ga, olovdan uzoqroqqa olib boring", "Туши огонь в комнатах: осталось %d": "Xonalardagi olovni o'chiring: %d ta qoldi",
 	"Выведи людей: E рядом с человеком": "Odamlarni olib chiqing: yonida E", "Остался кот!": "Mushuk qoldi!",
 	"Время %d:%02d · огонь %d · вывел %d из 4": "Vaqt %d:%02d · olov %d · qutqarildi %d/4",
-	"Пропустить": "O'tkazib yuborish", "Сесть за руль": "Rulga o'tirish", "взять заказ": "buyurtma olish",
+	"Пропустить": "O'tkazib yuborish", "Сесть за руль": "Rulga o'tirish", "Угнать": "Olib qochish", "Сначала уйди от полиции": "Avval politsiyadan qoching", "взять заказ": "buyurtma olish",
 	"газ / тормоз и назад": "gaz / tormoz va orqaga", "руль": "rul", "сильный тормоз": "kuchli tormoz", "занос": "drift", "нитро": "nitro", "прыжок": "sakrash", "крыша": "tom", "сирена": "sirena", "гудок": "signal",
 	"удар, держать: сильный": "zarba, bosib turing: kuchli", "блок": "himoya", "уклон": "chetga", "камера: 1-е / 3-е лицо": "kamera", "взгляд назад": "orqaga qarash",
 	"выйти": "chiqish", "фары": "chiroqlar", "на колёса": "g'ildirakka turg'izish", "скрыть подсказки": "yordamni yashirish", "Пробел": "Probel",
@@ -51,7 +51,7 @@ static func t(text: String) -> String:
 		return text
 	if UZ.has(text):
 		return UZ[text]
-	for part: String in ["Сесть за руль", "взять заказ"]: # подсказки других систем: перевод куска
+	for part: String in ["Сесть за руль", "Угнать", "взять заказ"]: # подсказки других систем: перевод куска
 		if text.contains(part):
 			return text.replace(part, UZ[part])
 	return text

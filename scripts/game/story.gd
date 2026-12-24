@@ -310,6 +310,12 @@ func after_scene() -> void:
 func begin(id := "") -> bool:
 	if busy() or data.is_empty():
 		return false
+	var wanted := game.sys("wanted") if game else null
+	var screen := game.sys("hud") if game else null
+	if wanted and wanted.stars > 0: # миссия начинается только без звёзд
+		if screen:
+			screen.toast(Words.t("Сначала уйди от полиции"))
+		return false
 	if driven():
 		own = driven()
 	_choose(chapters.get(id, chapters.values()[0]))
