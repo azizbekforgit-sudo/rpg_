@@ -73,7 +73,7 @@ func test_not_spawned_in_view(t: Object) -> void:
 			if not seen.has(n.id):
 				seen[n.id] = true
 				var d: float = n.pos.distance_to(v.pos)
-				if d < 44.0 or PeopleScript.sees(v, n.pos) and d < 89.0:
+				if d < 44.0 or PeopleScript.sees(v, n.pos) and d < PeopleScript.SPAWN_SEEN - 1.0:
 					bad += 1
 	t.ok(seen.size() >= 5, "пришли %d" % seen.size())
 	t.ok(bad == 0, "на глазах появилось %d" % bad)

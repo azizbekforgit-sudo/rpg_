@@ -14,7 +14,7 @@ const BODY_DIST := 3.0 ## тело включаем чуть раньше, че�
 const BUBBLE_TIME := 3.5
 const STEPS := "Step_F"
 const LYING := ["Down", "Fall"]
-const POOL_MAX := 16 ## скрытых видов в запасе, остальные освобождаем
+const POOL_MAX := 24 ## скрытых видов в запасе, остальные освобождаем
 
 var people: Node
 var _shown := {} ## id -> Shown
@@ -144,7 +144,7 @@ func _on_said(id: int, reason: String, n: int) -> void:
 
 ## сколько ближних показывать, решает качество (30 или 12), остальные скрыты
 func _limit(from: Vector3) -> void:
-	var list: Array = people.all()
+	var list: Array = people.all().filter(func(n) -> bool: return n.seat < 0) # водители прохожих не вытесняют
 	list.sort_custom(func(a, b) -> bool: return a.pos.distance_squared_to(from) < b.pos.distance_squared_to(from))
 	var most := int(Quality.value("people"))
 	for i in list.size():
@@ -173,7 +173,7 @@ func _process(dt: float) -> void:
 	if _sort_left <= 0:
 		_sort_left = 0.5
 		_limit(from)
-	var new_left := 2 # не больше двух новых за кадр: сборка сетки стоит 7-15 мс
+	var new_left := 1 # не больше одного нового за кадр: сборка сетки стоит 7-15 мс
 	for npc in people.all():
 		var s: Shown = _shown.get(npc.id)
 		if not s:

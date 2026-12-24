@@ -11,11 +11,18 @@ const NpcViewScript := preload("res://scripts/people/npc_view.gd")
 const S := U.STUD
 const WALK := 5.0 * S
 const RUN := 15.0 * S
-const PER_PLAYER := 10
-const CAP := 30
+const CENTER := 25 ## прохожих вокруг игрока днём: проспект, базар, площадь
+const YARD := 12 ## во дворах
+const CAP := 60 ## записей всего, вместе с водителями потока и людьми в заведениях
 const SPAWN_MIN := 45.0
-const SPAWN_MAX := 70.0
-const FAR := 90.0
+const SPAWN_MAX := 95.0
+const SPAWN_SEEN := 75.0 ## м: дальше можно появиться и в кадре, человек там ростом с точку
+const SPAWN_GAP := 0.25 ## с между появлениями: сборка модели стоит кадра
+const FAR := 110.0
+const FPS_LOW := 45.0 ## кадров меньше этого 5 с подряд: людей на пятую часть меньше
+const FPS_GOOD := 55.0 ## больше этого 10 с подряд: снова прибавляем
+const SHARE_MIN := 0.4
+const CROSS_WAIT := 15.0 ## с у перехода без светофора, потом идёт в другую сторону
 const UNSEEN_DIST := 35.0
 const UNSEEN_TIME := 3.0 ## лишние и лежащие
 const LIFE_MIN := 45.0 ## обычного жителя «за спиной» убираем не раньше
@@ -27,7 +34,7 @@ const BODY := 2.5 * S ## ближе этого расходимся
 const STUCK := 3.0
 const CAR_HALF := Vector3(4.2 * S, 1.0, 7.0 * S) ## м: полкузова, если размер машины неизвестен
 const BODY_HALF := 0.3 * S ## м: на столько человек шире точки
-const CARS_NEAR := 120.0 ## м: дальше этого от игрока жителей нет, машины не смотрим
+const CARS_NEAR := 130.0 ## м: дальше этого от игрока жителей нет, машины не смотрим
 const RUSH_TIME := 1.2 ## предупреждаем за 1,2 с, если машина быстрее RUSH_SPEED
 const RUSH_SPEED := 8.0 * S
 const PUSH_MIN := 0.3 ## м/с: медленнее машина считается стоящей
@@ -79,6 +86,8 @@ class Npc extends RefCounted:
 	var unseen := 0.0
 	var think := 0.0
 	var waiting := false ## стоит перед переходом
+	var wait_from := -1.0 ## с какого времени стоит
+	var no_cross_until := 0.0 ## до этого времени переходы не выбирает
 	var keep := false ## человек из заведения
 	var story := false ## человек главы
 	var safe := false
@@ -109,6 +118,9 @@ var _said_at := {}
 var _car_last := {}
 var _car_vel := {}
 var _car_mark := {}
+var _spawn_at := 0.0
+var _share := 1.0 ## доля прохожих по кадрам в секунду
+var _fps_time := 0.0 ## с: сколько подряд кадров мало (меньше нуля: много)
 
 
 func _ready() -> void:
@@ -485,10 +497,19 @@ func _advance(n: Npc, dt: float) -> void:
 		var link := FootGraph.link_between(n.from, to)
 		var begin := FootGraph.pos[n.from]
 		if link and FootGraph.is_crossing(link) and Vector2(n.base.x - begin.x, n.base.z - begin.z).length() < 1.5 * S:
-			if not _walk_allowed(FootGraph.cross_phase(link), n.base):
+			var phase := FootGraph.cross_phase(link)
+			if not _walk_allowed(phase, n.base):
 				n.waiting = true
 				n.progress_at = _clock
+				if n.wait_from < 0.0:
+					n.wait_from = _clock
+				elif phase == "" and _clock - n.wait_from > CROSS_WAIT:
+					n.wait_from = -1.0
+					n.no_cross_until = _clock + 20.0
+					n.path = []
+					n.at = 0
 				return
+	n.wait_from = -1.0
 	var d := target - n.base
 	var flat := Vector3(d.x, 0, d.z)
 	var left := flat.length()
@@ -575,13 +596,32 @@ func hour() -> float:
 func target_count(viewers: Array) -> int:
 	var total := 0.0
 	for v: Dictionary in viewers:
-		total += PER_PLAYER * clampf(NpcZones.density(v.pos, hour()), 0.0, 1.0)
-	return mini(CAP, roundi(total))
+		var most := YARD if NpcZones.zone_at(v.pos) == "yard" else CENTER
+		total += most * NpcZones.crowd(hour()) * _share
+	return mini(int(Quality.value("people")), roundi(total))
+
+
+## кадров не хватает: людей меньше; хватает: прибавляем обратно
+func _watch_fps(dt: float) -> void:
+	var fps := Engine.get_frames_per_second()
+	if fps < FPS_LOW:
+		_fps_time = maxf(_fps_time, 0.0) + dt
+	elif fps > FPS_GOOD:
+		_fps_time = minf(_fps_time, 0.0) - dt
+	else:
+		_fps_time = 0.0
+	if _fps_time >= 5.0:
+		_share = maxf(SHARE_MIN, _share - 0.2)
+		_fps_time = 0.0
+	elif _fps_time <= -10.0:
+		_share = minf(1.0, _share + 0.2)
+		_fps_time = 0.0
 
 
 func _spawn_around(viewers: Array) -> void:
-	if viewers.is_empty() or _street() >= target_count(viewers) or FootGraph.count() == 0:
+	if viewers.is_empty() or _clock < _spawn_at or _street() >= target_count(viewers) or FootGraph.count() == 0:
 		return
+	_spawn_at = _clock + SPAWN_GAP
 	var v: Dictionary = viewers.pick_random()
 	for attempt in 12:
 		var angle := randf() * TAU
@@ -593,7 +633,7 @@ func _spawn_around(viewers: Array) -> void:
 		var ok := true
 		for o: Dictionary in viewers:
 			var d: float = o.pos.distance_to(pos)
-			if d < SPAWN_MIN or (d <= FAR and sees(o, pos)):
+			if d < SPAWN_MIN or d > FAR - 5.0 or (d < SPAWN_SEEN and sees(o, pos)):
 				ok = false
 		if not ok:
 			continue
@@ -744,6 +784,7 @@ func _cars() -> Array:
 func _physics_process(dt: float) -> void:
 	if not game or not game.is_ready:
 		return
+	_watch_fps(dt)
 	_acc += dt
 	if _acc >= STEP:
 		step(minf(_acc, 0.25), _viewers(), _cars())

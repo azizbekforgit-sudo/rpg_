@@ -122,6 +122,8 @@ class N:
 	var node := 0
 	var story := false
 	var afraid_until := 0.0
+	var no_cross_until := 0.0
+	var scare := Vector3.INF
 
 
 static func _brain(town: Town) -> Node3D:

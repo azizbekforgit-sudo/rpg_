@@ -51,9 +51,9 @@ static func zone_at(at: Vector3) -> String:
 	return "yard"
 
 
-static func density(at: Vector3, hour: float) -> float:
-	var d: float = DENSITY[period(hour)]
-	return d * 0.7 if zone_at(at) == "yard" else d
+## доля людей на улице по часам: днём все, ночью треть
+static func crowd(hour: float) -> float:
+	return DENSITY[period(hour)]
 
 
 static func weight(role: String, zone: String, hour: float) -> float:

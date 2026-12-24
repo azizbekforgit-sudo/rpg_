@@ -3,8 +3,12 @@ class_name NpcStates
 ## step возвращает "", "done" или имя следующего состояния.
 
 const S := U.STUD
+const GLANCE := 4.0 ## с: ждёт на месте и оглядывается так часто
+const ARRIVED := 2.0 ## м: считается, что дошёл
+const DOOR_WAIT := 4.0 ## с: игрок стоит у двери, житель не входит и идёт дальше
 const WINDUP := 0.45 ## с: замах видно, можно успеть закрыться
 const WINDUP_QUICK := 0.4
+const SLOT_DIST := 4.0 ## м: ближе встаёт в очередь на удар
 const TURN_REST := 1.5 ## с: ударил, уступает очередь другому
 const QUICK := ["cop", "guard", "criminal"] ## замах WINDUP_QUICK
 
@@ -209,8 +213,15 @@ static func _walk(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			n.objective = job
 			return "Job"
 	var node := FootGraph.nearest(n.pos)
-	if node:
+	if not node or FootGraph.neighbors(node).is_empty(): # занесло туда, где тротуара нет: назад к последнему узлу
+		if n.node and n.node != node and not FootGraph.neighbors(n.node).is_empty():
+			b.move(n, [FootGraph.pos[n.node]], b.walk_speed(n))
+	else:
 		var list := FootGraph.neighbors(node)
+		if b.now() < n.no_cross_until: # на этом переходе уже ждал слишком долго: идёт в другую сторону
+			var dry := list.filter(func(i: int) -> bool: return not FootGraph.is_crossing(FootGraph.link_between(node, i)))
+			if not dry.is_empty():
+				list = dry
 		if not list.is_empty():
 			var i := int(b.random() * list.size()) % list.size()
 			if list[i] == d.get("prev", 0) and list.size() > 1: # назад только из тупика
@@ -270,6 +281,9 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 					from = p
 				b.move(n, path, b.walk_speed(n))
 			elif not b.moving(n):
+				if Vector2(n.pos.x - s.pos.x, n.pos.z - s.pos.z).length() > ARRIVED: # путь оборвался: дело бросает, а не делает посреди дороги
+					n.objective = null
+					return "done"
 				finished = true
 			if d.t > d.get("limit", 60.0): # не дошли за отведённое по длине пути время
 				n.objective = null
@@ -287,12 +301,17 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		"say":
 			b.say(n, s.get("line", "hello"))
 			finished = true
-		"wait":
+		"wait": # ждёт и оглядывается, а не стоит столбом
+			if int(d.t / GLANCE) != int((d.t - dt) / GLANCE):
+				n.yaw += (b.random() - 0.5) * 1.6
 			finished = d.t >= s.get("time", 3)
 		"enter":
 			if b.player_dist(n) > 4.0:
 				n.objective = null
 				b.despawn(n)
+				return "done"
+			if d.t >= DOOR_WAIT:
+				n.objective = null
 				return "done"
 		_:
 			finished = true
@@ -319,6 +338,7 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		return "Flee"
 	if fx and not fx.npc_ready(n.id):
 		d.wind = -1.0
+		b.free_slot(n) # лежит: бьёт следующий
 		b.stop(n)
 		return "" # лежит или оглушён
 	var dist: float = pos.distance_to(n.pos)
@@ -344,7 +364,9 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 				b.play(n, "pull")
 				b.eject(ride.car)
 		return ""
-	var slot: bool = b.now() >= d.get("rest", 0.0) and b.take_slot(n, enemy)
+	if dist > SLOT_DIST: # издалека очередь не держит
+		b.free_slot(n)
+	var slot: bool = dist <= SLOT_DIST and b.now() >= d.get("rest", 0.0) and b.take_slot(n, enemy)
 	# без места у врага ходим кругом в 2,5 м и дразним
 	if not slot and dist <= 3.5:
 		d.wind = -1.0
@@ -394,9 +416,9 @@ static func _flee(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 	var far: bool = n.pos.distance_to(d.pos) >= 40.0
 	if far and b.now() - d.quiet_from >= 6:
 		return "done"
-	if b.moving(n) or far:
+	if b.moving(n):
 		return ""
-	var speed: float = b.run_speed(n) if d.t < 10 else b.walk_speed(n)
+	var speed: float = b.run_speed(n) if d.t < 10 and not far else b.walk_speed(n)
 	var node := FootGraph.nearest(n.pos)
 	if node:
 		var next := FootGraph.flee_step(node, d.pos)

@@ -9,6 +9,7 @@ const LIMIT := {Job = 300, Talk = 20, Watch = 8, Argue = 3, Report = 10, Duty = 
 const ALARM := ["Down", "Fall", "Stagger", "Dodge", "HandsUp", "Flee", "Fight", "Cower"]
 const SCARY := ["Flee", "Fight", "Cower", "HandsUp"]
 const CALM := ["Walk", "Job"]
+const FIRM := ["Flee", "Fight", "Cower", "HandsUp", "Dodge", "Stagger", "Report", "Duty"] ## пустяком не перебить
 const RECALL_GAP := 60.0
 const TALK_RANGE := 8.0 * U.STUD
 
@@ -128,11 +129,11 @@ func _finish(n: Variant) -> void:
 		change(n, "Job" if n.objective != null and n.state != "Job" and not _tasks.has(n.id) else "Walk")
 
 
-## перебить можно тем, что важнее, либо через 2 с
+## перебить можно тем, что важнее. Менее важным только через 2 с и только если не бежит, не дерётся и не звонит
 func _may_change(n: Variant, name: String) -> bool:
 	if n.state in ["Down", "Fall"]:
 		return false
-	return n.state in CALM or people.PRIORITY[name] > people.PRIORITY[n.state] or now() - n.state_since >= 2
+	return n.state in CALM or people.PRIORITY[name] > people.PRIORITY[n.state] or (n.state not in FIRM and now() - n.state_since >= 2)
 
 
 func step_npc(n: Variant, dt: float) -> void:
