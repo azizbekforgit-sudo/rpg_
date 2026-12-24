@@ -1,8 +1,13 @@
 extends Node3D
+signal stepped(pos: Vector3, speed: float) ## стопа жителя коснулась земли, м/с
 ## Показ жителей (client/NpcView.client.luau): модели, плавное движение, позы, реплики, тело вблизи.
 
 const LAYER := 4 ## слой столкновений жителей
 const TURN := TAU ## не быстрее 360°/с
+const TURN_SOFT := 9.0 ## чем меньше, тем мягче корпус доворачивает
+const MOVE_SOFT := 15.0 ## как быстро модель догоняет своё место
+const PACE_SOFT := 8.0 ## как быстро ширина шага следует за скоростью
+const LEAN_SOFT := 7.0 ## как быстро тело наклоняется
 const SHADOW_DIST := 35.0
 const SLOW_FROM := 60.0 ## дальше поза 10 раз/с
 const HIDE_FROM := 120.0
@@ -28,6 +33,8 @@ class Shown extends RefCounted:
 	var model := 0
 	var wear := ""
 	var phase := 0.0
+	var pace := 0.0 ## скорость для ширины шага, studs/с
+	var vel := Vector3.ZERO
 	var head := 0.0
 	var yaw := 0.0
 	var ground := INF
@@ -177,6 +184,9 @@ func _process(dt: float) -> void:
 			_shown[npc.id] = s
 			s.root.position = npc.pos
 			s.yaw = npc.yaw
+			s.pace = 0.0
+			s.vel = Vector3.ZERO
+			s.skeleton.rotation = Vector3.ZERO
 			s.ground = INF
 			s.ray_left = 0.0
 			s.pose_left = 0.0
@@ -196,18 +206,31 @@ func _process(dt: float) -> void:
 			s.ray_left = 0.3
 			s.ground = _ground(s, npc.pos)
 		var want := Vector3(npc.pos.x, s.ground, npc.pos.z)
-		if s.root.position.distance_to(want) > 3.0:
+		var was := s.root.position
+		if was.distance_to(want) > 3.0:
 			s.root.position = want
+			was = want
 		else:
-			s.root.position = s.root.position.lerp(want, 1.0 - exp(-15.0 * dt))
-		s.yaw += clampf(angle_difference(s.yaw, npc.yaw), -TURN * dt, TURN * dt)
+			s.root.position = was.lerp(want, 1.0 - exp(-MOVE_SOFT * dt))
+		s.yaw += clampf(angle_difference(s.yaw, npc.yaw) * (1.0 - exp(-TURN_SOFT * dt)), -TURN * dt, TURN * dt)
 		s.root.rotation.y = s.yaw
 		s.shape.disabled = npc.state == "Down" or not focus or focus.global_position.distance_to(s.root.position) > BODY_DIST
 		if s.bubble.visible:
 			s.bubble_left -= dt
 			s.bubble.visible = s.bubble_left > 0
-		var speed: float = npc.moved / U.STUD
-		s.phase += speed * dt / Pose.cycle_length(speed) * TAU
+		# шаг считаем по пути, который модель прошла на экране: стопы не скользят
+		var vel := (s.root.position - was) * Vector3(1, 0, 1) / maxf(dt, 0.001)
+		var walked := vel.length() / U.STUD
+		s.pace = lerpf(s.pace, walked, 1.0 - exp(-PACE_SOFT * dt))
+		var smooth_vel := s.vel.lerp(vel, 1.0 - exp(-PACE_SOFT * dt))
+		var push := (smooth_vel - s.vel) / maxf(dt, 0.001) if npc.state != "Down" else Vector3.ZERO
+		s.vel = smooth_vel
+		s.skeleton.rotation = s.skeleton.rotation.lerp(Pose.lean(Basis(Vector3.UP, -s.yaw) * push), 1.0 - exp(-LEAN_SOFT * dt))
+		var before := s.phase
+		s.phase += walked * dt / Pose.cycle_length(s.pace) * TAU
+		if walked > 1.0 and far < SHADOW_DIST and npc.state != "Down" and Pose.contact(before, s.phase):
+			stepped.emit(s.root.position, walked * U.STUD)
+		var speed := s.pace
 		s.pose_left -= dt
 		if far > SLOW_FROM and s.pose_left > 0:
 			continue
@@ -250,6 +273,9 @@ func _sit_in_car(s: Shown, npc: Variant) -> void:
 	if s.car_pose == npc.anim or not is_instance_valid(npc.ride):
 		return
 	s.car_pose = npc.anim
+	s.skeleton.rotation = Vector3.ZERO
+	s.pace = 0.0
+	s.vel = Vector3.ZERO
 	s.skeleton.scale = s.size * 0.85
 	var frame := CarPoses.get_pose(npc.anim, "Gentra" if npc.ride.kind == "gentra" else "")
 	for b in s.skeleton.get_bone_count():
@@ -277,12 +303,12 @@ func fx(id: int, data: Dictionary) -> void:
 		"block":
 			s.guard = data.on
 		"dodge":
-			s.clips.play("Dodge_" + data.dir, 2, data.at, 0.05)
+			s.clips.play("Dodge_" + data.dir, 2, data.at, 0.08)
 		"react":
 			var clip := ReactClip.pick(data, data.get("back", false))
 			if clip != "":
 				s.hands_until = 0.0
-				s.clips.play(clip, 2, data.at, 0.05)
+				s.clips.play(clip, 2, data.at, 0.14 if data.react == "fall" or data.react == "down" else 0.09)
 				if data.react == "fall" or data.react == "down":
 					s.floored = true
 					s.down_until = data.at + FightModel.DOWN_TIME
@@ -295,7 +321,7 @@ func _fight(s: Shown, npc: Variant, speed: float) -> void:
 	var t := ClipPlayer.now()
 	if s.floored and npc.state != "Down" and t >= s.down_until:
 		s.floored = false
-		s.clips.play("GetUp_Fast", 2, -1.0, 0.1)
+		s.clips.play("GetUp_Fast", 2, -1.0, 0.2)
 	if s.hands_until > 0 and t >= s.hands_until:
 		s.hands_until = 0.0
 		s.clips.stop(2, 0.2) # клип по кругу сам не кончится

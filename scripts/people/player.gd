@@ -3,6 +3,9 @@ extends CharacterBody3D
 
 signal died
 signal landed_hit(target)
+signal stepped(speed: float) ## стопа коснулась земли, м/с
+signal jumped
+signal landed(power: float) ## 0..1
 
 const MODEL := 133 ## герой ролика (tools/plan4_people.py)
 const RADIUS := 0.33
@@ -11,9 +14,18 @@ const WALK := 16.0 * U.STUD ## 4.48 м/с
 const SPRINT := 1.6
 const JUMP_HEIGHT := 7.2 * U.STUD ## 2.0 м
 const STEP := 0.35
-const ACCEL := 120.0 ## м/с²: у Roblox разгон почти мгновенный
-const TURN := 14.0 ## рад/с
-const BLEND := 0.12
+# ===== плавность: что можно крутить =====
+const START := 45.0 ## м/с²: разгон (шаг набирается за 0,1 с)
+const STOP := 30.0 ## м/с²: остановка
+const LED := 120.0 ## м/с²: пока игрока ведёт enter.gd, он рассчитан на это число
+const TURN := 14.0 ## рад/с, не быстрее
+const TURN_SOFT := 14.0 ## чем меньше, тем мягче корпус доворачивает
+const BLEND := 0.2 ## с: переход между позами
+const PACE_SOFT := 12.0 ## как быстро ширина шага следует за скоростью
+const LEAN_SOFT := 9.0 ## как быстро тело наклоняется
+const LAND_DIP := 0.4 ## присед при посадке, доля позы Cower
+const LAND_TIME := 0.3 ## с
+# ========================================
 const DEAD_TIME := 3.0
 
 var game: Game
@@ -30,6 +42,11 @@ var _kind := "" ## какая поза идёт: смена запускает �
 var _from: Array = []
 var _from_pos := Vector3.ZERO
 var _blend := BLEND
+var _pace := 0.0 ## скорость для ширины шага, studs/с
+var _was_vel := Vector3.ZERO
+var _airborne := false
+var _dip := 0.0 ## сила посадки
+var _dip_at := -INF
 var _show := "" ## поза, заданная снаружи
 var _show_opts := {}
 var _car: Node3D
@@ -64,6 +81,8 @@ func _ready() -> void:
 func teleport(pos: Vector3, to_yaw := 0.0) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
+	_was_vel = Vector3.ZERO
+	_airborne = false
 	yaw = to_yaw
 	rotation = Vector3(0, yaw, 0)
 	reset_physics_interpolation()
@@ -168,22 +187,33 @@ func _move(dt: float) -> void:
 		jump = Input.is_action_pressed("jump")
 		if Input.is_action_pressed("sprint"):
 			speed *= SPRINT
-	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(dir * speed, ACCEL * dt)
+	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(dir * speed, (LED if not active else (START if dir.length() > 0.1 else STOP)) * dt)
 	velocity.x = flat.x
 	velocity.z = flat.z
 	if dir.length() > 0.1:
-		yaw = rotate_toward(yaw, atan2(-dir.x, -dir.z), TURN * dt)
+		var left := angle_difference(yaw, atan2(-dir.x, -dir.z))
+		yaw = wrapf(yaw + clampf(left * (1.0 - exp(-TURN_SOFT * dt)), -TURN * dt, TURN * dt), -PI, PI)
 	rotation = Vector3(0, yaw, 0)
 	var on_floor := is_on_floor()
 	if on_floor and jump:
 		velocity.y = sqrt(2.0 * U.GRAVITY * JUMP_HEIGHT)
 		on_floor = false
+		jumped.emit()
 	# половина тяжести до шага и половина после: высота прыжка не зависит от частоты кадров
 	if not on_floor:
 		velocity.y -= U.GRAVITY * dt / 2
 	if on_floor:
 		_step_up(flat * dt)
+	var fall := -velocity.y
 	move_and_slide()
+	if is_on_floor():
+		if _airborne and fall > 3.0:
+			_dip = clampf(fall / 20.0, 0.0, 1.0)
+			_dip_at = _clock
+			landed.emit(_dip)
+		_airborne = false
+	else:
+		_airborne = true
 	if not is_on_floor():
 		velocity.y -= U.GRAVITY * dt / 2
 	if global_position.y < -30: # провалился: вернуть на площадь
@@ -231,10 +261,17 @@ func _die(dt: float) -> void:
 
 func _animate(dt: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length() / U.STUD # studs/с
-	_phase += speed * dt / Pose.cycle_length(speed) * TAU
+	if _car:
+		speed = 0
+	_pace = lerpf(_pace, speed, 1.0 - exp(-PACE_SOFT * dt))
+	var was := _phase
+	_phase += speed * dt / Pose.cycle_length(_pace) * TAU
+	if speed > 1.0 and is_on_floor() and _dead <= 0 and Pose.contact(was, _phase):
+		stepped.emit(speed * U.STUD)
+	speed = _pace
 	var custom := {}
 	var lift := 0.0
-	var kind := "walk"
+	var kind := "go" ## стоит, идёт, бежит: одна поза, переходит сама
 	var state := "Walk"
 	var anim := ""
 	if _dead > 0:
@@ -254,10 +291,6 @@ func _animate(dt: float) -> void:
 		# прыжок и падение: в старой игре это делал сам Roblox
 		kind = "jump" if velocity.y > 0 else "fall"
 		custom = jump_pose(kind)
-	elif speed > Pose.IDLE_BELOW:
-		kind = "run" if speed > Pose.RUN_FROM else "walk"
-	else:
-		kind = "idle"
 	if kind != _kind:
 		_snapshot()
 		_kind = kind
@@ -271,10 +304,35 @@ func _animate(dt: float) -> void:
 		person.set_bone_pose_position(0, person.get_bone_rest(0).origin + Vector3(0, lift, 0))
 	if _blend < BLEND and not _from.is_empty():
 		_blend += dt
-		var k := clampf(_blend / BLEND, 0, 1)
+		var k := smoothstep(0.0, BLEND, _blend)
 		for b in person.get_bone_count():
 			person.set_bone_pose_rotation(b, (_from[b] as Quaternion).slerp(person.get_bone_pose_rotation(b), k))
 		person.set_bone_pose_position(0, _from_pos.lerp(person.get_bone_pose_position(0), k))
+	_land(kind)
+	_lean(dt, kind)
+
+
+## посадка: ноги пружинят в сторону готовой позы Cower и обратно
+func _land(kind: String) -> void:
+	var t := (_clock - _dip_at) / LAND_TIME
+	if t >= 1.0 or kind != "go":
+		return
+	var k := LAND_DIP * _dip * sin(PI * sqrt(clampf(t, 0.0, 1.0))) # вниз быстро, вверх мягко
+	var got := Pose.compute("Cower", 0.0, 0.0, 0.0)
+	for joint: String in ["LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle", "Waist"]:
+		var b := person.find_bone(joint)
+		var q := Quaternion(Basis.from_euler((got[0][joint] as Vector3) * PI / 180.0, EULER_ORDER_XYZ))
+		person.set_bone_pose_rotation(b, person.get_bone_pose_rotation(b).slerp(q, k))
+	person.set_bone_pose_position(0, person.get_bone_pose_position(0) + Vector3(0, got[1] * k, 0))
+
+
+func _lean(dt: float, kind: String) -> void:
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	var want := Vector3.ZERO
+	if kind == "go" and not _car:
+		want = Pose.lean(Basis(Vector3.UP, -yaw) * (flat - _was_vel) / maxf(dt, 0.001))
+	_was_vel = flat
+	person.rotation = person.rotation.lerp(want, 1.0 - exp(-LEAN_SOFT * dt))
 
 
 func _snapshot() -> void:

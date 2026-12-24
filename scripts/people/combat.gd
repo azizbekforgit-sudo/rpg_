@@ -172,14 +172,14 @@ func _play_mine(fx: Dictionary) -> void:
 		"block":
 			_guard = fx.on
 		"dodge":
-			clips.play("Dodge_" + fx.dir, 2, fx.at, 0.05)
+			clips.play("Dodge_" + fx.dir, 2, fx.at, 0.08)
 			var basis := Basis(Vector3.UP, _player.yaw)
 			var dir: Vector3 = -basis.x if fx.dir == "L" else (basis.x if fx.dir == "R" else basis.z)
 			slide(dir * FightModel.DODGE_STEP * U.STUD, FightModel.DODGE_TIME)
 		"react":
 			var clip := ReactClip.pick(fx, fx.get("back", false))
 			if clip != "":
-				clips.play(clip, 2, fx.at, 0.05)
+				clips.play(clip, 2, fx.at, 0.1)
 				if fx.react == "fall":
 					_down_until = fx.at + FightModel.DOWN_TIME
 			if fx.get("push", 0.0) > 0:
@@ -251,7 +251,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if _down_until > 0 and t >= _down_until:
 		_down_until = 0.0
-		clips.play("GetUp_Fast", 2, -1.0, 0.1)
+		clips.play("GetUp_Fast", 2, -1.0, 0.2)
 	var want := _want_stance()
 	if want != "":
 		clips.play(want, 1, -1.0, 0.15)

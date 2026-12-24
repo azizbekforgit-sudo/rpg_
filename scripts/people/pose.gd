@@ -6,8 +6,34 @@ const IDLE_BELOW := 0.3
 const ONCE := {punch = 0.6, kick = 0.8, pull = 1.0, knock = 3.0, wave = 3.0}
 
 
+# ===== плавность: что можно крутить =====
+const STEP_FULL := 4.0 ## studs/с: с этой скорости шаг во всю ширину, медленнее мельче
+const RUN_BLEND := [7.0, 11.0] ## studs/с: здесь ходьба переходит в бег
+const DROP := [0.7, 0.45] ## насколько таз опускается на широком шаге: ходьба, бег
+const LEAN := 0.0039 ## наклон тела, рад на 1 м/с² разгона
+const LEAN_MAX := 0.17
+# ========================================
+
+
+## [0 стоит .. 1 идёт, 0 шаг .. 1 бег]
+static func gait(speed: float) -> Array:
+	return [smoothstep(IDLE_BELOW, STEP_FULL, speed), smoothstep(RUN_BLEND[0], RUN_BLEND[1], speed)]
+
+
+## длина двух шагов в studs: столько же проходят стопы, поэтому они не скользят
 static func cycle_length(speed: float) -> float:
-	return 7.0 if speed > RUN_FROM else 4.6
+	var g := gait(speed)
+	return lerpf(4.6, 7.0, g[1]) * lerpf(0.45, 1.0, g[0])
+
+
+## между двумя фазами стопа коснулась земли (нога впереди: PI/2 левая, 3PI/2 правая)
+static func contact(before: float, now: float) -> bool:
+	return floori((before - PI / 2) / PI) != floori((now - PI / 2) / PI)
+
+
+## наклон тела: вперёд при разгоне, назад при остановке, внутрь поворота. accel в м/с² в осях тела
+static func lean(accel: Vector3) -> Vector3:
+	return Vector3(clampf(accel.z * LEAN, -LEAN_MAX, LEAN_MAX), 0, clampf(-accel.x * LEAN, -LEAN_MAX, LEAN_MAX))
 
 
 ## поставить позу на скелет PersonMesh
@@ -20,8 +46,13 @@ static func apply(sk: Skeleton3D, state: String, speed: float, phase: float, t: 
 	sk.set_bone_pose_position(0, sk.get_bone_rest(0).origin + Vector3(0, got[1], 0))
 
 
+## мах ноги: по земле стопа идёт ровно, а не рывком в середине шага
+static func _swing(phase: float) -> float:
+	return asin(0.95 * sin(phase)) / asin(0.95)
+
+
 static func _legs(f: Dictionary, phase: float, amp: float, knee: float) -> void:
-	var s := sin(phase)
+	var s := _swing(phase)
 	f.LeftHip = Vector3(s * amp, 0, 0)
 	f.RightHip = Vector3(-s * amp, 0, 0)
 	f.LeftKnee = Vector3(-maxf(0, cos(phase)) * knee, 0, 0)
@@ -88,20 +119,18 @@ static func _act(f: Dictionary, anim: String, t: float) -> float:
 static func compute(state: String, speed: float, phase: float, t: float, anim := "") -> Array:
 	var f := {}
 	var y := 0.0
-	if speed > IDLE_BELOW:
-		var s := sin(phase)
-		if speed > RUN_FROM:
-			_legs(f, phase, 45, 80)
-			_arms(f, -s * 55, s * 55, 75, 75)
-			f.Waist = Vector3(-12, 0, 0)
-		else:
-			_legs(f, phase, 28, 40)
-			_arms(f, -s * 22, s * 22, 12, 12)
-		y = absf(cos(phase)) * 0.06
-	else:
-		var breath := sin(t * 1.7)
-		f.Waist = Vector3(breath * 1.2, 0, 0)
-		_arms(f, breath * 2, breath * 2, 6, 6)
+	var g := gait(speed)
+	var go: float = g[0]
+	var run: float = g[1]
+	var s := _swing(phase)
+	var breath := sin(t * 1.7) * (1.0 - go)
+	var amp := lerpf(28, 45, run) * go
+	_legs(f, phase, amp, lerpf(40, 80, run) * go)
+	var arm := s * lerpf(22, 55, run) * go
+	var bend := lerpf(lerpf(6, 12, go), 75, run)
+	_arms(f, breath * 2 - arm, breath * 2 + arm, bend, bend)
+	f.Waist = Vector3(breath * 1.2 - 12 * run, 0, 0)
+	y = -2.0 * (1.0 - cos(deg_to_rad(s * amp))) * lerpf(DROP[0], DROP[1], run) # нога 2 единицы, на широком шаге таз ниже
 	var still := speed <= IDLE_BELOW
 	match state:
 		"HandsUp":
@@ -139,9 +168,9 @@ static func compute(state: String, speed: float, phase: float, t: float, anim :=
 			f.RightShoulder = Vector3(45, 0, 8); f.RightElbow = Vector3(130, 0, 0); f.Neck = Vector3(-4, 0, -10)
 		"Job":
 			if still:
-				var s := sin(t * 3)
-				_arms(f, 45 + s * 15, 45 - s * 15, 55, 55)
-				f.Waist = Vector3(-14, s * 8, 0)
+				var w := sin(t * 3)
+				_arms(f, 45 + w * 15, 45 - w * 15, 55, 55)
+				f.Waist = Vector3(-14, w * 8, 0)
 	if anim != "" and still and state != "Down":
 		y += _act(f, anim, t)
 	return [f, y]
