@@ -126,6 +126,17 @@ def places():
     json.dump(d, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print('Магазинов переставлено:', len(new))
 
 
+def open_streets(g, wall, road):
+    """снимает флаг 16 «дорогу перекрыл дом» с двусторонних городских улиц, где стен нет и по всей ширине асфальт: иначе навигатор везёт в объезд"""
+    n = []
+    for i, l in enumerate(g['links']):
+        if not int(l[8]) & 16 or int(l[6]) < 1 or l[2] < 1 or l[3] < 1: continue
+        a, b = (np.array(g['nodes'][q - 1][:2]) * S for q in l[:2]); m = float(np.hypot(*(b - a))); u = (b - a) / max(m, .01); half = ((l[2] + l[3]) * l[4] + l[5]) / 2 * S * .9
+        t = np.linspace(0, m, int(m) + 2); q = [a + u * t[:, None] + np.array([-u[1], u[0]]) * half * k for k in (-1, -.5, 0, .5, 1)]
+        if not any(wall(p[:, 0], p[:, 1]).any() for p in q) and min(road(p[:, 0], p[:, 1]).mean() for p in q) > .97: l[8] = int(l[8]) & ~16; n.append(i + 1)
+    return n
+
+
 def merge():
     """после city_new.clean(): дороги, тротуары, люди, предметы"""
     get = city_new.life; floor = Floor(); st = city_new.spots(); wall, road = st['wall'], st['road']
@@ -136,6 +147,7 @@ def merge():
     for l in g['links']:
         for q in l[:2]: deg[q] = deg.get(q, 0) + 1
     for i in net.new: g['nodes'][i][2] = int(deg.get(i + 1, 0) > 2)
+    print('Открыто улиц, помеченных как перекрытые:', open_streets(g, wall, road))
     save(DATA / 'road_graph.json', g); print('Дорог:', len(get('roads')), 'дворовых:', len(get('yards')), '| концы никуда не ведут:', net.far)
     g = read(DATA / 'foot_graph.json'); net = Net(g['nodes'], g['links'], 0, 2); mk = lambda x, z: [round(x / S, 1), round(.9 + floor(x, z) / S, 1), round(z / S, 1), 7.1, 0]; bad = 0
     for l in get('walks'):

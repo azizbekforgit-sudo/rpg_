@@ -8,7 +8,6 @@ const MEND_AFTER := 5.0
 const MEND_EVERY := 0.5
 const MEND := 2.0
 const NEAR := 40.0 ## ближе этого едем прямо на цель
-const OPEN := [4157] ## выезд улицы из ролика на проспект: в графе помечен «здание», на месте дорога свободна
 const LOST := 200.0 ## дальше: переставить за спину игрока
 const STUCK := 2.0
 const BACK := 1.0
@@ -156,7 +155,7 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3) -> 
 			exits = graph.exits(node, 0) # тупик: разворот
 		for e: Dictionary in exits:
 			var flags: Variant = graph.links[e.link].get("flags")
-			if flags != null and int(flags) & 16 and e.link != goal.link and e.link not in OPEN: # дорогу перекрыло здание
+			if flags != null and int(flags) & 16 and e.link != goal.link: # дорогу перекрыло здание; ошибочные пометки снимает tools/port/city_life.py open_streets()
 				continue
 			var key: int = e.link * e.dir
 			# дворы дороже, крутой поворот тоже: едем по улицам, как люди
