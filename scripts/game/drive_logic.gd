@@ -1,40 +1,11 @@
 extends RefCounted
-## Чистая логика езды главы: урон, починка, руль и газ, маршрут. Старое: Story/DriveLogic. Всё в studs.
+## Чистая логика езды главы: руль и газ, маршрут. Старое: Story/DriveLogic. Всё в studs.
 ## graph: порт shared/RoadGraph (nodes[id].pos, links[id] {a,b,len}, nearest_link, lane_point, lane_count, exits).
 
-const HIT_WAIT := 0.7
-const TAXI_HEALTH := 100.0
-const MEND_AFTER := 5.0
-const MEND_EVERY := 0.5
-const MEND := 2.0
 const NEAR := 40.0 ## ближе этого едем прямо на цель
 const LOST := 200.0 ## дальше: переставить за спину игрока
 const STUCK := 2.0
 const BACK := 1.0
-
-
-static func player_rammed(taxi_toward: float, enemy_toward: float) -> bool:
-	return maxf(0.0, taxi_toward) >= maxf(0.0, enemy_toward)
-
-
-## [урон врагу, урон такси]
-static func car_damage(mine: bool, dv: float) -> Array:
-	return [minf(60.0, dv * (1.5 if mine else 0.7)), minf(16.0, dv * (0.1 if mine else 0.24))]
-
-
-static func wall_damage(dv: float) -> float:
-	return minf(16.0, dv * 0.15)
-
-
-## [здоровье, накоплено времени]
-static func mend(health: float, top: float, calm: float, bank: float, dt: float) -> Array:
-	if health <= 0 or health >= top or calm < MEND_AFTER:
-		return [health, 0.0]
-	bank += dt
-	while bank >= MEND_EVERY:
-		bank -= MEND_EVERY
-		health = minf(top, health + MEND)
-	return [health, bank]
 
 
 static func enemy_speed(speed: float, try_n: int) -> float:
