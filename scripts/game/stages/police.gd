@@ -141,7 +141,7 @@ func step(dt: float) -> void:
 	var spot: Variant = wanted.last_seen()
 	for n: String in _names:
 		_pilot.police(n, SPEED if pressing else REST, (spot if spot != null else taxi.global_position) / U.STUD, by_seen)
-	_caught = _caught + passed if close and taxi.linear_velocity.length() < 1.6 else 0.0
+	_caught = _caught + passed if _elapsed > 20.0 and close and taxi.linear_velocity.length() < 1.6 else 0.0
 	if _caught >= BUST_TIME:
 		_over = true
 		var hud: Node = _ctx.game.sys("hud")

@@ -225,7 +225,7 @@ func player_in_taxi() -> bool:
 func ready_taxi(ctx: Object, fixed := {}) -> Object:
 	var key: String = "at_" + ctx.stage.id
 	var saved: Dictionary = ctx.places.get_place(key)
-	var at: Dictionary = saved if ctx.try_n > 1 and not saved.is_empty() else fixed
+	var at: Dictionary = saved if ctx.try_n > 1 and fixed.is_empty() else fixed # точное место из данных важнее запомненного
 	if at.is_empty() and get_car("taxi") == null:
 		var from: Dictionary = saved if not saved.is_empty() else ctx.places.get_place("start")
 		at = ctx.places.offset(from, 5.5, 0.0)

@@ -10,6 +10,9 @@ const NEAR := 90.0 ## studs: ближе красная прибавляет
 const FAR := 240.0 ## дальше ждёт
 const GONE := 250.0 ## м
 const GONE_FOR := 10.0
+const PIN_FOR := 6.0 ## с: красная зажата игроком и не движется
+const PIN_AFTER := 60.0 ## с от начала погони: раньше зажать не считается
+const PIN_HURT := 24.0 ## раз в 1.5 с
 const SLOW := 0.6 ## настоящих секунд замедления
 const FLASH := 0.1
 
@@ -19,6 +22,8 @@ var _unhit := Callable()
 var _elapsed := 0.0
 var _since := 0.0
 var _gone := 0.0
+var _pin := 0.0
+var _pin_at := Vector3.ZERO
 var _leave := PROF_LEAVES
 var _won := false
 var _level := 0 ## 0 цела, 1 искры, 2 половина, 3 горит
@@ -193,6 +198,16 @@ func step(dt: float) -> void:
 	Escape.bars(_ctx, [["red", "Красная"], ["black_1", "Чёрная"]])
 	var away: float = red.global_position.distance_to(taxi.global_position)
 	_pilot.tune(target.car, _speed(target.speed, away / U.STUD), 0.0, false)
+	# зажал её и держит: мотор глохнет, здоровье уходит само. Иначе две машины толкаются в тупике без конца
+	if away > 9.0 or red.global_position.distance_to(_pin_at) > 4.0:
+		_pin = 0.0
+		_pin_at = red.global_position
+	_pin += passed
+	if _pin > PIN_FOR and _elapsed > PIN_AFTER:
+		_pin -= 1.5
+		_ctx.cars._damage(target.car, PIN_HURT)
+		if _won:
+			return
 	_gone = _gone + passed if away > GONE else 0.0
 	if _gone >= GONE_FOR:
 		_ctx.fail("target_lost")

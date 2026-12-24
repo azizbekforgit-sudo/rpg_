@@ -237,7 +237,7 @@ func step(dt: float) -> void:
 			var away: float = lola.global_position.distance_to(taxi.global_position) / U.STUD
 			var rule: Dictionary = _ctx.stage.results[0]
 			_near = _near + passed if away < rule.within + 14.0 and taxi.linear_velocity.length() / U.STUD < rule.slower_than else 0.0
-			if _near > 0.4:
+			if _near > 1.2: # именно остановился, а не ткнулся рядом в столб
 				_over = true
 				_ctx.done(_ctx.stage.help)
 				return

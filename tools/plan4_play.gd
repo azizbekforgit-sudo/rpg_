@@ -174,7 +174,7 @@ func _play_all(until: String) -> void:
 
 ## где игроку положено стоять: ролик, разговор, двор
 func _may_stand() -> bool:
-	return data_type() in ["video", "scene", "talk", "choice", "police", "firefight", "fight"]
+	return data_type() in ["video", "scene", "talk", "choice", "police", "firefight", "fight", "pickup"]
 
 
 var _file: FileAccess
@@ -440,9 +440,9 @@ func _chase(red: Object, dt: float) -> void:
 	var away: float = red.global_position.distance_to(car.global_position) / U.STUD
 	var rel: Vector3 = car.global_transform.affine_inverse() * red.global_position / U.STUD
 	_ram += dt
-	if away < 18.0 and _ram > 1.6 and car.linear_velocity.distance_to(red.linear_velocity) < 3.0:
+	if away < 18.0 and _ram > 2.4 and car.linear_velocity.distance_to(red.linear_velocity) < 3.0:
 		_ram = 0.0
-	if _ram < 0.7: # отъехать для разгона
+	if _ram < (0.7 if clock - _last_time < 6.0 else 1.6): # отъехать для разгона
 		_press("move_forward", 0.0)
 		_press("move_back", 1.0)
 		return
