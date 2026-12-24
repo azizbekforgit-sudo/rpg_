@@ -89,6 +89,25 @@ func build(key: Vector2i, _detailed: bool) -> Array:
 	return [made, []]
 
 
+## места деталей одного вида ближе r метров, от ближней к дальней
+func near(kind: int, at: Vector3, r: float) -> Array:
+	var found: Array = []
+	var middle := Vector2i(floori(at.x / cell), floori(at.z / cell))
+	for x in range(middle.x - 1, middle.x + 2):
+		for z in range(middle.y - 1, middle.y + 2):
+			var where: Array = _cells.get(Vector2i(x, z), [])
+			if where.is_empty():
+				continue
+			var rows := _blob.slice(int(where[0]), int(where[0]) + int(where[1]) * ROW).to_float32_array()
+			for o in range(0, rows.size(), 8):
+				if int(rows[o]) == kind:
+					var p := Vector3(rows[o + 1], rows[o + 2], rows[o + 3])
+					if p.distance_to(at) < r:
+						found.append(p)
+	found.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
+	return found
+
+
 ## [место, цвет] одной строки файла
 static func _row(r: PackedFloat32Array, origin: Vector3) -> Array:
 	var turn := Basis(Vector3.UP, r[4])

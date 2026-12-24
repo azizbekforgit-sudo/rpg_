@@ -38,6 +38,7 @@ func start() -> void:
 		light.light_color = Color(1.0, 0.82, 0.55)
 		light.omni_range = 22.0
 		light.shadow_enabled = false
+		light.light_volumetric_fog_energy = 0.3 # сам конус рисует lamp_pools.gd
 		light.visible = false
 		add_child(light)
 		_lights.append(light)

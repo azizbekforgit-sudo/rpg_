@@ -5,6 +5,8 @@ extends Node3D
 
 const DATA := "res://assets/data/rooms/%s.json"
 
+const FIR_LIGHT := 2.0 ## тёплый свет у ёлки
+
 var game: Game
 var places: Array = [] ## записи places.json, studs и градусы
 var live: Array = [] ## [{place, data, node, inside, groups}]
@@ -198,5 +200,5 @@ func _fir(at: Node3D) -> void:
 	warm.position = Vector3(0, 4.0, 0)
 	warm.omni_range = 18.0
 	warm.light_color = Color(1.0, 0.75, 0.45)
-	warm.light_energy = 1.2
+	warm.light_energy = FIR_LIGHT
 	at.add_child(warm)

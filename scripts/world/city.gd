@@ -47,6 +47,7 @@ var _shared: ShaderMaterial
 var _lake := ShaderMaterial.new()
 var _window := ShaderMaterial.new()
 var _shores: Array = [] ## [Rect2 в метрах, Vector4 для шейдера]; после _ready только чтение (его читают потоки)
+var dark := 0.0 ## 0 день, 1 ночь
 var _level := 0 ## уровень качества, под который настроены материалы
 var noise_tex: NoiseTexture2D
 var bump_tex: NoiseTexture2D ## нормаль из шума: рельеф материалов и рябь
@@ -111,6 +112,10 @@ func _ready() -> void:
 	details.name = "Details"
 	details.city = self
 	add_child(details)
+	var air := Air.new() # пыль, листья, пар, брызги
+	air.name = "Air"
+	air.city = self
+	add_child(air)
 	var lamps := Lamps.new()
 	lamps.name = "Lamps"
 	lamps.city = self
@@ -152,6 +157,7 @@ func _open_water() -> void:
 
 ## 0 днём, 1 ночью: окна домов (night.gd)
 func set_night(k: float) -> void:
+	dark = k
 	_window.set_shader_parameter("night", k)
 
 
@@ -248,7 +254,8 @@ static func split(groups: Array, class_names: Array, corner: Vector3, shores: Ar
 	var out: Array = []
 	for g: Array in groups:
 		var title: String = class_names[g[1]]
-		if int(g[0]) != 0 and title != "glass" or not title in ["glass", "neon", "plastic"]:
+		if int(g[0]) != 0 and title != "glass" or not title in ["glass", "neon", "plastic"] \
+				or title == "plastic" and corner != Vector3.ZERO: # вода из пластика есть только в общем куске
 			out.append(g)
 			continue
 		var source: PackedFloat32Array = g[4]

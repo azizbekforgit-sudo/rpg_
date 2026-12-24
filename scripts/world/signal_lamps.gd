@@ -7,6 +7,7 @@ const SHOW := 110.0 ## м
 const HEAD := 5.0 ## м от столба до дальней головки (15 studs)
 const OFF := [Color(0.22, 0.05, 0.04), Color(0.2, 0.16, 0.04), Color(0.04, 0.16, 0.08)]
 const ON := [Color(1.0, 0.18, 0.12), Color(1.0, 0.72, 0.1), Color(0.15, 1.0, 0.45)]
+const SHINE := 1.5 ## во столько раз ярче белого горящая лампа: вокруг неё появляется ореол
 const ORDER := {red = 0, yellow = 1, green = 2}
 
 var game ## берём у props
@@ -22,7 +23,7 @@ func _ready() -> void:
 		for c: Color in [OFF[i], ON[i]]:
 			var m := StandardMaterial3D.new()
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.albedo_color = c
+			m.albedo_color = c * SHINE if c == ON[i] else c
 			pair.append(m)
 		_paint.append(pair)
 

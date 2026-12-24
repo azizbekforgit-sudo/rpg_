@@ -156,6 +156,15 @@ func _look(pages: Dictionary, x: int, z: int) -> Vector4:
 	return Vector4(page[i] & 7, page[i] >> 3, page[area + i] / 255.0 * 1.7 - 0.1, page[area * 2 + i])
 
 
+## над точкой крыша или она в стене
+func roof(at: Vector3) -> bool:
+	if _index.is_empty():
+		return false
+	var step := city.chunk / _side
+	var c := _look({}, floori(at.x / step), floori(at.z / step))
+	return int(c.x) == HARD and c.y > 0.0
+
+
 func _lift(what: int, edge: float, x: float, z: float) -> float:
 	var high := LAWN_BUMP if what == GRASS else SOIL_BUMP
 	return LIP + minf(edge / 4.0, 1.0) * high * (0.5 + 0.5 * _noise.get_noise_2d(x, z))
