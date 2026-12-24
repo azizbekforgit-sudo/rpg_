@@ -31,6 +31,14 @@ const TABLE := {
 	fire = [120, 18, 20, 36, 44, 42, "R", 28, 4.0], taxi = [140, 30, 28, 48, 62, 60, "F", 35, 1.05],
 	hill_suv = [120, 26, 23, 44, 52, 50, "4", 33, 1.45], pickup = [112, 25, 24, 42, 54, 44, "R", 34, 1.4],
 	tiny_car = [85, 20, 26, 44, 56, 54, "F", 40, 0.6],
+	biznes_sedan = [145, 28, 27, 44, 58, 56, "R", 29, 1.2], elektro = [145, 28, 36, 44, 54, 52, "R", 31, 1.4],
+	eski_sedan = [105, 24, 20, 38, 50, 48, "R", 32, 0.9], furgoncha = [105, 24, 19, 38, 50, 48, "F", 33, 1.25],
+	kichik_xetchbek = [115, 24, 28, 44, 58, 56, "F", 39, 0.85], krossover = [125, 26, 24, 44, 54, 52, "F", 33, 1.2],
+	kupe_krossover = [150, 28, 30, 48, 62, 60, "4", 33, 1.3], miniven = [115, 25, 20, 33, 50, 48, "F", 33, 1.35],
+	oila_jipi = [120, 26, 19, 42, 56, 54, "4", 32, 1.7], oila_sedani = [135, 28, 26, 44, 58, 56, "F", 32, 1.0],
+	quticha = [85, 20, 20, 44, 56, 54, "F", 42, 0.7], sport_sedan = [175, 30, 40, 52, 68, 58, "R", 34, 1.15],
+	universal = [135, 28, 25, 44, 60, 58, "F", 32, 1.1], xetchbek = [130, 27, 28, 44, 60, 58, "F", 36, 0.95],
+	yumaloq_sedan = [130, 26, 25, 40, 56, 54, "F", 33, 0.95],
 }
 ## подвеска по видам: x0, rest, zc, zr
 const SOFT := {
@@ -59,14 +67,14 @@ var _track := 0.0
 static func config(kind: String) -> Dictionary:
 	if not _cfg.has(kind):
 		var t: Array = TABLE[kind]
-		var soft: Array = SOFT.get(kind, [1.0, 2.2, 0.30, 0.50])
+		var soft: Array = SOFT.get(Car.BASE.get(kind, kind), [1.0, 2.2, 0.30, 0.50])
 		var slow := kind in ["truck", "fire"]
 		_cfg[kind] = {
 			mass = t[8], gripFront = float(t[4]), gripRear = float(t[5]), handbrakeGripRear = t[5] * 0.65,
 			slip = 0.25, maxSpeed = float(t[0]), maxReverse = float(t[1]), accel = float(t[2]), accelTop = t[2] * 0.2,
 			drive = t[6], brake = float(t[3]), brakeBias = 0.55, coast = 5.0,
 			steerMax = float(t[7]), steerMin = 8.0 if slow else 7.0, steerFade = 120.0, steerSpeed = 3.5 if slow else 4.5,
-			x0 = soft[0], rest = soft[1], zc = soft[2], zr = soft[3], antiRoll = 0.2 if kind == "hill_suv" else 0.35,
+			x0 = soft[0], rest = soft[1], zc = soft[2], zr = soft[3], antiRoll = 0.2 if Car.BASE.get(kind, kind) == "hill_suv" else 0.35,
 		}
 	return _cfg[kind]
 

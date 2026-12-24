@@ -8,11 +8,22 @@ signal crashed(car: Car, other: Object, zone: String, dv: float)
 
 const SCALE := 1.08 ## FleetConfig.Scale
 const CLEARANCE := 1.4 ## studs: низ кузова над дорогой, бордюры его не достают
-const KINDS := ["sedan", "van", "beach", "supercar", "monster", "truck", "city", "coupe", "police", "fire",
+const OLD_KINDS := ["sedan", "van", "beach", "supercar", "monster", "truck", "city", "coupe", "police", "fire",
 	"taxi", "hill_suv", "pickup", "tiny_car", "gentra"]
+## новые машины (inbox/cars, tools/port/new_cars.py) -> старая, у которой берём всё, чего нет в паспорте
+const BASE := {biznes_sedan = "sedan", elektro = "sedan", eski_sedan = "sedan", furgoncha = "van",
+	kichik_xetchbek = "tiny_car", krossover = "hill_suv", kupe_krossover = "hill_suv", miniven = "van",
+	oila_jipi = "hill_suv", oila_sedani = "sedan", quticha = "tiny_car", sport_sedan = "coupe",
+	universal = "sedan", xetchbek = "sedan", yumaloq_sedan = "sedan"}
+const KINDS := OLD_KINDS + ["biznes_sedan", "elektro", "eski_sedan", "furgoncha", "kichik_xetchbek", "krossover",
+	"kupe_krossover", "miniven", "oila_jipi", "oila_sedani", "quticha", "sport_sedan", "universal", "xetchbek",
+	"yumaloq_sedan"]
 ## масса относительно Gentra (Handling.luau)
 const MASS := {gentra = 1.0, sedan = 1.0, city = 0.8, van = 1.3, beach = 1.0, coupe = 0.95, supercar = 1.0,
-	police = 1.1, monster = 2.2, truck = 3.5, fire = 4.0, taxi = 1.05, hill_suv = 1.45, pickup = 1.4, tiny_car = 0.6}
+	police = 1.1, monster = 2.2, truck = 3.5, fire = 4.0, taxi = 1.05, hill_suv = 1.45, pickup = 1.4, tiny_car = 0.6,
+	biznes_sedan = 1.2, elektro = 1.4, eski_sedan = 0.9, furgoncha = 1.25, kichik_xetchbek = 0.85, krossover = 1.2,
+	kupe_krossover = 1.3, miniven = 1.35, oila_jipi = 1.7, oila_sedani = 1.0, quticha = 0.7, sport_sedan = 1.15,
+	universal = 1.1, xetchbek = 0.95, yumaloq_sedan = 0.95}
 const MASS_KG := 1200.0
 ## FleetInfo.luau: наклон руля, камера, угол двери
 const INFO := {
@@ -26,6 +37,21 @@ const INFO := {
 	police = {column = 22.0, cam = 6.8, angle = 62.0, drift = true}, fire = {column = 48.0, cam = 12.0, angle = 62.0},
 	taxi = {column = 22.0, cam = 6.8, angle = 62.0}, hill_suv = {column = 22.0, cam = 6.8, angle = 62.0},
 	pickup = {column = 24.0, cam = 7.0, angle = 62.0, drift = true}, tiny_car = {column = 18.0, cam = 5.4, angle = 62.0},
+	biznes_sedan = {column = 22.0, cam = 6.6, angle = 62.0, title = "Бизнес-седан"},
+	elektro = {column = 22.0, cam = 6.4, angle = 62.0, title = "Электромобиль"},
+	eski_sedan = {column = 24.0, cam = 6.2, angle = 62.0, title = "Старый седан"},
+	furgoncha = {column = 24.0, cam = 6.8, angle = 62.0, title = "Фургончик"},
+	kichik_xetchbek = {column = 18.0, cam = 5.6, angle = 62.0, title = "Малый хэтчбек"},
+	krossover = {column = 22.0, cam = 6.6, angle = 62.0, title = "Кроссовер"},
+	kupe_krossover = {column = 22.0, cam = 6.6, angle = 62.0, title = "Купе-кроссовер"},
+	miniven = {column = 24.0, cam = 7.0, angle = 62.0, title = "Минивэн"},
+	oila_jipi = {column = 22.0, cam = 7.2, angle = 62.0, title = "Семейный джип"},
+	oila_sedani = {column = 22.0, cam = 6.2, angle = 62.0, title = "Семейный седан"},
+	quticha = {column = 18.0, cam = 5.4, angle = 62.0, title = "Коробочка"},
+	sport_sedan = {column = 20.0, cam = 6.4, angle = 62.0, title = "Спорт-седан", drift = true},
+	universal = {column = 22.0, cam = 6.4, angle = 62.0, title = "Универсал"},
+	xetchbek = {column = 22.0, cam = 6.0, angle = 62.0, title = "Хэтчбек"},
+	yumaloq_sedan = {column = 22.0, cam = 6.2, angle = 62.0, title = "Круглый седан"},
 }
 
 const BOOST_POWER := {supercar = 55.0, monster = 40.0} ## studs/с², FleetConfig

@@ -3,7 +3,7 @@ extends RefCounted
 
 
 func test_all_cars(t: Object) -> void:
-	t.near(Car.KINDS.size(), 15, 0, "машин")
+	t.near(Car.KINDS.size(), 30, 0, "машин")
 	for kind: String in Car.KINDS:
 		var car := Car.create(kind)
 		var fl: Dictionary = car.wheels.FL

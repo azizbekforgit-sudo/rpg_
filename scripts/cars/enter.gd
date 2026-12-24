@@ -161,7 +161,7 @@ func busy() -> bool:
 
 
 func title(car: Car) -> String:
-	return _fleet.get(car.kind, {}).get("Title", "Gentra")
+	return _fleet.get(car.kind, {}).get("Title", Car.INFO[car.kind].get("title", "Gentra"))
 
 
 func _player() -> Node:
@@ -346,7 +346,7 @@ func _pose() -> void:
 	var p := _player()
 	var driver: bool = _car.seats[_seat].driver
 	p.show_pose("car_drive" if driver else "car_passenger",
-		{car = _fleet.get(_car.kind, {}).get("Model", "Gentra"), steer = _car.steer if driver else 0.0})
+		{car = _fleet.get(Car.BASE.get(_car.kind, _car.kind), {}).get("Model", "Gentra"), steer = _car.steer if driver else 0.0})
 
 
 ## вытащить водителя-жителя: тот же человек встаёт рядом

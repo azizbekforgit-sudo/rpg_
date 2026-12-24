@@ -85,7 +85,7 @@ func park_row(base: Vector3) -> void:
 func _try_rows(front: Vector3, away: Vector3) -> Dictionary:
 	var result := {}
 	var depth := 0.0
-	var order: Array = Car.KINDS.filter(func(k: String) -> bool: return k != "gentra")
+	var order: Array = Car.OLD_KINDS.filter(func(k: String) -> bool: return k != "gentra")
 	for first in range(0, order.size(), PER_ROW):
 		var row: Array = order.slice(first, first + PER_ROW)
 		# дальние ряды смотрят наружу, иначе упираются в первый

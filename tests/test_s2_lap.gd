@@ -4,7 +4,7 @@ extends RefCounted
 
 func test_every_car_laps(t: Object) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
-	t.ok(Car.KINDS.size() == 15, "15 машин")
+	t.ok(Car.KINDS.size() == 30, "30 машин")
 	var world := Node3D.new()
 	tree.root.add_child(world)
 	var floor_ := StaticBody3D.new()
@@ -17,7 +17,7 @@ func test_every_car_laps(t: Object) -> void:
 	var runs: Array = []
 	for i in Car.KINDS.size():
 		var car := Car.create(Car.KINDS[i])
-		car.position = Vector3((i - 7) * 120.0, car.height, 0)
+		car.position = Vector3((i - 15) * 65.0, car.height, 0)
 		world.add_child(car)
 		runs.append({car = car, from = car.position, turned = 0.0, last = 0.0, up = 1.0, far = 0.0, done = 0.0})
 	for i in 3:
