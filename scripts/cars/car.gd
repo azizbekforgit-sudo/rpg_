@@ -58,6 +58,8 @@ const BOOST_POWER := {supercar = 55.0, monster = 40.0} ## studs/с², FleetConfi
 const BOOST_SECONDS := 3.0
 const HOP_POWER := 52.0
 const FLIP := {monster = 8.0, truck = 7.0, fire = 7.0, tiny_car = 3.5}
+const CONTACTS := 8 ## сколько касаний кузова физика отдаёт за шаг
+const TOUCH_KEEP := 12 ## шагов физики помним касания: по ним crash.gd ставит вмятину
 const ANIM_DIST := 34.0 ## м: дальше колёса не считаем (AnimDist 120 studs)
 
 static var _parts := {}
@@ -82,6 +84,7 @@ var bent := {} ## сторона двери -> перекос после уда�
 var bailed := false ## выпрыгнули на ходу: катится без ручника
 var ignore: Array[RID] = [] ## кого не видят лучи колёс
 var physics: CarPhysics
+var touched: Array = [] ## касания кузова: [шаг физики, точка в осях машины (м), нормаль в мире, сила]
 var _calm := 0
 var _parked_for := 0.0
 var height := 0.0 ## м: центр тела над дорогой
@@ -126,6 +129,7 @@ func _build(k: String, color: Variant) -> void:
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3.ZERO
 	freeze = true
+	max_contacts_reported = CONTACTS
 	var slip := PhysicsMaterial.new()
 	slip.friction = 0.0
 	slip.bounce = 0.0
@@ -369,6 +373,18 @@ func wake() -> void:
 	can_sleep = false
 	_calm = 0
 	_parked_for = 0.0
+
+
+## где кузов коснулся стены или столба. Пол не считаем
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	var now := Engine.get_physics_frames()
+	while not touched.is_empty() and now - touched[0][0] > TOUCH_KEEP:
+		touched.pop_front()
+	var inv := state.transform.affine_inverse()
+	for i in state.get_contact_count():
+		var normal := state.get_contact_local_normal(i)
+		if absf(normal.y) < 0.7:
+			touched.append([now, inv * state.get_contact_local_position(i), normal, state.get_contact_impulse(i).length()])
 
 
 func _physics_process(dt: float) -> void:

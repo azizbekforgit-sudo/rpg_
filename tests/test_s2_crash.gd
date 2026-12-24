@@ -69,3 +69,17 @@ func test_hit_parked(t: Object) -> void:
 	for mass: float in [1.1, 3.5]:
 		var r: Array = R.resolve(_b(0, 0, 0, -1, 0, -53, 1.1), _b(0, -15.8, 0, -1, 0, 0, mass))
 		t.ok(R.depth(r[0].dv) > 0.0 and R.depth(r[1].dv) > 0.0, "мнутся обе, масса второй %.1f" % mass)
+
+
+## план 5: вмятина ровно в точке касания, дальняя зона целая
+func test_point(t: Object) -> void:
+	var list := []
+	t.ok(R.apply_at(list, Vector3(3, 0, -1), 3, 8, 40, 1) and list.size() == 1, "один удар, одна вмятина")
+	t.ok(list[0].zone == "R" and (list[0].at as Vector3).distance_to(Vector3(3, 0, -1)) < 0.01, "точка сохранена")
+	t.near(R.depth_of(list, "BR"), 0.0, 0.001, "задний угол целый")
+	R.apply_at(list, Vector3(2.9, 0, -1.5), 3, 8, 40, 2)
+	t.near(list.size(), 1, 0, "рядом углубляет")
+	R.apply_at(list, Vector3(-3, 0, 7), 3, 8, 40, 3)
+	t.ok(list.size() == 2 and list[1].zone == "BL", "другой угол отдельно")
+	var a: Array = R.on_skin(Vector3(2.4, 0, -8.2), 3, 8)
+	t.ok(a[0].z == -8 and a[1].z < 0 and a[1].x > 0, "у угла мнёт по диагонали")

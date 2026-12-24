@@ -13,6 +13,7 @@ const ARM := 3.5 ## м над дорогой: выше этого рядом с�
 const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
 
 var game
+var struck: Array = [] ## что сбил последний hit: {pos (м), hold}; читает и чистит crash.gd
 var _grid := {} ## Vector2i -> [запись]
 var _words: Array[String] = []
 var _numbers := {} ## слово -> номер в _words
@@ -124,6 +125,7 @@ func hit(car: RigidBody3D, velocity: Vector3, mass: float) -> float:
 			# пусто (предмет ещё не подгружен): об пустоту не тормозим
 			if knock(record, car, velocity):
 				speed = rest
+				struck.append({pos = record.pos, hold = hold})
 		elif hold < INF and _shaken.get(record.id, 0.0) < _clock:
 			# не хватило: качнулся и расшатан
 			_shaken[record.id] = _clock + 1.5

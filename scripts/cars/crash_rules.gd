@@ -1,5 +1,7 @@
 class_name CrashRules
 ## Чистые правила аварии: Impact (удар без мячика), Dents (что мнётся), DamageService (журнал).
+## Удар в журнале: {zone, depth, seed, at, out, near}. at: точка касания в осях машины (studs, перёд -Z),
+## out: куда смотрит кузов в этом месте, near: {соседняя зона: сколько до неё}.
 ## Всё в studs, вид сверху. Кузов: {pos, look, hw, hl, vel: Vector3, mass: 1.0 = Gentra}.
 
 const BOUNCE := 0.08
@@ -16,6 +18,10 @@ const MAX_DEPTH := 2.2
 const SPILL := 0.35
 const STEAM_FRONT := 2.0
 const WOUNDED := 0.85
+const JOIN := 1.5 ## удар ближе этого к прежнему углубляет старую вмятину
+const MAX_HITS := 10
+const DENT_BASE := 1.2 ## радиус вмятины: DENT_BASE + DENT_GROW * глубина
+const DENT_GROW := 1.6
 const RING := ["F", "FR", "R", "BR", "B", "BL", "L", "FL"]
 const DIR := {F = Vector2(0, -1), FR = Vector2(1, -1), R = Vector2(1, 0), BR = Vector2(1, 1),
 	B = Vector2(0, 1), BL = Vector2(-1, 1), L = Vector2(-1, 0), FL = Vector2(-1, -1)}
@@ -81,11 +87,40 @@ static func touching(a: Dictionary, b: Dictionary, margin: float) -> bool:
 
 ## с какой стороны пришла помеха: push = на сколько изменилась скорость
 static func side(b: Dictionary, push: Vector3) -> String:
+	return zone(b, side_point(b, push))
+
+
+static func side_point(b: Dictionary, push: Vector3) -> Vector3:
 	var dir := -_flat(push).normalized()
 	var x := absf(dir.dot(right_of(b)))
 	var z := absf(dir.dot(b.look))
 	var reach := minf(b.hw / maxf(x, 1e-6), b.hl / maxf(z, 1e-6))
-	return zone(b, b.pos + dir * reach)
+	return b.pos + dir * reach
+
+
+## точка мира в осях машины: x вправо, перёд -Z
+static func local(b: Dictionary, point: Vector3) -> Vector3:
+	var d: Vector3 = point - b.pos
+	return Vector3(d.dot(right_of(b)), d.y, -d.dot(b.look))
+
+
+static func zone_at(at: Vector3, hw: float, hl: float) -> String:
+	return zone({pos = Vector3.ZERO, look = Vector3.FORWARD, hw = hw, hl = hl}, at)
+
+
+## ближайшее место на стенке: [точка, куда смотрит кузов]; у угла взгляд по диагонали
+static func on_skin(at: Vector3, hw: float, hl: float) -> Array:
+	var p := Vector3(clampf(at.x, -hw, hw), at.y, clampf(at.z, -hl, hl))
+	var x := hw - absf(p.x)
+	var z := hl - absf(p.z)
+	var out := Vector3(signf(p.x) * maxf(0.0, 1.0 - x / CORNER), 0, signf(p.z) * maxf(0.0, 1.0 - z / CORNER))
+	if x < z:
+		p.x = hw if p.x > 0 else -hw
+		out.x = signf(p.x)
+	else:
+		p.z = hl if p.z > 0 else -hl
+		out.z = signf(p.z)
+	return [p, out.normalized()]
 
 
 ## [точка касания, нормаль от a к b]
@@ -119,7 +154,7 @@ static func _after(b: Dictionary, change: Vector3, point: Vector3, aim: float) -
 	var inertia: float = (pow(2 * b.hw, 2) + pow(2 * b.hl, 2)) / 12.0
 	var spin := clampf(aim * (r.z * change.x - r.x * change.z) / inertia, -MAX_SPIN, MAX_SPIN)
 	var vel: Vector3 = b.vel + change
-	return {vel = Vector3(vel.x, minf(vel.y, MAX_UP), vel.z), spin = spin, dv = change.length(), zone = zone(b, point)}
+	return {vel = Vector3(vel.x, minf(vel.y, MAX_UP), vel.z), spin = spin, dv = change.length(), zone = zone(b, point), at = local(b, point)}
 
 
 ## [изменение скорости или null, aim]
@@ -185,6 +220,69 @@ static func apply(list: Array, at_zone: String, dv: float, rnd: int) -> bool:
 	return true
 
 
+## радиус вмятины глубиной d
+static func radius(d: float) -> float:
+	return DENT_BASE + DENT_GROW * d
+
+
+## сколько от точки на стенке до соседних зон
+static func neighbours(at: Vector3, at_zone: String, hw: float, hl: float) -> Dictionary:
+	var out := {}
+	var i := RING.find(at_zone)
+	for name_: String in [RING[(i + 1) % 8], RING[(i + 7) % 8]]:
+		var d: Vector2 = DIR[name_]
+		var x := maxf(0.0, hw - CORNER - at.x * d.x) if d.x != 0 else maxf(0.0, absf(at.x) - hw + CORNER)
+		var z := maxf(0.0, hl - CORNER - at.z * d.y) if d.y != 0 else maxf(0.0, absf(at.z) - hl + CORNER)
+		out[name_] = Vector2(x, z).length()
+	return out
+
+
+## удар в точку at: вмятина ровно там; рядом с прежней углубляет её
+static func apply_at(list: Array, at: Vector3, hw: float, hl: float, dv: float, rnd: int) -> bool:
+	var d := depth(dv)
+	if d == 0:
+		return false
+	var skin := on_skin(at, hw, hl)
+	var hit := {}
+	for h: Dictionary in list:
+		if h.has("at") and (h.at as Vector3).distance_to(skin[0]) < JOIN:
+			hit = h
+			break
+	if hit.is_empty():
+		hit = {depth = d, seed = rnd, at = skin[0]}
+		list.append(hit)
+	else:
+		hit.at = (hit.at as Vector3).lerp(skin[0], d / (hit.depth + d))
+		hit.depth = merge(hit.depth, d)
+	skin = on_skin(hit.at, hw, hl)
+	hit.at = skin[0]
+	hit.out = skin[1]
+	hit.zone = zone_at(hit.at, hw, hl)
+	hit.near = neighbours(hit.at, hit.zone, hw, hl)
+	if list.size() > MAX_HITS: # самую мелкую забываем
+		var least := 0
+		for i in list.size():
+			if list[i].depth < list[least].depth:
+				least = i
+		list.remove_at(least)
+	return true
+
+
+## [точка, куда смотрит стенка] удара; у записи без точки середина зоны
+static func spot(h: Dictionary, hw: float, hl: float) -> Array:
+	return [h.at, h.out] if h.has("at") else anchor(h.zone, hw, hl)
+
+
+## насколько промято место point (в осях машины, высота не важна)
+static func depth_near(hits: Array, point: Vector3, hw: float, hl: float) -> float:
+	var best := 0.0
+	for h: Dictionary in hits:
+		var at: Vector3 = spot(h, hw, hl)[0]
+		var far := Vector2(at.x - point.x, at.z - point.z).length()
+		best = maxf(best, h.depth * (1.0 - far / radius(h.depth)))
+	return best
+
+
 static func front(list: Array) -> float:
 	var sum := 0.0
 	for h: Dictionary in list:
@@ -213,7 +311,8 @@ static func anchor(at_zone: String, hw: float, hl: float) -> Array:
 
 ## тёмные сколы и складки на стенке
 static func patches(hit: Dictionary, hw: float, hl: float, height: float) -> Array:
-	var a := anchor(hit.zone, hw, hl)
+	var exact := hit.has("at")
+	var a := spot(hit, hw, hl)
 	var d: Vector2 = DIR.get(hit.zone, DIR.F)
 	var random := Rng.new(hit.seed)
 	var list := []
@@ -228,36 +327,46 @@ static func patches(hit: Dictionary, hw: float, hl: float, height: float) -> Arr
 		var s := absf(sin(deg_to_rad(roll)))
 		var long := (width * c + tall * s) / 2
 		var high := (width * s + tall * c) / 2
-		var out: Vector3 = a[1]
+		var out := Vector3(d.x, 0, d.y)
 		if d.x != 0 and d.y != 0:
 			out = Vector3(d.x, 0, 0) if i % 2 == 0 else Vector3(0, 0, d.y)
 		var along := Vector3(-out.z, 0, out.x)
 		var wall_half := hl if out.x != 0 else hw
 		var centre: float = (a[0] as Vector3).dot(along)
-		var spread: float = 0.6 + hit.depth
+		var spread: float = 0.4 + 0.5 * hit.depth if exact else 0.6 + hit.depth
 		var u := clampf(centre + (random.next() * 2 - 1) * spread, -wall_half + long, wall_half - long)
 		var limit := maxf(0.0, height / 2 - high)
 		var y := clampf((random.next() * 2 - 1) * height * 0.3, -limit, limit)
 		# порядок вызовов random как в старом: сначала stick, потом shade
 		var stick := 0.09 if crease else 0.03 + 0.04 * random.next()
 		var shade := 0.42 if crease else 0.62 + random.next() * 0.18
-		list.append({pos = out * (hw if out.x != 0 else hl) + along * u + Vector3(0, y, 0),
+		var pos: Vector3 = out * (hw if out.x != 0 else hl) + along * u + Vector3(0, y, 0)
+		if exact: # скол лежит на дне вмятины, а не висит над ней
+			pos -= (a[1] as Vector3) * press(Vector2(pos.x - a[0].x, pos.z - a[0].z).length(), hit.depth, 0.5)
+		list.append({pos = pos,
 			out = out, width = width, height = tall, roll = roll, stick = stick, shade = shade})
 	return list
 
 
 static func depth_of(hits: Array, at_zone: String) -> float:
+	var best := 0.0
 	for h: Dictionary in hits:
 		if h.zone == at_zone:
-			return h.depth
-	return 0.0
+			best = maxf(best, h.depth)
+		elif h.has("near") and h.near.has(at_zone): # сосед мнётся, только если он в радиусе удара
+			best = maxf(best, h.depth * (1.0 - h.near[at_zone] / radius(h.depth)))
+	return best
 
 
 ## дверь: side "L"|"R", row "F"|"B"; {push, angle (град), state} или {}
 static func door(hits: Array, door_side: String, row: String) -> Dictionary:
 	var middle := depth_of(hits, door_side)
 	var corner := depth_of(hits, row + door_side)
-	var d := maxf(middle if row == "F" else middle * 0.6, corner * 0.5)
+	return door_bend(maxf(middle if row == "F" else middle * 0.6, corner * 0.5))
+
+
+## дверь, промятая на d
+static func door_bend(d: float) -> Dictionary:
 	if d < 0.35:
 		return {}
 	return {push = minf(0.6, d * 0.5), angle = 4 + 10 * clampf((d - 0.35) / 1.5, 0, 1),
@@ -305,8 +414,8 @@ static func frame(hits: Array) -> Dictionary:
 
 ## на сколько сдвинуть вершину внутрь (studs); noise 0..1
 static func press(distance: float, d: float, noise: float) -> float:
-	var radius := 1.2 + 1.6 * d
-	if distance >= radius:
+	var wide := radius(d)
+	if distance >= wide:
 		return 0.0
-	var k := 1 - pow(distance / radius, 2)
+	var k := 1 - pow(distance / wide, 2)
 	return d * k * k * (1 + (noise * 2 - 1) * 0.18)
