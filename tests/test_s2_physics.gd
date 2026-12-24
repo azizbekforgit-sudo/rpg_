@@ -12,7 +12,7 @@ func test_wheel_accel(t: Object) -> void:
 		["sedan", true, -1, false, false, false, 0, 80, 80, 0, 1, 1, -48.4, 0.0],
 		["coupe", false, 1, false, false, true, 0, 70, 70, 25, 0.9, 1, 28.876763, -14.693283],
 		["supercar", true, 1, false, false, false, 55, 150, 150, 1, 1.2, 1, 81.585366, -15.0],
-		["truck", false, 0, true, false, false, 0, 40, 40, 8, 1, 1, -21.132702, -17.282908],
+		["truck", false, 0, true, false, false, 0, 40, 40, 8, 1, 1, -26.055501, -39.164684],
 		["monster", true, 0, false, false, false, 0, 30, 30, -4, 0.6, 0.5, -5.0, 15.6],
 		["taxi", false, -1, false, false, false, 0, -10, -10, 0, 1, 1, 0.0, 0.0],
 		["pickup", false, 0, false, true, false, 0, 0.5, 0.5, 0.4, 1, 1, -24.0, -19.2],

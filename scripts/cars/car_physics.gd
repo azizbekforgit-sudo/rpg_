@@ -21,6 +21,9 @@ const LOAD_POWER := 0.8
 const DIVE := 3.0
 const ROLL := 4.0
 const LEAN_TIME := 0.08 ## с: за сколько кузов подхватывает клевок и крен
+# ===== тормоза: что можно крутить =====
+const HAND_BRAKE := 30.0 ## studs/с²: пробел, все четыре колеса. С 60 км/ч стоп за 2 с (больше: резче)
+const FOOT_BRAKE := 0.5 ## педаль S игрока: доля тормоза машины. С 60 км/ч стоп примерно за 2,5 с, мягче пробела
 # ===== руль: что можно крутить =====
 const TURN_GRIP := 0.95 ## какую долю сцепления просит полный руль: больше 1 передок сносит наружу
 const QUICK := 1.8 ## во сколько раз быстрее руль на месте, чем на QUICK_TO
@@ -79,8 +82,7 @@ static func config(kind: String) -> Dictionary:
 		var soft: Array = SOFT.get(Car.BASE.get(kind, kind), [1.0, 2.2, 0.30, 0.50])
 		var slow := kind in ["truck", "fire"]
 		_cfg[kind] = {
-			mass = t[8], gripFront = float(t[4]), gripRear = float(t[5]), handbrakeGripRear = t[5] * 0.65,
-			slip = 0.25, maxSpeed = float(t[0]), maxReverse = float(t[1]), accel = float(t[2]), accelTop = t[2] * 0.2,
+			mass = t[8], gripFront = float(t[4]), gripRear = float(t[5]), slip = 0.25, maxSpeed = float(t[0]), maxReverse = float(t[1]), accel = float(t[2]), accelTop = t[2] * 0.2,
 			drive = t[6], brake = float(t[3]), brakeBias = 0.55, coast = 5.0,
 			steerMax = float(t[7]), steerMin = 8.0 if slow else 7.0, steerFade = 120.0, steerSpeed = 3.5 if slow else 4.5,
 			x0 = soft[0], rest = soft[1], zc = soft[2], zr = soft[3], antiRoll = 0.2 if Car.BASE.get(kind, kind) == "hill_suv" else 0.35,
@@ -124,7 +126,7 @@ static func spring_force(c: Dictionary, stiff: float, damp: float, x: float, oth
 	return maxf(0.0, spring(stiff, x, c.rest) - up_speed * damp * zeta + (x - other) * stiff * c.antiRoll)
 
 
-## ускорения колеса [вдоль, поперёк]. input: throttle, handbrake, park, drift, boost
+## ускорения колеса [вдоль, поперёк]. input: throttle, handbrake, park, drift, boost, foot (доля тормоза)
 static func wheel_accel(c: Dictionary, front: bool, input: Dictionary, forward: float, long_v: float,
 		lat_v: float, dt: float, hold := 1.0, calm := 1.0) -> Array:
 	var park: bool = input.get("park", false)
@@ -136,14 +138,12 @@ static func wheel_accel(c: Dictionary, front: bool, input: Dictionary, forward: 
 	var grip: float
 	if front:
 		grip = c.gripFront
-	elif hand and not park:
-		grip = c.handbrakeGripRear
 	else:
 		grip = c.gripRear * (DRIFT if drift else STABLE)
 	grip *= hold
 	var driven: bool = c.drive == "4" or (c.drive == "F") == front
 	var per_wheel := 1.0 if c.drive == "4" else 2.0
-	var brake: float = c.brake * 2.0 * (c.brakeBias if front else 1.0 - c.brakeBias)
+	var brake: float = c.brake * input.get("foot", 1.0) * 2.0 * (c.brakeBias if front else 1.0 - c.brakeBias)
 	var top: float = c.maxSpeed * (1.25 if boost > 0.0 else 1.0)
 
 	var long_a := 0.0
@@ -151,8 +151,7 @@ static func wheel_accel(c: Dictionary, front: bool, input: Dictionary, forward: 
 	if park:
 		long_a = oppose(long_v, maxf(c.brake, PARK_BRAKE), k, dt)
 	elif hand:
-		if not front:
-			long_a = oppose(long_v, c.brake, k, dt)
+		long_a = oppose(long_v, HAND_BRAKE, k, dt)
 	elif throttle > 0.0:
 		if forward < -1.0:
 			long_a = oppose(long_v, brake, k, dt)
@@ -345,7 +344,7 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 	if car.linear_velocity.y > MAX_UP * U.STUD:
 		car.linear_velocity.y = MAX_UP * U.STUD
 
-	var target := steer_target(cfg, input.get("steer", 0.0), forward, 0.0 if input.get("handbrake", false) else _wheelbase)
+	var target := steer_target(cfg, input.get("steer", 0.0), forward, _wheelbase)
 	steer += (target - steer) * (1.0 - exp(-steer_rate(cfg, forward) * dt))
 
 	# руль отпущен: неровность или лёгкий толчок не разворачивает машину.

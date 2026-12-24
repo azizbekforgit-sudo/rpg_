@@ -29,31 +29,31 @@ const MASS := {gentra = 1.0, sedan = 1.0, city = 0.8, van = 1.3, beach = 1.0, co
 const MASS_KG := 1200.0
 ## FleetInfo.luau: наклон руля, камера, угол двери
 const INFO := {
-	gentra = {column = 22.0, cam = 6.2, angle = 62.0},
-	sedan = {column = 22.0, cam = 6.2, angle = 62.0}, van = {column = 22.0, cam = 7.2, angle = 62.0},
+	gentra = {column = 22.0, cam = 6.2, angle = 62.0, drift = true},
+	sedan = {column = 22.0, cam = 6.2, angle = 62.0, drift = true}, van = {column = 22.0, cam = 7.2, angle = 62.0, drift = true},
 	beach = {column = 24.0, cam = 6.2, angle = 62.0, drift = true, roof = true, hip = 0.45},
 	supercar = {column = 20.0, cam = 6.2, angle = 66.0, drift = true, boost = true, hip = 0.5},
 	monster = {column = 28.0, cam = 9.0, angle = 55.0, drift = true, boost = true, hop = true},
-	truck = {column = 48.0, cam = 12.0, angle = 62.0}, city = {column = 22.0, cam = 6.2, angle = 62.0},
+	truck = {column = 48.0, cam = 12.0, angle = 62.0}, city = {column = 22.0, cam = 6.2, angle = 62.0, drift = true},
 	coupe = {column = 20.0, cam = 6.2, angle = 66.0, drift = true, hip = 0.5},
 	police = {column = 22.0, cam = 6.8, angle = 62.0, drift = true}, fire = {column = 48.0, cam = 12.0, angle = 62.0},
-	taxi = {column = 22.0, cam = 6.8, angle = 62.0}, hill_suv = {column = 22.0, cam = 6.8, angle = 62.0},
-	pickup = {column = 24.0, cam = 7.0, angle = 62.0, drift = true}, tiny_car = {column = 18.0, cam = 5.4, angle = 62.0},
-	biznes_sedan = {column = 22.0, cam = 6.6, angle = 62.0, title = "Бизнес-седан"},
-	elektro = {column = 22.0, cam = 6.4, angle = 62.0, title = "Электромобиль"},
-	eski_sedan = {column = 24.0, cam = 6.2, angle = 62.0, title = "Старый седан"},
-	furgoncha = {column = 24.0, cam = 6.8, angle = 62.0, title = "Фургончик"},
-	kichik_xetchbek = {column = 18.0, cam = 5.6, angle = 62.0, title = "Малый хэтчбек"},
-	krossover = {column = 22.0, cam = 6.6, angle = 62.0, title = "Кроссовер"},
-	kupe_krossover = {column = 22.0, cam = 6.6, angle = 62.0, title = "Купе-кроссовер"},
-	miniven = {column = 24.0, cam = 7.0, angle = 62.0, title = "Минивэн"},
-	oila_jipi = {column = 22.0, cam = 7.2, angle = 62.0, title = "Семейный джип"},
-	oila_sedani = {column = 22.0, cam = 6.2, angle = 62.0, title = "Семейный седан"},
-	quticha = {column = 18.0, cam = 5.4, angle = 62.0, title = "Коробочка"},
+	taxi = {column = 22.0, cam = 6.8, angle = 62.0, drift = true}, hill_suv = {column = 22.0, cam = 6.8, angle = 62.0, drift = true},
+	pickup = {column = 24.0, cam = 7.0, angle = 62.0, drift = true}, tiny_car = {column = 18.0, cam = 5.4, angle = 62.0, drift = true},
+	biznes_sedan = {column = 22.0, cam = 6.6, angle = 62.0, title = "Бизнес-седан", drift = true},
+	elektro = {column = 22.0, cam = 6.4, angle = 62.0, title = "Электромобиль", drift = true},
+	eski_sedan = {column = 24.0, cam = 6.2, angle = 62.0, title = "Старый седан", drift = true},
+	furgoncha = {column = 24.0, cam = 6.8, angle = 62.0, title = "Фургончик", drift = true},
+	kichik_xetchbek = {column = 18.0, cam = 5.6, angle = 62.0, title = "Малый хэтчбек", drift = true},
+	krossover = {column = 22.0, cam = 6.6, angle = 62.0, title = "Кроссовер", drift = true},
+	kupe_krossover = {column = 22.0, cam = 6.6, angle = 62.0, title = "Купе-кроссовер", drift = true},
+	miniven = {column = 24.0, cam = 7.0, angle = 62.0, title = "Минивэн", drift = true},
+	oila_jipi = {column = 22.0, cam = 7.2, angle = 62.0, title = "Семейный джип", drift = true},
+	oila_sedani = {column = 22.0, cam = 6.2, angle = 62.0, title = "Семейный седан", drift = true},
+	quticha = {column = 18.0, cam = 5.4, angle = 62.0, title = "Коробочка", drift = true},
 	sport_sedan = {column = 20.0, cam = 6.4, angle = 62.0, title = "Спорт-седан", drift = true},
-	universal = {column = 22.0, cam = 6.4, angle = 62.0, title = "Универсал"},
-	xetchbek = {column = 22.0, cam = 6.0, angle = 62.0, title = "Хэтчбек"},
-	yumaloq_sedan = {column = 22.0, cam = 6.2, angle = 62.0, title = "Круглый седан"},
+	universal = {column = 22.0, cam = 6.4, angle = 62.0, title = "Универсал", drift = true},
+	xetchbek = {column = 22.0, cam = 6.0, angle = 62.0, title = "Хэтчбек", drift = true},
+	yumaloq_sedan = {column = 22.0, cam = 6.2, angle = 62.0, title = "Круглый седан", drift = true},
 }
 
 const BOOST_POWER := {supercar = 55.0, monster = 40.0} ## studs/с², FleetConfig
@@ -587,6 +587,8 @@ func _physics_process(dt: float) -> void:
 			else:
 				boost = minf(1.0, boost + dt / 7.0)
 		input.drift = drift and info.get("drift", false)
+		if driver == "player":
+			input.foot = CarPhysics.FOOT_BRAKE
 	else:
 		# FleetService.park: ручник, пока не встанет; потом замирает
 		coast = maxf(0.0, coast - dt)
