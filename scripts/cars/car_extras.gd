@@ -6,6 +6,23 @@ extends Node
 const S := U.STUD
 const K := 1.08 ## масштаб машин
 const HOP_COOLDOWN := 1.2
+# ===== звук: что можно крутить =====
+const ENGINE := [0.45, 0.4] ## громкость мотора на холостых и прибавка от газа
+const TYRE := 0.4 ## шины на полной скорости
+const WIND := 0.6 ## ветер на полной скорости
+const WIND_FROM := 18.0 ## м/с
+const SIREN := 0.7
+const CRASH_MID := 4.5 ## м/с: сила удара dv, с которой он средний
+const CRASH_HEAVY := 10.0
+const GLASS_FROM := 6.0 ## м/с: бьётся стекло
+const GEARS := [0.0, 0.16, 0.34, 0.58, 1.0] ## доля наибольшей скорости, где включается передача
+const HORN_WAIT := 3.0 ## с: столько водитель терпит игрока перед бампером
+const LIBRARY := "res://scripts/game/sounds.gd"
+## мотор по кузову; остальные седаны
+const MOTOR := {city = "mini", tiny_car = "mini", kichik_xetchbek = "mini", xetchbek = "mini", quticha = "mini", supercar = "sport", coupe = "sport",
+	sport_sedan = "sport", beach = "sport", hill_suv = "suv", pickup = "suv", oila_jipi = "suv", krossover = "suv", kupe_krossover = "suv", monster = "suv",
+	van = "suv", miniven = "suv", truck = "truck", fire = "truck", furgoncha = "truck", elektro = "electric"}
+# ====================================
 ## крышки: деталь, ось петли в studs без масштаба, угол в градусах, что писать
 const LIDS := {
 	police = {part = "PoliceTrunk", hinge = Vector3(0, 1.582, 6.214), angle = -68.0, open = "Открыть багажник", close = "Закрыть багажник"},
@@ -30,13 +47,24 @@ var _wing := 0.0
 var _hop_at := -10.0
 var _clock := 0.0
 var _flash := -1
-var _engine: AudioStreamPlayer3D
-var _skid: AudioStreamPlayer3D
-var _siren_sound: AudioStreamPlayer3D
+var share := 2 ## сколько петель этой машине можно, раздаёт sounds.gd
+var _loops := {} ## имя -> {player, now, want, pitch}
+var _revs := 0.0
+var _was_driver := ""
+var _start_until := 0.0
+var _crash_at := -10.0
+var _gate := {}
+var _moving := false
+var _grass := false
+var _look_at := 0.0
+var _blocked := 0.0
+var _turning := 0.0
 var _beams: Array = []
 var _lamps: Array = []
 
-static var _streams := {}
+static var all: Array[CarExtras] = []
+static var sounds: Node ## система звука, пока игра идёт
+static var _library: GDScript
 
 
 # ===== чистые функции =====
@@ -59,6 +87,28 @@ static func heavy(kind: String) -> bool:
 	return kind == "truck" or kind == "monster"
 
 
+static func motor(kind: String) -> String:
+	return MOTOR.get(kind, "sedan")
+
+
+## обороты 0..1: на каждой передаче растут и падают; ratio: доля наибольшей скорости
+static func revs(ratio: float, gas: float, electric: bool) -> float:
+	ratio = clampf(ratio, 0.0, 1.0)
+	if electric:
+		return ratio
+	for g in range(1, GEARS.size()):
+		if ratio <= GEARS[g]:
+			var part := inverse_lerp(GEARS[g - 1], GEARS[g], ratio)
+			return clampf(lerpf(0.05 if g == 1 else 0.4, 0.92, part) + 0.08 * maxf(gas, 0.0), 0.0, 1.0)
+	return 1.0
+
+
+## доли холостых, средних и высоких оборотов и высота каждой записи
+static func layers(r: float) -> Dictionary:
+	return {idle = [1.0 - smoothstep(0.12, 0.38, r), 0.92 + r * 0.9], mid = [smoothstep(0.12, 0.38, r) * (1.0 - smoothstep(0.6, 0.85, r)), 0.72 + r * 0.6],
+		high = [smoothstep(0.6, 0.85, r), 0.62 + r * 0.5]}
+
+
 static func has_siren(kind: String) -> bool:
 	return kind == "police" or kind == "fire"
 
@@ -67,6 +117,8 @@ static func has_siren(kind: String) -> bool:
 
 func _ready() -> void:
 	car = get_parent()
+	all.append(self)
+	car.crashed.connect(_on_crash)
 	for part in ["SuperFlame", "MonsterFlame", "BeachTop"]:
 		var n := _part(part)
 		if n:
@@ -77,42 +129,157 @@ func _part(part: String) -> MeshInstance3D:
 	return car.model.get_node_or_null(part) as MeshInstance3D
 
 
-static func _stream(file: String, loop: bool) -> AudioStreamWAV:
-	if not _streams.has(file):
-		var s := (load("res://assets/sounds/%s.wav" % file) as AudioStreamWAV).duplicate() as AudioStreamWAV
-		if loop:
-			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			s.loop_end = int(s.get_length() * s.mix_rate)
-		_streams[file] = s
-	return _streams[file]
+func _exit_tree() -> void:
+	all.erase(self)
 
 
-func _player(file: String, loop := true) -> AudioStreamPlayer3D:
-	var p := AudioStreamPlayer3D.new()
-	p.stream = _stream(file, loop)
-	p.unit_size = 12.0 * S
-	p.max_distance = 160.0 * S
-	car.add_child(p)
-	return p
+func _enter_tree() -> void:
+	if car and not all.has(self): # вернули на сцену
+		all.append(self)
 
 
-static func _set_sound(p: AudioStreamPlayer3D, volume: float, pitch: float) -> void:
-	if volume > 0.0:
-		p.volume_db = linear_to_db(volume)
-		p.pitch_scale = pitch
-		if not p.playing:
-			p.play()
-	elif p.playing:
-		p.stop()
+## есть ли что слушать
+func loud() -> bool:
+	return is_inside_tree() and (car.driver != "" or siren)
 
 
-## стук двери, а ниже и громче: удар
+func far_from(at: Vector3) -> float:
+	return 0.0 if car.driver == "player" else car.global_position.distance_to(at)
+
+
+func _say(name_: String, volume := 1.0, pitch := 1.0) -> void:
+	if is_instance_valid(sounds) and car.is_inside_tree():
+		sounds.play(name_, car.global_position + Vector3.UP * 0.6, volume, &"Cars", pitch)
+
+
+func _once(key: String, sec: float) -> bool:
+	if _clock - _gate.get(key, -INF) < sec:
+		return false
+	_gate[key] = _clock
+	return true
+
+
+## дверь (car.gd зовёт без чисел) или мятый кузов (crash.gd: ниже и громче)
 func thud(volume := 1.0, pitch := 1.0) -> void:
-	var p := _player("door", false)
-	p.volume_db = linear_to_db(volume)
-	p.pitch_scale = pitch
-	p.finished.connect(p.queue_free)
-	p.play()
+	if pitch < 1.0:
+		if _clock - _crash_at > 0.3: # иначе удар уже прозвучал по сигналу crashed
+			_say("crash_light", volume)
+		return
+	var opened := car.doors.values().any(func(d: Dictionary) -> bool: return d.amount > 0.5)
+	_say("door_close" if opened else "door_open", 0.8, 0.85 if heavy(car.kind) else 1.0)
+
+
+## car.crashed: dv в м/с
+func _on_crash(_car: Car, _other: Object, _zone: String, dv: float) -> void:
+	if _clock - _crash_at < 0.15: # одно касание, две вмятины
+		return
+	_crash_at = _clock
+	_say("crash_heavy" if dv >= CRASH_HEAVY else ("crash_mid" if dv >= CRASH_MID else "crash_light"), clampf(0.5 + dv / 20.0, 0.5, 1.2))
+	if dv >= GLASS_FROM:
+		_say("glass", 0.8)
+	elif car.linear_velocity.length() > 9.0 and _once("scrape", 1.5): # вскользь на ходу
+		_say("scrape", 0.6)
+
+
+func horn() -> void:
+	if _once("horn", 0.6):
+		_say("horn_" + {mini = "mini", truck = "truck"}.get(motor(car.kind), "sedan"), 0.9)
+
+
+## петля сама нарастает и стихает, поэтому без щелчка
+func _loop(name_: String, volume: float, pitch: float) -> void:
+	if not _loops.has(name_):
+		if _library == null:
+			_library = load(LIBRARY)
+		var stream: AudioStream = _library.pick(name_)
+		if stream == null:
+			return
+		var p := AudioStreamPlayer3D.new()
+		p.stream = stream
+		p.bus = &"Cars"
+		p.unit_size = 40.0 * S if name_.begins_with("siren") else 14.0 * S
+		p.max_distance = 700.0 * S if name_.begins_with("siren") else 320.0 * S
+		car.add_child(p)
+		_loops[name_] = {player = p, now = 0.0, want = 0.0, pitch = 1.0}
+	_loops[name_].want = volume
+	_loops[name_].pitch = pitch
+
+
+func _hear(dt: float, manned: bool, speed: float, side: float) -> void:
+	var ms := speed * S
+	for l: Dictionary in _loops.values():
+		l.want = 0.0
+	_events(dt, manned, ms)
+	var want: Array = [] ## [имя, громкость, высота], важное первым
+	if siren:
+		want.append(["siren_fire" if car.kind == "fire" else "siren_police", SIREN, 1.0])
+	if manned:
+		var kind := motor(car.kind)
+		var gas := absf(car.throttle)
+		var r := 0.75 * gas if car.handbrake and ms < 1.0 else revs(speed * S / maxf(car.max_speed, 1.0), gas, kind == "electric")
+		_revs = lerpf(_revs, r, 1.0 - exp(-7.0 * dt))
+		var v := sound(speed, side, car.max_speed / S, true, false)
+		var mix := layers(_revs)
+		var names: Array = mix.keys()
+		names.sort_custom(func(a: String, b: String) -> bool: return mix[a][0] > mix[b][0])
+		var engine: float = (ENGINE[0] + ENGINE[1] * gas) * (1.0 if _clock > _start_until else 0.0)
+		want.append(["engine_%s_%s" % [kind, names[0]], engine * sqrt(mix[names[0]][0]), mix[names[0]][1]])
+		if car.physics.grounded() >= 2 and (v.skid > 0.0 or (car.handbrake and ms > 6.0)):
+			want.append(["skid_grass" if _grass else "skid", maxf(v.skid * 1.4, 0.35 if car.handbrake and ms > 6.0 else 0.0), 0.9 + minf(ms, 30.0) * 0.007])
+		want.append(["engine_%s_%s" % [kind, names[1]], engine * sqrt(mix[names[1]][0]), mix[names[1]][1]])
+		if car.physics.grounded() >= 2:
+			want.append(["tyre_grass" if _grass else "tyre_asphalt", TYRE * clampf(ms / 28.0, 0.0, 1.0), 0.8 + minf(ms, 40.0) * 0.012])
+		want.append(["wind_car", WIND * clampf((ms - WIND_FROM) / 25.0, 0.0, 1.0), 0.9 + minf(ms, 60.0) * 0.004])
+	want = want.filter(func(w: Array) -> bool: return w[1] > 0.03)
+	for i in mini(want.size(), share):
+		_loop(want[i][0], want[i][1], want[i][2])
+	for l: Dictionary in _loops.values():
+		l.now = move_toward(l.now, l.want, dt * 5.0)
+		if l.now > 0.001:
+			l.player.volume_db = linear_to_db(l.now)
+			l.player.pitch_scale = l.pitch
+			if not l.player.playing:
+				l.player.play(randf() * l.player.stream.get_length())
+		elif l.player.playing:
+			l.player.stop()
+
+
+## разовые звуки: запуск, тормоз, гудок, поворотник
+func _events(dt: float, manned: bool, ms: float) -> void:
+	if car.driver != _was_driver:
+		if car.driver == "player":
+			var kind := motor(car.kind)
+			_say("start_" + (kind if kind in ["truck", "electric"] else "petrol"), 0.8)
+			_start_until = _clock + 0.7
+			_revs = 0.0
+		_was_driver = car.driver
+	if not manned or share == 0:
+		return
+	if _clock > _look_at:
+		_look_at = _clock + 0.3
+		if _library:
+			_grass = _library.ground(car.global_position) == 2
+	if car.throttle < 0.0 and car.speed > 9.0 and not _grass and car.physics.grounded() >= 2 and _once("brake", 2.5):
+		_say("brake", clampf(ms / 25.0, 0.3, 0.8))
+	if ms > 4.0:
+		_moving = true
+	elif ms < 0.4 and _moving:
+		_moving = false
+		if heavy(car.kind) or car.kind == "fire":
+			_say("brake_air", 0.7)
+	if car.driver == "player":
+		if InputMap.has_action("horn") and Input.is_action_just_pressed("horn"):
+			horn()
+		_turning = _turning + dt if absf(car.steer) > 0.5 and ms > 0.5 and ms < 9.0 else 0.0 # медленно поворачивает: поворотник
+		if _turning > 0.3 and _once("blinker", 1.5):
+			_say("blinker", 0.4)
+	elif car.driver != "story" and is_instance_valid(sounds) and sounds.game.focus():
+		var to := car.to_local((sounds.game.focus() as Node3D).global_position)
+		var ahead := ms < 0.5 and absf(to.x) < 2.0 and to.z < 0.0 and to.z > -car.half.z - 7.0
+		_blocked = _blocked + dt if ahead else 0.0
+		if _blocked > HORN_WAIT:
+			_blocked = randf_range(-3.0, 0.0)
+			horn()
 
 
 ## свой материал поверх поверхностей с этим именем (Headlight, Taillight) или всей детали
@@ -155,6 +322,7 @@ func _show_lights(on: bool) -> void:
 			beam.spot_range = 60.0 * S
 			beam.spot_angle = 32.5
 			beam.light_energy = 6.0
+			beam.light_volumetric_fog_energy = 1.5 # просьба агента 3: ночью виден луч
 			beam.light_color = Color(1.0, 0.96, 0.85)
 			car.add_child(beam)
 			_beams.append(beam)
@@ -265,21 +433,12 @@ func _process(dt: float) -> void:
 	var manned := car.driver != ""
 	var speed := car.linear_velocity.length() / S
 	var side := absf(car.linear_velocity.dot(car.global_basis.x)) / S
-	if manned or (_engine and _engine.playing):
-		if _engine == null:
-			_engine = _player("engine")
-			_skid = _player("skid")
-		var v := sound(speed, side, car.max_speed / S, manned, heavy(car.kind))
-		_set_sound(_engine, v.engine, v.pitch)
-		_set_sound(_skid, v.skid, 1.0)
 	# водитель ушёл: сирена и стоп гаснут
 	if not manned:
 		siren = false
 	set_stop(manned and (car.handbrake or (car.throttle < 0.0 and car.speed > 2.0 * S)))
-	if siren and _siren_sound == null:
-		_siren_sound = _player("siren")
-	if _siren_sound:
-		_set_sound(_siren_sound, 0.5 if siren else 0.0, 1.0)
+	if manned or siren or not _loops.is_empty():
+		_hear(dt, manned, speed, side)
 	if has_siren(car.kind) and (siren or _flash > 0):
 		_beacons(flash_at(_clock) if siren else 0)
 	for flame_name in ["SuperFlame", "MonsterFlame"]:

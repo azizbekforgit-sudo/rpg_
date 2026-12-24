@@ -11,6 +11,12 @@ static func _lines(reason: String, role: String) -> Dictionary:
 	return own[reason] if own.has(reason) else _data.common.get(reason, {})
 
 
+## у роли для этого повода свои слова
+static func own(reason: String, role: String) -> bool:
+	_lines(reason, role)
+	return _data.byRole.get(role, {}).has(reason)
+
+
 static func has(reason: String, role := "") -> bool:
 	return not _lines(reason, role).is_empty()
 
