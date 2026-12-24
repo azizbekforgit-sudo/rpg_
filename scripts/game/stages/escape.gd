@@ -41,10 +41,10 @@ static func bars(ctx: Object, enemies: Array) -> void:
 	var hud: Node = ctx.game.sys("hud")
 	if hud == null:
 		return
-	var list := [{name = "Твоя машина", k = ctx.cars.health("taxi") / maxf(1.0, ctx.cars.top("taxi")), own = true}]
+	var list := [{name = "Твоя машина", k = ctx.cars.health("taxi") / 100.0, own = true}]
 	for e: Array in enemies:
-		if ctx.cars.get_car(e[0]) and ctx.cars.top(e[0]) > 0:
-			list.append({name = e[1], k = ctx.cars.health(e[0]) / ctx.cars.top(e[0]), own = false})
+		if ctx.cars.get_car(e[0]):
+			list.append({name = e[1], k = ctx.cars.health(e[0]) / 100.0, own = false})
 	hud.bars(list)
 
 

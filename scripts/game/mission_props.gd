@@ -2,7 +2,6 @@ extends RefCounted
 ## Простые фигуры миссий: лотки, радио, казан, свадьба, старый дом, собака, кот, щенок. Всё из коробок, метры, перёд = -Z.
 
 const Draw := preload("res://scripts/world/film_street.gd").Draw
-const Puffs := preload("res://scripts/game/story_cars.gd")
 const WOOD := Color8(150, 104, 62)
 const WHITE := Color8(244, 240, 230)
 const HOME := Vector3(13.0, 3.1, 11.0) ## дом Зулфии-буви: ширина, высота, глубина
@@ -71,7 +70,7 @@ static func build(kind: String, text := "", what := "") -> Node3D:
 			for i in 8:
 				d.box(Vector3(0, 0.78, 0), Vector3(1.3, 0.42, 0.55), Color8(44, 44, 48), Basis(Vector3.UP, i * PI / 8))
 				d.box(Vector3(0, 1.0, 0), Vector3(1.05, 0.12, 0.44), Color8(236, 178, 72), Basis(Vector3.UP, i * PI / 8))
-			var steam: CPUParticles3D = Puffs._puffs(Color(1, 1, 1, 0.22), 8, 1.8, 0.25, 0.8, false)
+			var steam: CPUParticles3D = CarExtras.puffs(Color(1, 1, 1, 0.22), 8, 1.8, 0.25, 0.8, false)
 			steam.position.y = 1.15
 			root.add_child(steam)
 		"wedding":
@@ -208,9 +207,9 @@ static func wag(beast: Node3D, phase: float, power: float) -> void:
 ## огонь: пламя, дым, свет. size: радиус шариков
 static func fire(size := 0.45) -> Node3D:
 	var root := Node3D.new()
-	root.add_child(Puffs._puffs(Color(1.0, 0.5, 0.1, 0.85), 26, 0.75, size, 3.0, true))
-	root.add_child(Puffs._puffs(Color(1.0, 0.85, 0.3, 0.9), 14, 0.5, size * 0.6, 2.4, true))
-	root.add_child(Puffs._puffs(Color(0.12, 0.12, 0.13, 0.4), 12, 2.2, size * 1.1, 1.6, false))
+	root.add_child(CarExtras.puffs(Color(1.0, 0.5, 0.1, 0.85), 26, 0.75, size, 3.0, true))
+	root.add_child(CarExtras.puffs(Color(1.0, 0.85, 0.3, 0.9), 14, 0.5, size * 0.6, 2.4, true))
+	root.add_child(CarExtras.puffs(Color(0.12, 0.12, 0.13, 0.4), 12, 2.2, size * 1.1, 1.6, false))
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.6, 0.25)
 	light.omni_range = 7.0

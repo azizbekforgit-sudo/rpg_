@@ -1,18 +1,12 @@
 extends Node3D
-## Аварии: удар по массе без отскока, предметы, вмятины, дым, ремонт.
+## Аварии: кто в кого попал и с какой силой. Скорость и здоровье меняет сама машина: hit, settle, hurt.
 ## Старое: CarFeel (predict, onReport), DamageService, Crash.client. Правила в crash_rules.gd.
 
 const R := preload("res://scripts/cars/crash_rules.gd")
 const S := U.STUD
 const HARD := 9.0 ## studs/с: слабее машины просто упираются
 const PAIR_WAIT := 0.5
-const CALM := 0.8 ## с: за сколько возвращается сцепление
-const SPIN := 1.6 ## рад/с: быстрее после удара машину не крутит
-const TILT := 0.8 ## рад/с: сильнее после удара не кренит и не опрокидывает
-const HOP := 1.5 ## м/с: выше после удара не подпрыгнет
-const STEADY := 0.7 ## с: столько после удара держим эти пределы
-const STORY_LEVEL := 2 ## в миссии машина едет не хуже среднего уровня, иначе погоню не закончить
-const COAST := 1.5 ## с: толкнутая стоящая катится, потом ручник
+const STORY_LEVEL := 2 ## в миссии машину уводит не сильнее, чем при среднем уровне
 const DENTED := 6 ## настоящих вмятин не больше, чем на стольких машинах
 const DOOR_PUSH := 0.35 ## дверь мнётся сама, поэтому целиком вдавливается только на эту долю
 const POST_DENT := 1.0 ## сила вмятины от сбитого столба, скамейки, знака (0: не мнёт)
@@ -23,7 +17,6 @@ var _tasks: Array[int] = [] ## фоновые расчёты вмятин: ка�
 var _samples := {} ## id машины -> [[t, скорость studs/с]]
 var _pair := {} ## "a:b" -> время
 var _wall_at := {} ## id -> раньше этого стену не считаем
-var _steady := {} ## id -> до какого времени держим пределы SPIN, TILT, HOP
 var _shown := {} ## id -> {nodes, lids, gen}
 var _dented: Array = [] ## id машин с продавленной сеткой
 
@@ -46,10 +39,6 @@ static func jolt(samples: Array, now: float) -> Vector3:
 	return best
 
 
-static func health_loss(dv: float) -> float:
-	return R.depth(dv) * 20.0 # в старом коде здоровья нет: сделано так
-
-
 func _exit_tree() -> void:
 	for t: int in _tasks:
 		WorkerThreadPool.wait_for_task_completion(t)
@@ -63,34 +52,10 @@ static func _body(car: Car, v: Vector3, ahead := 0.0) -> Dictionary:
 	return R.body(car.global_position / S + v * ahead, -car.global_basis.z, car.half.x / S, car.half.z / S, v, Car.MASS[car.kind])
 
 
-func _throw(car: Car, v: Vector3, spin: float, dv: float) -> void:
-	if car.freeze:
-		car.freeze = false
-	if car.driver == "":
-		car.coast = COAST
-	car.linear_velocity = v * S
-	car.angular_velocity.y = clampf(spin, -SPIN, SPIN)
-	_settle(car, dv)
-	_samples.erase(car.get_instance_id()) # это уже посчитано
-	_wall_at[car.get_instance_id()] = _clock + 0.3
-
-
-## сцепление слабеет по силе удара, вращение и прыжок ограничены
-func _settle(car: Car, dv: float) -> void:
-	car.physics.calm(CALM, R.LEVELS[R.hit_level(dv)].calm)
-	_steady[car.get_instance_id()] = _clock + STEADY
-
-
-func _keep_steady(car: Car) -> void:
-	var id := car.get_instance_id()
-	if not _steady.has(id):
-		return
-	if _clock > _steady[id]:
-		_steady.erase(id)
-		return
-	var w := car.angular_velocity
-	car.angular_velocity = Vector3(clampf(w.x, -TILT, TILT), clampf(w.y, -SPIN, SPIN), clampf(w.z, -TILT, TILT))
-	car.linear_velocity.y = minf(car.linear_velocity.y, HOP)
+## was: скорость до удара, after: строка из R.resolve. Всё в studs/с
+func _push(car: Car, was: Vector3, after: Dictionary) -> void:
+	car.hit((after.vel - was) * S, car.to_global(after.at * S), after.aim)
+	_wall_at[car.get_instance_id()] = _clock + 0.3 # это уже посчитано
 
 
 func _physics_process(dt: float) -> void:
@@ -100,13 +65,16 @@ func _physics_process(dt: float) -> void:
 	var cars := game.sys("cars") if game else null
 	if cars == null:
 		return
-	for car: Car in cars.all:
-		if car.freeze or not is_instance_valid(car):
+	var registry := game.sys("registry")
+	for car: Car in cars.all.duplicate(): # удар может добавить в список машину потока
+		if not is_instance_valid(car) or car.freeze:
 			continue
 		var id := car.get_instance_id()
 		var v := car.linear_velocity / S
-		_keep_steady(car)
-		if v.length() > HARD and _hit_cars(car, v, cars.all, dt):
+		if car.moved: # скорость или место сменили нарочно: это не удар о стену
+			car.moved = false
+			_samples.erase(id)
+		if v.length() > HARD and registry and _hit_cars(car, v, registry, dt):
 			continue
 		var samples: Array = _samples.get_or_add(id, [])
 		samples.append([_clock, v])
@@ -116,7 +84,7 @@ func _physics_process(dt: float) -> void:
 			var push := jolt(samples, _clock)
 			if push.length() > HARD + 5.0: # 5 = запас на тормоз
 				_wall_at[id] = _clock + 0.4
-				_settle(car, push.length())
+				car.settle(push.length() * S)
 				var at := _wall_point(car, v, push)
 				crash(car, null, R.zone_at(at, car.half.x / S, car.half.z / S), push.length(), at)
 				samples.clear()
@@ -137,7 +105,7 @@ func _wall_point(car: Car, v: Vector3, push: Vector3) -> Vector3:
 	if weight > 0.0:
 		return sum / weight / S
 	var q := PhysicsRayQueryParameters3D.create(car.global_position, car.global_position + from * (car.half.z + 1.0))
-	q.exclude = [car.get_rid()]
+	q.collision_mask = Layers.CITY | Layers.PROPS
 	var hit := car.get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		return car.to_local(hit.position) / S
@@ -152,9 +120,8 @@ func _hit_props(car: Car) -> void:
 	var v := car.linear_velocity
 	var rest: float = props.hit(car, v, Car.MASS[car.kind])
 	if rest >= 0.0:
-		var flat := Vector3(v.x, 0, v.z).normalized() * rest
-		car.linear_velocity = Vector3(flat.x, v.y, flat.z)
-		_samples.erase(car.get_instance_id()) # это не удар о стену
+		var flat := Vector3(v.x, 0, v.z)
+		car.hit(flat.normalized() * rest - flat, car.global_position)
 	# сбитое оставляет след: сколько скорости ушло бы на то, чтобы его сломать
 	for p: Dictionary in props.struck:
 		var dv := minf(sqrt(p.hold / Car.MASS[car.kind]) * 10.0 / PropStrength.KMH, v.length() / S) * POST_DENT
@@ -166,14 +133,15 @@ func _hit_props(car: Car) -> void:
 
 
 ## удар считаем в том шаге, где кузова коснутся. Столкновение пары не отключаем: сквозь друг друга не проходят
-func _hit_cars(car: Car, v: Vector3, all: Array, dt: float) -> bool:
-	for other: Car in all:
-		if other == car or other.global_position.distance_to(car.global_position) > car.half.z + other.half.z + 2.0 + v.length() * S * 0.1:
+func _hit_cars(car: Car, v: Vector3, registry: Node, dt: float) -> bool:
+	for e: Dictionary in registry.all():
+		var other: Car = e.car
+		if other == null or other == car or other.global_position.distance_to(car.global_position) > car.half.z + other.half.z + 2.0 + v.length() * S * 0.1:
 			continue
 		var key := "%d:%d" % [mini(car.get_instance_id(), other.get_instance_id()), maxi(car.get_instance_id(), other.get_instance_id())]
 		if _clock - _pair.get(key, -INF) < PAIR_WAIT or absf(other.global_position.y - car.global_position.y) > 3.0:
 			continue
-		var theirs := Vector3.ZERO if other.freeze else other.linear_velocity / S
+		var theirs: Vector3 = e.vel / S
 		var a := {}
 		var b := {}
 		var when := -1.0
@@ -188,13 +156,17 @@ func _hit_cars(car: Car, v: Vector3, all: Array, dt: float) -> bool:
 		var r := R.resolve(a, b)
 		if r.is_empty() or r[0].dv < HARD:
 			continue
+		if not e.real: # машина потока от удара становится настоящей
+			other = registry.make_real(e.id)
+			if other == null:
+				continue
 		_pair[key] = _clock
 		# доезжают до касания, и только потом скорости меняются: иначе между мятыми машинами щель
-		car.global_position += Vector3(v.x, 0, v.z) * when * S
+		car.slide(Vector3(v.x, 0, v.z) * when * S)
 		if not other.freeze:
-			other.global_position += Vector3(theirs.x, 0, theirs.z) * when * S
-		_throw(car, r[0].vel, r[0].spin, r[0].dv)
-		_throw(other, r[1].vel, r[1].spin, r[1].dv)
+			other.slide(Vector3(theirs.x, 0, theirs.z) * when * S)
+		_push(car, v, r[0])
+		_push(other, theirs, r[1])
 		# высота: посередине между центрами, иначе джип мнёт седану порог
 		var lift := clampf((other.global_position.y - car.global_position.y) / S / 2.0, -1.0, 1.0)
 		crash(car, other, r[0].zone, r[0].dv, Vector3(r[0].at.x, lift, r[0].at.z))
@@ -210,6 +182,8 @@ func _hit_cars(car: Car, v: Vector3, all: Array, dt: float) -> bool:
 ## Сигнал car.crashed несёт dv в м/с
 func crash(car: Car, other: Object, zone: String, dv: float, at := Vector3.INF) -> void:
 	car.crashed.emit(car, other, zone, dv * S)
+	if not car.only_player or (other is Car and (other as Car).driver == "player"):
+		car.hurt(R.damage(dv * S * 3.6))
 	var traffic := game.sys("traffic")
 	if traffic:
 		traffic.panic_near(car.global_position) # поток пугается удара рядом
@@ -219,7 +193,6 @@ func crash(car: Car, other: Object, zone: String, dv: float, at := Vector3.INF) 
 		at = R.anchor(zone, hw, hl)[0]
 	if not R.apply_at(car.hits, at, hw, hl, dv, randi_range(1, 100000)):
 		return
-	car.health = maxf(0.0, car.health - health_loss(dv))
 	if car.repaired.get_connections().is_empty():
 		car.repaired.connect(clear.bind(car))
 	_draw(car)
@@ -232,9 +205,7 @@ func clear(car: Car) -> void:
 	_undo(car)
 	_dented.erase(id)
 	car.physics.pull = 0.0
-	car.physics.hurt(1.0)
 	car.physics.calm(0.0, 0.0)
-	_steady.erase(id)
 	car.extras.broken = []
 	for tag: String in car.wheels:
 		car.wheels[tag].camber = 0.0
@@ -341,12 +312,6 @@ func _draw(car: Car) -> void:
 	car.set_wheels_dirty()
 	if absf(frame.skew) > 1.0: # перекос: накладка крыши съезжает набок
 		_box(car, Vector3(hw * 1.2, 0.06, 2), Transform3D(Basis(Vector3.BACK, deg_to_rad(frame.skew * 2)), Vector3(0, height / 2 + 0.05, 0)), paint, nodes)
-	car.physics.hurt(R.LEVELS[ride].speed, R.LEVELS[ride].accel)
-	if level == 3 or (level == 2 and R.front(hits) > R.STEAM_FRONT): # тяжёлый: тёмный дым; средний с мятым носом: пар
-		var smoke := _puff(Color(0.9, 0.9, 0.9, 0.5) if level < 3 else Color(0.35, 0.35, 0.35, 0.7), 12, 2.5, 0.5, 1.5, -0.6)
-		smoke.position = Vector3(0, height / 2, -hl * 0.72) * S
-		car.add_child(smoke)
-		nodes.append(smoke)
 	_dent(car, entry)
 
 

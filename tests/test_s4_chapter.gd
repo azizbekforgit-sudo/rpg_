@@ -53,7 +53,7 @@ func _fail(t: Object, id: String, s: Dictionary, reason: String) -> void:
 	await _wait(1.0)
 	match reason:
 		"car_destroyed":
-			story._run.cars._damage("taxi", 1000.0)
+			story._run.cars.hurt("taxi", 1000.0)
 		"knocked_out":
 			game.sys("player").hurt(1000.0)
 		_: # арест, время, упустил, пролил, проиграл гонку: решает сам этап, здесь важен повтор

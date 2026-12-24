@@ -197,10 +197,9 @@ static func detour(car: Node3D, roads: Variant, goal: Vector3) -> Variant:
 	var near: Dictionary = roads.nearest_link(pos)
 	if near.is_empty() or near.dist < 26.0:
 		return null
-	var q := PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 0.7, goal * U.STUD + Vector3.UP * 0.7, 1)
-	q.exclude = [(car as CollisionObject3D).get_rid()]
+	var q := PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 0.7, goal * U.STUD + Vector3.UP * 0.7, Layers.CITY | Layers.PROPS)
 	var hit: Dictionary = car.get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or hit.collider is Car:
+	if hit.is_empty():
 		return null
 	var l: Dictionary = roads.links[near.link]
 	return roads.nodes[l.a].pos.lerp(roads.nodes[l.b].pos, near.t)
@@ -293,9 +292,9 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 	if d.mode == "police" and not d.sees and near < 30.0: # приехала, где видела: осматривается
 		speed = 14.0
 	var rel: Vector3 = car.global_transform.affine_inverse() * (goal * U.STUD) / U.STUD
-	var system: Object = cars.game.sys("cars") if cars.get("game") else null
+	var system: Object = cars.game.sys("registry") if cars.get("game") else null
 	if system and rel.z < -14.0 and d.mode != "race":
-		var side := dodge(car, system.all, cars.get_car("taxi"), car.speed / U.STUD, d.stuck.jams)
+		var side := dodge(car, system.all().map(func(e: Dictionary) -> Object: return e.car), cars.get_car("taxi"), car.speed / U.STUD, d.stuck.jams)
 		if side != 0.0:
 			rel = Vector3(side, 0, -maxf(20.0, absf(car.speed / U.STUD) * 0.5))
 	var was: int = d.stuck.jams
@@ -304,7 +303,7 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 		d.points = []
 	car.control(out[0], out[1], false)
 	if d.stuck.back <= 0.0 and car.global_basis.y.y > 0.8:
-		_assist(car, rel, speed, dt, 16.0 if d.burst > 0.0 else 5.0)
+		_assist(car, rel, speed, 16.0 if d.burst > 0.0 else 5.0)
 	d.burst -= dt
 
 
@@ -345,16 +344,13 @@ func _crowded(name_: String, pos: Vector3, at: Vector3) -> bool:
 
 
 ## после удара машина сюжета быстро выравнивается и набирает ход: иначе погоня превращается в толкучку
-static func _assist(car: Object, rel: Vector3, speed: float, dt: float, push: float) -> void:
+static func _assist(car: Object, rel: Vector3, speed: float, push: float) -> void:
 	var real: float = car.linear_velocity.length() / U.STUD
 	var angle := atan2(rel.x, -rel.z)
-	if absf(angle) > 0.35:
-		var rate := clampf(real / 22.0, 0.55, 1.7)
-		var spin: Vector3 = car.angular_velocity
-		spin.y = move_toward(spin.y, -clampf(angle * 2.0, -rate, rate), 7.0 * dt)
-		car.angular_velocity = spin
-	if absf(angle) < 0.9 and car.speed / U.STUD < speed * 0.85:
-		car.linear_velocity += -car.global_basis.z * push * dt
+	var rate := clampf(real / 22.0, 0.55, 1.7)
+	var spin := -clampf(angle * 2.0, -rate, rate) if absf(angle) > 0.35 else 0.0
+	var help := absf(angle) < 0.9 and car.speed / U.STUD < speed * 0.85
+	car.assist(-car.global_basis.z * push if help else Vector3.ZERO, spin)
 
 
 func _speed_of_taxi() -> float:

@@ -100,7 +100,7 @@ func _open(at: Vector3) -> bool:
 	var road := RoadGraph.nearest_link(at / U.STUD)
 	if not road.is_empty() and road.dist < RoadGraph.links[road.link].w / 2.0 + 10.0:
 		return false
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 30.0, at + Vector3.DOWN)
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 30.0, at + Vector3.DOWN, Layers.SOLID_MASK)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	return not hit.is_empty() and absf(hit.position.y - at.y) < 0.3
 
@@ -175,6 +175,7 @@ func _try_row(row: Array, front: Vector3, away: Vector3, outward: bool) -> Dicti
 		box.size = Vector3(size.x, 2.0, size.z)
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = box
+		q.collision_mask = Layers.SOLID_MASK
 		q.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(mid.x, high + 0.3 + box.size.y / 2, mid.z))
 		if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 			return {}
@@ -183,14 +184,7 @@ func _try_row(row: Array, front: Vector3, away: Vector3, outward: bool) -> Dicti
 
 
 func _ground(at: Vector3) -> Variant:
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 12 * U.STUD, at + Vector3.DOWN * 28 * U.STUD)
-	var skip: Array[RID] = []
-	for car in all:
-		skip.append(car.get_rid())
-	var player := game.sys("player") as CollisionObject3D
-	if player:
-		skip.append(player.get_rid())
-	q.exclude = skip
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 12 * U.STUD, at + Vector3.DOWN * 28 * U.STUD, Layers.CITY)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	return hit.position.y if hit else null
 
@@ -217,9 +211,7 @@ func _physics_process(dt: float) -> void:
 			car.global_position.distance_to(home.xform.origin) / U.STUD, car.global_basis.y.y)
 		home.idle = step[0]
 		if step[1] and nearest(home.xform.origin, car.half.z) in [null, car]:
-			car.freeze = true
-			car.linear_velocity = Vector3.ZERO
-			car.angular_velocity = Vector3.ZERO
-			car.global_transform = home.xform
+			car.halt()
+			car.place(home.xform)
 			car.repair()
 			home.idle = 0.0

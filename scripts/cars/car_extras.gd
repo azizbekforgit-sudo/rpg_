@@ -59,6 +59,8 @@ var _grass := false
 var _look_at := 0.0
 var _blocked := 0.0
 var _turning := 0.0
+var _smoke: CPUParticles3D ## единственный дым машины
+var _smoke_now := 0
 var _beams: Array = []
 var _lamps: Array = []
 
@@ -222,7 +224,7 @@ func _hear(dt: float, manned: bool, speed: float, side: float) -> void:
 		var mix := layers(_revs)
 		var names: Array = mix.keys()
 		names.sort_custom(func(a: String, b: String) -> bool: return mix[a][0] > mix[b][0])
-		var engine: float = (ENGINE[0] + ENGINE[1] * gas) * (1.0 if _clock > _start_until else 0.0)
+		var engine: float = (ENGINE[0] + ENGINE[1] * gas) * (1.0 if _clock > _start_until and car.health > 0.0 else 0.0)
 		want.append(["engine_%s_%s" % [kind, names[0]], engine * sqrt(mix[names[0]][0]), mix[names[0]][1]])
 		if car.physics.grounded() >= 2 and (v.skid > 0.0 or (car.handbrake and ms > 6.0)):
 			want.append(["skid_grass" if _grass else "skid", maxf(v.skid * 1.4, 0.35 if car.handbrake and ms > 6.0 else 0.0), 0.9 + minf(ms, 30.0) * 0.007])
@@ -360,6 +362,61 @@ func _beacons(side: int) -> void:
 		(_lamps[i] as OmniLight3D).visible = side == i + 1
 
 
+# ===== дым =====
+
+## 0 нет, 1 белый, 2 чёрный. Зовёт car.gd по здоровью
+func set_smoke(level: int) -> void:
+	if level == _smoke_now:
+		return
+	_smoke_now = level
+	if _smoke:
+		_smoke.queue_free()
+		_smoke = null
+	if level == 0:
+		return
+	_smoke = puffs(Color(0.92, 0.92, 0.92, 0.4) if level == 1 else Color(0.12, 0.12, 0.13, 0.55), 12 if level == 1 else 22, 2.2, 0.45, 2.0, false)
+	_smoke.position = Vector3(0, 0.45, -car.half.z * 0.72)
+	car.add_child(_smoke)
+
+
+static func glow(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if color.a < 1.0:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return mat
+
+
+## клубы: дым или пламя из шариков. Берут и пожар, и казан
+static func puffs(color: Color, amount: int, life: float, size: float, rise: float, shrink: bool) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = life
+	p.gravity = Vector3(0, rise, 0)
+	p.direction = Vector3.UP
+	p.spread = 25.0
+	p.initial_velocity_min = 0.4
+	p.initial_velocity_max = 1.4
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.8
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var curve := Curve.new()
+	curve.max_value = 2.0
+	curve.add_point(Vector2(0, 1.0 if shrink else 0.4))
+	curve.add_point(Vector2(1, 0.1 if shrink else 1.6))
+	p.scale_amount_curve = curve
+	var ball := SphereMesh.new()
+	ball.radius = size
+	ball.height = size * 2.0
+	ball.radial_segments = 8
+	ball.rings = 4
+	ball.material = glow(color)
+	p.mesh = ball
+	return p
+
+
 # ===== крышки, крыша, прыжок =====
 
 func toggle_roof() -> void:
@@ -386,7 +443,7 @@ func hop() -> bool:
 	if not Car.INFO[car.kind].get("hop", false) or _clock - _hop_at < HOP_COOLDOWN or car.physics.grounded() < 2:
 		return false
 	_hop_at = _clock
-	car.apply_central_impulse(Vector3.UP * car.mass * Car.HOP_POWER * S)
+	car.toss(Vector3.UP * Car.HOP_POWER * S, car.angular_velocity)
 	return true
 
 

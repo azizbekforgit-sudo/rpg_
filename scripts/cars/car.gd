@@ -2,9 +2,12 @@ class_name Car
 extends RigidBody3D
 ## Одна машина: тело Chassis + кабина, модель внутри, колёса и двери отдельными узлами.
 ## Начало тела: центр старого Chassis, вперёд -Z. Стоящая машина заморожена (как Anchored).
+## Скорость, место и здоровье настоящей машины меняет только этот файл (и car_physics.gd, её часть).
+## Остальные просят: hit, place, launch, halt, assist, toss, slide, hurt, repair.
 
 signal repaired
 signal crashed(car: Car, other: Object, zone: String, dv: float)
+signal health_changed(car: Car, health: float)
 
 const SCALE := 1.08 ## FleetConfig.Scale
 const CLEARANCE := 1.4 ## studs: низ кузова над дорогой, бордюры его не достают
@@ -63,13 +66,34 @@ const TOUCH_KEEP := 12 ## шагов физики помним касания: �
 const GAS_TIME := 0.18 ## с: газ от нуля до полного
 const BRAKE_TIME := 0.12 ## с: тормоз до полного, и сброс педали
 const STEER_TIME := 0.12 ## с: руль от середины до упора
+# ===== удар: что можно крутить =====
+const SPIN := 1.6 ## рад/с: быстрее после удара машину не крутит
+const TILT := 0.8 ## рад/с: сильнее после удара не кренит и не опрокидывает
+const HOP := 1.5 ## м/с: выше после удара не подпрыгнет
+const STEADY := 0.7 ## с: столько после удара держим эти пределы
+const CALM := 0.8 ## с: за сколько возвращается сцепление
+const CALM_FROM := 30.0 ## км/ч: удар слабее сцепления не отнимает
+const CALM_FULL := 80.0 ## км/ч: от такого удара пропадает доля CALM_MOST
+const CALM_MOST := 0.45
+const COAST := 1.5 ## с: толкнутая стоящая катится, потом ручник
+const TURN_FORCE := 7.0 ## рад/с²: как быстро assist доводит поворот
+# ===== здоровье =====
+const WHITE_FROM := 50.0 ## здоровье не выше: белый дым
+const BLACK_FROM := 25.0 ## не выше: чёрный дым и слабый мотор
+const WEAK := 0.7 ## доля разгона при чёрном дыме
+# ====================================
 const ANIM_DIST := 34.0 ## м: дальше колёса не считаем (AnimDist 120 studs)
 
 static var _parts := {}
 
 var kind := "sedan"
 var driver := "" ## "" | "player" | номер жителя
-var health := 100.0
+var health := 100.0 ## 0..100, меняют только hurt и repair
+var toughness := 1.0 ## во сколько раз крепче обычной: на столько делится урон
+var only_player := false ## машина сюжета: вредят ей только удары машины игрока
+var moved := false ## скорость или место сменили нарочно: crash.gd не примет рывок за удар о стену
+var _steady := 0.0 ## с: ещё держим пределы SPIN, TILT, HOP
+var _asked_smoke := 0 ## дым по сюжету: 0 нет, 1 белый, 2 чёрный
 var hits: Array = []
 var speed: float: ## м/с вперёд
 	get: return linear_velocity.dot(-global_basis.z) if is_inside_tree() else 0.0
@@ -133,6 +157,8 @@ func _build(k: String, color: Variant) -> void:
 	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3.ZERO
+	collision_layer = Layers.CARS
+	collision_mask = Layers.CAR_MASK
 	freeze = true
 	max_contacts_reported = CONTACTS
 	var slip := PhysicsMaterial.new()
@@ -390,6 +416,136 @@ func wake() -> void:
 	_parked_for = 0.0
 
 
+# ===== движение: просят другие, меняет машина =====
+
+## удар: change на сколько изменилась скорость (м/с), at куда пришёлся (точка мира).
+## turn: 1 удар в лоб крутит полностью, 0 вдоль борта не крутит
+func hit(change: Vector3, at: Vector3, turn := 1.0) -> void:
+	if freeze:
+		wake()
+	if driver == "":
+		coast = maxf(coast, COAST)
+	var arm := at - global_position
+	var inertia_y := (pow(2.0 * half.x, 2) + pow(2.0 * half.z, 2)) / 12.0
+	var spin := angular_velocity.y + turn * (arm.z * change.x - arm.x * change.z) / inertia_y
+	linear_velocity += change
+	angular_velocity.y = clampf(spin, -SPIN, SPIN)
+	moved = true
+	settle(change.length())
+
+
+## после удара силой dv (м/с): сцепление ненадолго слабеет, вращение и прыжок ограничены
+func settle(dv: float) -> void:
+	physics.calm(CALM, CALM_MOST * clampf(inverse_lerp(CALM_FROM, CALM_FULL, dv * 3.6), 0.0, 1.0))
+	_steady = STEADY
+
+
+func _keep_steady(dt: float) -> void:
+	if _steady <= 0.0:
+		return
+	_steady -= dt
+	var w := angular_velocity
+	angular_velocity = Vector3(clampf(w.x, -TILT, TILT), clampf(w.y, -SPIN, SPIN), clampf(w.z, -TILT, TILT))
+	linear_velocity.y = minf(linear_velocity.y, HOP)
+
+
+## поставить на место xform (начало: центр кузова, height над дорогой). Скорости нет. Замороженная так и стоит
+func place(xform: Transform3D) -> void:
+	global_transform = xform
+	_still()
+	physics.forget()
+	if is_inside_tree():
+		reset_physics_interpolation()
+
+
+func _still() -> void:
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	gas_now = 0.0
+	steer_now = 0.0
+	coast = 0.0
+	_steady = 0.0
+	touched.clear()
+	moved = true
+
+
+## сразу едет вперёд с этой скоростью
+func launch(kmh: float) -> void:
+	wake()
+	linear_velocity = -global_basis.z * kmh / 3.6
+	angular_velocity = Vector3.ZERO
+	moved = true
+
+
+## встать на месте как вкопанная. Оживает от wake, launch или удара
+func halt() -> void:
+	_still()
+	freeze = true
+
+
+## помощь водителю, звать каждый шаг физики: push ускорение (м/с²), yaw_rate куда довести поворот (рад/с, 0: не трогать)
+func assist(push: Vector3, yaw_rate: float) -> void:
+	if freeze:
+		return
+	var dt := get_physics_process_delta_time()
+	linear_velocity += push * dt
+	if yaw_rate != 0.0:
+		angular_velocity.y = move_toward(angular_velocity.y, yaw_rate, TURN_FORCE * dt)
+
+
+## подбросить без пределов удара: прыжок монстра, переворот в сюжете. change м/с, turn рад/с
+func toss(change: Vector3, turn: Vector3) -> void:
+	wake()
+	linear_velocity += change
+	angular_velocity = turn
+	_steady = 0.0
+	moved = true
+
+
+## копия потока: каждый кадр едет за traffic.gd. Она заморожена, скорость нужна звуку и чужим расчётам
+func follow(xform: Transform3D, vel: Vector3) -> void:
+	global_transform = xform
+	linear_velocity = vel
+
+
+## подвинуть чуть-чуть до касания, скорость та же
+func slide(by: Vector3) -> void:
+	global_position += by
+
+
+# ===== здоровье =====
+
+func hurt(amount: float) -> void:
+	if amount <= 0.0 or health <= 0.0:
+		return
+	_set_health(health - amount / maxf(toughness, 0.01))
+
+
+func _set_health(value: float) -> void:
+	value = clampf(value, 0.0, 100.0)
+	var changed := value != health
+	health = value
+	physics.power(0.0 if health <= 0.0 else (WEAK if health <= BLACK_FROM else 1.0))
+	_show_smoke()
+	if changed:
+		health_changed.emit(self, health)
+
+
+## дым по здоровью: 0 нет, 1 белый, 2 чёрный
+static func smoke_level(value: float) -> int:
+	return 2 if value <= BLACK_FROM else (1 if value <= WHITE_FROM else 0)
+
+
+## дым по сюжету у целой машины: 0 убрать, 1 белый, 2 чёрный. Дым всё равно один
+func ask_smoke(level: int) -> void:
+	_asked_smoke = level
+	_show_smoke()
+
+
+func _show_smoke() -> void:
+	extras.set_smoke(maxi(smoke_level(health), _asked_smoke))
+
+
 ## где кузов коснулся стены или столба. Пол не считаем
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var now := Engine.get_physics_frames()
@@ -405,6 +561,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 func _physics_process(dt: float) -> void:
 	if freeze:
 		return
+	_keep_steady(dt)
 	var skip: Array[RID] = [get_rid()]
 	skip.append_array(ignore)
 	var driven := driver != ""
@@ -418,7 +575,7 @@ func _physics_process(dt: float) -> void:
 		bailed = false
 		var info: Dictionary = INFO[kind]
 		if info.get("boost", false):
-			boosting = boosting_wanted and boost > 0.0 and throttle > 0.0
+			boosting = boosting_wanted and boost > 0.0 and throttle > 0.0 and health > 0.0
 			if boosting:
 				boost = maxf(0.0, boost - dt / BOOST_SECONDS)
 				input.boost = BOOST_POWER[kind]
@@ -433,9 +590,7 @@ func _physics_process(dt: float) -> void:
 		_calm = _calm + 1 if linear_velocity.length() < U.STUD else 0
 		_parked_for += dt
 		if (_calm > 15 or _parked_for > 8.0) and physics.grounded() > 0:
-			freeze = true
-			linear_velocity = Vector3.ZERO
-			angular_velocity = Vector3.ZERO
+			halt()
 			return
 	physics.step(input, dt, skip)
 
@@ -459,10 +614,7 @@ func flip() -> bool:
 		look = Vector3.FORWARD
 	var rise: float = FLIP.get(kind, 4.0)
 	var at := global_position + Vector3.UP * rise * U.STUD
-	global_transform = Transform3D(Basis.looking_at(look.normalized()), at)
-	linear_velocity = Vector3.ZERO
-	angular_velocity = Vector3.ZERO
-	reset_physics_interpolation()
+	place(Transform3D(Basis.looking_at(look.normalized()), at))
 	return true
 
 
@@ -520,7 +672,7 @@ func set_steering(angle: float) -> void:
 
 
 func repair() -> void:
-	health = 100.0
+	_set_health(100.0)
 	hits.clear()
 	repaired.emit()
 

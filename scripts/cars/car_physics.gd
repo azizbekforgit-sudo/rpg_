@@ -226,12 +226,25 @@ func _init(owner: Car) -> void:
 	_track = absf(owner.wheels.FR.base.x - owner.wheels.FL.base.x) / 2.0 / U.STUD
 
 
-## битая машина: доли предельной скорости и разгона (crash_rules.gd LEVELS), 1 и 1 у целой
-func hurt(speed: float, accel := 1.0) -> void:
-	cfg = config(car.kind).duplicate()
-	cfg.maxSpeed *= speed
-	cfg.accel *= accel
-	cfg.accelTop *= accel
+## доля разгона: 1 у целой, 0 мотор заглох (тормоза работают). Решает car.gd по здоровью
+func power(share_: float) -> void:
+	cfg = config(car.kind)
+	if share_ < 1.0:
+		cfg = cfg.duplicate()
+		cfg.accel *= share_
+		cfg.accelTop *= share_
+
+
+## машину переставили: старая высота дороги под колёсами больше не верна
+func forget() -> void:
+	_road.clear()
+	hit.clear()
+	calm_left = 0.0
+	_along = 0.0
+	_across = 0.0
+	steer = 0.0
+	for tag: String in comp:
+		comp[tag] = 0.0
 
 
 func calm(seconds: float, amount: float) -> void:
@@ -274,7 +287,7 @@ func cast(dt: float, exclude: Array[RID], round_wheel := true) -> void:
 			var from := origin + ahead * (RAYS[i] * radius)
 			var q := PhysicsRayQueryParameters3D.create(from, from - up * length)
 			q.exclude = exclude
-			q.collision_mask = 1 # летящие предметы (слой 2) колёсам не дорога
+			q.collision_mask = Layers.WHEEL_MASK
 			var h := space.intersect_ray(q)
 			hits.append(h)
 			dists.append(from.distance_to(h.position) / U.STUD if h else -1.0)

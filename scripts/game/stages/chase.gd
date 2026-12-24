@@ -1,5 +1,5 @@
 extends RefCounted
-## Этап chase: погоня за красной. 70 %: искры. 50 %: реплика и чёрная машина. 25 %: огонь, едет медленнее.
+## Этап chase: погоня за красной. 50 %: белый дым, реплика и чёрная машина. 25 %: огонь, едет медленнее.
 ## Последний удар: замедление, красная взлетает, белая вспышка, и сразу ролик, где она переворачивается.
 
 const Logic := preload("res://scripts/game/drive_logic.gd")
@@ -13,7 +13,7 @@ const GONE := 250.0 ## м
 const GONE_FOR := 10.0
 const PIN_FOR := 6.0 ## с: красная зажата игроком и не движется
 const PIN_AFTER := 60.0 ## с от начала погони: раньше зажать не считается
-const PIN_HURT := 24.0 ## раз в 1.5 с
+const PIN_HURT := 5.0 ## раз в 1.5 с, очки обычной машины (делятся на прочность)
 const SLOW := 0.6 ## настоящих секунд замедления
 const FLASH := 0.1
 
@@ -27,7 +27,7 @@ var _pin := 0.0
 var _pin_at := Vector3.ZERO
 var _leave := PROF_LEAVES
 var _won := false
-var _level := 0 ## 0 цела, 1 искры, 2 половина, 3 горит
+var _level := 0 ## 0 цела, 1 половина, 2 горит
 var _end_at := 0 ## мс: когда вспышка
 var _was_scale := 1.0
 var _cam: Camera3D
@@ -75,19 +75,16 @@ func _on_hit(name_: String, _amount: float) -> void:
 		return
 	_ctx.cars.sparks(name_)
 	_pilot.startle(name_)
-	var k: float = _ctx.cars.health(name_) / target.health
+	var k: float = _ctx.cars.health(name_) / 100.0
 	if k <= 0.0:
 		_finale()
 		return
-	if k <= 0.7 and _level < 1:
+	if k <= 0.5 and _level < 1:
 		_level = 1
-		_ctx.cars.burn(name_, "smoke")
-	if k <= 0.5 and _level < 2:
-		_level = 2
 		_ctx.say(_ctx.stage.at_half.lines)
 		_help()
-	if k <= 0.25 and _level < 3:
-		_level = 3
+	if k <= 0.25 and _level < 2:
+		_level = 2
 		_ctx.cars.burn(name_, "fire")
 
 
@@ -114,9 +111,7 @@ func _finale() -> void:
 		var way: Vector3 = red.global_position - taxi.global_position
 		way = Vector3(way.x, 0, way.z).normalized()
 		var side := way.cross(Vector3.UP)
-		red.wake()
-		red.linear_velocity = red.linear_velocity * 0.8 + side * 5.0 + Vector3.UP * 7.5
-		red.angular_velocity = -red.global_basis.z * 5.0
+		red.toss(side * 5.0 + Vector3.UP * 7.5 - red.linear_velocity * 0.2, -red.global_basis.z * 5.0)
 		_cam = Camera3D.new()
 		_cam.far = 1500.0
 		_cam.fov = 50.0
@@ -139,8 +134,7 @@ func _free_spot(red: Node3D, side: Vector3, way: Vector3) -> Vector3:
 	var from := red.global_position + Vector3.UP * 1.2
 	for dir: Vector3 in [-side + way * 0.9, side + way * 0.9, -way + side * 0.3]:
 		var to := from + dir.normalized() * 7.5 + Vector3.UP * 0.2
-		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
-		q.exclude = [(red as CollisionObject3D).get_rid()]
+		var q := PhysicsRayQueryParameters3D.create(from, to, Layers.CAMERA_MASK)
 		if red.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			return to
 	return from + Vector3.UP * 5.0 - way * 5.0
@@ -207,7 +201,7 @@ func step(dt: float) -> void:
 	_pin += passed
 	if _pin > PIN_FOR and _elapsed > PIN_AFTER:
 		_pin -= 1.5
-		_ctx.cars._damage(target.car, PIN_HURT)
+		_ctx.cars.hurt(target.car, PIN_HURT)
 		if _won:
 			return
 	_gone = _gone + passed if away > GONE else 0.0
@@ -222,7 +216,7 @@ func _speed(base: float, away: float) -> float:
 	var k := clampf(remap(away, NEAR, FAR, 1.12, 0.3), 0.3, 1.12)
 	if away > FAR: # совсем отстал: почти стоит, пока игрок не догонит
 		k = CRAWL
-	if _level >= 3:
+	if _level >= 2:
 		k *= 0.72
 	return Logic.enemy_speed(base, _ctx.try_n) * k
 

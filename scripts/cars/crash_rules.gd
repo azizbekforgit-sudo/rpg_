@@ -16,17 +16,16 @@ const ROLLBACK := 2.5
 const THRESHOLD := 9.0 ## dv меньше: следов нет
 const MAX_DEPTH := 2.2
 const SPILL := 0.35
-const STEAM_FRONT := 0.8 ## мятый нос на среднем уровне парит
+## урон по удару в км/ч (30: 7, 60: 20, 100: 38), слабее DAMAGE_FROM урона нет
+const DAMAGE_FROM := 15.0
+const DAMAGE_PER_KMH := 0.45
 ## три уровня после аварии: 1 лёгкий (только вид), 2 средний, 3 тяжёлый. Меряем глубиной вмятин
 const MIDDLE_FROM := 0.9 ## один удар около 37 км/ч
 const HEAVY_FROM := 1.7 ## один удар около 75 км/ч
 const SMALL_SHARE := 0.35 ## сколько добавляют остальные вмятины к самой глубокой
-## speed, accel: доли от целой; pull: увод (град, при 60 км/ч и ниже); calm: какая доля сцепления пропадает на миг удара
+## pull: увод (град, при 60 км/ч и ниже)
 const LEVELS := [
-	{speed = 1.0, accel = 1.0, pull = 0.0, calm = 0.0},
-	{speed = 1.0, accel = 1.0, pull = 0.0, calm = 0.0},
-	{speed = 0.92, accel = 0.85, pull = 0.5, calm = 0.25},
-	{speed = 0.5, accel = 0.6, pull = 1.8, calm = 0.45},
+	{pull = 0.0}, {pull = 0.0}, {pull = 0.5}, {pull = 1.8},
 ]
 const JOIN := 1.5 ## удар ближе этого к прежнему углубляет старую вмятину
 const MAX_HITS := 10
@@ -164,7 +163,7 @@ static func _after(b: Dictionary, change: Vector3, point: Vector3, aim: float) -
 	var inertia: float = (pow(2 * b.hw, 2) + pow(2 * b.hl, 2)) / 12.0
 	var spin := clampf(aim * (r.z * change.x - r.x * change.z) / inertia, -MAX_SPIN, MAX_SPIN)
 	var vel: Vector3 = b.vel + change
-	return {vel = Vector3(vel.x, minf(vel.y, MAX_UP), vel.z), spin = spin, dv = change.length(), zone = zone(b, point), at = local(b, point)}
+	return {vel = Vector3(vel.x, minf(vel.y, MAX_UP), vel.z), spin = spin, aim = aim, dv = change.length(), zone = zone(b, point), at = local(b, point)}
 
 
 ## [изменение скорости или null, aim]
@@ -201,6 +200,11 @@ static func wall(a: Dictionary, point: Vector3, normal: Vector3) -> Dictionary:
 
 # ===== DamageService =====
 
+## сколько здоровья из 100 отнимает удар, изменивший скорость на kmh
+static func damage(kmh: float) -> float:
+	return maxf(0.0, kmh - DAMAGE_FROM) * DAMAGE_PER_KMH
+
+
 static func depth(dv: float) -> float:
 	if not dv > THRESHOLD:
 		return 0.0
@@ -232,11 +236,6 @@ static func apply(list: Array, at_zone: String, dv: float, rnd: int) -> bool:
 
 static func _level_of(d: float) -> int:
 	return 0 if d <= 0.0 else (1 if d < MIDDLE_FROM else (2 if d < HEAVY_FROM else 3))
-
-
-## насколько серьёзен один удар
-static func hit_level(dv: float) -> int:
-	return _level_of(depth(dv))
 
 
 ## уровень машины по всему журналу: 0 целая
