@@ -31,12 +31,24 @@ const LOOK := { # класс: шероховатость, металл, свеч
 @export var solid := 90.0 ## м: столкновения
 @export var per_frame := 3 ## кусков за кадр
 
+const FRAME := 2000 ## мкс за кадр на приём кусков и столько же на столкновения. Больше: рывки при езде
+const FRAME_LOADING := 12000 ## то же, пока стоит экран загрузки
+const BATCH := 48 ## форм в одном теле: столкновения куска строятся такими порциями
+const URGENT := 12.0 ## м: здесь столкновения нужны сразу, сколько бы ни стоили
+const STEP := 4.0 ## м: через столько пройденного пути заново смотрим, что грузить
+
 var signs: Signs
 var is_prop := Callable() ## (точка, м) -> bool: деталь предмета, а не дома. Ставит props.gd
 var chunk := 64.0
 var classes: Array = []
 var chunks := {} ## имя -> true
-var _live := {} ## имя -> {node, solid: PackedFloat32Array, body: RID, props: RID, shapes: [RID]}
+var warm: Array[Callable] = [] ## чужая подготовка (модели машин...): на экране загрузки по одной за кадр, без неё загрузка не кончится
+## имя -> {node, groups: [{mi, rows, wide}], solid: PackedFloat32Array, gone: {начало строки: true}, next, bodies: [[город, предметы]], slots, shapes}
+## rows: копия буфера MultiMesh, читать его из видеокарты долго. next: с какой строки solid строить дальше
+var _live := {}
+var _want: Array = [] ## [м, имя] ещё не загруженные куски, ближние первыми
+var _raw: Array = [] ## [м, имя] куски, где столкновения ещё не достроены
+var _planned := Vector2.INF ## где был target, когда считали _want и _raw
 var _busy := {} ## имя -> номер задачи
 var _done: Array = []
 var _lock := Mutex.new()
@@ -167,6 +179,11 @@ func _process(_dt: float) -> void:
 	if target == null:
 		return
 	var at := target.global_position
+	var budget := FRAME if _told else FRAME_LOADING
+	if not warm.is_empty():
+		var work: Callable = warm.pop_front()
+		if work.is_valid():
+			work.call()
 	var began := Time.get_ticks_usec()
 	_lock.lock()
 	var got := _done.slice(0, per_frame)
@@ -174,7 +191,7 @@ func _process(_dt: float) -> void:
 	_lock.unlock()
 	for i in got.size():
 		var g: Array = got[i]
-		if i > 0 and Time.get_ticks_usec() - began > 3000: # остальные в следующий кадр
+		if i > 0 and Time.get_ticks_usec() - began > budget: # остальные в следующий кадр
 			_lock.lock()
 			_done = got.slice(i) + _done
 			_lock.unlock()
@@ -184,40 +201,66 @@ func _process(_dt: float) -> void:
 		var t := Time.get_ticks_usec()
 		_accept(g[0], g[1])
 		worst.accept = maxf(worst.accept, (Time.get_ticks_usec() - t) / 1000.0)
+		_planned = Vector2.INF
+	if _planned.distance_to(Vector2(at.x, at.z)) > STEP:
+		_plan(at)
+	while _busy.size() < 8 and not _want.is_empty():
+		var n: String = _want.pop_front()[1]
+		_busy[n] = WorkerThreadPool.add_task(_load.bind(n))
+	var from := Time.get_ticks_usec()
+	_build_solid(at, from + budget)
+	worst.solid = maxf(worst.solid, (Time.get_ticks_usec() - from) / 1000.0)
+	worst.frame = maxf(worst.frame, (Time.get_ticks_usec() - began) / 1000.0)
+	if not _told and _want.is_empty() and _busy.is_empty() and _raw.is_empty() and warm.is_empty() and _planned != Vector2.INF:
+		_told = true
+		ready_around.emit()
+
+
+## что грузить, что убрать и где не хватает столкновений. Не каждый кадр, а через STEP метров или после нового куска
+func _plan(at: Vector3) -> void:
+	_planned = Vector2(at.x, at.z)
+	_want = []
+	_raw = []
 	var r := ceili(far / chunk)
 	var cx := floori(at.x / chunk)
 	var cz := floori(at.z / chunk)
-	var want: Array = []
 	for x in range(cx - r, cx + r + 1):
 		for z in range(cz - r, cz + r + 1):
 			var n := "%d_%d" % [x, z]
 			if chunks.has(n) and not _live.has(n) and not _busy.has(n):
 				var d := _dist(n, at)
 				if d < far:
-					want.append([d, n])
-	want.sort()
-	for w: Array in want.slice(0, 8 - _busy.size()):
-		var n: String = w[1]
-		_busy[n] = WorkerThreadPool.add_task(_load.bind(n))
+					_want.append([d, n])
+	_want.sort()
 	for n: String in _live.keys():
 		if n == "big":
 			continue
 		var d := _dist(n, at)
 		if d > far + chunk:
 			_drop(n)
-		else:
-			var t := Time.get_ticks_usec()
-			_solid(n, d < solid)
-			worst.solid = maxf(worst.solid, (Time.get_ticks_usec() - t) / 1000.0)
-	worst.frame = maxf(worst.frame, (Time.get_ticks_usec() - began) / 1000.0)
-	if want.is_empty() and _busy.is_empty() and not _told:
-		_told = true
-		ready_around.emit()
+		elif d > solid + STEP * 2.0: # запас, чтобы на границе не строить и не ломать по кругу
+			_free_body(_live[n])
+		elif d < solid + STEP and _live[n].next < _live[n].solid.size():
+			_raw.append([d, n])
+	_raw.sort()
+
+
+## столкновения порциями до времени until (мкс); рядом с target сразу целиком
+func _build_solid(at: Vector3, until: int) -> void:
+	while not _raw.is_empty():
+		var n: String = _raw[0][1]
+		if not _live.has(n) or _live[n].next >= _live[n].solid.size():
+			_raw.pop_front()
+			continue
+		if Time.get_ticks_usec() >= until and _dist(n, at) > URGENT:
+			return
+		_solid_part(n, BATCH)
 
 
 ## Мгновенный перенос (сюжет, больница): вызвать, поставить target, ждать ready_around
 func jump() -> void:
 	_told = false
+	_planned = Vector2.INF
 
 
 func _dist(n: String, at: Vector3) -> float:
@@ -346,43 +389,68 @@ func set_glow(title: String, value: float) -> void:
 
 
 ## убрать с карты детали предмета (props.gd): mine(точка) говорит, его ли деталь. Возвращает, что вернуть.
-func take(at: Vector3, reach: float, mine: Callable) -> Array:
+## look_only: только найти видимые детали, город не меняется
+func take(at: Vector3, reach: float, mine: Callable, look_only := false) -> Array:
 	var out: Array = []
 	for n: String in _live:
 		if n == "big" or _dist(n, at) > reach:
 			continue
 		var c: Dictionary = _live[n]
 		var origin: Vector3 = c.node.position
-		for mi: MultiMeshInstance3D in c.node.get_children():
-			var mm := mi.multimesh
-			for i in mm.instance_count:
-				var t := mm.get_instance_transform(i)
-				var p := origin + t.origin
+		for g: Dictionary in c.groups:
+			var rows: PackedFloat32Array = g.rows
+			var changed := false
+			for o in range(0, rows.size(), g.wide):
+				var p := origin + Vector3(rows[o + 3], rows[o + 7], rows[o + 11])
 				if absf(p.x - at.x) > reach or absf(p.z - at.z) > reach:
 					continue
-				if not _loose_part(t.basis, p, at.y, reach) or not mine.call(p):
+				var b := Basis(Vector3(rows[o], rows[o + 4], rows[o + 8]), Vector3(rows[o + 1], rows[o + 5], rows[o + 9]), Vector3(rows[o + 2], rows[o + 6], rows[o + 10]))
+				if b.x == Vector3.ZERO or not _loose_part(b, p, at.y, reach) or not mine.call(p): # нулевая: уже снята
 					continue
-				var height := absf(t.basis.x.y) + absf(t.basis.y.y) + absf(t.basis.z.y)
-				var material := mi.material_override
-				out.append({chunk = n, node = c.node, mi = mi, index = i, local = t, mesh = mm.mesh, xform = Transform3D(t.basis, p),
-					low = p.y - height / 2, color = mm.get_instance_color(i),
+				var height := absf(b.x.y) + absf(b.y.y) + absf(b.z.y)
+				var material: Material = g.mi.material_override
+				out.append({chunk = n, node = c.node, group = g, row = o, basis = b, mesh = (g.mi as MultiMeshInstance3D).multimesh.mesh, xform = Transform3D(b, p),
+					low = p.y - height / 2, color = Color(rows[o + 12], rows[o + 13], rows[o + 14], rows[o + 15]),
 					glass = _mats.find(material) >= 0 and classes[_mats.find(material)] == "glass"})
-				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), t.origin))
-		var keep := PackedFloat32Array()
-		var removed := PackedFloat32Array()
+				if not look_only:
+					_write_basis(rows, o, Basis.from_scale(Vector3.ZERO))
+					changed = true
+			if changed:
+				g.rows = rows
+				(g.mi as MultiMeshInstance3D).multimesh.buffer = rows
+		if look_only:
+			continue
+		var removed: Array = []
 		var s: PackedFloat32Array = c.solid
 		for o in range(0, s.size(), 16):
 			var p := origin + Vector3(s[o + 3], s[o + 7], s[o + 11])
-			var b := Basis.from_scale(Vector3(s[o + 12], s[o + 13], s[o + 14]))
-			if absf(p.x - at.x) <= reach and absf(p.z - at.z) <= reach and _loose_part(b, p, at.y, reach) and mine.call(p):
-				removed.append_array(s.slice(o, o + 16))
-			else:
-				keep.append_array(s.slice(o, o + 16))
+			if absf(p.x - at.x) > reach or absf(p.z - at.z) > reach or c.gone.has(o):
+				continue
+			if _loose_part(Basis.from_scale(Vector3(s[o + 12], s[o + 13], s[o + 14])), p, at.y, reach) and mine.call(p):
+				removed.append(o)
+				_set_gone(c, o, true)
 		if not removed.is_empty():
-			c.solid = keep
 			out.append({chunk = n, node = c.node, solid = removed})
-			_rebuild_solid(n)
 	return out
+
+
+static func _write_basis(rows: PackedFloat32Array, o: int, b: Basis) -> void:
+	for i in 3:
+		rows[o + i * 4] = b.x[i]
+		rows[o + i * 4 + 1] = b.y[i]
+		rows[o + i * 4 + 2] = b.z[i]
+
+
+## выключить или вернуть одну форму столкновения, не перестраивая кусок
+func _set_gone(c: Dictionary, o: int, on: bool) -> void:
+	if on:
+		c.gone[o] = true
+	else:
+		c.gone.erase(o)
+	if o >= c.next: # ещё не построена: _solid_part посмотрит в gone
+		return
+	var slot: int = c.slots[o / 16]
+	PhysicsServer3D.body_set_shape_disabled(c.bodies[o / 16 / BATCH][slot % 2], slot / 2, on)
 
 
 ## не земля, не стена дома и не плитка под колёсами
@@ -393,22 +461,21 @@ func _loose_part(b: Basis, p: Vector3, ground: float, reach: float) -> bool:
 
 
 func give_back(taken: Array) -> void:
+	var changed: Array = []
 	for d: Dictionary in taken:
 		if not _live.has(d.chunk) or _live[d.chunk].node != d.node:
 			continue # кусок перезагружен и уже целый
 		if d.has("solid"):
-			var solids: PackedFloat32Array = _live[d.chunk].solid
-			solids.append_array(d.solid)
-			_live[d.chunk].solid = solids
-			_rebuild_solid(d.chunk)
-		else:
-			(d.mi as MultiMeshInstance3D).multimesh.set_instance_transform(d.index, d.local)
-
-
-func _rebuild_solid(n: String) -> void:
-	if _live[n].body.is_valid():
-		_free_body(_live[n])
-		_solid(n, true)
+			for o: int in d.solid:
+				_set_gone(_live[d.chunk], o, false)
+			continue
+		var rows: PackedFloat32Array = d.group.rows
+		_write_basis(rows, d.row, d.basis)
+		d.group.rows = rows
+		if not changed.any(func(g: Dictionary) -> bool: return is_same(g, d.group)):
+			changed.append(d.group)
+	for g: Dictionary in changed:
+		(g.mi as MultiMeshInstance3D).multimesh.buffer = g.rows
 
 
 func _accept(n: String, data: Dictionary) -> void:
@@ -417,6 +484,7 @@ func _accept(n: String, data: Dictionary) -> void:
 	if n != "big":
 		var p := n.split("_")
 		node.position = Vector3(p[0].to_int() * chunk, 0, p[1].to_int() * chunk)
+	var kept: Array = []
 	for g: Array in data.groups:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -432,23 +500,23 @@ func _accept(n: String, data: Dictionary) -> void:
 		if n != "big" and g[2] > 0:
 			mi.visibility_range_end = (mid if g[2] == 1 else near) + chunk * 0.7
 		node.add_child(mi)
+		if n != "big": # из общего куска предметы не вынимают
+			kept.append({mi = mi, rows = g[4], wide = 20 if g[1] < 0 else 16})
 	add_child(node)
-	_live[n] = {node = node, solid = data.solid, body = RID(), props = RID(), shapes = []}
-	if n == "big":
-		_solid(n, true)
+	_live[n] = {node = node, groups = kept, solid = data.solid, gone = {}, next = 0, bodies = [], slots = PackedInt32Array(), shapes = []}
+	if n == "big": # одним телом: порции на весь город мешали бы лучам друг друга
+		_solid_part(n, data.solid.size() / 16)
 
 
-func _solid(n: String, on: bool) -> void:
+## следующие count форм куска одним телом (и вторым для предметов)
+func _solid_part(n: String, count: int) -> void:
 	var c: Dictionary = _live[n]
-	if on == c.body.is_valid():
-		return
-	if not on:
-		_free_body(c)
-		return
 	var s: PackedFloat32Array = c.solid
 	var body := _new_body(c, Layers.CITY)
 	var props := RID() # урны, скамейки, светофоры: отдельным телом, только если они в куске есть
-	for o in range(0, s.size(), 16):
+	var end := mini(c.next + count * 16, s.size())
+	var slots: PackedInt32Array = c.slots
+	for o in range(c.next, end, 16):
 		var size := Vector3(s[o + 12], s[o + 13], s[o + 14]).max(Vector3.ONE * 0.02)
 		var t := Transform3D(Vector3(s[o], s[o + 4], s[o + 8]), Vector3(s[o + 1], s[o + 5], s[o + 9]), Vector3(s[o + 2], s[o + 6], s[o + 10]), Vector3(s[o + 3], s[o + 7], s[o + 11]))
 		var shape: RID
@@ -473,15 +541,18 @@ func _solid(n: String, on: bool) -> void:
 		if _is_prop(t, size, c.node.position):
 			if not props.is_valid():
 				props = _new_body(c, Layers.PROPS)
-			PhysicsServer3D.body_add_shape(props, shape, t)
+			slots.append(PhysicsServer3D.body_get_shape_count(props) * 2 + 1)
+			PhysicsServer3D.body_add_shape(props, shape, t, c.gone.has(o))
 		else:
-			PhysicsServer3D.body_add_shape(body, shape, t)
+			slots.append(PhysicsServer3D.body_get_shape_count(body) * 2)
+			PhysicsServer3D.body_add_shape(body, shape, t, c.gone.has(o))
 		c.shapes.append(shape)
 	PhysicsServer3D.body_set_space(body, get_world_3d().space)
 	if props.is_valid():
 		PhysicsServer3D.body_set_space(props, get_world_3d().space)
-	c.body = body
-	c.props = props
+	c.bodies.append([body, props])
+	c.slots = slots
+	c.next = end
 
 
 ## неподвижное тело куска; в мир его ставят, когда добавлены все формы
@@ -505,15 +576,16 @@ func _is_prop(t: Transform3D, size: Vector3, origin: Vector3) -> bool:
 
 
 func _free_body(c: Dictionary) -> void:
-	if c.body.is_valid():
-		PhysicsServer3D.free_rid(c.body)
-	if c.props.is_valid():
-		PhysicsServer3D.free_rid(c.props)
+	for pair: Array in c.bodies:
+		for body: RID in pair:
+			if body.is_valid():
+				PhysicsServer3D.free_rid(body)
 	for s: RID in c.shapes:
 		PhysicsServer3D.free_rid(s)
-	c.body = RID()
-	c.props = RID()
+	c.bodies = []
+	c.slots = PackedInt32Array()
 	c.shapes = []
+	c.next = 0
 
 
 func _drop(n: String) -> void:

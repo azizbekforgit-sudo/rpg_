@@ -21,6 +21,7 @@ func _ready() -> void:
 	cell = FAR_CELL
 	detail = far_from
 	reach = city.far
+	threaded = true
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/lamp.gdshader")
@@ -35,29 +36,38 @@ func _ready() -> void:
 		Trees._push(_cells, Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / FAR_CELL).floor()), key)
 
 
-## дальние фонари клетки по видам (до 4 вызовов), ближние по кускам
-func build(big: Vector2i, detailed: bool) -> Array:
-	var all := {} ## вид -> Array[Transform3D]
+## в фоне: [вид -> буфер MultiMesh всей клетки, [[вид, угол куска, буфер]] по кускам, если близко]
+func prepare(big: Vector2i, detailed: bool) -> Variant:
+	var all := {}
 	var close: Array = []
 	for key: String in _cells[big]:
 		var kinds := {}
 		for l: PackedFloat64Array in chunks[key]:
-			if hidden.has(int(l[0])):
-				continue
-			var at := Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4]))
-			Trees._push(all, int(l[1]), at)
-			if detailed:
-				Trees._push(kinds, int(l[1]), at)
+			if not hidden.has(int(l[0])):
+				Trees._push(kinds, int(l[1]), Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4])))
 		var p := key.split("_")
-		var corner := Vector2(p[0].to_int(), p[1].to_int()) * CHUNK
 		for kind: int in kinds:
-			close.append(_spawn(_full[kind], kinds[kind], AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 12, CHUNK))))
+			var rows := PackedFloat32Array()
+			for at: Transform3D in kinds[kind]:
+				put(rows, at)
+			var sum: PackedFloat32Array = all.get(kind, PackedFloat32Array())
+			sum.append_array(rows)
+			all[kind] = sum
+			if detailed:
+				close.append([kind, Vector2(p[0].to_int(), p[1].to_int()) * CHUNK, rows])
+	return [all, close]
+
+
+## дальние фонари клетки по видам (до 4 вызовов), ближние по кускам
+func place(big: Vector2i, detailed: bool, data: Variant) -> Array:
+	var close: Array = []
+	for one: Array in data[1]:
+		close.append(_spawn(_full[one[0]], one[2], AABB(Vector3(one[1].x, 0, one[1].y), Vector3(CHUNK, 12, CHUNK))))
 	var origin := Vector2(big) * FAR_CELL
 	var box := AABB(Vector3(origin.x, 0, origin.y), Vector3(FAR_CELL, 12, FAR_CELL))
 	var distant: Array = []
-	for kind: int in all:
-		var mi := _spawn(_simple[kind], all[kind], box)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for kind: int in data[0]:
+		var mi := _spawn(_simple[kind], data[0][kind], box)
 		mi.visibility_range_end = city.far
 		if detailed:
 			mi.visibility_range_begin = far_from
@@ -69,6 +79,7 @@ func build(big: Vector2i, detailed: bool) -> Array:
 
 
 func _exit_tree() -> void:
+	super()
 	for key: String in _bodies.keys():
 		_free(key)
 
@@ -111,14 +122,13 @@ func piece(key: String, id: int) -> MeshInstance3D:
 
 
 func set_hidden(key: String, id: int, on: bool) -> void:
+	_settle() # фоновый расчёт читает hidden
 	if on:
 		hidden[id] = true
 	else:
 		hidden.erase(id)
 	var p := key.split("_")
-	var big := Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / cell).floor())
-	if _built.has(big):
-		_make(big, _built[big].detail)
+	remake(Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / cell).floor()))
 	if _bodies.has(key):
 		_free(key)
 		_solid(key)
@@ -128,13 +138,12 @@ func set_glow(value: float) -> void:
 	material.set_shader_parameter("glow", value)
 
 
-func _spawn(mesh: Mesh, rows: Array, box: AABB) -> MultiMeshInstance3D:
+func _spawn(mesh: Mesh, rows: PackedFloat32Array, box: AABB) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
-	mm.instance_count = rows.size()
-	for i in rows.size():
-		mm.set_instance_transform(i, rows[i])
+	mm.instance_count = rows.size() / 12
+	mm.buffer = rows
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = material

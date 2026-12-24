@@ -90,9 +90,21 @@ func start() -> void:
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			pair.append(m)
 		_lamp.append(pair)
+	var city: City = game.sys("city")
+	if city and not game.is_ready: # модель вида собирается долго: все виды готовим на экране загрузки
+		for kind: String in Car.KINDS:
+			city.warm.append(_prepare.bind(kind))
 	if not game.is_ready:
 		await game.started
 	set_physics_process(true)
+
+
+func _prepare(kind: String) -> void:
+	var car := Car.create(kind)
+	if WEIGHTS.has(kind) or kind in ["police", "fire"]:
+		_pool.get_or_add(kind, []).append(car)
+	else:
+		car.free()
 
 
 static func _cell(at: Vector3) -> Vector2i:
@@ -173,6 +185,18 @@ func retarget(id: int, pos: Vector3) -> bool:
 	_service[id].arrived = -1.0
 	c.hold = false
 	return true
+
+
+## снять с вызова (звёзды погасли, экипаж вернулся): дальше едет как обычная
+func dismiss(id: int) -> void:
+	var c: Core.Rec = core.cars.get(id)
+	if c == null or not _service.erase(id):
+		return
+	c.siren = false
+	c.hold = false
+	var car: Car = _views.get(id)
+	if car:
+		car.extras.set_siren(false)
 
 
 func remove(id: int) -> void:
@@ -490,9 +514,7 @@ func _remove_old(dt: float) -> void:
 				c.hold = true
 			if (_clock - call_.arrived < 90.0) if call_.arrived >= 0.0 else (_clock - call_.since < ROUTE_LIMIT):
 				continue
-			c.siren = false
-			c.hold = false
-			_service.erase(id)
+			dismiss(id)
 		var d := _flat(c.pos - _viewer.pos)
 		var visible_ := _seen(c.pos)
 		_unseen[id] = 0.0 if visible_ else _unseen.get(id, 0.0) + dt

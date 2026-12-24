@@ -26,6 +26,7 @@ var _phone := false
 
 func _ready() -> void:
 	cell = city.chunk
+	threaded = true
 	detail = -1000.0 # подробность одна, перестраивать на подходе нечего
 	_phone = Game.quality == "phone"
 	reach = FAR_PHONE if _phone else FAR
@@ -47,6 +48,7 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	var share := Quality.value("detail") * (PHONE_SHARE if _phone else 1.0)
 	if share != _share:
+		_settle() # фоновый расчёт читает _share
 		_share = share
 		for key: Vector2i in _built.keys():
 			_drop(key)
@@ -54,30 +56,34 @@ func _process(dt: float) -> void:
 		super(dt)
 
 
-func build(key: Vector2i, _detailed: bool) -> Array:
-	var made: Array = []
+## в фоне: вид -> буфер MultiMesh (место и цвет)
+func prepare(key: Vector2i, _detailed: bool) -> Variant:
 	var where: Array = _cells[key]
 	var rows := _blob.slice(int(where[0]), int(where[0]) + ceili(int(where[1]) * _share) * ROW).to_float32_array() # строки в файле перемешаны
 	var origin := Vector3(key.x * cell, 0, key.y * cell)
-	var kinds := {} ## вид -> [[Transform3D, Color]]
+	var kinds := {}
 	for o in range(0, rows.size(), 8):
-		var kind := int(rows[o])
-		if not kinds.has(kind):
-			kinds[kind] = []
-		kinds[kind].append(_row(rows.slice(o, o + 8), origin))
+		var one := _row(rows.slice(o, o + 8), origin)
+		var color: Color = one[1]
+		var buffer: PackedFloat32Array = kinds.get(int(rows[o]), PackedFloat32Array())
+		put(buffer, one[0])
+		buffer.append_array(PackedFloat32Array([color.r, color.g, color.b, color.a]))
+		kinds[int(rows[o])] = buffer
+	return kinds
+
+
+func place(key: Vector2i, _detailed: bool, kinds: Variant) -> Array:
+	var made: Array = []
 	for kind: int in kinds:
-		var list: Array = kinds[kind]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.mesh = _meshes[kind]
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i][0])
-			mm.set_instance_color(i, list[i][1])
+		mm.instance_count = (kinds[kind] as PackedFloat32Array).size() / 16
+		mm.buffer = kinds[kind]
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		mi.position = origin
+		mi.position = Vector3(key.x * cell, 0, key.y * cell)
 		mi.material_override = _asphalt if kind == PATCH else _paint
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == BALCONY and not _phone else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = (minf(CLOSE, reach) if kind in SMALL else reach) + cell * 0.7

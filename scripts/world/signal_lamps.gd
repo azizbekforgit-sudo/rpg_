@@ -40,7 +40,7 @@ static func phase_of(normal: Vector3) -> String:
 	return "NS" if absf(normal.z) >= absf(normal.x) else "EW"
 
 
-func _physics_process(dt: float) -> void: # city.take двигает MultiMesh: только из физики
+func _physics_process(dt: float) -> void:
 	_wait -= dt
 	if _wait > 0.0:
 		return
@@ -71,12 +71,11 @@ func _build(rec: Dictionary, props: Node) -> void:
 	var city: City = game.sys("city")
 	var here := Vector2(rec.pos.x, rec.pos.z)
 	var others: Array = props.near(rec.pos, HEAD * 2.0).filter(func(p: Dictionary) -> bool: return p.kind == "traffic_light")
-	# take и сразу give_back: только узнать, где секции, город не меняется. Берём шире столба: вторая головка на штанге
+	# только узнать, где секции: город не меняется. Берём шире столба: вторая головка на штанге
 	var taken: Array = city.take(rec.pos, HEAD, func(p: Vector3) -> bool:
 		var flat := Vector2(p.x, p.z)
 		var mine := flat.distance_to(here)
-		return mine <= HEAD and others.all(func(o: Dictionary) -> bool: return flat.distance_to(Vector2(o.pos.x, o.pos.z)) >= mine - 0.01))
-	city.give_back(taken)
+		return mine <= HEAD and others.all(func(o: Dictionary) -> bool: return flat.distance_to(Vector2(o.pos.x, o.pos.z)) >= mine - 0.01), true)
 	if taken.is_empty():
 		return # кусок города ещё не загружен
 	var node := Node3D.new()
@@ -84,8 +83,6 @@ func _build(rec: Dictionary, props: Node) -> void:
 	var lamps: Array = []
 	var phase := "NS"
 	for d: Dictionary in taken:
-		if d.has("solid"):
-			continue
 		var xform: Transform3D = d.xform
 		var size := Vector3(xform.basis.x.length(), xform.basis.y.length(), xform.basis.z.length())
 		var thin := size.min_axis_index()
