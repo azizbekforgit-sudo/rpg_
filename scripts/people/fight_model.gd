@@ -27,7 +27,7 @@ const DODGE_PAUSE := 0.7
 const COUNTER_WINDOW := 0.6
 const FLINCH_SPAN := 2.0
 const DOWN_TIME := 1.6
-const RISE_SAFE := 1.2
+const RISE_SAFE := 0.5 ## вместе с DOWN_TIME: упавшего 2,1 с нельзя бить
 const REGEN_DELAY := 6.0
 const REGEN_RATE := 3.0
 const REGEN_CAP := 50.0
@@ -36,7 +36,7 @@ const COMBO := ["jab", "cross", "hook"]
 const STRIKES := {
 	jab = {contact = 0.13, len = 0.36, damage = 12.0, cost = 5.0, range = 4.5, react = "flinch", stun = 0.25, push = 0.0, heavy = false},
 	cross = {contact = 0.18, len = 0.45, damage = 15.0, cost = 7.0, range = 4.8, react = "flinch", stun = 0.3, push = 0.0, heavy = false},
-	hook = {contact = 0.24, len = 0.58, damage = 22.0, cost = 10.0, range = 4.2, react = "step", stun = 0.5, push = 1.5, heavy = false},
+	hook = {contact = 0.24, len = 0.58, damage = 22.0, cost = 10.0, range = 4.2, react = "knock", stun = 0.6, push = 6.0, heavy = false},
 	heavy = {contact = 0.42, len = 0.85, damage = 32.0, cost = 20.0, range = 5.0, react = "knock", stun = 0.6, push = 6.0, heavy = true},
 	kick = {contact = 0.30, len = 0.75, damage = 24.0, cost = 16.0, range = 5.5, react = "knock", stun = 0.6, push = 8.0, heavy = true},
 	counter = {contact = 0.12, len = 0.50, damage = 30.0, cost = 0.0, range = 5.0, react = "fall", stun = 0.6, push = 0.0, heavy = false},
@@ -185,6 +185,8 @@ static func contact(target: Dictionary, s: Dictionary, damage: float, hp: float,
 			list.clear()
 		else:
 			list.append(now)
+	if react == "knock": # отбросили: счёт вздрагиваний заново
+		target.flinches.clear()
 	if react != "":
 		target.busy_until = maxf(target.busy_until, now + stun)
 		target.combo = 0

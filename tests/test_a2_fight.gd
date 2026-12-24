@@ -1,0 +1,66 @@
+extends RefCounted
+## Автоприцел: ближайший враг впереди в 4 м, прохожий только вплотную.
+
+
+class World extends RefCounted:
+	var time := 10.0
+	var bodies := {}
+	var events: Array = []
+
+	func now() -> float:
+		return time
+
+	func body(key: String) -> Dictionary:
+		return bodies.get(key, {})
+
+	func near(_pos: Vector3, _r: float) -> Array:
+		return bodies.keys()
+
+	func blocked(_a: Vector3, _b: Vector3) -> bool:
+		return false
+
+	func push(key: String, dir: Vector3, dist: float) -> bool:
+		bodies[key].pos += dir * dist
+		return false
+
+	func hurt(key: String, dmg: float, _from: String) -> void:
+		bodies[key].hp -= dmg
+
+	func emit(fx: Dictionary) -> void:
+		events.append(fx)
+		if fx.key == "p1" and fx.what == "swing" and fx.turn != null: # герой подбежал
+			bodies.p1.pos += (fx.turn - bodies.p1.pos).normalized() * fx.step
+
+
+func _man(z: float, hostile := false) -> Dictionary:
+	return {pos = Vector3(0, 0, z), look = Vector3.FORWARD, hp = 100.0, seated = false, running = false, weakness = 1.0, stat = "", hostile = hostile}
+
+
+func test_aim(t: Object) -> void:
+	var w := World.new()
+	w.bodies = {p1 = _man(0), n1 = _man(-1.0), n2 = _man(-3.5, true), n3 = _man(-3.0, true)}
+	var rules := CombatRules.new(w)
+	t.ok(rules.aim("p1").key == "n3", "ближний враг важнее прохожего")
+	w.bodies.n2.pos.z = -4.5
+	w.bodies.erase("n3")
+	t.ok(rules.aim("p1").key == "n1", "дальше 4 м не берём")
+	w.bodies = {p1 = _man(0), n1 = _man(-3.0)}
+	t.ok(rules.aim("p1").is_empty(), "к прохожему не подбегает")
+	w.bodies.n1 = _man(-3.0, true)
+	rules.rec("n1").f.safe_until = 11.0
+	t.ok(rules.aim("p1").is_empty(), "лежащего не бьём")
+
+
+func test_dash_hits_and_third_throws(t: Object) -> void:
+	var w := World.new()
+	w.bodies = {p1 = _man(0), n1 = _man(-3.5, true)}
+	w.bodies.n1.look = Vector3.BACK # лицом к герою: в спину урон больше
+	var rules := CombatRules.new(w)
+	for i in 3:
+		rules.request("p1", "light")
+		for k in 48:
+			w.time += 1.0 / 60.0
+			rules.tick()
+	t.near(w.bodies.n1.hp, 100 - 12 - 15 - 22, 0.01, "подбежал, все три попали")
+	var last: Dictionary = w.events.filter(func(e: Dictionary) -> bool: return e.what == "react")[-1]
+	t.ok(last.react == "knock" and last.push > 1.5, "третий отбросил")

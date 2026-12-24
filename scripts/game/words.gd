@@ -14,7 +14,7 @@ const UZ := {
 	"через %d м": "%d m dan keyin", "до цели %s": "manzilgacha %s", "%d м": "%d m", "%.1f км": "%.1f km",
 	"Продолжение следует": "Davomi bor",
 	"Твоё такси": "Taksingiz", "Твоя машина": "Mashinangiz", "Красная машина": "Qizil mashina", "Чёрная машина": "Qora mashina", "Чёрная 1": "Qora 1", "Чёрная 2": "Qora 2", "ПЛОВ": "OSH",
-	"Машина разбита": "Mashina ishdan chiqdi", "Вас вырубили": "Sizni yiqitishdi", "Вас поймали": "Sizni tutishdi", "Время вышло": "Vaqt tugadi",
+	"Машина разбита": "Mashina ishdan chiqdi", "Вас вырубили": "Sizni yiqitishdi", "Вы сильно ушиблись": "Qattiq lat yedingiz", "Вас поймали": "Sizni tutishdi", "Время вышло": "Vaqt tugadi",
 	"Упустили": "Qochirib yubordingiz", "Плов пролился": "Osh to'kildi", "Вас обогнали": "Sizdan o'tib ketishdi",
 	"E — Начать сюжет": "E — Hikoyani boshlash", "E — начать сюжет заново": "E — hikoyani qaytadan boshlash", "E — помочь (%s)": "E — yordam berish (%s)", "E — помочь ещё раз (%s)": "E — yana yordam berish (%s)",
 	"E — вывести из дома": "E — uydan olib chiqish", "E — взять кота": "E — mushukni olish", "Сначала потуши огонь рядом": "Avval yondagi olovni o'chiring", "Сначала выведи людей": "Avval odamlarni olib chiqing",
@@ -37,6 +37,7 @@ const UZ := {
 const TIPS := {
 	"car_destroyed": ["Не бейся о стены. Отъедь на 5 с: машина чинится сама", "Devorga urilmang. 5 soniya chetda turing: mashina o'zi tuzaladi"],
 	"knocked_out": ["Держи {block}: блок. Отходи, когда бьют двое", "{block} bosib turing: himoya. Ikkitasi ursa, chekining"],
+	"hurt": ["Здоровье само растёт до половины, еда из магазина лечит дальше", "Sog'liq yarmigacha o'zi tiklanadi, qolganini do'kondagi ovqat davolaydi"],
 	"busted": ["Не останавливайся рядом с полицией. Заезжай во двор: метка «Д»", "Politsiya yonida to'xtamang. «Д» belgili hovliga kiring"],
 	"time": ["Езжай по линии на карте, не сворачивай", "Xaritadagi chiziq bo'ylab yuring"],
 	"target_lost": ["Держись ближе 200 м: смотри на стрелку сверху", "200 metrdan uzoqlashmang: tepadagi strelkaga qarang"],

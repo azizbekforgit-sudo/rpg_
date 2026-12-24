@@ -18,7 +18,7 @@ const NAMES_COLOR := {
 	"scarf_1": "#c9b6ff", "scarf_2": "#c9b6ff", "scarf_3": "#c9b6ff", "boss": "#d0d4dc", "radio": "#6fa8ff",
 }
 const FAIL_TEXT := {
-	"car_destroyed": "Машина разбита", "knocked_out": "Вас вырубили", "busted": "Вас поймали",
+	"car_destroyed": "Машина разбита", "knocked_out": "Вас вырубили", "hurt": "Вы сильно ушиблись", "busted": "Вас поймали",
 	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Вас обогнали",
 }
 const MARKS := [["В", Vector2(1905, 4879)], ["Х", Vector2(-17, 8)]] ## studs

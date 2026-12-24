@@ -6,6 +6,10 @@ extends RefCounted
 
 const S := U.STUD
 const STEP := 2.5 * S ## подшаг
+const AIM := 4.0 ## м: врага впереди достаём отсюда, герой подбегает сам
+const DASH := 12.0 ## м/с: как быстро подбегает
+const BEHIND := 2.0 ## м: врага за спиной бьём только вплотную
+const HELD := 1.0 ## м: на столько ближе должен быть другой, чтобы сменить цель
 const TURN := 60.0 ## доворот, градусы
 const SECTOR := 0.6427876 ## cos 50°: сектор удара 100°
 const MEMORY := 3.0 ## сколько держим цель и обидчика
@@ -42,19 +46,37 @@ static func flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0, v.z)
 
 
-## кого бить: обидчик, потом прежняя цель, потом ближайший впереди. targets: [{pos, key}]
-static func pick(from: Vector3, look: Vector3, targets: Array, reach: float, hit_by: String, held: String) -> Dictionary:
+## кого бить: ближайший враг впереди в AIM; прохожего только вплотную. Враг за спиной хуже, но лучше пустоты.
+## near_reach: докуда достаёт обычный подшаг. {key, pos, hostile} или {}
+func aim(key: String, near_reach := 4.5 * S + STEP) -> Dictionary:
+	var body: Dictionary = world.body(key)
+	if body.is_empty() or body.hp <= 0 or body.seated:
+		return {}
+	var now: float = world.now()
+	var r: Dictionary = recs.get(key, {})
+	var hit_by: String = r.hit_by if not r.is_empty() and now <= r.hit_by_until else ""
+	var held: String = r.target if not r.is_empty() and now <= r.target_until else ""
+	var look := flat(body.look).normalized()
 	var best := {}
 	var best_score := INF
-	var ahead := flat(look).normalized()
-	for t: Dictionary in targets:
-		var d := flat(t.pos - from)
+	for other: String in world.near(body.pos, AIM):
+		var b: Dictionary = world.body(other)
+		if other == key or b.is_empty() or b.hp <= 0 or b.seated or absf(b.pos.y - body.pos.y) > HIGH:
+			continue
+		if recs.has(other) and now < recs[other].f.safe_until: # лежит или встаёт: бить нельзя
+			continue
+		var hostile: bool = b.get("hostile", false) or other == hit_by or other == held
+		var d := flat(b.pos - body.pos)
 		var distance := d.length()
-		if distance <= reach and absf(t.pos.y - from.y) <= HIGH and (distance < 0.5 * S or d.normalized().dot(ahead) > 0.3):
-			var score := distance - (100.0 if t.key == hit_by else (50.0 if t.key == held else 0.0))
-			if score < best_score:
-				best = t
-				best_score = score
+		if distance > (AIM if hostile else near_reach):
+			continue
+		var ahead := distance < 0.5 * S or d.normalized().dot(look) > 0.3
+		if not ahead and not (hostile and distance <= BEHIND):
+			continue
+		var score := distance + (0.0 if ahead else 3.0) - (10.0 if hostile else 0.0) - (HELD if other == held else 0.0)
+		if score < best_score and (distance <= near_reach or not world.blocked(body.pos, b.pos)):
+			best = {key = other, pos = b.pos, hostile = hostile}
+			best_score = score
 	return best
 
 
@@ -90,15 +112,7 @@ func _begin(key: String, r: Dictionary, want: String, now: float) -> void:
 	var swing := FightModel.swing(r.f, want, body.running, now)
 	if swing.is_empty():
 		return
-	var targets := []
-	var reach: float = swing.strike.range * S + STEP
-	for other: String in world.near(body.pos, reach):
-		var b: Dictionary = world.body(other)
-		if other != key and not b.is_empty() and b.hp > 0 and not b.seated:
-			targets.append({pos = b.pos, key = other})
-	var hit_by: String = r.hit_by if now <= r.hit_by_until else ""
-	var held: String = r.target if now <= r.target_until else ""
-	var target := pick(body.pos, body.look, targets, reach, hit_by, held)
+	var target := aim(key, swing.strike.range * S + STEP)
 	var turn: Variant = null
 	var step := 0.0
 	if not target.is_empty():
@@ -108,12 +122,18 @@ func _begin(key: String, r: Dictionary, want: String, now: float) -> void:
 		turn = target.pos
 		var gap: float = GAP[swing.name] * S
 		if d.length() > gap and not world.blocked(body.pos, target.pos):
-			step = minf(STEP, d.length() - gap)
+			step = d.length() - gap
+			var run := maxf(0.0, step - STEP) / DASH # далеко: сначала подбежит, потом бьёт
+			for k: String in ["at", "contact_at", "end_at"]:
+				swing[k] += run
+			r.f.busy_until = swing.end_at
+			if r.f.combo_until > 0.0:
+				r.f.combo_until += run
 	r.swing = {swing = swing, target = target.get("key", "")}
 	r.busy_until = now + BUSY
 	if not target.is_empty():
 		_defend(target.key, now)
-	_emit({key = key, what = "swing", clip = CLIP[swing.name], at = now, speed = swing.strike.len / (swing.end_at - swing.at),
+	_emit({key = key, what = "swing", clip = CLIP[swing.name], at = swing.at, run = swing.at - now, speed = swing.strike.len / (swing.end_at - swing.at),
 		turn = turn, step = step, target = target.get("key", "")})
 
 

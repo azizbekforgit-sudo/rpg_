@@ -5,7 +5,10 @@ extends RefCounted
 
 const SLOW := 0.35 ## замедление 0,5× на последнем упавшем
 
+const STOP := 0.05 ## с: на попадании движение замирает
+
 static var _slow_at := -INF
+static var _stop_at := -INF
 
 var skeleton: Skeleton3D
 var tracks: Array = []
@@ -21,6 +24,16 @@ static func now() -> float:
 
 static func slow() -> void:
 	_slow_at = now()
+
+
+## удар попал: все клипы драки замирают на STOP
+static func hit_stop() -> void:
+	if not stopped():
+		_stop_at = now()
+
+
+static func stopped() -> bool:
+	return now() - _stop_at < STOP
 
 
 func clear() -> void:
@@ -46,7 +59,7 @@ func busy() -> bool:
 func step(at := -1.0) -> void:
 	if tracks.is_empty():
 		return
-	var t := at if at >= 0 else now()
+	var t := at if at >= 0 else (_stop_at if stopped() else now())
 	if t - _slow_at < 2.0:
 		t -= 0.5 * clampf(t - _slow_at, 0.0, SLOW)
 	for item: Dictionary in ClipMixer.active(tracks, t):

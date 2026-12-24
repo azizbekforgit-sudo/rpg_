@@ -28,6 +28,8 @@ var _slide := Vector3.ZERO
 var _slide_left := 0.0
 var _slide_time := 0.0
 var _touches := {}
+var aimed := {} ## кого ударит кнопка сейчас: {key, pos, hostile}; метку рисует feel.gd
+var _aim_left := 0.0
 
 
 func _init() -> void:
@@ -51,12 +53,14 @@ func busy() -> bool:
 
 ## идёт драка: кнопки «блок» и «уклон» на телефоне показывать
 func fighting() -> bool:
-	return now() <= _fight_until
+	return now() <= _fight_until or aimed.get("hostile", false)
 
 
 ## где враг, с которым дерёмся; null: такого нет. Для камеры и метки
 func enemy_pos() -> Variant:
 	var r: Dictionary = rules.recs.get("p1", {})
+	if aimed.get("hostile", false):
+		return aimed.pos
 	if r.is_empty():
 		return null
 	var key: String = r.target if now() <= r.target_until else (r.hit_by if now() <= r.hit_by_until else "")
@@ -101,11 +105,20 @@ func body(key: String) -> Dictionary:
 			return {}
 		var stat: Dictionary = NpcStats.LIST.get(n.stat, {})
 		return {pos = n.pos + Vector3.UP * 3.0 * U.STUD, look = Vector3(-sin(n.yaw), 0, -cos(n.yaw)), hp = 0.0 if n.state == "Down" else n.hp,
-			seated = false, running = false, weakness = stat.get("weakness", 1.0), stat = n.stat}
+			seated = n.seat >= 0, running = false, hostile = _hostile(n), weakness = stat.get("weakness", 1.0), stat = n.stat}
 	if not _player:
 		return {}
 	return {pos = _player.global_position + Vector3.UP * 3.0 * U.STUD, look = Vector3(-sin(_player.yaw), 0, -cos(_player.yaw)), hp = _player.hp,
 		seated = _player.seated(), running = Vector2(_player.velocity.x, _player.velocity.z).length() > 14.0 * U.STUD, weakness = 1.0, stat = ""}
+
+
+## дерётся именно с игроком
+func _hostile(n: Variant) -> bool:
+	if n.state != "Fight":
+		return false
+	var brain := game.sys("brain") if game else null
+	var r: Dictionary = brain._recs.get(n.id, {}) if brain else {}
+	return r.get("data", {}).get("enemy", {}).get("kind", "") == "player"
 
 
 func near(pos: Vector3, r: float) -> Array:
@@ -159,6 +172,8 @@ func hurt(key: String, dmg: float, from_key: String) -> void:
 
 
 func emit(fx: Dictionary) -> void:
+	if fx.what == "react" and fx.get("damage", 0.0) > 0 and (fx.key == "p1" or fx.get("by", "") == "p1"):
+		ClipPlayer.hit_stop()
 	if fx.key == "p1":
 		_play_mine(fx)
 	elif _people and _people.view:
@@ -178,7 +193,7 @@ func _play_mine(fx: Dictionary) -> void:
 		"swing":
 			clips.play(fx.clip, 2, fx.at, 0.06, fx.speed)
 			var ahead := CombatRules.flat(fx.turn - _player.global_position) if fx.turn != null else Vector3.ZERO
-			slide(ahead.normalized() * fx.step if ahead.length() > 0.5 * U.STUD else Vector3.ZERO, 0.12, fx.turn)
+			slide(ahead.normalized() * fx.step if ahead.length() > 0.5 * U.STUD else Vector3.ZERO, 0.12 + fx.get("run", 0.0), fx.turn)
 		"block":
 			_guard = fx.on
 		"dodge":
@@ -196,15 +211,14 @@ func _play_mine(fx: Dictionary) -> void:
 				slide(fx.dir * fx.push, 0.2)
 
 
-## своё тело: доворот до 60°, подшаг, отлёт, уклон (сквозь стену не идёт)
+## своё тело: доворот к цели, подшаг, отлёт, уклон (сквозь стену не идёт)
 func slide(offset: Vector3, time: float, face: Variant = null) -> void:
 	if not _on_foot():
 		return
 	if face != null:
 		var to := CombatRules.flat(face - _player.global_position)
 		if to.length() > 0.5 * U.STUD:
-			var turn := clampf(angle_difference(_player.yaw, atan2(-to.x, -to.z)), -PI / 3, PI / 3)
-			_player.yaw += turn
+			_player.yaw = atan2(-to.x, -to.z)
 			_player.rotation.y = _player.yaw
 	_slide = offset if offset.length() > 0.05 * U.STUD else Vector3.ZERO
 	_slide_left = time
@@ -252,7 +266,11 @@ func _physics_process(dt: float) -> void:
 		rules.request("p1", "heavy")
 	if _blocking and not _on_foot():
 		_set_block(false)
-	if _slide_left > 0:
+	_aim_left -= dt
+	if _aim_left <= 0.0:
+		_aim_left = 0.1
+		aimed = rules.aim("p1") if _player.active else {}
+	if _slide_left > 0 and not ClipPlayer.stopped():
 		var part := minf(1.0, dt / _slide_left)
 		_player.move_and_collide(_slide * (dt / _slide_time) if part < 1.0 else _slide * (_slide_left / _slide_time))
 		_slide_left -= dt

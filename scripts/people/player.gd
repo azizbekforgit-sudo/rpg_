@@ -52,6 +52,7 @@ var _show_opts := {}
 var _car: Node3D
 var _seat: Variant
 var _dead := 0.0
+var _why := "hurt" ## почему упал: ключ FAIL_TEXT в hud.gd
 var _fade: ColorRect
 var _hop := false ## прыжок нажали в игре и ещё держат: прыгает снова. Пробел, зажатый с ролика или руля, не считается
 
@@ -124,12 +125,13 @@ func stop_pose() -> void:
 	_show_opts = {}
 
 
-func hurt(dmg: float, _from_who: Variant = null) -> void:
+func hurt(dmg: float, from_who: Variant = null) -> void:
 	if _dead > 0 or not dmg > 0:
 		return
 	hp = maxf(0.0, hp - dmg)
 	_last_hurt = _clock
 	if hp <= 0:
+		_why = "knocked_out" if from_who is Dictionary and from_who.get("kind", "") == "npc" else "hurt"
 		_dead = DEAD_TIME
 		velocity = Vector3.ZERO
 		if game and game.sys("state"):
@@ -272,6 +274,9 @@ func _die(dt: float) -> void:
 		if city:
 			city.jump()
 		teleport(game.spawn_point())
+		var hud := game.sys("hud")
+		if hud:
+			hud.fail(_why) # в миссии причину и повтор показывает сюжет
 
 
 func _animate(dt: float) -> void:

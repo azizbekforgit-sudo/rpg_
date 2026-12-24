@@ -19,6 +19,7 @@ var _wrote := -1.0
 var _base := 70.0
 var _bars: Control
 var _white: StandardMaterial3D
+var _ring: MeshInstance3D ## метка под врагом, которого ударит кнопка
 
 
 func _ready() -> void:
@@ -34,6 +35,20 @@ func _ready() -> void:
 	_white.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_white.albedo_color = Color(1, 1, 1, 0.7)
 	combat.effect.connect(_on_effect)
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.42
+	torus.outer_radius = 0.52
+	var red := StandardMaterial3D.new()
+	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	red.albedo_color = Color8(230, 80, 60)
+	torus.material = red
+	_ring = MeshInstance3D.new()
+	_ring.mesh = torus
+	_ring.scale = Vector3(1, 0.3, 1)
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_ring.visible = false
+	add_child(_ring)
 
 
 func _skeleton(key: String) -> Skeleton3D:
@@ -154,7 +169,15 @@ func _bar(r: Rect2, part: float, color: Color) -> void:
 	_bars.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(part, 0, 1), r.size.y)), color)
 
 
+func _mark() -> void:
+	var sk: Skeleton3D = _skeleton(combat.aimed.key) if combat.aimed.get("hostile", false) else null
+	_ring.visible = sk != null
+	if sk:
+		_ring.global_position = sk.global_position + Vector3.UP * 0.05
+
+
 func _process(dt: float) -> void:
+	_mark()
 	_bars.queue_redraw()
 	var cam := get_viewport().get_camera_3d()
 	if not cam or (combat._player and combat._player.seated()):
