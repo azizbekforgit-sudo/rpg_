@@ -1,0 +1,2115 @@
+[
+{
+"name": "step_asphalt_1",
+"prompt": "Single footstep, leather shoe on dry asphalt, close-mic, dry, short",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "YDblhP41bYAB9r5a69gb",
+"sec": 0.13
+},
+{
+"name": "hit_1",
+"prompt": "Single punch hitting a jacket and body, dull heavy thump, close-mic, dry",
+"loop": false,
+"db": -16,
+"max": 1.0,
+"one": true,
+"id": "SnHE2l0T7nKh5ssr58oa",
+"sec": 0.17
+},
+{
+"name": "glass_1",
+"prompt": "Car window glass shattering, sharp bright transient, pieces falling on asphalt",
+"loop": false,
+"db": -16,
+"max": 1.0,
+"id": "JLXIIUhYqbKyeEn0E1M4",
+"sec": 0.58
+},
+{
+"name": "engine_sedan_idle",
+"prompt": "Sedan car petrol engine idling, steady constant rpm, exterior close-mic, no other sounds",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "RB7FZd9iNqQBObOPg3yg",
+"sec": 5.7
+},
+{
+"name": "birds",
+"prompt": "Park birds chirping in daytime, sparrows, calm, no people, no traffic",
+"loop": true,
+"db": -20,
+"id": "kQkMGRCsLnNlS1l0sOfh",
+"sec": 5.7
+},
+{
+"name": "step_asphalt_2",
+"prompt": "Single footstep, shoe on dry asphalt, slight grit, close-mic, dry",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "uExSIt9dZcPRdVrn3uED",
+"sec": 0.13
+},
+{
+"name": "step_asphalt_3",
+"prompt": "Single footstep, sneaker on asphalt road, soft, close-mic, dry",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "1yhfHGbRMjH2nVy72W7O",
+"sec": 0.13
+},
+{
+"name": "step_asphalt_4",
+"prompt": "Single footstep, shoe heel on asphalt, firm, close-mic, dry",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "SfYPEYdIVt8izHrjT8NB",
+"sec": 0.12
+},
+{
+"name": "step_asphalt_5",
+"prompt": "Single footstep, shoe on asphalt with a little sand, close-mic, dry",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "yils2mVKPY73yLk8tGLI",
+"sec": 0.19
+},
+{
+"name": "step_tile_1",
+"prompt": "Single footstep, shoe on stone paving tile, clean tap, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "wDAH5n3nPFYCUWqetFBu",
+"sec": 0.11
+},
+{
+"name": "step_tile_2",
+"prompt": "Single footstep, shoe on ceramic tile, light tap, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "WUsb4kTydgvFA1dEGhwg",
+"sec": 0.13
+},
+{
+"name": "step_tile_3",
+"prompt": "Single footstep, shoe on granite slab, firm heel, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "T5cd0qGDSJmEijpo8vjY",
+"sec": 0.08
+},
+{
+"name": "step_tile_4",
+"prompt": "Single footstep, sneaker on paving stones, soft tap, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "AiOuYlzRBgauy8bmolVz",
+"sec": 0.32
+},
+{
+"name": "step_tile_5",
+"prompt": "Single footstep, shoe on concrete tile, short dull tap, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "EGg5G2btcej3MQg5i532",
+"sec": 0.14
+},
+{
+"name": "step_grass_1",
+"prompt": "Single footstep on short grass, soft rustle, close-mic, dry",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "x8FEC6Fd795VbhSjpnZG",
+"sec": 0.26
+},
+{
+"name": "step_grass_2",
+"prompt": "Single footstep on dry grass, light crunch, close-mic, dry",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "DerQwFw5JBeMbFRhAR7c",
+"sec": 0.32
+},
+{
+"name": "step_grass_3",
+"prompt": "Single footstep on lawn and soil, muffled, close-mic, dry",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "Lj01SHGGCzOX3fJ62RPY",
+"sec": 0.32
+},
+{
+"name": "step_grass_4",
+"prompt": "Single footstep on thick grass, gentle swish, close-mic, dry",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "jx2mpUp0vXFM2Yh7w7ns",
+"sec": 0.29
+},
+{
+"name": "step_grass_5",
+"prompt": "Single footstep on earth with grass, soft thud, close-mic, dry",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "bVtRQbL6LZXM1uyrTrlv",
+"sec": 0.32
+},
+{
+"name": "step_wood_1",
+"prompt": "Single footstep, shoe on wooden floor, hollow tap, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "vPJGTRxeXJY1U40bsatN",
+"sec": 0.11
+},
+{
+"name": "step_wood_2",
+"prompt": "Single footstep, shoe on wooden planks, warm knock, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "hI82Eai1yrwiHXgS9HL2",
+"sec": 0.07
+},
+{
+"name": "step_wood_3",
+"prompt": "Single footstep, shoe on parquet, light tap, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "WFVvPwS7bdsfT1Hna2Jw",
+"sec": 0.1
+},
+{
+"name": "step_wood_4",
+"prompt": "Single footstep, shoe on wooden deck, dull knock, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "Fj5XCD1ylLbUriIDU2mv",
+"sec": 0.1
+},
+{
+"name": "step_wood_5",
+"prompt": "Single footstep, shoe on old wooden board, tiny creak, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.32,
+"one": true,
+"id": "kfXMJv7loaqFQ2f85kXF",
+"sec": 0.09
+},
+{
+"name": "run_asphalt_1",
+"prompt": "Single running footstep, sneaker slapping asphalt, hard, close-mic, dry",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "UAgmpFD1vnSuNxwUfZAT",
+"sec": 0.15
+},
+{
+"name": "run_asphalt_2",
+"prompt": "Single running footstep, shoe pushing off asphalt, gritty, close-mic, dry",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "QEhNOdWJukQKPFvk6ENJ",
+"sec": 0.17
+},
+{
+"name": "run_asphalt_3",
+"prompt": "Single running footstep on asphalt, heavy landing, close-mic, dry",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "PlNkfJrTbQJs8hsmRGi4",
+"sec": 0.15
+},
+{
+"name": "run_tile_1",
+"prompt": "Single running footstep on stone tile, hard slap, close-mic",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "QEiJtYr0ORjH39LPlP3q",
+"sec": 0.14
+},
+{
+"name": "run_tile_2",
+"prompt": "Single running footstep on paving slabs, heavy tap, close-mic",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "t6slqsX2j1g8iXY2ncTD",
+"sec": 0.12
+},
+{
+"name": "run_tile_3",
+"prompt": "Single running footstep on granite, sharp heel, close-mic",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "nrF1D6L6mw9yR6v8CPXf",
+"sec": 0.11
+},
+{
+"name": "run_grass_1",
+"prompt": "Single running footstep on grass, heavy rustle, close-mic, dry",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "K9xuB1xDL1fu9VOFsMK9",
+"sec": 0.26
+},
+{
+"name": "run_grass_2",
+"prompt": "Single running footstep on dry grass and soil, thud and crunch, close-mic, dry",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "GoYaKtqi3sBrXm7mMGeq",
+"sec": 0.11
+},
+{
+"name": "run_grass_3",
+"prompt": "Single running footstep on lawn, fast swish and thump, close-mic, dry",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "S6DJBuq8au84OHPhbeRM",
+"sec": 0.15
+},
+{
+"name": "run_wood_1",
+"prompt": "Single running footstep on wooden floor, loud hollow knock, close-mic",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "IojRqJyR5PwneRzP0iwO",
+"sec": 0.13
+},
+{
+"name": "run_wood_2",
+"prompt": "Single running footstep on wooden planks, heavy knock, close-mic",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "DVzEaJyZiuaWWyMF4H0w",
+"sec": 0.15
+},
+{
+"name": "run_wood_3",
+"prompt": "Single running footstep on parquet, firm knock, close-mic",
+"loop": false,
+"db": -20,
+"max": 0.32,
+"one": true,
+"id": "Grhh0wHJMEx8BGhn82SW",
+"sec": 0.18
+},
+{
+"name": "swing_1",
+"prompt": "Fast punch swing whoosh, short, airy, no impact",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"one": true,
+"id": "S5jfwrugjl6iFuQwNVue",
+"sec": 0.11
+},
+{
+"name": "swing_2",
+"prompt": "Quick arm swing whoosh, light, short, no impact",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"one": true,
+"id": "IDhiVkGC8Yy0BE7yK97y",
+"sec": 0.07
+},
+{
+"name": "swing_3",
+"prompt": "Leg kick swing whoosh, lower, short, no impact",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"one": true,
+"id": "Ys8VfAexnlzjpD2DJvzJ",
+"sec": 0.23
+},
+{
+"name": "swing_4",
+"prompt": "Sleeve and fist whoosh through air, very short, no impact",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"one": true,
+"id": "wlQetM8z798FAZQnHykR",
+"sec": 0.08
+},
+{
+"name": "hit_2",
+"prompt": "Single body punch, dull thump on jacket, close-mic, dry",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"one": true,
+"id": "cFYArQ80LMI4JdJFQ30m",
+"sec": 0.08
+},
+{
+"name": "hit_3",
+"prompt": "Single punch to the shoulder, short meaty smack, close-mic, dry",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"one": true,
+"id": "CfYaozGfal4kNZDjzyym",
+"sec": 0.36
+},
+{
+"name": "hit_4",
+"prompt": "Single slap punch, tight smack, close-mic, dry",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"one": true,
+"id": "2hDPxmf2bdP9UBCD0MvH",
+"sec": 0.2
+},
+{
+"name": "hit_5",
+"prompt": "Single punch to the stomach, low soft thump, close-mic, dry",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"one": true,
+"id": "8aWyugneZOlxW7p0ea8l",
+"sec": 0.11
+},
+{
+"name": "block_1",
+"prompt": "Forearm blocking a punch, short dull knock, close-mic, dry",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"one": true,
+"id": "5M89DHhxgIXTzTvZ8CYL",
+"sec": 0.07
+},
+{
+"name": "block_2",
+"prompt": "Arm block, cloth and bone tap, close-mic, dry",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"one": true,
+"id": "oWAmuTGvlFAYAFqpbJjS",
+"sec": 0.11
+},
+{
+"name": "block_3",
+"prompt": "Two forearms clashing, short hard thud, close-mic, dry",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"one": true,
+"id": "wy6rPbfA53DkDro9fpo6",
+"sec": 0.13
+},
+{
+"name": "cloth_1",
+"prompt": "Jacket cloth rustle, one short move, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.7,
+"id": "1Rp1iuyCbJOBjIDUYW2L",
+"sec": 0.7
+},
+{
+"name": "cloth_2",
+"prompt": "Trousers fabric rustle, one short move, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.7,
+"id": "8F9SBJg7MqX26os6C3MK",
+"sec": 0.49
+},
+{
+"name": "cloth_3",
+"prompt": "Coat sleeve rustle, quick, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.7,
+"id": "ogiZFyF0aFbarpEgA16v",
+"sec": 0.7
+},
+{
+"name": "cloth_4",
+"prompt": "Clothing swish while turning, short, close-mic",
+"loop": false,
+"db": -22,
+"max": 0.7,
+"id": "4MixeTQ9cPOZuoksdHk6",
+"sec": 0.7
+},
+{
+"name": "door_open_1",
+"prompt": "Car door opening, latch click and light creak, exterior",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"id": "4tBKQK3u6mrPE8CY35ju",
+"sec": 0.18
+},
+{
+"name": "door_open_2",
+"prompt": "Car door handle and latch, door swings open, exterior",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"id": "FBq4w9mNexTw0lGMHPIO",
+"sec": 0.48
+},
+{
+"name": "door_close_1",
+"prompt": "Car door closing, solid thunk, exterior",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"id": "KYNeoqw8kvElo1UsQUZT",
+"sec": 0.18
+},
+{
+"name": "door_close_2",
+"prompt": "Car door slammed shut, heavy thunk, exterior",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"id": "a6OPyVVHf6fGqOdcr13Q",
+"sec": 0.23
+},
+{
+"name": "door_close_3",
+"prompt": "Small car door closing, light tinny thunk, exterior",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"id": "jWtG2ja0rVbvuM8dRuQ5",
+"sec": 0.25
+},
+{
+"name": "ui_click_1",
+"prompt": "User interface button click, soft, clean, very short",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"id": "nR2CRcqxtAcMg3c5JxV3",
+"sec": 0.18
+},
+{
+"name": "ui_click_2",
+"prompt": "User interface tap, light, woody, very short",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"id": "MARoOnf3lqnzHmm2JNs0",
+"sec": 0.11
+},
+{
+"name": "ui_goal_1",
+"prompt": "New objective notification, two soft rising bell notes, clean",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"id": "hhJZXuww5TTiztX1543d",
+"sec": 0.55
+},
+{
+"name": "ui_mark_1",
+"prompt": "Map marker set, one bright soft ping, clean",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"id": "0zOOhCc6jBnHojNIfrqm",
+"sec": 0.5
+},
+{
+"name": "land_1",
+"prompt": "Person landing on both feet after a jump, shoes on asphalt, thud, close-mic",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"id": "bsVECBwUMmEFw9kCK36Q",
+"sec": 0.23
+},
+{
+"name": "land_2",
+"prompt": "Person landing after a jump, soft knees, dull double thud, close-mic",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"id": "YsGDYu1ljLEPzTHCs3ml",
+"sec": 0.7
+},
+{
+"name": "land_3",
+"prompt": "Heavy landing on feet from height, shoes and cloth, close-mic",
+"loop": false,
+"db": -16,
+"max": 0.7,
+"id": "AiXD2CiMtpKnf0iQcDyL",
+"sec": 0.31
+},
+{
+"name": "jump_1",
+"prompt": "Person jumping up, shoes push off, cloth rustle, no voice, close-mic",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"id": "QSe6hIut07h7HF0YiPlv",
+"sec": 0.39
+},
+{
+"name": "jump_2",
+"prompt": "Jump take-off, quick shoe scuff and fabric swish, no voice, close-mic",
+"loop": false,
+"db": -20,
+"max": 0.7,
+"id": "hsXiMOaMOkeakviuT0xM",
+"sec": 0.21
+},
+{
+"name": "hit_heavy_1",
+"prompt": "Single very heavy punch, deep low impact, body thump, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"one": true,
+"id": "pRhHJhQxe2sAU8CtVNi1",
+"sec": 0.2
+},
+{
+"name": "hit_heavy_2",
+"prompt": "Single powerful kick to the body, deep thud, cloth, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"one": true,
+"id": "KXuBGVjxnHtm4CJPuvEl",
+"sec": 0.3
+},
+{
+"name": "fall_1",
+"prompt": "Human body falling on asphalt, dull thud, cloth, no voice",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "Uo8oY6aKY80dMarKaSNq",
+"sec": 0.4
+},
+{
+"name": "fall_2",
+"prompt": "Person collapsing to the ground, soft double thud, no voice",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "rBxva8TWOB9NxlpsoNWP",
+"sec": 0.36
+},
+{
+"name": "fall_3",
+"prompt": "Body dropping on stone pavement, heavy thud, no voice",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "2Wjrzyy2qdipZuBBqVz0",
+"sec": 0.1
+},
+{
+"name": "crash_light_1",
+"prompt": "Light car bump, bumper tap, short dull plastic knock",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "cOFJk1gR5snlzjh5i1Su",
+"sec": 0.13
+},
+{
+"name": "crash_light_2",
+"prompt": "Minor car collision, small metal and plastic crunch, short",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "RzBtrJK7gB4PD4vmNDSp",
+"sec": 0.36
+},
+{
+"name": "crash_light_3",
+"prompt": "Slow parking crash, dull bumper hit, short",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "FKlkszWUc6LXGzMVqPI7",
+"sec": 0.43
+},
+{
+"name": "crash_light_4",
+"prompt": "Light side scrape bump between two cars, short metal knock",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "7L9Yb0tHeId7CbRF6xKR",
+"sec": 0.52
+},
+{
+"name": "crash_mid_1",
+"prompt": "Medium car crash, metal crunch and bumper cracking, one impact",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "F2EBLCzhtyBrYwTvQDMZ",
+"sec": 0.66
+},
+{
+"name": "crash_mid_2",
+"prompt": "Car hitting a wall at city speed, metal crumple, one impact",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "YV9oe1Um2pvuxTJ3ewfb",
+"sec": 0.74
+},
+{
+"name": "crash_mid_3",
+"prompt": "Two cars colliding, solid metal bang and crunch, one impact",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "JhjaPuxzGHvkyO3QauON",
+"sec": 0.23
+},
+{
+"name": "glass_2",
+"prompt": "Car headlight glass breaking, small sharp shatter",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "IOgdbtTjwtWYaInmzq15",
+"sec": 0.69
+},
+{
+"name": "glass_3",
+"prompt": "Car windshield cracking and shattering, falling glass bits",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "n87W7IhGAmkDFqN8KTGM",
+"sec": 1.03
+},
+{
+"name": "prop_bench_1",
+"prompt": "Wooden park bench smashed by a car, planks cracking",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "4N2uJXBoI4DhjgVC8HEh",
+"sec": 0.33
+},
+{
+"name": "prop_bench_2",
+"prompt": "Wooden bench breaking and tumbling on pavement",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "DAGJNOIfKeGmC34NiuY4",
+"sec": 0.89
+},
+{
+"name": "prop_bin_1",
+"prompt": "Metal trash bin knocked over, hollow clang, rolling",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "CGnUU9qsVOcZ9E0rzVeZ",
+"sec": 0.36
+},
+{
+"name": "prop_bin_2",
+"prompt": "Metal litter bin hit hard, clang and rattle on asphalt",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "b7tOeIMg7yrPYZbhY0WM",
+"sec": 0.21
+},
+{
+"name": "prop_bin_3",
+"prompt": "Street trash can tumbling, tinny bangs",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "tnfAMrCAWuVuR4lopNBD",
+"sec": 0.57
+},
+{
+"name": "prop_pole_1",
+"prompt": "Metal lamp post hit by a car, deep ringing clang",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "q0lCk4kDgigEgrb6t2lh",
+"sec": 1.45
+},
+{
+"name": "prop_pole_2",
+"prompt": "Steel pole struck hard and bending, metallic groan and clang",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "hDINQnv0RoRxURcj56ta",
+"sec": 0.35
+},
+{
+"name": "prop_tree_1",
+"prompt": "Small tree trunk snapping, wood crack and leaves rustle",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "4VV07aQo78D7lNihncvM",
+"sec": 0.32
+},
+{
+"name": "prop_tree_2",
+"prompt": "Car hitting a tree, wood crack, branches shaking",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "3km61lm0IDJnV3ydlbim",
+"sec": 0.15
+},
+{
+"name": "horn_mini_1",
+"prompt": "Small city car horn, one short high beep, exterior",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "C1O7Rde4L2KkGBKZ4b6w",
+"sec": 0.34
+},
+{
+"name": "horn_sedan_1",
+"prompt": "Sedan car horn, one short honk, exterior",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "RBECA4LX5va93gLNrq9g",
+"sec": 0.33
+},
+{
+"name": "horn_sedan_2",
+"prompt": "Sedan car horn, two quick honks, exterior",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "ZsLUPpCfUNKVH00J77Ly",
+"sec": 0.52
+},
+{
+"name": "horn_truck_1",
+"prompt": "Truck air horn, one short deep blast, exterior",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "fdT7uXwC0zC1fSMw4Qwr",
+"sec": 0.44
+},
+{
+"name": "start_petrol_1",
+"prompt": "Petrol car engine starting, starter motor crank then engine catches",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "vQQ1VHot86RHIWoNhS1K",
+"sec": 1.47
+},
+{
+"name": "start_petrol_2",
+"prompt": "Small car engine start, short starter whirr and catch",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "BtWSO8Rfi2O7ky80c2ZB",
+"sec": 1.41
+},
+{
+"name": "start_truck_1",
+"prompt": "Diesel truck engine starting, heavy slow crank and rumble",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "yvpUXLClu6lCRdNWHyrA",
+"sec": 1.6
+},
+{
+"name": "start_electric_1",
+"prompt": "Electric car power on, soft futuristic hum rising, gentle chime",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "RX1B82mSPPvmndl1YHm8",
+"sec": 1.54
+},
+{
+"name": "brake_1",
+"prompt": "Car brakes squealing while stopping, short, tyres on asphalt",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "Q33dJaAaQxBQFFodf3FB",
+"sec": 0.41
+},
+{
+"name": "brake_2",
+"prompt": "Car braking hard, short tyre chirp and brake squeal",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "caFHSEAAQgMr2BALHSdk",
+"sec": 0.51
+},
+{
+"name": "brake_air_1",
+"prompt": "Truck air brake release, pressurised hiss",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "q3qrLUicJ5kDATo1pAHG",
+"sec": 0.64
+},
+{
+"name": "blinker_1",
+"prompt": "Car turn signal indicator ticking inside the cabin, steady tick tock",
+"loop": false,
+"db": -20,
+"max": 1.6,
+"id": "SZegc3ERK1o4gKBPWzm0",
+"sec": 1.6
+},
+{
+"name": "money_1",
+"prompt": "Paper money counted quickly, soft banknote flutter",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "QVqinCrEecm46tJIIFTD",
+"sec": 1.05
+},
+{
+"name": "money_2",
+"prompt": "Handful of coins and banknotes received, short bright jingle",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "dX45JUEUrrGllGQcb4l7",
+"sec": 1.48
+},
+{
+"name": "star_1",
+"prompt": "Police alert sting, one tense low synth hit with a short rise",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "7RPBdNCpLfqTEvPOrNpV",
+"sec": 0.96
+},
+{
+"name": "dog_1",
+"prompt": "Medium dog barking twice, outdoor yard",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "YjhOXcakJKKCTojvPtGW",
+"sec": 0.97
+},
+{
+"name": "dog_2",
+"prompt": "Big dog barking once, distant, outdoor",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "GGmXwbqaZBVK283pvoBK",
+"sec": 0.65
+},
+{
+"name": "dog_3",
+"prompt": "Small dog barking three times, outdoor",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "KSs3jwHYdym4tJvnpLEz",
+"sec": 0.95
+},
+{
+"name": "radio_1",
+"prompt": "Police radio squelch, short static burst and beep, no words",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "S92aj8UTU9Rhy1DX3tBh",
+"sec": 0.79
+},
+{
+"name": "radio_2",
+"prompt": "Walkie-talkie click and static hiss, no words",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "NRIAYku5r2IAbC2FqOXh",
+"sec": 0.35
+},
+{
+"name": "radio_3",
+"prompt": "Radio dispatcher noise, muffled unintelligible chatter with static",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "axIpLkecYAIIyPENm7Gf",
+"sec": 1.23
+},
+{
+"name": "sigh_m_1",
+"prompt": "Man sighing, tired exhale, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "x3rftzrfpsrCLkWQC0fh",
+"sec": 1.6
+},
+{
+"name": "sigh_m_2",
+"prompt": "Man breathing out after running, one deep breath, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "mdpQjEqrFjEU3ArJL6Go",
+"sec": 1.26
+},
+{
+"name": "sigh_f_1",
+"prompt": "Woman sighing, tired exhale, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "TiNitc40bG9aTCAXmLyc",
+"sec": 0.92
+},
+{
+"name": "sigh_f_2",
+"prompt": "Woman breathing out after running, one deep breath, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "XmFwx1YlfN39FFkapDX9",
+"sec": 1.39
+},
+{
+"name": "gasp_m_1",
+"prompt": "Man gasping, startled, short inhale, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "Tf9wf6YlsvtmDdFr0rxD",
+"sec": 0.3
+},
+{
+"name": "gasp_m_2",
+"prompt": "Man startled, short surprised oh, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "aHGT5IjCtBXm4NOgZoZy",
+"sec": 0.5
+},
+{
+"name": "gasp_f_1",
+"prompt": "Woman gasping, startled, short inhale, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "kczEHaZDk9jpEVcltyCQ",
+"sec": 1.45
+},
+{
+"name": "gasp_f_2",
+"prompt": "Woman startled, short surprised oh, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "9UpGybnDAkkjPRuMJMAr",
+"sec": 0.56
+},
+{
+"name": "laugh_m_1",
+"prompt": "Man chuckling, short friendly laugh, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "C0Dp5A39ftQSrdOrfn0X",
+"sec": 0.95
+},
+{
+"name": "laugh_m_2",
+"prompt": "Man laughing out loud, short, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "6PrXRV3pfWLGDLzN69l3",
+"sec": 1.6
+},
+{
+"name": "laugh_f_1",
+"prompt": "Woman giggling, short friendly laugh, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "fEc7hGDZXWAxefvCTju0",
+"sec": 1.45
+},
+{
+"name": "laugh_f_2",
+"prompt": "Woman laughing out loud, short, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "O37ZHcbVHQHJHcnaBdry",
+"sec": 1.6
+},
+{
+"name": "pain_m_1",
+"prompt": "Man grunting in pain, short, hit in the body, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "5WI487lBe1KSbIQY6eyc",
+"sec": 0.91
+},
+{
+"name": "pain_m_2",
+"prompt": "Man pain groan, short ugh, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "mTKJdtpGqlINhkONM9iS",
+"sec": 1.28
+},
+{
+"name": "pain_m_3",
+"prompt": "Man short pained ow, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "sX7RPKdGFlaTGXa2OpRA",
+"sec": 0.5
+},
+{
+"name": "pain_m_4",
+"prompt": "Young man pain grunt, breath knocked out, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "mb4ysC8Dw05Mb39Hg2LG",
+"sec": 0.94
+},
+{
+"name": "pain_f_1",
+"prompt": "Woman pain grunt, short, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "IDBqgNrDKiDipS3wEauR",
+"sec": 0.36
+},
+{
+"name": "pain_f_2",
+"prompt": "Woman short pained ow, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "biKayfgHN7XY9XkFjm3F",
+"sec": 0.37
+},
+{
+"name": "pain_f_3",
+"prompt": "Woman pain gasp, breath knocked out, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "Z7UXGHaPS6Ok8YcsHbmc",
+"sec": 1.58
+},
+{
+"name": "crash_heavy_1",
+"prompt": "Violent high speed car crash, huge metal crunch, glass and debris falling",
+"loop": false,
+"db": -12,
+"max": 2.6,
+"id": "ZtEDSmChv7dVMRj5djvd",
+"sec": 1.17
+},
+{
+"name": "crash_heavy_2",
+"prompt": "Heavy car wreck impact, deep bang, crumpling steel, parts scattering",
+"loop": false,
+"db": -12,
+"max": 2.6,
+"id": "8TqUzCSH3bSvJSxTwmBH",
+"sec": 1.36
+},
+{
+"name": "crash_heavy_3",
+"prompt": "Massive head-on car collision, low boom, metal tearing, glass rain",
+"loop": false,
+"db": -12,
+"max": 2.6,
+"id": "vRp0XAO2ey0Nx9IeugQd",
+"sec": 1.39
+},
+{
+"name": "scrape_1",
+"prompt": "Car body scraping along a concrete wall, harsh metal screech",
+"loop": false,
+"db": -16,
+"max": 2.6,
+"id": "qIqIYTpNnhEulw1MzPZC",
+"sec": 2.14
+},
+{
+"name": "scrape_2",
+"prompt": "Metal dragging on asphalt, grinding scrape with sparks",
+"loop": false,
+"db": -16,
+"max": 2.6,
+"id": "qq5VcxVc3Z9JsHD4aoui",
+"sec": 2.32
+},
+{
+"name": "success_1",
+"prompt": "Mission complete, short warm uplifting chime of bells and plucked strings",
+"loop": false,
+"db": -16,
+"max": 2.6,
+"id": "wIY7ZPoHiBgHzv6paf3l",
+"sec": 0.99
+},
+{
+"name": "fail_1",
+"prompt": "Mission failed, short low descending two-note tone, soft",
+"loop": false,
+"db": -16,
+"max": 2.6,
+"id": "nlmXvKfplqpG3vHx9YR8",
+"sec": 1.66
+},
+{
+"name": "phone_1",
+"prompt": "Mobile phone ringtone, simple melodic marimba ring, two rings",
+"loop": false,
+"db": -16,
+"max": 2.6,
+"id": "VVFjx7rkZO0dKkMoO9aq",
+"sec": 1.31
+},
+{
+"name": "scream_m_1",
+"prompt": "Man screaming in panic, outdoor, one scream",
+"loop": false,
+"db": -16,
+"max": 2.6,
+"id": "4h8IttB1Cuy2s01j9unE",
+"sec": 1.68
+},
+{
+"name": "scream_m_2",
+"prompt": "Man shouting in fear, outdoor, one long aah",
+"loop": false,
+"db": -16,
+"max": 2.6,
+"id": "ZAQGJCL7p1e0wCS2bo9k",
+"sec": 0.95
+},
+{
+"name": "scream_f_1",
+"prompt": "Woman screaming in panic, outdoor, one scream",
+"loop": false,
+"db": -16,
+"max": 2.6,
+"id": "2KM4c4NmEdXkPKEeLaAJ",
+"sec": 2.43
+},
+{
+"name": "scream_f_2",
+"prompt": "Woman shrieking in fear, outdoor, one short shriek",
+"loop": false,
+"db": -16,
+"max": 2.6,
+"id": "SBtheXmuQIlyA5p5ikmi",
+"sec": 2.31
+},
+{
+"name": "gun_burgut_shot_1",
+"prompt": "Single 9mm pistol shot, crisp crack, outdoor, short tail",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "JE6nPbii6Cit0ihQSsYw",
+"sec": 0.13
+},
+{
+"name": "gun_burgut_shot_2",
+"prompt": "Single light pistol shot, snappy, outdoor, short tail",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "7gB0MUGBe4QNLbaZyT6m",
+"sec": 0.31
+},
+{
+"name": "gun_burgut_shot_3",
+"prompt": "Single pistol shot, dry punchy crack, outdoor",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "wOtmO6yRR8TWRXkEuAeu",
+"sec": 0.22
+},
+{
+"name": "gun_boron_shot_1",
+"prompt": "Single pump shotgun blast, deep boom, outdoor, short tail",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "QA73I0VCiUcXBS0seWov",
+"sec": 0.81
+},
+{
+"name": "gun_boron_shot_2",
+"prompt": "Single shotgun shot, heavy wide bang, outdoor",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "YhiTDaIdQUMmZcmhNots",
+"sec": 0.86
+},
+{
+"name": "gun_boron_shot_3",
+"prompt": "Single 12 gauge blast, low thump and crack, outdoor",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "9xoXitUuN1KUs71y4yns",
+"sec": 0.73
+},
+{
+"name": "gun_qoplon_shot_1",
+"prompt": "Single heavy revolver shot, loud booming crack, outdoor",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "CeCHKlGuJE5hlfSKVTi4",
+"sec": 0.71
+},
+{
+"name": "gun_qoplon_shot_2",
+"prompt": "Single magnum revolver shot, thick bang, outdoor, short tail",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "Z7cDU8WfaCIJYCfIUaIF",
+"sec": 0.65
+},
+{
+"name": "gun_qoplon_shot_3",
+"prompt": "Single large calibre revolver shot, sharp and deep, outdoor",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "czxl27FSOjQHudhoKKw3",
+"sec": 0.68
+},
+{
+"name": "gun_lochin_shot_1",
+"prompt": "Single sniper rifle shot, huge crack with long echo, outdoor",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "EgMIUR7snqaewvTQp0Ji",
+"sec": 1.08
+},
+{
+"name": "gun_lochin_shot_2",
+"prompt": "Single bolt action rifle shot, supersonic crack, distant echo",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "S7WnTmIegRWDM7eY2TdH",
+"sec": 0.34
+},
+{
+"name": "gun_lochin_shot_3",
+"prompt": "Single high power rifle shot, massive bang, rolling echo",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "U4qzyzB7QJjroeV3adTT",
+"sec": 1.0
+},
+{
+"name": "gun_chaqmoq_shot_1",
+"prompt": "Single submachine gun shot, light tight pop, outdoor, very short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "Q4EPkSiuQvvsdAEcGoeY",
+"sec": 1.49
+},
+{
+"name": "gun_chaqmoq_shot_2",
+"prompt": "Single small automatic gun shot, quick snappy tick, outdoor, very short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "BOVYjROs04QQ3jtyQN4b",
+"sec": 0.5
+},
+{
+"name": "gun_chaqmoq_shot_3",
+"prompt": "Single compact SMG round, dry light crack, very short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "LPHzTPkOq3UqS9YiKvrh",
+"sec": 0.72
+},
+{
+"name": "gun_sher_shot_1",
+"prompt": "Single assault rifle shot, tight hard crack, outdoor, short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "1FuyqPZws6w4WWN0CRhM",
+"sec": 0.31
+},
+{
+"name": "gun_sher_shot_2",
+"prompt": "Single automatic rifle round, punchy bang, outdoor, short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "jnpnKSNxsQvl9jxtR3y9",
+"sec": 0.27
+},
+{
+"name": "gun_sher_shot_3",
+"prompt": "Single rifle shot, medium calibre, sharp, outdoor, short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "AMqZKS50g1mns0Lur826",
+"sec": 0.38
+},
+{
+"name": "gun_yulduz_shot_1",
+"prompt": "Star ray gun shot, bright sparkling laser zap, playful, short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "q6GEDdZxG8bpFbc8DyaG",
+"sec": 0.61
+},
+{
+"name": "gun_yulduz_shot_2",
+"prompt": "Magic star blaster shot, shimmering chime zap, short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "bsdFDU8XjfZqj5jz96QO",
+"sec": 0.57
+},
+{
+"name": "gun_yulduz_shot_3",
+"prompt": "Toy laser gun shot, glittering descending zap, short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "w7FgagD4mjEf0jQMWTJM",
+"sec": 1.17
+},
+{
+"name": "gun_ajdar_shot_1",
+"prompt": "Single minigun round, heavy fast thud crack, very short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "4aIAgDpTpQ4PLID0Mu4G",
+"sec": 0.32
+},
+{
+"name": "gun_ajdar_shot_2",
+"prompt": "Single heavy machine gun shot, deep mechanical bang, very short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "IiBHYpDsrn3ZHcRtDLlT",
+"sec": 0.33
+},
+{
+"name": "gun_ajdar_shot_3",
+"prompt": "Single rotary cannon shot, thick metallic crack, very short",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "WlPCC4Y0Kpra2XkWy8ru",
+"sec": 0.48
+},
+{
+"name": "gun_mushak_shot_1",
+"prompt": "Firework launcher shot, hollow tube thump and whistle",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "WooRfiNhGOLExj32vrfJ",
+"sec": 1.43
+},
+{
+"name": "gun_mushak_shot_2",
+"prompt": "Firework mortar launch, deep pop and fizz",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "Acde7M5WW73KV0TIr4dJ",
+"sec": 0.09
+},
+{
+"name": "gun_mushak_shot_3",
+"prompt": "Confetti cannon shot, airy thump and crackle",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "2pGq9Bw7sJs819c9KNRW",
+"sec": 0.36
+},
+{
+"name": "gun_momaqaldiroq_shot_1",
+"prompt": "Rocket launcher firing, loud whoosh and thump",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "WXJ4f9BAlikrcwPOaq5h",
+"sec": 0.59
+},
+{
+"name": "gun_momaqaldiroq_shot_2",
+"prompt": "Rocket launch, explosive ignition and roaring whoosh",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "Y8ySFxCc0ZCpztLmtj6S",
+"sec": 1.3
+},
+{
+"name": "gun_momaqaldiroq_shot_3",
+"prompt": "Shoulder rocket fired, heavy blast of air, hissing trail",
+"loop": false,
+"db": -12,
+"max": 1.6,
+"id": "VGNRAosliXCIsDnd3vUQ",
+"sec": 1.13
+},
+{
+"name": "gun_burgut_reload_1",
+"prompt": "Pistol reload, magazine out, magazine in, slide rack, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "fXfboNU10Tq0Gkh89Ilf",
+"sec": 0.94
+},
+{
+"name": "gun_boron_reload_1",
+"prompt": "Pump shotgun reload, shells pushed in, one pump, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "6YbfP7JNxBBUWEwntksA",
+"sec": 0.18
+},
+{
+"name": "gun_qoplon_reload_1",
+"prompt": "Revolver reload, cylinder opens, rounds in, cylinder snaps shut, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "qlV0zLBuDnGid8cFdaCy",
+"sec": 0.1
+},
+{
+"name": "gun_lochin_reload_1",
+"prompt": "Bolt action rifle reload, bolt back, round in, bolt forward, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "J994JSXpwAK6i6CyHe8M",
+"sec": 1.28
+},
+{
+"name": "gun_chaqmoq_reload_1",
+"prompt": "Submachine gun reload, light magazine swap, bolt click, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "xoxkKkW6zFExkPSy3oRJ",
+"sec": 0.63
+},
+{
+"name": "gun_sher_reload_1",
+"prompt": "Assault rifle reload, magazine swap, charging handle, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "z7EAi3oNMA3yYgC4Q2cp",
+"sec": 0.29
+},
+{
+"name": "gun_yulduz_reload_1",
+"prompt": "Energy weapon recharge, rising sparkling hum and click, short",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "lI3di3jxnrIxwzUKPsYi",
+"sec": 1.43
+},
+{
+"name": "gun_ajdar_reload_1",
+"prompt": "Machine gun ammo belt loaded, heavy metal cover closes, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "6EQbSzs9bcOAGUpb5Avj",
+"sec": 0.65
+},
+{
+"name": "gun_mushak_reload_1",
+"prompt": "Firework launcher reload, tube opens, shell drops in, tube snaps shut",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "UlVyf9A6Q4MdezeoIZVy",
+"sec": 1.6
+},
+{
+"name": "gun_momaqaldiroq_reload_1",
+"prompt": "Rocket launcher reload, heavy rocket slides into the tube, lock clunk",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "Y5nRAZV2isududxHiU0c",
+"sec": 1.03
+},
+{
+"name": "gun_burgut_empty_1",
+"prompt": "Pistol dry fire, empty click, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "Q7ciKJ2QYcYdkG4siiD0",
+"sec": 0.4
+},
+{
+"name": "gun_boron_empty_1",
+"prompt": "Shotgun dry fire, empty heavy click, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "O7nwrndKnuZZoKfywV9W",
+"sec": 1.03
+},
+{
+"name": "gun_qoplon_empty_1",
+"prompt": "Revolver dry fire, hammer click, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "hs0NbhGlevS7TK3g4IOd",
+"sec": 0.49
+},
+{
+"name": "gun_lochin_empty_1",
+"prompt": "Rifle bolt dry fire, small firing pin click, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "cXE6sCJIQHP9tCxt3xEJ",
+"sec": 0.09
+},
+{
+"name": "gun_chaqmoq_empty_1",
+"prompt": "Submachine gun dry fire, light tinny click, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "1iPkdmspXeIaaovUjlte",
+"sec": 0.1
+},
+{
+"name": "gun_sher_empty_1",
+"prompt": "Assault rifle dry fire, trigger clack, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "dhHlKggbAouBrIDFcqQM",
+"sec": 1.36
+},
+{
+"name": "gun_yulduz_empty_1",
+"prompt": "Energy gun empty, dull fizzled beep, short",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "uQfSxihes4rudk8IdDI2",
+"sec": 0.68
+},
+{
+"name": "gun_ajdar_empty_1",
+"prompt": "Minigun barrels spinning without firing, short whirr and click",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "0LsDUI8EC6hhD70hsZtF",
+"sec": 0.92
+},
+{
+"name": "gun_mushak_empty_1",
+"prompt": "Launcher tube empty, hollow plastic click, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "1bBUa2VpqoI98ebdnIqc",
+"sec": 0.12
+},
+{
+"name": "gun_momaqaldiroq_empty_1",
+"prompt": "Rocket launcher trigger, empty metal clunk, close-mic",
+"loop": false,
+"db": -16,
+"max": 1.6,
+"id": "K3Cz0IQyqkrWXtPjapaP",
+"sec": 1.31
+},
+{
+"name": "engine_mini_idle",
+"prompt": "Tiny city car engine idling, small three cylinder, steady constant rpm, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "fq8QZnF1IjTUAYOYF2Ho",
+"sec": 5.7
+},
+{
+"name": "engine_mini_mid",
+"prompt": "Tiny city car engine at medium constant rpm, buzzy three cylinder, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "uEVaDf7Iw9EkWzbe5oH9",
+"sec": 5.7
+},
+{
+"name": "engine_mini_high",
+"prompt": "Tiny city car engine at high constant rpm, thin strained buzz, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "e1fi9hUSs4PoY4hOUW4b",
+"sec": 5.7
+},
+{
+"name": "engine_sedan_mid",
+"prompt": "Sedan four cylinder engine at medium constant rpm, smooth, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "OLwi8bBPEGJML3yujrSD",
+"sec": 5.7
+},
+{
+"name": "engine_sedan_high",
+"prompt": "Sedan four cylinder engine at high constant rpm, strong, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "ia3WF6TLEaTH6XHAeP3z",
+"sec": 5.7
+},
+{
+"name": "engine_sport_idle",
+"prompt": "Sports car V8 engine idling, deep burble, steady constant rpm, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "eSMrTl44kOYiaS9K8SvP",
+"sec": 5.7
+},
+{
+"name": "engine_sport_mid",
+"prompt": "Sports car engine at medium constant rpm, throaty growl, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "ZcZ1tJT7KCQ1BOq9ZiEC",
+"sec": 5.7
+},
+{
+"name": "engine_sport_high",
+"prompt": "Sports car engine at high constant rpm, aggressive howl, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "BGnwXV6tdReTtgVl9vMy",
+"sec": 5.7
+},
+{
+"name": "engine_suv_idle",
+"prompt": "Off-road SUV V6 engine idling, low rumble, steady constant rpm, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "aldMkLV7Uyz2rOocNmcA",
+"sec": 5.7
+},
+{
+"name": "engine_suv_mid",
+"prompt": "Off-road SUV engine at medium constant rpm, heavy growl, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "c2AtCaSRjO3kYt123gQ7",
+"sec": 5.7
+},
+{
+"name": "engine_suv_high",
+"prompt": "Off-road SUV engine at high constant rpm, loud roar, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "55mrJIdBwqwXkXnYoV0W",
+"sec": 5.7
+},
+{
+"name": "engine_truck_idle",
+"prompt": "Diesel truck engine idling, slow knocking clatter, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "rsJg7w1jbuzQUyDDHZVk",
+"sec": 5.7
+},
+{
+"name": "engine_truck_mid",
+"prompt": "Diesel truck engine at medium constant rpm, heavy drone, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "lcCD53shjYEUwmwRdkE4",
+"sec": 5.7
+},
+{
+"name": "engine_truck_high",
+"prompt": "Diesel truck engine at high constant rpm, loud strained drone, steady, exterior",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "2yiZj7WReL4yHxWDW71N",
+"sec": 5.7
+},
+{
+"name": "engine_electric_idle",
+"prompt": "Electric car standing, very quiet soft low hum, steady",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "5OBO61BRSO10oi5FP9dU",
+"sec": 5.7
+},
+{
+"name": "engine_electric_mid",
+"prompt": "Electric motor at medium constant speed, smooth whine, steady",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "fHs9iz7RWzkOjVbWDksi",
+"sec": 5.7
+},
+{
+"name": "engine_electric_high",
+"prompt": "Electric motor at high constant speed, high clean whine, steady",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "9SrV3qoRIlfC5YeXzKXY",
+"sec": 5.7
+},
+{
+"name": "skid",
+"prompt": "Car tyres skidding on asphalt, continuous screech, steady, no engine",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "QtFCxmgtk5gSaLxoepL0",
+"sec": 5.7
+},
+{
+"name": "skid_grass",
+"prompt": "Car sliding on grass and dirt, continuous rough rustle, steady, no engine",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "20A4zJ6rpn9H99jI1DFU",
+"sec": 5.7
+},
+{
+"name": "tyre_asphalt",
+"prompt": "Car tyres rolling on asphalt, steady road noise, no engine",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "O3O4vQNJMzk9SpB2F7L0",
+"sec": 5.7
+},
+{
+"name": "tyre_grass",
+"prompt": "Car tyres rolling on grass and gravel, steady crunch, no engine",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "heMsanxy5pVFe0q5PrNz",
+"sec": 5.7
+},
+{
+"name": "wind_car",
+"prompt": "Strong wind rushing past a fast car, steady, no engine",
+"loop": true,
+"db": -20,
+"steady": true,
+"id": "k8OhiV1BnFjUi2ZMQhRn",
+"sec": 5.7
+},
+{
+"name": "wind",
+"prompt": "Light wind in an open field, soft, steady, no birds",
+"loop": true,
+"db": -20,
+"id": "XiHPjxEe2SgAleyi4Kqs",
+"sec": 9.7
+},
+{
+"name": "leaves",
+"prompt": "Tree leaves rustling in a gentle breeze, steady, no birds",
+"loop": true,
+"db": -20,
+"id": "6z077WbqQUjs8K1sWHju",
+"sec": 9.7
+},
+{
+"name": "crickets",
+"prompt": "Night crickets chirping, calm summer night, steady",
+"loop": true,
+"db": -20,
+"id": "0GxUecxMkrAAS3zqKicR",
+"sec": 9.7
+},
+{
+"name": "water",
+"prompt": "Calm river water lapping at the bank, steady, no birds",
+"loop": true,
+"db": -20,
+"id": "tHJoC388XivgXRnssAzz",
+"sec": 9.7
+},
+{
+"name": "fountain",
+"prompt": "Park fountain, splashing water jets, steady, no people",
+"loop": true,
+"db": -20,
+"id": "fAAE9QOqE6hjMI6E7Gj9",
+"sec": 9.7
+},
+{
+"name": "crowd",
+"prompt": "Outdoor crowd of people murmuring, unintelligible, steady, no music",
+"loop": true,
+"db": -20,
+"id": "P8KnxZL3wT224a6psSGk",
+"sec": 9.7
+},
+{
+"name": "city_day",
+"prompt": "Distant city traffic hum in daytime, far road, steady, no horns",
+"loop": true,
+"db": -20,
+"id": "RZwhkuvsNeIdJe6QUNs1",
+"sec": 9.7
+},
+{
+"name": "city_night",
+"prompt": "Quiet city at night, very distant road hum, steady, no birds",
+"loop": true,
+"db": -20,
+"id": "SyxDXiaLg2SGFECdDHZT",
+"sec": 9.7
+},
+{
+"name": "bazaar",
+"prompt": "Busy open air bazaar, unintelligible voices, crates and bags, no music",
+"loop": true,
+"db": -20,
+"id": "NcifAow734NB2rIuNJUi",
+"sec": 9.7
+},
+{
+"name": "cafe",
+"prompt": "Small cafe interior, quiet voices, cups and spoons, no music",
+"loop": true,
+"db": -20,
+"id": "gMFymsOUxlodHWkj5Vjd",
+"sec": 9.7
+},
+{
+"name": "shop",
+"prompt": "Grocery shop interior, fridge hum, soft checkout beeps, few voices, no music",
+"loop": true,
+"db": -20,
+"id": "m3zgO9ZropGuvXV0YbiO",
+"sec": 9.7
+},
+{
+"name": "park",
+"prompt": "City park in daytime, distant children playing, light breeze, no music",
+"loop": true,
+"db": -20,
+"id": "ZzG6RT5Nve2s7kOTpIT5",
+"sec": 9.7
+},
+{
+"name": "station",
+"prompt": "Railway station hall, footsteps, echoing murmur, distant train, no announcements",
+"loop": true,
+"db": -20,
+"id": "za2D6b8P6Mux6ohAnRaG",
+"sec": 9.7
+},
+{
+"name": "construction",
+"prompt": "Distant construction site, hammering, drill and metal clanks",
+"loop": true,
+"db": -20,
+"id": "581jojsLjV0gsoRRrPBd",
+"sec": 9.7
+},
+{
+"name": "fir",
+"prompt": "Winter holiday square, happy crowd murmur and small sleigh bells, no music",
+"loop": true,
+"db": -20,
+"id": "di8BGQcCmoVdbVfMn7ub",
+"sec": 9.7
+},
+{
+"name": "siren_police",
+"prompt": "Police car siren wailing, steady up and down, exterior",
+"loop": true,
+"db": -20,
+"id": "5w8HlJud6xtPTi3cbivJ",
+"sec": 9.7
+},
+{
+"name": "siren_ambulance",
+"prompt": "Ambulance siren, European two-tone hi-lo, steady, exterior",
+"loop": true,
+"db": -20,
+"id": "ah5ysXc4UnVs4U90E4g8",
+"sec": 9.7
+},
+{
+"name": "siren_fire",
+"prompt": "Fire truck siren, deep slow wail, steady, exterior",
+"loop": true,
+"db": -20,
+"id": "9Df9o4ng04OQQ5QuxVY7",
+"sec": 9.7
+},
+{
+"name": "hose",
+"prompt": "Fire hose spraying strong water stream, steady pressurised hiss",
+"loop": true,
+"db": -20,
+"id": "onKJGwJtign4tTehkSLD",
+"sec": 9.7
+},
+{
+"name": "fire",
+"prompt": "Building fire burning, crackling flames and low roar, steady",
+"loop": true,
+"db": -20,
+"id": "A3SkvaKPHtQqnCtqSQBK",
+"sec": 9.7
+}
+]
