@@ -7,6 +7,8 @@ const FILE := "res://assets/map/green.json"
 const CHUNK := 64.0
 const FAR_CELL := 192.0
 const WIND := 0.09 ## м, размах кроны на ветру
+const ROW := 16 ## чисел на дерево в буфере MultiMesh
+const NONE := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO) ## сбитое дерево: нулевой размер
 
 var near := 80.0 ## м до середины куска: ближе 45 м у соседнего куска всегда целая модель
 var far_from := 220.0
@@ -15,7 +17,7 @@ var _bodies := {} ## ключ -> {body: RID, shapes: Array, ids: PackedInt32Arra
 var _meshes := {}
 var _material: ShaderMaterial
 var _blob: Mesh
-var hidden := {} ## id сбитого -> [[номер узла MultiMesh, место в нём, прежний Transform3D]]
+var hidden := {} ## id сбитого -> true. Фоновый расчёт сюда не смотрит: прячет place()
 var _phone := false
 
 
@@ -27,6 +29,7 @@ func _ready() -> void:
 	cell = FAR_CELL
 	detail = far_from
 	reach = city.far
+	threaded = true
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE)).chunks
 	_material = ShaderMaterial.new()
 	_material.shader = preload("res://shaders/tree.gdshader")
@@ -46,45 +49,63 @@ static func pack(rows: Array) -> Array:
 	return rows.map(func(r: Array) -> PackedFloat64Array: return PackedFloat64Array(r))
 
 
-## дальняя модель клетки и, если близко, ближние и средние по кускам
-func build(big: Vector2i, detailed: bool) -> Array:
-	var far: Array = [] ## [[Transform3D, Color]]
+## в фоне: [дальние, [[порода, вариант, даль, угол куска, ближние]]]; модели: [буфер, номера деревьев]
+func prepare(big: Vector2i, detailed: bool) -> Variant:
+	var far := [PackedFloat32Array(), PackedInt32Array()]
 	var close: Array = []
 	for key: String in _cells[big]:
 		var p := key.split("_")
 		var corner := Vector2(p[0].to_int(), p[1].to_int()) * CHUNK
-		var groups := {} ## [порода, вариант] -> [[Transform3D, Color]]
-		var simple := {} ## порода -> то же
+		var groups := {} ## [порода, вариант, даль] -> [буфер, номера]
 		var street := street_trunk(chunks[key])
 		for t: PackedFloat64Array in chunks[key]:
 			var id := int(t[0])
-			if hidden.has(id):
-				continue
 			var kind := TreeMesh.species(id, int(t[6]), street)
 			var color := tint(id, kind)
 			if detailed:
-				var row := [_place(t, kind, false), color, id]
-				_push(groups, [kind, id % 3], row)
-				_push(simple, kind, row)
-			far.append([_place(t, kind, true), color * (Color(0.6, 0.65, 0.8) if kind == TreeMesh.SPRUCE else Color.WHITE), id])
-		var box := AABB(Vector3(corner.x, 0, corner.y), Vector3(CHUNK, 14, CHUNK))
+				for g: Array in [[kind, id % 3, 0], [kind, 0, 1]]:
+					if not groups.has(g):
+						groups[g] = [PackedFloat32Array(), PackedInt32Array()]
+					_row(groups[g], _place(t, kind, false), color, id)
+			_row(far, _place(t, kind, true), color * (Color(0.6, 0.65, 0.8) if kind == TreeMesh.SPRUCE else Color.WHITE), id)
 		for g: Array in groups:
-			var mi := _spawn(_mesh(g[0], g[1], 0), groups[g], box, true)
+			close.append([g[0], g[1], g[2], corner, groups[g]])
+	return [far, close]
+
+
+## место и custom data: ROW чисел на дерево
+static func _row(into: Array, t: Transform3D, c: Color, id: int) -> void:
+	var rows: PackedFloat32Array = into[0]
+	put(rows, t)
+	rows.append_array(PackedFloat32Array([c.r, c.g, c.b, c.a]))
+	into[0] = rows
+	var ids: PackedInt32Array = into[1]
+	ids.append(id)
+	into[1] = ids
+
+
+## дальняя модель клетки и, если близко, ближние и средние по кускам
+func place(big: Vector2i, detailed: bool, data: Variant) -> Array:
+	var close: Array = []
+	for g: Array in data[1]:
+		var box := AABB(Vector3(g[3].x, 0, g[3].y), Vector3(CHUNK, 14, CHUNK))
+		var mi := _spawn(_mesh(g[0], g[1], g[2]), g[4], box, g[2] == 0)
+		if g[2] == 0:
 			mi.visibility_range_end = near
-			_fade(mi, _phone)
-			close.append(mi)
-		for kind: int in simple:
-			var mi := _spawn(_mesh(kind, 0, 1), simple[kind], box, false)
+		else:
 			mi.visibility_range_begin = near
-			_fade(mi, _phone)
-			close.append(mi)
+		_fade(mi, _phone)
+		close.append(mi)
 	var origin := Vector2(big) * FAR_CELL
-	var distant := _spawn(_blob, far, AABB(Vector3(origin.x, 0, origin.y), Vector3(FAR_CELL, 14, FAR_CELL)), false)
+	var distant := _spawn(_blob, data[0], AABB(Vector3(origin.x, 0, origin.y), Vector3(FAR_CELL, 14, FAR_CELL)), false)
 	distant.visibility_range_end = city.far
 	if detailed:
 		distant.visibility_range_begin = far_from
 		for mi: MultiMeshInstance3D in close: # пока виден дальний, ближние этой клетки скрыты
 			mi.visibility_parent = mi.get_path_to(distant)
+	for mi: MultiMeshInstance3D in [distant] + close:
+		for id: int in hidden:
+			_show(mi, id, NONE)
 	return [[distant], close]
 
 
@@ -104,6 +125,7 @@ static func _place(t: PackedFloat64Array, kind: int, distant: bool) -> Transform
 
 
 func _exit_tree() -> void:
+	super()
 	for key: String in _bodies.keys():
 		_free(key)
 
@@ -139,8 +161,9 @@ func piece(key: String, id: int) -> MultiMeshInstance3D:
 		if int(t[0]) != id:
 			continue
 		var kind := TreeMesh.species(id, int(t[6]), street)
-		var row := [Transform3D(_place(t, kind, false).basis, Vector3.ZERO), tint(id, kind), id]
-		var mi := _spawn(_mesh(kind, id % 3, 0), [row], AABB(Vector3(-6, -6, -6), Vector3(12, 18, 12)), true)
+		var one := [PackedFloat32Array(), PackedInt32Array()]
+		_row(one, Transform3D(_place(t, kind, false).basis, Vector3.ZERO), tint(id, kind), id)
+		var mi := _spawn(_mesh(kind, id % 3, 0), one, AABB(Vector3(-6, -6, -6), Vector3(12, 18, 12)), true)
 		remove_child(mi)
 		return mi
 	return null
@@ -153,28 +176,37 @@ func set_hidden(key: String, id: int, on: bool) -> void:
 	var p := key.split("_")
 	var big := Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / cell).floor())
 	if on:
-		var spots: Array = []
-		if _built.has(big):
-			for mi: MultiMeshInstance3D in _built[big].near + _built[big].far:
-				var i: int = (mi.get_meta("ids") as PackedInt32Array).find(id)
-				if i >= 0:
-					var was := mi.multimesh.get_instance_transform(i)
-					spots.append([mi.get_instance_id(), i, was])
-					mi.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), was.origin))
-		hidden[id] = spots
+		hidden[id] = true
 	else:
-		var spots: Array = hidden[id]
 		hidden.erase(id)
-		if _built.has(big):
-			if not spots.is_empty() and spots.all(func(s: Array) -> bool: return is_instance_id_valid(s[0]) and not (instance_from_id(s[0]) as Node).is_queued_for_deletion()):
-				for s: Array in spots:
-					(instance_from_id(s[0]) as MultiMeshInstance3D).multimesh.set_instance_transform(s[1], s[2])
-			else: # пока лежало, клетку построили заново уже без него
-				_make(big, _built[big].detail)
+	if _built.has(big):
+		var street := street_trunk(chunks[key])
+		for t: PackedFloat64Array in chunks[key]:
+			if int(t[0]) == id:
+				var kind := TreeMesh.species(id, int(t[6]), street)
+				for mi: MultiMeshInstance3D in _built[big].near:
+					_show(mi, id, NONE if on else _place(t, kind, false).basis)
+				for mi: MultiMeshInstance3D in _built[big].far:
+					_show(mi, id, NONE if on else _place(t, kind, true).basis)
+				break
 	if _bodies.has(key):
 		var n: int = _bodies[key].ids.find(id)
 		if n >= 0:
 			PhysicsServer3D.body_set_shape_disabled(_bodies[key].body, n, on)
+
+
+## размер и поворот дерева id в сетке mi. Буфер меняем свой: читать его из видеокарты долго
+static func _show(mi: MultiMeshInstance3D, id: int, b: Basis) -> void:
+	var i := (mi.get_meta("ids") as PackedInt32Array).find(id)
+	if i < 0:
+		return
+	var rows: PackedFloat32Array = mi.get_meta("rows")
+	for k in 3:
+		rows[i * ROW + k * 4] = b.x[k]
+		rows[i * ROW + k * 4 + 1] = b.y[k]
+		rows[i * ROW + k * 4 + 2] = b.z[k]
+	mi.set_meta("rows", rows)
+	mi.multimesh.buffer = rows
 
 
 ## самый частый ствол куска: по нему выбирается порода всей улицы
@@ -212,19 +244,17 @@ func _mesh(kind: int, variant: int, lod: int) -> Mesh:
 	return _meshes[key]
 
 
-func _spawn(mesh: Mesh, rows: Array, box: AABB, shadow: bool) -> MultiMeshInstance3D:
+## data: [буфер, номера деревьев]
+func _spawn(mesh: Mesh, data: Array, box: AABB, shadow: bool) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = mesh
-	mm.instance_count = rows.size()
-	var ids := PackedInt32Array()
-	for i in rows.size():
-		mm.set_instance_transform(i, rows[i][0])
-		mm.set_instance_custom_data(i, rows[i][1])
-		ids.append(rows[i][2])
+	mm.instance_count = data[1].size()
+	mm.buffer = data[0]
 	var mi := MultiMeshInstance3D.new()
-	mi.set_meta("ids", ids) # чьё место в сетке: по нему прячем сбитое
+	mi.set_meta("rows", data[0])
+	mi.set_meta("ids", data[1]) # чьё место в сетке: по нему прячем сбитое
 	mi.multimesh = mm
 	mi.material_override = _material
 	mi.custom_aabb = box # одна середина у ближней и средней модели: переключаются вместе

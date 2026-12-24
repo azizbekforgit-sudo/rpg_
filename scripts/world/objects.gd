@@ -30,6 +30,14 @@ func start() -> void:
 			continue
 		var local := Transform3D(Basis(Vector3.UP, deg_to_rad(float(r.yaw))), Vector3(r.p[0], r.p[1], r.p[2]))
 		rows.append({n = r.n, xform = frames[r.at] * local, node = null, down = false})
+	var city: City = game.sys("city")
+	if city == null or game.is_ready:
+		return
+	var names := {}
+	for r: Dictionary in rows:
+		names[r.n] = true
+	for n: String in names: # модели читаем на экране загрузки, а не на ходу
+		city.warm.append(func() -> void: _scenes[n] = load(DIR % n))
 
 
 static func _read(file: String, other: Variant) -> Variant:
