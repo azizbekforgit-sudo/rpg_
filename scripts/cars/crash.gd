@@ -64,7 +64,7 @@ func _physics_process(dt: float) -> void:
 		if car.moved: # скорость или место сменили нарочно: это не удар о стену
 			car.moved = false
 			_samples.erase(id)
-		if v.length() > HARD and registry and _hit_cars(car, v, registry, dt):
+		if registry and _hit_cars(car, v, registry, dt):
 			continue
 		var samples: Array = _samples.get_or_add(id, [])
 		samples.append([_clock, v])
@@ -126,12 +126,15 @@ func _hit_props(car: Car) -> void:
 func _hit_cars(car: Car, v: Vector3, registry: Node, dt: float) -> bool:
 	for e: Dictionary in registry.all():
 		var other: Car = e.car
-		if other == null or other == car or other.global_position.distance_to(car.global_position) > car.half.z + other.half.z + 2.0 + v.length() * S * 0.1:
+		if other == null or other == car:
+			continue
+		var theirs: Vector3 = e.vel / S
+		var meet := (v - theirs).length() # важно сближение: стоящую игрока тоже бьют
+		if meet < HARD or other.global_position.distance_to(car.global_position) > car.half.z + other.half.z + 2.0 + meet * S * 0.1:
 			continue
 		var key := "%d:%d" % [mini(car.get_instance_id(), other.get_instance_id()), maxi(car.get_instance_id(), other.get_instance_id())]
 		if _clock - _pair.get(key, -INF) < PAIR_WAIT or absf(other.global_position.y - car.global_position.y) > 3.0:
 			continue
-		var theirs: Vector3 = e.vel / S
 		var a := {}
 		var b := {}
 		var when := -1.0
@@ -144,7 +147,8 @@ func _hit_cars(car: Car, v: Vector3, registry: Node, dt: float) -> bool:
 		if when < 0.0:
 			continue
 		var r := R.resolve(a, b)
-		if r.is_empty() or r[0].dv < HARD:
+		# по той, кому досталось сильнее: грузовик от малолитражки почти не тормозит, но удар был
+		if r.is_empty() or maxf(r[0].dv, r[1].dv) < HARD:
 			continue
 		if not e.real: # машина потока от удара становится настоящей
 			other = registry.make_real(e.id)
@@ -159,7 +163,8 @@ func _hit_cars(car: Car, v: Vector3, registry: Node, dt: float) -> bool:
 		_push(other, theirs, r[1])
 		# высота: посередине между центрами, иначе искры у порога
 		var lift := clampf((other.global_position.y - car.global_position.y) / S / 2.0, -1.0, 1.0)
-		crash(car, other, r[0].zone, r[0].dv, Vector3(r[0].at.x, lift, r[0].at.z))
+		if r[0].dv >= HARD:
+			crash(car, other, r[0].zone, r[0].dv, Vector3(r[0].at.x, lift, r[0].at.z))
 		if r[1].dv >= HARD:
 			crash(other, car, r[1].zone, r[1].dv, Vector3(r[1].at.x, -lift, r[1].at.z))
 		return true
