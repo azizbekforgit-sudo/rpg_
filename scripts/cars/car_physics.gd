@@ -21,6 +21,12 @@ const LOAD_POWER := 0.8
 const DIVE := 3.0
 const ROLL := 4.0
 const LEAN_TIME := 0.08 ## с: за сколько кузов подхватывает клевок и крен
+# ===== руль: что можно крутить =====
+const TURN_GRIP := 0.95 ## какую долю сцепления просит полный руль: больше 1 передок сносит наружу
+const QUICK := 1.8 ## во сколько раз быстрее руль на месте, чем на QUICK_TO
+const QUICK_TO := 100.0 ## studs/с, около 100 км/ч
+const STRAIGHT := 3.0 ## 1/с: без руля так быстро гаснет случайный поворот кузова
+# ====================================
 
 ## Handling.luau: maxSpeed, maxReverse, accel, brake, gripFront, gripRear, drive, steerMax, mass
 const TABLE := {
@@ -98,8 +104,13 @@ static func steer_target(c: Dictionary, input: float, forward: float, wheelbase 
 	var fade := clampf(v / c.steerFade, 0.0, 1.0)
 	var angle := deg_to_rad(c.steerMax + (c.steerMin - c.steerMax) * fade)
 	if wheelbase > 0.0 and v > 1.0:
-		angle = minf(angle, atan(1.2 * c.gripFront * wheelbase / (v * v)))
+		angle = minf(angle, atan(TURN_GRIP * c.gripFront * wheelbase / (v * v)))
 	return input * angle
+
+
+## скорость руля, 1/с: на малой скорости быстро, на большой спокойно
+static func steer_rate(c: Dictionary, forward: float) -> float:
+	return c.steerSpeed * lerpf(QUICK, 1.0, clampf(absf(forward) / QUICK_TO, 0.0, 1.0))
 
 
 static func spring(stiff: float, x: float, rest: float) -> float:
@@ -255,6 +266,22 @@ func grounded() -> int:
 	return hit.size()
 
 
+## куда смотрит дорога под колёсами
+func road_normal() -> Vector3:
+	var sum := Vector3.ZERO
+	for tag: String in hit:
+		sum += hit[tag].normal
+	return sum.normalized() if sum.length() > 0.1 else Vector3.UP
+
+
+## на сколько кузов ниже обычного над дорогой, м
+func sunk() -> float:
+	var sum := 0.0
+	for tag: String in hit:
+		sum += comp[tag] - cfg.x0
+	return sum / hit.size() * U.STUD if not hit.is_empty() else 0.0
+
+
 ## на сколько колесо смещено по высоте от исходного места, м
 func lift(tag: String) -> float:
 	return ((comp[tag] if hit.has(tag) else 0.0) - cfg.x0) * U.STUD
@@ -319,7 +346,12 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 		car.linear_velocity.y = MAX_UP * U.STUD
 
 	var target := steer_target(cfg, input.get("steer", 0.0), forward, 0.0 if input.get("handbrake", false) else _wheelbase)
-	steer += (target - steer) * (1.0 - exp(-cfg.steerSpeed * dt))
+	steer += (target - steer) * (1.0 - exp(-steer_rate(cfg, forward) * dt))
+
+	# руль отпущен: неровность или лёгкий толчок не разворачивает машину.
+	# Только до импульсов: запись скорости стирает импульсы этого шага
+	if input.get("steer", 0.0) == 0.0 and grounded() >= 3 and calm_left <= 0.0 and not input.get("drift", false):
+		car.angular_velocity.y *= exp(-STRAIGHT * dt)
 
 	cast(dt, exclude, true)
 	var com := car.global_transform * car.center_of_mass

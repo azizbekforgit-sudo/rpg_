@@ -35,9 +35,14 @@ func test_springs(t: Object) -> void:
 
 
 func test_steer(t: Object) -> void:
-	for c: Array in [["gentra", 1.0, 0.0, 9.6, 0.593412], ["gentra", 1.0, 60.0, 9.6, 0.195857],
-			["sedan", -0.5, 130.0, 9.6, -0.019758], ["truck", 1.0, 30.0, 22.0, 0.427606], ["tiny_car", 1.0, 80.0, 7.0, 0.073368]]:
+	for c: Array in [["gentra", 1.0, 0.0, 9.6, 0.593412], ["gentra", 1.0, 60.0, 9.6, 0.155794],
+			["sedan", -0.5, 130.0, 9.6, -0.015645], ["truck", 1.0, 30.0, 22.0, 0.427606], ["tiny_car", 1.0, 80.0, 7.0, 0.058122]]:
 		t.near(CarPhysics.steer_target(CarPhysics.config(c[0]), c[1], c[2], c[3]), c[4], 0.00001, c[0])
+
+
+func test_steer_rate(t: Object) -> void:
+	var c := CarPhysics.config("sedan")
+	t.ok(CarPhysics.steer_rate(c, 0.0) > CarPhysics.steer_rate(c, 60.0) and CarPhysics.steer_rate(c, 60.0) > CarPhysics.steer_rate(c, 120.0), "на малой скорости руль быстрее")
 
 
 func test_reach(t: Object) -> void:

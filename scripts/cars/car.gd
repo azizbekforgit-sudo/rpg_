@@ -67,8 +67,10 @@ const BRAKE_TIME := 0.12 ## с: тормоз до полного, и сброс 
 const STEER_TIME := 0.12 ## с: руль от середины до упора
 # ===== удар: что можно крутить =====
 const SPIN := 1.6 ## рад/с: быстрее после удара машину не крутит
-const TILT := 0.8 ## рад/с: сильнее после удара не кренит и не опрокидывает
-const HOP := 1.5 ## м/с: выше после удара не подпрыгнет
+const TILT := 0.5 ## рад/с: сильнее после удара не кренит и не опрокидывает (нос при этом ходит меньше 10 см)
+const HOP := 1.5 ## м/с: быстрее после удара от дороги не отрывается
+const DROP := 0.8 ## м/с: быстрее после удара к дороге не прижимается
+const SINK := 0.06 ## м: просела на столько: дальше вниз не идёт совсем
 const STEADY := 0.7 ## с: столько после удара держим эти пределы
 const CALM := 0.8 ## с: за сколько возвращается сцепление
 const CALM_FROM := 30.0 ## км/ч: удар слабее сцепления не отнимает
@@ -443,7 +445,13 @@ func _keep_steady(dt: float) -> void:
 	_steady -= dt
 	var w := angular_velocity
 	angular_velocity = Vector3(clampf(w.x, -TILT, TILT), clampf(w.y, -SPIN, SPIN), clampf(w.z, -TILT, TILT))
-	linear_velocity.y = minf(linear_velocity.y, HOP)
+	if physics.grounded() < 2: # улетела с бордюра или моста: падать не мешаем
+		linear_velocity.y = minf(linear_velocity.y, HOP)
+		return
+	# по нормали дороги, а не по вертикали: иначе на спуске машина висела бы в воздухе
+	var road := physics.road_normal()
+	var rise := linear_velocity.dot(road)
+	linear_velocity += road * (clampf(rise, 0.0 if physics.sunk() > SINK else -DROP, HOP) - rise)
 
 
 ## поставить на место xform (начало: центр кузова, height над дорогой). Скорости нет. Замороженная так и стоит
