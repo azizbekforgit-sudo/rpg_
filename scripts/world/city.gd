@@ -8,6 +8,15 @@ signal ready_around ## всё рядом с target загружено, можн�
 const DIR := "res://assets/map/"
 ## матовые классы рисуются одним материалом: в разы меньше вызовов отрисовки
 const MERGE := ["plastic", "wood", "fabric", "stone", "asphalt", "ground", "grass"]
+const KINDS := ["plastic", "wood", "fabric", "stone", "asphalt", "ground", "grass", "metal", "neon"] ## номер вида в part.gdshader
+## что отделяется от стекла и неона при чтении куска: номер вместо класса
+enum { SHARED = -1, LAKE = -2, WINDOW = -3 }
+const LAKES := [Color8(63, 139, 190), Color8(60, 119, 128)] ## цвета воды на карте
+const SHORE := "res://assets/map/shore" ## .png и .json: расстояние до берега (tools/port/cover.py)
+const WINDOW_NIGHT := 2.2 ## яркость окон ночью
+const WINDOWS_ON := 0.8 ## доля горящих ночью из светлых окон карты
+const WINDOWS_ON_DARK := 0.22 ## и из тёмных
+const LAKE_WAVES := 0.35 ## сила ряби
 const LOOK := { # класс: шероховатость, металл, свечение, сила пятен, размер пятен (м)
 	"plastic": [0.75, 0.0, 0.0, 0.05, 3.0], "neon": [0.6, 0.0, 0.25, 0.0, 1.0], "wood": [0.85, 0.0, 0.0, 0.35, 0.7],
 	"metal": [0.4, 0.6, 0.0, 0.08, 1.5], "grass": [1.0, 0.0, 0.0, 0.55, 1.6], "fabric": [1.0, 0.0, 0.0, 0.15, 0.4],
@@ -35,6 +44,12 @@ var _mats: Array[Material] = []
 var _told := false
 var worst := {accept = 0.0, solid = 0.0, frame = 0.0} ## мс, самый долгий кусок работы (для замера)
 var _shared: ShaderMaterial
+var _lake := ShaderMaterial.new()
+var _window := ShaderMaterial.new()
+var _shores: Array = [] ## [Rect2 в метрах, Vector4 для шейдера]; после _ready только чтение (его читают потоки)
+var _level := 0 ## уровень качества, под который настроены материалы
+var noise_tex: NoiseTexture2D
+var bump_tex: NoiseTexture2D ## нормаль из шума: рельеф материалов и рябь
 
 
 func _ready() -> void:
@@ -49,6 +64,20 @@ func _ready() -> void:
 	noise.height = 256
 	noise.noise = FastNoiseLite.new()
 	noise.noise.frequency = 0.05
+	noise_tex = noise
+	bump_tex = NoiseTexture2D.new()
+	bump_tex.seamless = true
+	bump_tex.as_normal_map = true
+	bump_tex.bump_strength = 6.0
+	bump_tex.width = 256
+	bump_tex.height = 256
+	bump_tex.noise = FastNoiseLite.new()
+	bump_tex.noise.frequency = 0.06
+	_open_water()
+	_window.shader = preload("res://shaders/window.gdshader")
+	_window.set_shader_parameter("power", WINDOW_NIGHT)
+	_window.set_shader_parameter("often", WINDOWS_ON)
+	_window.set_shader_parameter("seldom", WINDOWS_ON_DARK)
 	for c: String in classes:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/part_glass.gdshader") if c == "glass" else preload("res://shaders/part.gdshader")
@@ -56,6 +85,10 @@ func _ready() -> void:
 		for i in 5:
 			m.set_shader_parameter(["rough", "metal", "glow", "grain", "grain_size"][i], v[i])
 		m.set_shader_parameter("noise_tex", noise)
+		if c != "glass":
+			m.set_shader_parameter("bump_tex", bump_tex)
+			m.set_shader_parameter("kind", float(KINDS.find(c)))
+			m.set_shader_parameter("bricks", false) # этими материалами красят новые здания (room_build.gd)
 		if c == "grass":
 			m.set_shader_parameter("mute", 0.4) # трава тёплая, не кислотная
 		_mats.append(m)
@@ -63,6 +96,7 @@ func _ready() -> void:
 	shared.shader = preload("res://shaders/part.gdshader")
 	shared.set_shader_parameter("merged", true)
 	shared.set_shader_parameter("noise_tex", noise)
+	shared.set_shader_parameter("bump_tex", bump_tex)
 	_shared = shared
 	_accept("big", _read("big"))
 	var trees := Trees.new() # старые деревья из карты убраны, ставим новые модели
@@ -83,7 +117,37 @@ func _exit_tree() -> void:
 		_drop(n)
 
 
+## рисунок материалов по уровню качества
+func _apply_quality() -> void:
+	if _level == Quality.level:
+		return
+	_level = Quality.level
+	var fine := Quality.value("fine")
+	_shared.set_shader_parameter("fine", fine)
+	for i in _mats.size():
+		if classes[i] != "glass":
+			(_mats[i] as ShaderMaterial).set_shader_parameter("fine", fine)
+
+
+func _open_water() -> void:
+	_lake.shader = preload("res://shaders/lake.gdshader")
+	_lake.set_shader_parameter("bump_tex", bump_tex)
+	_lake.set_shader_parameter("noise_tex", noise_tex)
+	_lake.set_shader_parameter("waves", LAKE_WAVES)
+	if not (ResourceLoader.exists(SHORE + ".png") and FileAccess.file_exists(SHORE + ".json")):
+		return
+	_lake.set_shader_parameter("shore_tex", load(SHORE + ".png"))
+	for s: Array in JSON.parse_string(FileAccess.get_file_as_string(SHORE + ".json")):
+		_shores.append([Rect2(s[0], s[1], s[2] - s[0], s[3] - s[1]), Vector4(s[4], s[5], s[6], 0)])
+
+
+## 0 днём, 1 ночью: окна домов (night.gd)
+func set_night(k: float) -> void:
+	_window.set_shader_parameter("night", k)
+
+
 func _process(_dt: float) -> void:
+	_apply_quality()
 	if target == null:
 		return
 	var at := target.global_position
@@ -164,21 +228,85 @@ func _read(n: String) -> Dictionary:
 		var g := [f.get_32(), f.get_32(), f.get_32(), f.get_32()]
 		g.append(f.get_buffer(g[3] * 64).to_float32_array())
 		groups.append(g)
-	return {groups = merge(groups, classes), solid = f.get_buffer(solids * 64).to_float32_array()}
+	var parts := n.split("_")
+	var corner := Vector3.ZERO if n == "big" else Vector3(parts[0].to_int() * chunk, 0, parts[1].to_int() * chunk)
+	return {groups = merge(split(groups, classes, corner, _shores), classes), solid = f.get_buffer(solids * 64).to_float32_array()}
+
+
+## из стекла и неона карты отделить воду (LAKE) и окна домов (WINDOW); у них по 20 чисел, как после merge.
+## shores: [прямоугольник, место в карте берегов], corner: угол куска
+static func split(groups: Array, class_names: Array, corner: Vector3, shores: Array) -> Array:
+	var out: Array = []
+	for g: Array in groups:
+		var title: String = class_names[g[1]]
+		if int(g[0]) != 0 and title != "glass" or not title in ["glass", "neon", "plastic"]:
+			out.append(g)
+			continue
+		var source: PackedFloat32Array = g[4]
+		var rest := PackedFloat32Array()
+		var lake := PackedFloat32Array()
+		var window := PackedFloat32Array()
+		for i in int(g[3]):
+			var row := source.slice(i * 16, i * 16 + 16)
+			match _what(row, title):
+				LAKE:
+					var place := _shore(row[3] + corner.x, row[11] + corner.z, shores)
+					lake.append_array(row)
+					lake.append_array(PackedFloat32Array([place.x, place.y, place.z, 0.0]))
+				WINDOW:
+					window.append_array(row)
+					window.append_array(PackedFloat32Array([1.0 if title == "neon" else 0.0, 0.0, 0.0, 0.0]))
+				_:
+					rest.append_array(row)
+		if not rest.is_empty():
+			out.append([g[0], g[1], g[2], rest.size() / 16, rest])
+		if not lake.is_empty():
+			out.append([g[0], LAKE, g[2], lake.size() / 20, lake])
+		if not window.is_empty():
+			out.append([g[0], WINDOW, g[2], window.size() / 20, window])
+	return out
+
+
+## вода, окно или обычная деталь (0). row: 12 чисел положения и цвет
+static func _what(row: PackedFloat32Array, title: String) -> int:
+	var high := absf(row[4]) + absf(row[5]) + absf(row[6]) # высота детали в мире
+	if title != "neon" and high < 0.2:
+		for c: Color in LAKES:
+			var l := c.srgb_to_linear()
+			if absf(row[12] - l.r) + absf(row[13] - l.g) + absf(row[14] - l.b) < 0.06:
+				return LAKE
+	if title == "glass" and row[15] > 0.99:
+		return WINDOW
+	if title == "neon" and high > 0.9 and high < 2.0 and row[12] > 0.9 and row[13] > 0.6 and row[14] > 0.25 and row[14] < 0.55:
+		var wide := Vector3(row[0], row[4], row[8]).length() * Vector3(row[1], row[5], row[9]).length() * Vector3(row[2], row[6], row[10]).length()
+		return WINDOW if wide > 0.03 and wide < 0.6 else 0 # стёкла 1,4 на 1,4 м, а не плафоны и вывески
+	return 0
+
+
+## место воды в карте берегов; самый тесный прямоугольник, иначе нули
+static func _shore(x: float, z: float, shores: Array) -> Vector4:
+	var best := Vector4.ZERO
+	var area := INF
+	for s: Array in shores:
+		var box: Rect2 = s[0]
+		if box.get_area() < area and box.has_point(Vector2(x, z)):
+			area = box.get_area()
+			best = s[1]
+	return best
 
 
 ## группы [форма, класс, даль, штук, буфер] матовых классов склеиваются в одну с классом -1;
-## у каждой детали после 16 чисел ещё 4: шероховатость, пятна, их размер, приглушение травы
+## у каждой детали после 16 чисел ещё 4: вид + 0,9 шероховатости, пятна, их размер, приглушение травы
 static func merge(groups: Array, class_names: Array) -> Array:
 	var out: Array = []
 	var joined := {} ## [форма, даль] -> [штук, буфер]
 	for g: Array in groups:
-		var title: String = class_names[g[1]]
+		var title: String = class_names[g[1]] if g[1] >= 0 else ""
 		if not title in MERGE:
 			out.append(g)
 			continue
 		var v: Array = LOOK[title]
-		var extra := PackedFloat32Array([v[0], v[3], v[4], 0.4 if title == "grass" else 0.0])
+		var extra := PackedFloat32Array([KINDS.find(title) + v[0] * 0.9, v[3], v[4], 0.4 if title == "grass" else 0.0])
 		var key := [g[0], g[2]]
 		if not joined.has(key):
 			joined[key] = [0, PackedFloat32Array()]
@@ -282,8 +410,8 @@ func _accept(n: String, data: Dictionary) -> void:
 		mm.buffer = g[4]
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		mi.material_override = _shared if g[1] < 0 else _mats[g[1]]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if g[2] == 2 or (g[2] == 1 and Game.quality == "phone") or (g[1] >= 0 and classes[g[1]] == "glass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.material_override = _mats[g[1]] if g[1] >= 0 else {SHARED: _shared, LAKE: _lake, WINDOW: _window}[g[1]]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if g[2] == 2 or g[1] == LAKE or g[1] == WINDOW or (g[2] == 1 and Game.quality == "phone") or (g[1] >= 0 and classes[g[1]] == "glass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if n != "big" and g[2] > 0:
 			mi.visibility_range_end = (mid if g[2] == 1 else near) + chunk * 0.7
 		node.add_child(mi)

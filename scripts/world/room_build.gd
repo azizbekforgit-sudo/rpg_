@@ -92,8 +92,8 @@ static func _batch(city: City, mesh: int, material: String, rows: Array) -> Mult
 		mm.set_instance_color(i, rows[i][1])
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = city._mats[city.classes.find(material)]
-	if material == "glass" or material == "neon":
+	mi.material_override = _water(city) if material == "water" else city._mats[city.classes.find(material)]
+	if material in ["glass", "neon", "water"]:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -101,10 +101,12 @@ static func _batch(city: City, mesh: int, material: String, rows: Array) -> Mult
 static var _wet: ShaderMaterial
 
 
-static func _water() -> ShaderMaterial:
+static func _water(city: City) -> ShaderMaterial:
 	if _wet == null:
 		_wet = ShaderMaterial.new()
 		_wet.shader = load("res://assets/props/water.gdshader")
+	if city.bump_tex: # новый город после перезапуска: своя текстура
+		_wet.set_shader_parameter("bump_tex", city.bump_tex)
 	return _wet
 
 

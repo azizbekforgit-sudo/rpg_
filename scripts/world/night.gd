@@ -97,7 +97,8 @@ func apply(h: float) -> void:
 		look.grade(k)
 	var city: City = game.sys("city")
 	if city:
-		city.set_glow("neon", lerpf(0.25, 2.0, k)) # окна и вывески из неона
+		city.set_glow("neon", lerpf(0.35, 2.4, k)) # вывески, плафоны и гирлянды из неона
+		city.set_night(k) # окна домов
 		var lamps: Node = city.get_node_or_null("Lamps")
 		if lamps:
 			lamps.set_glow(lerpf(0.25, 2.5, k))
