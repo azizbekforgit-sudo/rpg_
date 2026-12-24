@@ -123,6 +123,37 @@ func test_long_run(t: Object) -> void:
 	t.ok(moved / 60.0 / (steps * 0.1) > 10.0, "поток едет")
 
 
+## сколько машин на какой улице
+func test_street_cars(t: Object) -> void:
+	var traffic := preload("res://scripts/cars/traffic.gd")
+	for id in range(1, G.links.size()):
+		var want: Array = traffic.cars_for(id, 0.0)
+		if T.avenue(id):
+			t.ok(want == [12, 14], "проспект")
+			break
+	t.ok(traffic.cars_for(0, INF) == [0, 1], "вдали от дорог")
+
+
+## дорогу перегородили: через 5 с машина разворачивается или объезжает, но не стоит вечно
+func test_closed_road(t: Object) -> void:
+	for id in range(1, G.links.size()):
+		var l: Dictionary = G.links[id]
+		if l.fwd != 1 or l.back != 1 or l.len < 300.0:
+			continue
+		var core := T.new()
+		var c: T.Rec = core.add(id, 1, l.len * 0.3)
+		var u: Vector3 = (G.nodes[l.b].pos - G.nodes[l.a].pos).normalized()
+		var wall := []
+		for side in range(-9, 10): # поперёк всей улицы
+			wall.append({pos = G.nodes[l.a].pos + u * l.len * 0.6 + Vector3(-u.z, 0, u.x) * side * 4.0, r = 3.4, vel = Vector3.ZERO})
+		var turned := false
+		for n in 400:
+			core.step(0.1, n * 0.1, wall)
+			turned = turned or c.lane.dir < 0 or c.lane.link != id
+		t.ok(turned, "развернулась у стены")
+		return
+
+
 ## задача 69: вызванная полиция доезжает, в том числе к цели в стороне от дороги
 func test_police_arrives(t: Object) -> void:
 	var rng := RandomNumberGenerator.new()

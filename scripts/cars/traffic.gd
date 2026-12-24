@@ -9,23 +9,28 @@ const Quality := preload("res://scripts/world/quality.gd")
 const S := U.STUD
 const M := Core.M ## studs в метре по старой мерке
 ## сколько машин потока держать вокруг игрока, [меньше, больше]: какая улица, такое и число
-const NARROW_CARS := [0, 1] ## двор, узкая улица
-const ROAD_CARS := [2, 3] ## обычная дорога
-const AVENUE_CARS := [6, 8] ## проспект
-const MISSION_SHARE := 0.4 ## в миссии и при розыске остаётся такая доля
+const YARD_CARS := [0, 1] ## двор, очень узкий проезд
+const NARROW_CARS := [2, 3] ## жилая улица
+const ROAD_CARS := [6, 8] ## обычная улица
+const AVENUE_CARS := [12, 14] ## проспект
+const YARD_WIDTH := 2.8 / 0.28 ## studs: полоса у́же этой уже дворовый проезд
+const NARROW_MOST := 3 ## на узких улицах машин разом в радиусе NARROW_NEAR
+const MISSION_SHARE := 0.6 ## в миссии и при розыске остаётся такая доля
 const ROAD_WAIT := 3.0 ## с: столько едем по новой улице, прежде чем сменить число
 const YARD := 14.0 * M ## дальше от дороги считаем двором
-const NARROW_NEAR := 150.0 * M ## на узких улицах в этом радиусе не больше одной машины
+const NARROW_NEAR := 150.0 * M ## м по карте вокруг новой машины
 const EDGE := 8.0 ## град: запас за краем кадра
-const PATH := 8.0 * M ## ближе к линии движения игрока впереди не появляются
-const GONE := 350.0 * M ## дальше этого убираем и в кадре: машина уже точка
-const SPAWN_MIN := 70.0 * M
-const SPAWN_MAX := 150.0 * M
+const GONE := 260.0 * M ## дальше этого убираем и в кадре: машина уже точка
+const SPAWN_MIN := 90.0 * M ## появляются в этом кольце, можно и в кадре: проступают за FADE
+const SPAWN_MAX := 140.0 * M
+const FADE := 0.8 ## с
+const AT_ONCE := 2 ## новых машин за раз (раз в 0,5 с)
+const TRIES := 14 ## сколько мест пробуем; первые две трети только впереди игрока
 const GAP := 25.0 * M
 const FAR := 200.0 * M
-const UNSEEN_DIST := 40.0 * M
+const UNSEEN_DIST := 60.0 * M
 const UNSEEN_TIME := 2.0
-const MIN_AGE := 15.0
+const MIN_AGE := 8.0
 const FAST := 60.0 / 3.6 * M
 const RAM := 15.0 / 3.6 * M
 const AHEAD := 0.35 ## с: за сколько до удара машина потока становится настоящей
@@ -70,6 +75,7 @@ var _night := false
 var _road := [] ## сколько машин держать на этой улице
 var _road_new := []
 var _road_time := 0.0
+var _fade := {} ## id -> [сколько проступает, с, части модели]
 var _lean := {} ## id -> Vector3(клевок, крен, поворот колёс)
 
 
@@ -206,6 +212,7 @@ func remove(id: int) -> void:
 	_service.erase(id)
 	_lean.erase(id)
 	_changed()
+	_shown_fully(id)
 	var car: Car = _views.get(id)
 	if car:
 		_views.erase(id)
@@ -294,7 +301,26 @@ func _view(c: Core.Rec) -> Car:
 	car.extras.set_lights(false)
 	car.extras.set_siren(c.siren)
 	_views[c.id] = car
+	_fade[c.id] = [0.0, car.model.find_children("*", "GeometryInstance3D", true, false)]
+	_fade_in(c.id, 0.0)
 	return car
+
+
+## новая машина проступает плавно, а не выскакивает. На телефоне движок прозрачность не рисует: видна сразу
+func _fade_in(id: int, dt: float) -> void:
+	var f: Array = _fade[id]
+	f[0] += dt
+	var clear := clampf(1.0 - f[0] / FADE, 0.0, 1.0)
+	for part: Variant in f[1]:
+		if is_instance_valid(part):
+			(part as GeometryInstance3D).transparency = clear
+	if clear <= 0.0:
+		_fade.erase(id)
+
+
+func _shown_fully(id: int) -> void:
+	if _fade.has(id):
+		_fade_in(id, FADE)
 
 
 func _drop_driver(car: Car) -> void:
@@ -319,6 +345,7 @@ func promote(id: int) -> Car:
 	if c == null or cars == null:
 		return null
 	var car := _view(c)
+	_shown_fully(id)
 	_seat_driver(car)
 	if car.driver == "traffic":
 		car.driver = ""
@@ -372,14 +399,14 @@ func _clean_promoted(dt: float) -> void:
 func _pick_link(at: Vector3, a: float, b: float) -> int:
 	var list := []
 	var total := 0.0
-	var reach := ceili(b / 128.0)
+	var reach := ceili(b / 128.0) + 1
 	var cell := _cell(at)
 	for dx in range(-reach, reach + 1):
 		for dz in range(-reach, reach + 1):
 			for id: int in _spots.get(cell + Vector2i(dx, dz), []):
 				var l: Dictionary = G.links[id]
 				var d := _flat((G.nodes[l.a].pos + G.nodes[l.b].pos) * 0.5 - at)
-				if d >= a and d <= b:
+				if d + l.len / 2.0 >= a and d - l.len / 2.0 <= b: # середина может быть и вне кольца: точку на улице проверит _try_spawn
 					list.append(id)
 					total += l.spawn
 	var x := randf() * total
@@ -428,22 +455,15 @@ func _seen(p: Vector3) -> bool:
 	return false
 
 
-## впереди на линии движения игрока
-func _on_path(p: Vector3) -> bool:
-	var v := Vector2(_viewer.vel.x, _viewer.vel.z)
-	if v.length() < 2.0 * M:
-		return false
-	var d := Vector2(p.x - _viewer.pos.x, p.z - _viewer.pos.z)
-	return d.dot(v) > 0.0 and absf(d.cross(v.normalized())) < PATH
-
-
 ## сколько машин подходит улице под игроком
 static func cars_for(link: int, dist: float) -> Array:
 	if link <= 0 or dist > YARD + G.links[link].w * maxi(G.links[link].fwd, G.links[link].back):
-		return NARROW_CARS
+		return YARD_CARS
 	if Core.avenue(link):
 		return AVENUE_CARS
-	return NARROW_CARS if Core.narrow(link) else ROAD_CARS
+	if not Core.narrow(link):
+		return ROAD_CARS
+	return NARROW_CARS if G.links[link].w >= YARD_WIDTH else YARD_CARS
 
 
 ## миссия или погоня: дорогу не забиваем
@@ -476,32 +496,53 @@ func _read_road(dt: float) -> void:
 
 
 func _narrow_taken(p: Vector3) -> bool:
-	return core.cars.values().any(func(c: Core.Rec) -> bool: return Core.narrow(c.lane.link) and _flat(c.pos - p) < NARROW_NEAR)
+	var count := 0
+	for c: Core.Rec in core.cars.values():
+		if Core.narrow(c.lane.link) and _flat(c.pos - p) < NARROW_NEAR:
+			count += 1
+	return count >= NARROW_MOST
 
 
-func _try_spawn() -> void:
+## куда игрок движется, а если стоит, то куда смотрит
+func _forward() -> Vector3:
+	var way: Vector3 = _viewer.vel if _flat(_viewer.vel) > 2.0 * M else _viewer.look
+	return Vector3(way.x, 0, way.z).normalized()
+
+
+## true: поставила одну
+func _try_spawn() -> bool:
 	var ordinary := core.cars.size() - _service.size()
 	if ordinary >= _want_cars():
-		return
-	for _i in 8:
+		return false
+	var forward := _forward()
+	for i in TRIES:
 		var id := _pick_link(_viewer.pos, SPAWN_MIN, SPAWN_MAX)
 		if id == 0:
-			continue
+			return false
 		var l: Dictionary = G.links[id]
 		var dir := 1 if randf() < 0.5 else -1 # едет по своим делам, а не к игроку
 		if G.lane_count(id, dir) < 1:
 			dir = -dir
 		var s: float = randf() * l.len
 		var p: Vector3 = G.lane_point(id, dir, s / l.len)[0]
-		if _flat(p - _viewer.pos) < SPAWN_MIN or _on_path(p) or _seen(p):
+		var away: Vector3 = p - _viewer.pos
+		var d := _flat(away)
+		if d < SPAWN_MIN or d > SPAWN_MAX or (i < TRIES * 2 / 3 and away.dot(forward) < d * 0.5):
 			continue
-		if is_quiet(p) or nearest(p * S, GAP * S) >= 0 or (Core.narrow(id) and _narrow_taken(p)):
+		if is_quiet(p) or nearest(p * S, GAP * S) >= 0 or (Core.narrow(id) and _narrow_taken(p)) or _car_near(p):
 			continue
 		var c := core.add(id, dir, s, pick_model(randf(), int(l.flags) % 2 == 1), randi_range(1, maxi(G.lane_count(id, dir), 1)))
 		if c:
 			c.speed = Core.SPEEDS[l.speed] * 0.7
 			_born[c.id] = _clock
-			return
+			return true
+	return false
+
+
+## стоит ли там настоящая машина (брошенная, полиция, сюжет)
+func _car_near(p: Vector3) -> bool:
+	var registry := game.sys("registry")
+	return registry != null and registry.near(p * S, 8.0).any(func(e: Dictionary) -> bool: return e.real)
 
 
 func _remove_old(dt: float) -> void:
@@ -607,7 +648,9 @@ func _physics_process(dt: float) -> void:
 		if enabled:
 			_read_road(_slow)
 			_remove_old(_slow)
-			_try_spawn()
+			for _i in AT_ONCE:
+				if not _try_spawn():
+					break
 		else:
 			for id: int in core.cars.keys():
 				remove(id)
@@ -635,6 +678,8 @@ func _show(dt: float) -> void:
 		lean = lean.lerp(Vector3(clampf(c.acc * LEAN_PITCH, -0.025, 0.025), clampf(-rate * ms * LEAN_ROLL, -0.025, 0.025),
 			clampf(-atan(2.6 * rate / maxf(ms, 2.0)), -0.6, 0.6)), 1.0 - exp(-dt * 6.0))
 		_lean[c.id] = lean
+		if _fade.has(c.id):
+			_fade_in(c.id, dt)
 		car.follow(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean.x) * Basis(Vector3.BACK, lean.y), at), c.look * c.speed * S)
 		car.handbrake = c.speed < 1.0 or c.state in ["Light", "Yield"]
 		var d := _flat(at - _viewer.pos * S)

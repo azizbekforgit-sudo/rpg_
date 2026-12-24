@@ -17,6 +17,9 @@ const SIDE_RIGHT := 2.5 ## насколько можно прижаться вп
 const SIDE_SLOPE := 0.35 ## сдвиг вбок на 1 studs пути
 const SIDE_SPEED := 18.0 / 3.6 * M ## скорость объезда
 const WAIT_PERSON := 2.0 ## с: перед стоящим человеком ждём, потом объезжаем
+const STUCK := 5.0 ## с: столько стоит у закрытого пути, потом другая полоса или разворот
+const HOPELESS := 25.0 ## с: стоит у помехи и не выбралась; вне кадра такую убираем
+const TURN_BACK := 6.0 ## studs: насколько дуга разворота выносит вперёд
 const BACK_UP := 6.0 ## studs/с: сдаёт назад, если встала вплотную
 const TURN_SPEED := 22.0 / 3.6 * M
 const MIN_GAP := 8.0 ## просвет между бамперами: MIN_GAP + скорость × HEADWAY
@@ -57,6 +60,8 @@ class Rec:
 	var lane: Lane
 	var s := 0.0 ## вдоль полосы; < 0 = ещё на повороте
 	var turn: Turn
+	var turn_end := 0.0 ## где на полосе кончается дуга: 0 после перекрёстка, дальше при смене полосы и развороте
+	var jam := false ## путь закрыт: стоит у помехи или в хвосте за такой
 	var from := 0 ## с какой полосы въехал
 	var ahead: Array[Step] = []
 	var speed := 0.0
@@ -308,8 +313,13 @@ func _unregister(c: Rec) -> void:
 		_keys[_key(c.lane)].erase(c)
 
 
+## едет по дуге: перекрёсток, смена полосы, разворот
+static func _turning(c: Rec) -> bool:
+	return c.turn != null and c.s < c.turn_end
+
+
 func _place(c: Rec) -> void:
-	var p: Array = _bezier(c.turn, clampf(1.0 + c.s / c.turn.len, 0.0, 1.0)) if c.s < 0.0 and c.turn else _lane_pos(c.lane, c.s)
+	var p: Array = _bezier(c.turn, clampf(1.0 + (c.s - c.turn_end) / c.turn.len, 0.0, 1.0)) if _turning(c) else _lane_pos(c.lane, c.s)
 	var side: Vector3 = _right(p[1])
 	c.pos = p[0] + side * c.shift
 	var turn := 0.0 if absf(c.side - c.shift) < 0.05 or c.speed < 0.5 else signf(c.side - c.shift) * SIDE_SLOPE
@@ -414,8 +424,8 @@ func _path_ahead(c: Rec, d: float) -> Array:
 	var s := c.s + d
 	var len_: float = _span(c.lane)[1]
 	if s <= len_:
-		if s < 0.0 and c.turn:
-			return _bezier(c.turn, clampf(1.0 + s / c.turn.len, 0.0, 1.0))
+		if c.turn and s < c.turn_end:
+			return _bezier(c.turn, clampf(1.0 + (s - c.turn_end) / c.turn.len, 0.0, 1.0))
 		return _lane_pos(c.lane, s)
 	s -= len_
 	for st in c.ahead:
@@ -458,7 +468,7 @@ func _obstacle_gap(c: Rec, obstacles: Array, side: float) -> float:
 ## объезд: наименьший сдвиг, при котором помеха не мешает; NAN: объехать нельзя.
 ## Влево только по пустой полосе. obstacles: {pos, r, vel?}
 func _way_round(c: Rec, obstacles: Array) -> float:
-	if c.s < 0.0:
+	if c.s < 0.0 or _turning(c):
 		return NAN
 	var link: Dictionary = G.links[c.lane.link]
 	var room: float = link.w if link.fwd + link.back > 1 else 1.5
@@ -599,7 +609,7 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		reason = "Blocked"
 	var len_: float = _span(c.lane)[1]
 	var st := c.ahead[0]
-	if c.s < 0.0:
+	if c.s < 0.0 or _turning(c):
 		want = minf(want, TURN_SPEED)
 	elif st.side != 0: # к повороту сбрасывает плавно
 		want = minf(want, sqrt(TURN_SPEED * TURN_SPEED + 2.0 * COMFORT * maxf(0.0, len_ - c.s - 4.0)))
@@ -688,19 +698,22 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		c.backed = 0.0
 
 	c.stopped = c.stopped + dt if c.speed < 1.0 else 0.0
-	# помеха: сигналит через 5 с, объезжает соседней полосой через 12 с
+	# путь закрыт: сигналит, через STUCK уходит на соседнюю полосу, а нет её, разворачивается.
+	# Хвост такой пробки разворачивается с конца: у последнего сзади свободно
+	var front_car: Rec = lead[2]
+	c.jam = state == "Blocked" and c.blocked > STUCK or state == "Follow" and c.stopped > STUCK and reason != "Light" and front_car != null and front_car.jam
+	if c.jam and not c.hold and c.s >= 0.0 and (not _turning(c) or c.blocked > STUCK * 2.0) and (state == "Follow" or not _change_lane(c, obstacles)):
+		_turn_back(c, obstacles)
 	if state == "Blocked":
 		c.blocked += dt
-		c.horn = c.blocked > 5.0
-		if c.blocked > 12.0 and c.s >= 0.0:
-			_change_lane(c)
+		c.horn = c.blocked > STUCK
 	else:
 		c.blocked = 0.0
 		c.horn = false
 	c.state = state
 	c.reason = reason
 	# безнадёжный затор: машина уходит (Gone), служба ставит новую в другом месте
-	if c.stopped > 18.0 and reason != "Light" and reason != "Blocked" and not c.siren and can_vanish.call(c):
+	if c.stopped > (HOPELESS if reason == "Blocked" else 18.0) and reason != "Light" and not c.hold and not c.siren and can_vanish.call(c):
 		c.state = "Gone"
 		remove(c.id)
 		gone += 1
@@ -718,6 +731,7 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		c.ahead.pop_front()
 		c.s = c.s - l - nx.turn.len
 		c.turn = nx.turn
+		c.turn_end = 0.0
 		c.lane = nx.lane
 		_register(c)
 		_coming[_key(c.lane)] -= 1
@@ -739,7 +753,8 @@ func _free_behind(c: Rec, obstacles: Array) -> bool:
 	return not obstacles.any(func(o: Dictionary) -> bool: return at.distance_to(Vector3(o.pos.x, at.y, o.pos.z)) < LEN * 0.6 + o.r)
 
 
-func _change_lane(c: Rec) -> void:
+## true: перестраивается
+func _change_lane(c: Rec, obstacles: Array) -> bool:
 	var n: int = G.lane_count(c.lane.link, c.lane.dir)
 	for i: int in [c.lane.i - 1, c.lane.i + 1]:
 		if i < 1 or i > n:
@@ -747,24 +762,81 @@ func _change_lane(c: Rec) -> void:
 		var other := Lane.new(c.lane.link, c.lane.dir, i)
 		if _keys.get(_key(other), []).any(func(o: Rec) -> bool: return absf(o.s - c.s) < LEN + MIN_GAP):
 			continue
-		var old: Vector3 = _lane_pos(c.lane, c.s)[0]
-		_unregister(c)
-		for a in c.ahead:
-			if a.granted:
-				_coming[_key(a.lane)] -= 1
-		c.lane = other
-		_register(c)
-		c.ahead.clear()
-		_extend(c)
 		var to := _lane_pos(other, c.s + 24.0)
+		if c.s + 24.0 > _span(other)[1] or not _clear(to[0], obstacles): # и там занято
+			continue
+		var old := c.pos
+		_move_to(c, other)
 		c.turn = Turn.new()
 		c.turn.p0 = old
 		c.turn.p1 = old + to[1] * 12.0
 		c.turn.p2 = to[0]
 		c.turn.len = 26.0
+		c.turn_end = c.s + 24.0
 		c.s -= 2.0 # плавный переход по дуге
-		c.blocked = 0.0
-		return
+		return true
+	return false
+
+
+## в этом месте нет помехи
+static func _clear(at: Vector3, obstacles: Array) -> bool:
+	return not obstacles.any(func(o: Dictionary) -> bool: return Vector2(o.pos.x - at.x, o.pos.z - at.z).length() < o.r + LEN * 0.6)
+
+
+## записать машину на другую полосу и забыть старый маршрут
+func _move_to(c: Rec, other: Lane) -> void:
+	_unregister(c)
+	for a in c.ahead:
+		if a.granted:
+			_coming[_key(a.lane)] -= 1
+	c.lane = other
+	_register(c)
+	c.ahead.clear()
+	_extend(c)
+	c.shift = 0.0
+	c.side = 0.0
+	c.blocked = 0.0
+	c.backed = 0.0
+	c.stopped = 0.0
+	c.jam = false
+
+
+## развернуться на встречную полосу этой же улицы, если там пусто
+func _turn_back(c: Rec, obstacles: Array) -> bool:
+	if G.lane_count(c.lane.link, -c.lane.dir) < 1:
+		return false
+	var other := Lane.new(c.lane.link, -c.lane.dir, 1)
+	var span := _span(other)
+	var to_s: float = G.links[c.lane.link].len - _span(c.lane)[0] - c.s - span[0] + TURN_BACK
+	if to_s < 0.0 or to_s > span[1] - 2.0:
+		return false
+	for o: Rec in _keys.get(_key(other), []):
+		var gap: float = to_s - o.s
+		if absf(gap) < LEN + MIN_GAP or (gap > 0.0 and gap < LEN + MIN_GAP + o.speed * 2.5): # встречная не успеет притормозить
+			return false
+	var to := _lane_pos(other, to_s)
+	if not _clear(to[0], obstacles):
+		return false
+	var t := Turn.new()
+	t.p0 = c.pos
+	t.p2 = to[0]
+	t.p1 = (t.p0 + t.p2) * 0.5 + c.look * TURN_BACK
+	var last := t.p0
+	t.len = 0.0
+	for i in range(1, 9):
+		var p: Vector3 = _bezier(t, i / 8.0)[0]
+		t.len += p.distance_to(last)
+		last = p
+	t.len = maxf(t.len, 0.1)
+	for cl: int in c.held.keys():
+		_release(c, cl)
+	c.plan = [] # маршрут к вызову answer() построит заново
+	c.from = -c.id # с дугами других машин не путать
+	_move_to(c, other)
+	c.turn = t
+	c.turn_end = to_s
+	c.s = to_s - t.len
+	return true
 
 
 # ===== вызов служебной машины =====
