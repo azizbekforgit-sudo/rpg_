@@ -23,10 +23,10 @@ THEMES = [
     ('kafe restoran oshxona shirin choyxona', 'shop', 'soyabon_stul tapchan samovar mangal osh_qozoni axlat_qutisi'),
     ('bogcha quyoshli baxt', 'school', 'belanchak bolalar_aravachasi velosiped varrak skameyka gulzor'),
     ('maktab litsey kollej institut universitet fakultet texnikum yotoq prezident ilm', 'school', 'skameyka velosiped ryukzak axlat_qutisi gulzor gazeta_javoni'),
-    ('klinika shifo tibbiyot perinatal onko ftizia endokrin teri shoshilinch sanepid bolimlar', 'hospital', 'skameyka nogironlar_aravachasi gulzor axlat_qutisi suv_jomragi'),
+    ('klinika shifo tibbiyot perinatal onko ftizia endokrin teri shoshilinch sanepid bolimlar travmat', 'hospital', 'skameyka nogironlar_aravachasi gulzor axlat_qutisi suv_jomragi'),
     ('sport boks stadion tribuna suzish olympia strong', 'sport', 'turniklar stol_tennisi basketbol_stendi futbol_tupi skameyka suv_jomragi'),
     ('kino cherkov markazi majmua maydon bog teatr mumtoz muzey favvora galaba', 'culture', 'skameyka park_chirogi gulzor axlat_qutisi oyoq_kiyim_tozalash kichik_archa'),
-    ('hokim idora adliya sud ofis matbuot televid milliy mehmonxona', 'gov', 'skameyka gulzor kichik_archa axlat_qutisi park_chirogi'),
+    ('hokim idora adliya sud ofis matbuot televid milliy mehmonxona prokurat', 'gov', 'skameyka gulzor kichik_archa axlat_qutisi park_chirogi'),
     ('qurilish', 'yard', 'gisht_taxlami sement_qopi zambil_arava konus yol_tosigi kabel_galtak narvon generator'),
     ('avto garaj ustaxona ehtiyot ombor un_zavodi toqimachilik', 'yard', 'shina_taxlami domkrat kanistra asbob_qutisi ustaxona_stoli ot_ochirgich'),
     ('dacha_ hovli xovli', 'dacha', 'tandir tovuq_uyasi otin_garami tok_sori tapchan kir_ipi sopol_koza leyka'),
@@ -37,7 +37,7 @@ POI = {'skameyka': ('bench', 2), 'tapchan': ('bench', 3), 'meva_rastasi': ('stal
 
 
 # районы, чьё имя само совпадает со словом темы (bank_*, maktab16_*): тему ищем без приставки
-PREFIX = ('bank_', 'maktab16_', 'zavod_')
+PREFIX = ('bank_', 'maktab16_', 'zavod_', 'bogj_')
 
 
 def theme(name):
