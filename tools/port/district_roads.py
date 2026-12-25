@@ -14,6 +14,12 @@ DATA = ROOT / 'assets/data'
 STEP = 0.5      # м, шаг проверки вдоль связи
 ROAD_HIT = 1.5  # м: столько дороги подряд в стене - связь убираем
 NARROW = 7.0    # studs, ширина полосы в узком проезде (машины ещё расходятся)
+# проспект у вокзала в vyol: граф карты обрывается на перекрёстке (x 1905), а асфальт района идёт дальше. Метры игры
+MAIN = [1, 1, 12.5, 0.0, 2, 0.8, 0, 'secondary']
+YARD = [1, 1, 8.04, 0.0, 0, 0.05, 8, 'service']
+STATION = [(MAIN, [(1895, 3242), (1905, 3242), (1983, 3243), (2107, 3247), (2145, 3247), (2177, 3239), (2245, 3237)]),
+    (YARD, [(1822, 3244), (1821, 3300)]),     # к стоянке вокзала
+    (YARD, [(1983, 3243), (1983, 3300)])]     # к площади с востока
 
 
 def read(f): return json.load(open(f, encoding='utf-8'))
@@ -84,6 +90,21 @@ def cut(graph, iz, spots, lanes, hit):
     gone = len(graph['links']) - len(keep); graph['links'] = keep; return gone, narrowed
 
 
+def extend(graph, roads):
+    """дописать дороги в граф: готовый узел ближе 2 м берётся как есть, готовая связь не повторяется"""
+    nodes, links = graph['nodes'], graph['links']
+    def node(p):
+        for i, n in enumerate(nodes):
+            if math.dist((n[0] * STUD, n[1] * STUD), p) < 2: return i + 1
+        nodes.append([round(p[0] / STUD, 2), round(p[1] / STUD, 2), 0, 0]); return len(nodes)
+    have = {frozenset(l[:2]) for l in links}; added = 0
+    for kind, line in roads:
+        ids = [node(p) for p in line]
+        for a, b in zip(ids, ids[1:]):
+            if frozenset((a, b)) not in have: links.append([a, b, *kind]); have.add(frozenset((a, b))); added += 1
+    return added
+
+
 def lane_points(graph, step=0.4):
     """точки на серединах полос всех дорог, метры"""
     nodes = np.array([[n[0], n[1]] for n in graph['nodes']], float) * STUD
@@ -129,9 +150,11 @@ def main():
         print('район', key, '| файлов', len(names))
     if not spots: raise SystemExit('ОШИБКА: районов не найдено')
     for name, iz, lanes, hit in (('road_graph', 1, True, ROAD_HIT), ('foot_graph', 2, False, 0.4)):
-        f = DATA / f'{name}.json'; g = read(f); gone, narrowed = cut(g, iz, spots, lanes, hit)
-        print(name, '| убрано связей', gone, '| сужено', narrowed, '| осталось', len(g['links']))
-        if (gone or narrowed) and not dry: json.dump(g, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        f = DATA / f'{name}.json'; g = read(f); before = json.dumps(g)
+        added = extend(g, STATION) if lanes and (not only or 'vyol' in only) else 0
+        gone, narrowed = cut(g, iz, spots, lanes, hit)
+        print(name, '| добавлено', added, '| убрано связей', gone, '| сужено', narrowed, '| осталось', len(g['links']))
+        if json.dumps(g) != before and not dry: json.dump(g, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     f = DATA / 'npc_poi.json'; g = read(f); k = [q for q in g if not any(s(q['x'] * STUD, q['z'] * STUD) for s in spots)]
     print('точки жителей в стенах', len(g) - len(k))   # файл не наш (A4): только сообщаем
 
