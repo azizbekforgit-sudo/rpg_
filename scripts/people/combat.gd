@@ -17,6 +17,7 @@ var game: Game
 var rules: CombatRules
 var clips: ClipPlayer ## клипы игрока
 var feel: Node
+var weapons: Node ## оружие: пока в руке, удара и блока нет
 var _player: CharacterBody3D
 var _people: Node
 var _pressed_at := -1.0
@@ -45,6 +46,11 @@ func start() -> void:
 	feel = Feel.new()
 	feel.combat = self
 	add_child(feel)
+	weapons = preload("res://scripts/weapons/weapons.gd").new()
+	weapons.game = game
+	weapons.combat = self
+	add_child(weapons)
+	weapons.start()
 
 
 func busy() -> bool:
@@ -269,7 +275,7 @@ func _physics_process(dt: float) -> void:
 	_aim_left -= dt
 	if _aim_left <= 0.0:
 		_aim_left = 0.1
-		aimed = rules.aim("p1") if _player.active else {}
+		aimed = rules.aim("p1") if _player.active and not _armed() else {}
 	if _slide_left > 0 and not ClipPlayer.stopped():
 		var part := minf(1.0, dt / _slide_left)
 		_player.move_and_collide(_slide * (dt / _slide_time) if part < 1.0 else _slide * (_slide_left / _slide_time))
@@ -318,7 +324,13 @@ func _enemy_near() -> bool:
 	return _people != null and not _people.near(_player.global_position, TAP_RANGE).is_empty()
 
 
+func _armed() -> bool:
+	return weapons != null and weapons.armed
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _armed():
+		return
 	# палец по экрану Godot повторяет мышью: камеру двигаем без удара, тап разбираем ниже
 	if event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return

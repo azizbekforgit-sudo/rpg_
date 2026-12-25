@@ -28,6 +28,7 @@ const UZ := {
 	"Такси: жду заказ": "Taksi: buyurtma kutyapman", "Такси: сядь в свою машину": "Taksi: o'z mashinangizga o'tiring", "Пассажир ждёт %s": "Yo'lovchi kutmoqda %s",
 	"Забери пассажира и остановись рядом": "Yo'lovchini oling: yonida to'xtang", "Подожди, пассажир садится": "Kuting, yo'lovchi o'tiryapti", "Отвези пассажира: %s": "Yo'lovchini eltib qo'ying: %s", "Езжай за той машиной": "Anavi mashina ortidan yuring",
 	"такси: на линию, взять": "taksi: liniyaga, olish", "такси: отказ, отмена": "taksi: rad etish, bekor", "карта": "xarita",
+	"ОРУЖИЕ": "QUROL", "ОГОНЬ": "OTISH", "ПРИЦЕЛ": "NISHON", "ЗАРЯД": "O'QLASH",
 	"ТАКСИ": "TAKSI", "ВЗЯТЬ": "OLISH", "НЕТ": "YO'Q", "ХВАТИТ": "BO'LDI", "ОТМЕНА": "BEKOR",
 	"Твоё такси": "Taksingiz", "Твоя машина": "Mashinangiz", "Красная машина": "Qizil mashina", "Чёрная машина": "Qora mashina", "Чёрная 1": "Qora 1", "Чёрная 2": "Qora 2", "ПЛОВ": "OSH",
 	"Машина разбита": "Mashina ishdan chiqdi", "Вас вырубили": "Sizni yiqitishdi", "Вы сильно ушиблись": "Qattiq lat yedingiz", "Вас поймали": "Sizni tutishdi", "Время вышло": "Vaqt tugadi",

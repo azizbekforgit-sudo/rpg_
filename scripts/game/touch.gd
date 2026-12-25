@@ -19,6 +19,7 @@ const ITEMS := {
 	dodge = [1, 1, -158, -152, 64, "dodge", "УКЛОН", "foot"], block = [1, 1, -62, -168, 64, "block", "БЛОК", "foot"],
 	steal = [1, 1, -62, -240, 72, "interact", "E", "foot"], talk = [1, 1, -146, -236, 64, "talk", "ГОВОРИТЬ", "foot"],
 	run = [0, 1, 206, -70, 64, "sprint", "БЕГ", "foot"],
+	gun = [1, 1, -220, -68, 52, "gun", "ОРУЖИЕ", "foot"], # в руке: удар, блок и уклон становятся огнём, прицелом и зарядом
 	water = [1, 1, -62, -238, 64, "attack", "ВОДА", "car"], # пушка пожарной: только когда просит этап
 	taxi_yes = [0, 1, 100, -296, 64, "taxi_yes", "ТАКСИ", "car"], # подписи и показ решает taxi.gd, buttons()
 	taxi_no = [0, 1, 172, -296, 60, "taxi_no", "ОТМЕНА", "car"],
@@ -88,6 +89,8 @@ func _current() -> Dictionary:
 	var taxi := game.sys("taxi")
 	var taxi_: Dictionary = taxi.buttons() if taxi and car else {}
 	var wanted_: Dictionary = story.buttons() if story and story.has_method("buttons") else {}
+	var fight_ := game.sys("combat")
+	var armed: bool = car == null and fight_ != null and fight_.weapons != null and fight_.weapons.armed
 	for name_: String in ITEMS:
 		var i: Array = ITEMS[name_]
 		if i[7] != "any" and i[7] != ("car" if car else "foot"):
@@ -124,6 +127,8 @@ func _current() -> Dictionary:
 				label = "ЗАКАЗ"
 			elif "сесть" in low or "угнать" in low:
 				label = "СЕСТЬ"
+		elif armed and name_ in ["punch", "block", "dodge"]:
+			label = {punch = "ОГОНЬ", block = "ПРИЦЕЛ", dodge = "ЗАРЯД"}[name_]
 		elif name_ == "block":
 			var combat := game.sys("combat")
 			if not (combat and combat.fighting()):
