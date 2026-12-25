@@ -1,5 +1,6 @@
 """Миссия Умара заново: inbox/story/<id>/story.lua -> assets/data/missions/<id>.json, её места и недостающие голоса.
-python tools/plan4_missions.py race    одна миссия за раз, чужие файлы и места не трогает.
+python tools/plan4_missions.py osh     одна миссия за раз, чужие файлы и места не трогает.
+Гонку делает tools/plan7_race.py: отсюда её больше не пишем, старое кольцо 269 м.
 Осторожно: правки, сделанные в самом json руками, пропадут, а места после правок дорог могут переехать. Мелочь правь прямо в json.
 Ролики: tools/films.py. Слова, выборы, числа и награды берутся из story.lua без правок; здесь только места и постановка сценок."""
 import collections, heapq, json, math, pathlib, re, shutil, struct, subprocess, sys
@@ -8,7 +9,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 S = 1 / 3.571
 ROOT = pathlib.Path('inbox/story')
 ONLY = sys.argv[1] if len(sys.argv) > 1 else ''
-if ONLY not in ('birthday', 'osh', 'race', 'fire'): sys.exit(__doc__)
+if ONLY not in ('birthday', 'osh', 'fire'): sys.exit(__doc__)
 
 # ---------- story.lua ----------
 TOKEN = re.compile(r'\s+|--[^\n]*|(?P<s>"(?:\\.|[^"\\])*")|(?P<n>-?\d+(?:\.\d+)?)|(?P<w>[A-Za-z_]\w*)|(?P<p>[{}=,\[\];])')
@@ -127,12 +128,24 @@ def start(d, who, mark, car='taxi'):
 PLACES = {}
 def put(key, x, z, room=60): PLACES[key] = spot(x, z, room); return key
 WALK = 9 # studs от края дороги: тротуар
+# места, подобранные по дорогам после открытия улиц: игрок подъезжает своей стороной, лоток на его тротуаре, на месте ничего не стоит
+FIXED = {
+    'birthday_flowers': {'x': 720.4, 'y': .66, 'z': 1801.8, 'yaw': -1.2064, 'half': 12.5},
+    'birthday_cakes': {'x': 4.1, 'y': .66, 'z': 2366.9, 'yaw': -2.778, 'half': 12.5},
+    'birthday_radio': {'x': 1501.5, 'y': .66, 'z': 3978.5, 'yaw': -1.2093, 'half': 12.5},
+    'osh_wedding': {'x': -610.4, 'y': .66, 'z': 2729.3, 'yaw': .3792, 'half': 12.5}, # 334 м и 4 поворота от osh_start
+}
+ARRIVE = 25 # км/ч: медленнее этого у цели сценка начинается сама, вставать не надо (как в главе 1)
+# плов, studs/с². У такси на полном руле около 59, пробел 30, педаль S 24: поворот до 35 км/ч и педаль не льют ничего
+SPILL = {'sideways': 32, 'braking': 26}
+LEVEL = {'birthday': 1, 'osh': 2, 'fire': 4} # рейтинг такси, с которого миссия открыта
 def side(key, extra=0): return PLACES[key]['half'] + WALK + extra
 
 out = []
 # --- birthday ---
 d, st = load('birthday'); pl = {}
 put('birthday_start', 150, 700); after('birthday_flowers', 'birthday_start', 312, 700, 700, 2300); after('birthday_cakes', 'birthday_flowers', 312, 532, 700, 2300); after('birthday_gifts', 'birthday_cakes', 374, 900, 900, 2600); after('birthday_radio', 'birthday_gifts', 560, 700, 900, 2600)
+PLACES.update({k: v for k, v in FIXED.items() if k.startswith('birthday_')})
 names = ['birthday_start', 'birthday_flowers', 'birthday_cakes', 'birthday_gifts', 'birthday_radio']
 way = sum(route(PLACES[a], PLACES[b])[0] for a, b in zip(names, names[1:]))
 c = d['clock']; d['clock']['seconds'] = max(c['min'], round(way * c['per_stud'] + c['add']))
@@ -140,9 +153,9 @@ w = side('birthday_start')
 stages = [start(d, 'otabek', '2'), scene('start', 'birthday_start', {'hero': [w - 1, 1], 'otabek': [w, -8]}, st['meet']['lines'], 'flowers', enter={'otabek': [w + 2, -34]}, board=['otabek', 'hero'], reset=True)]
 order = [('flowers', 'cakes'), ('cakes', 'gifts'), ('gifts', 'radio')]
 for a, b in order:
-    s = dict(st[a], place='birthday_' + a, passenger='otabek', stop_within=43, clock=True, next='choose_' + a); stages.append(s)
+    s = dict(st[a], place='birthday_' + a, passenger='otabek', stop_within=43, hear=True, clock=True, next='choose_' + a); stages.append(s)
     stages.append(dict(st['choose_' + a], next=b))
-stages.append(dict(st['radio'], place='birthday_radio', passenger='otabek', stop_within=43, clock=True, clock_end=True, next='end'))
+stages.append(dict(st['radio'], place='birthday_radio', passenger='otabek', stop_within=43, arrive_kmh=ARRIVE, clock=True, clock_end=True, next='end'))
 w = side('birthday_radio')
 e = st['end']; stages.append(scene('end', 'birthday_radio', {'nilufar': [w + 4, -10], 'otabek': [w - 2, -4], 'hero': [w - 4, 2]}, e['lines'], 'done', lines_if=e['lines_if'], lines_end=e['lines_end'], props=[['bouquet', 'otabek']]))
 d['stages'] = stages
@@ -155,8 +168,9 @@ for p in sorted(GRID, key=lambda p: math.hypot(p['x'] * S - 330, p['z'] * S - 70
     if min(math.hypot(p['x'] - q['x'], p['z'] - q['z']) for q in PLACES.values()) < 260: continue
     PLACES['osh_start'] = p
     if after('osh_wedding', 'osh_start', p['x'] * S, p['z'] * S, 850, 1500, 4): break
+PLACES['osh_wedding'] = FIXED['osh_wedding']
 w = side('osh_start'); v = side('osh_wedding')
-s = dict(st['drive'], place='osh_wedding', stop_within=43, next='arrive')
+s = dict(st['drive'], place='osh_wedding', stop_within=43, arrive_kmh=ARRIVE, next='arrive'); s['cargo']['spill_when'] = SPILL
 a = st['arrive']; q = st['puppy']; q['next'] = 'done'
 d['stages'] = [start(d, 'tolqin', '3'),
     scene('start', 'osh_start', {'tolqin': [w, -4], 'hero': [w - 1, 5]}, st['meet']['lines'], 'drive', enter={'hero': [w, 30]}, props=[['kazan', w + 7, -5]], board=['hero'], reset=True), s,
@@ -249,7 +263,7 @@ PLACES['fire_home'] = {'x': round(float(c[0]) / S, 1), 'y': .5, 'z': round(float
 print('fire: дом', [round(float(v)) for v in c], 'путь', round(L), 'studs')
 w = side('fire_start'); v = side('fire_house')
 gx = v - 1 # сад: тротуар в стороне от дома
-dr = dict(st['drive'], place='fire_house', car='taxi', stop_within=60, next='fight_fire', bot_speed=85); ff = dict(st['fight_fire'], place='fire_house', home='fire_home', garden=[gx, 30], next='end')
+dr = dict(st['drive'], place='fire_house', car='taxi', stop_within=60, arrive_kmh=ARRIVE, next='fight_fire', bot_speed=85); ff = dict(st['fight_fire'], place='fire_house', home='fire_home', passenger='komil', garden=[gx, 30], next='end')
 d['stages'] = [start(d, 'komil', '5', 'fire_engine'),
     scene('start', 'fire_start', {'komil': [w, -4], 'hero': [w - 1, 5]}, st['meet']['lines'], 'drive', enter={'hero': [w, 28]}, board=['komil', 'hero'], reset=True), dict(dr, passenger='komil'), ff,
     scene('end', 'fire_house', {'zulfiya': [gx, 27], 'komil': [gx - 5, 22], 'rustam': [gx + 5, 36], 'hero': [gx - 3, 33]}, st['end']['lines'], 'done', props=[['cat', gx + 2, 25]])]
@@ -262,7 +276,7 @@ RADIO = ('Едь по стрелке и остановись у прилавка
 HOW = {
     ('birthday', 'flowers'): RADIO, ('birthday', 'cakes'): RADIO, ('birthday', 'gifts'): RADIO,
     ('birthday', 'radio'): ('Едь по стрелке и остановись. Справа сверху время до конца смены', "Strelka bo'ylab yurib to'xtang. O'ngda tepada smena oxirigacha vaqt"),
-    ('osh', 'drive'): ('Полоска «ПЛОВ»: сколько осталось. Тормози заранее ({brake}), поворачивай мягко, но не ползи: догонят собаки', "«OSH» chizig'i: qancha qoldi. Oldindan tormoz bering ({brake}), yumshoq buriling, lekin sudralmang: itlar yetib oladi"),
+    ('osh', 'drive'): ('Полоска «ПЛОВ»: сколько осталось. Тормози заранее ({brake}), в повороте не быстрее 35 км/ч, но не ползи: догонят собаки', "«OSH» chizig'i: qancha qoldi. Oldindan tormoz bering ({brake}), burilishda 35 km/soatdan oshmang, lekin sudralmang: itlar yetib oladi"),
     ('race', 'race'): ('Проезжай ворота по порядку, 3 круга. {gas} газ, перед поворотом {brake}', "Darvozalardan ketma-ket o'ting, 3 aylana. {gas} gaz, burilishdan oldin {brake}"),
     ('fire', 'drive'): ('Ты за рулём пожарной. Она тяжёлая: тормози раньше. Едь по стрелке', "Siz o't o'chirish mashinasidasiz. U og'ir: ertaroq tormoz bering. Strelka bo'ylab yuring"),
     ('fire', 'fight_fire'): ('Держи {water}: пушка сама бьёт по ближнему огню. Потом выйди ({exit}), потуши комнаты и выведи людей', "{water} bosib turing: suv yaqin olovga o'zi tegadi. Keyin tushing ({exit}), xonalarni o'chiring va odamlarni olib chiqing"),
@@ -271,6 +285,7 @@ HOW = {
 FILM = {('birthday', 'start'): 'start', ('birthday', 'end'): 'end', ('osh', 'start'): 'start', ('osh', 'arrive'): 'end',
     ('race', 'start'): 'start', ('race', 'win'): 'end', ('fire', 'start'): 'start', ('fire', 'end'): 'end'}
 for m in out:
+    if m['id'] in LEVEL: m['level'] = LEVEL[m['id']]
     for s in m['stages']:
         if (m['id'], s['id']) in HOW: s['how'], s['how_uz'] = HOW[m['id'], s['id']]
         if (m['id'], s['id']) in FILM: s['film'] = FILM[m['id'], s['id']]

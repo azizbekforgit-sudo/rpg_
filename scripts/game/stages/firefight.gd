@@ -53,6 +53,8 @@ func run(ctx: Object) -> void:
 	_left = ctx.stage.time
 	if ctx.try_n > 1 or ctx.cars.get_car("taxi") == null or not ctx.cars.player_in_taxi():
 		ctx.cars.ready_taxi(ctx, ctx.places.offset(zero, ctx.story.lane_of(ctx.stage.place), 4.0))
+	if ctx.stage.has("passenger") and not ctx.crew.seated(ctx.stage.passenger): # игру продолжили с этого этапа
+		ctx.crew.seat(ctx.stage.passenger, ctx.cars.get_car("taxi"))
 	for i in 8:
 		var node := Props.fire(0.45 if i < 4 else 0.38)
 		ctx.story.add_child(node)

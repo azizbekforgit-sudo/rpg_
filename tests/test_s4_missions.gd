@@ -42,6 +42,9 @@ func test_rules(t: Object) -> void:
 	var rule := {spill_when = {sideways = 60.0, braking = 109.0}, spill_per_second = 16.0}
 	t.near(Cargo.spill(rule, 59.0, 0.0), 0.0, 0.001, "мягкий поворот")
 	t.near(Cargo.spill(rule, -120.0, 0.0), 16.0, 0.001, "двойной порог")
+	var osh: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/missions/osh.json"))
+	var cargo: Dictionary = osh.stages.filter(func(x: Dictionary) -> bool: return x.has("cargo"))[0].cargo
+	t.ok(Cargo.spill(cargo, 29.0, 24.0) == 0.0 and Cargo.spill(cargo, 59.0, 0.0) > 5.0 and Cargo.spill(cargo, 0.0, 30.0) > 0.0, "плов: спокойно не льётся, резко льётся")
 	var band := {ahead = 0.76, behind = 1.16}
 	t.near(Race.band(-500.0, band), 1.16, 0.001, "отстал: быстрее")
 	t.near(Race.band(500.0, band), 0.76, 0.001, "впереди: медленнее")

@@ -106,7 +106,8 @@
    "bot_speed": 85,
    "passenger": "komil",
    "how": "Ты за рулём пожарной. Она тяжёлая: тормози раньше. Едь по стрелке",
-   "how_uz": "Siz o't o'chirish mashinasidasiz. U og'ir: ertaroq tormoz bering. Strelka bo'ylab yuring"
+   "how_uz": "Siz o't o'chirish mashinasidasiz. U og'ir: ertaroq tormoz bering. Strelka bo'ylab yuring",
+   "arrive_kmh": 25
   },
   {
    "id": "fight_fire",
@@ -135,7 +136,8 @@
     30
    ],
    "how": "Держи {water}: пушка сама бьёт по ближнему огню. Потом выйди ({exit}), потуши комнаты и выведи людей",
-   "how_uz": "{water} bosib turing: suv yaqin olovga o'zi tegadi. Keyin tushing ({exit}), xonalarni o'chiring va odamlarni olib chiqing"
+   "how_uz": "{water} bosib turing: suv yaqin olovga o'zi tegadi. Keyin tushing ({exit}), xonalarni o'chiring va odamlarni olib chiqing",
+   "passenger": "komil"
   },
   {
    "id": "end",
@@ -250,5 +252,6 @@
    "fire_home",
    ""
   ]
- ]
+ ],
+ "level": 4
 }

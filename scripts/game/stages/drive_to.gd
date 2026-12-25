@@ -3,6 +3,7 @@ extends RefCounted
 ## launch {place, x, z, kmh}: откуда и с какой скоростью игра подхватывает ролик; passenger: кто сидит сзади;
 ## waits: кто ждёт на месте и машет; min_studs: раньше не кончается (и пока не сказаны реплики);
 ## stop_within: сколько studs до цели; arrive_kmh: медленнее этого уже приехал (нет: надо встать);
+## hear: на месте дослушать реплики, в них подсказка к выбору;
 ## tail {car, who, behind, kmh, speed}: чужая машина едет следом и не нападает; cargo, dogs: груз и собаки (cargo.gd); clock: часы (clock.gd).
 
 const Words := preload("res://scripts/game/words.gd")
@@ -107,8 +108,7 @@ func run(ctx: Object) -> void:
 	ctx.goal(ctx.text("goal"), null)
 	if ctx.stage.has("lines"):
 		ctx.say(ctx.stage.lines)
-		for id: String in ctx.stage.lines:
-			_talk += ctx.story.line_time(id)
+	_talk = maxf(0.0, ctx.story._speech_free - ctx.story._speech_now) # и то, что не договорили в сценке
 
 
 func _quiet(place: Dictionary, seconds: float) -> void:
@@ -156,6 +156,9 @@ func step(dt: float) -> void:
 		var here: bool = Logic.arrived(_ctx.stage.stop_within, distance, speed / U.STUD)
 		here = here or distance <= _ctx.stage.stop_within and speed * 3.6 < _ctx.stage.get("arrive_kmh", 0.0)
 		done = done or here and not _ctx.stage.has("min_studs")
+	if done and _ctx.stage.get("hear", false) and _talk > 0.0:
+		_ctx.goal(Words.t("Дослушай радио"), at)
+		return
 	if done:
 		if _ctx.stage.has("remember_place"): # следующий ролик снимается там, где сейчас такси
 			_ctx.places.set_place(_ctx.stage.remember_place, _ctx.places.along(Pilot.load_graph(), pos / U.STUD, taxi.global_rotation.y))

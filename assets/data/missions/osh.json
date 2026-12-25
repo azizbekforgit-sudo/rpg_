@@ -103,8 +103,8 @@
     "full": 100,
     "fail_below": 50,
     "spill_when": {
-     "sideways": 60,
-     "braking": 109
+     "sideways": 32,
+     "braking": 26
     },
     "spill_per_second": 16,
     "crash": 5,
@@ -132,8 +132,9 @@
    ],
    "next": "arrive",
    "stop_within": 43,
-   "how": "Полоска «ПЛОВ»: сколько осталось. Тормози заранее ({brake}), поворачивай мягко, но не ползи: догонят собаки",
-   "how_uz": "«OSH» chizig'i: qancha qoldi. Oldindan tormoz bering ({brake}), yumshoq buriling, lekin sudralmang: itlar yetib oladi"
+   "how": "Полоска «ПЛОВ»: сколько осталось. Тормози заранее ({brake}), в повороте не быстрее 35 км/ч, но не ползи: догонят собаки",
+   "how_uz": "«OSH» chizig'i: qancha qoldi. Oldindan tormoz bering ({brake}), burilishda 35 km/soatdan oshmang, lekin sudralmang: itlar yetib oladi",
+   "arrive_kmh": 25
   },
   {
    "id": "arrive",
@@ -297,5 +298,6 @@
    "osh_wedding",
    "ТЎЙ"
   ]
- ]
+ ],
+ "level": 2
 }

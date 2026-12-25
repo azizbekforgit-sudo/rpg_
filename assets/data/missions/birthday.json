@@ -100,7 +100,8 @@
    "stop_within": 43,
    "clock": true,
    "how": "Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?",
-   "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?"
+   "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?",
+   "hear": true
   },
   {
    "id": "choose_flowers",
@@ -149,7 +150,8 @@
    "stop_within": 43,
    "clock": true,
    "how": "Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?",
-   "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?"
+   "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?",
+   "hear": true
   },
   {
    "id": "choose_cakes",
@@ -197,7 +199,8 @@
    "stop_within": 43,
    "clock": true,
    "how": "Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?",
-   "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?"
+   "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?",
+   "hear": true
   },
   {
    "id": "choose_gifts",
@@ -244,7 +247,8 @@
    "clock": true,
    "clock_end": true,
    "how": "Едь по стрелке и остановись. Справа сверху время до конца смены",
-   "how_uz": "Strelka bo'ylab yurib to'xtang. O'ngda tepada smena oxirigacha vaqt"
+   "how_uz": "Strelka bo'ylab yurib to'xtang. O'ngda tepada smena oxirigacha vaqt",
+   "arrive_kmh": 25
   },
   {
    "id": "end",
@@ -318,7 +322,7 @@
   "per_stud": 0.044,
   "add": 40,
   "min": 75,
-  "seconds": 320
+  "seconds": 296
  },
  "cars": {
   "taxi": {
@@ -469,5 +473,6 @@
    "birthday_radio",
    "РАДИО НАВОИ"
   ]
- ]
+ ],
+ "level": 1
 }
