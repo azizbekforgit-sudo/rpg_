@@ -39,6 +39,9 @@ const EMPTY_DIST := 60.0 * M
 const EMPTY_TIME := 60.0
 const EMPTY_MAX := 10
 const ROUTE_LIMIT := 180.0
+const LEAD_NEAR := 25.0 ## м впереди такси: здесь появляется машина, за которой просят ехать
+const LEAD_FAR := 70.0
+const LEAD_LIMIT := 400.0 ## с: столько она едет к своей цели, потом обычная
 const DRIVER_IN := 70.0 ## м
 const DRIVER_OUT := 80.0
 const POOL := 2 ## копий одного вида про запас
@@ -180,6 +183,39 @@ func dispatch(kind: String, pos: Vector3) -> int:
 	_service[c.id] = {target = target, since = _clock, arrived = -1.0}
 	_born[c.id] = _clock
 	return c.id
+
+
+## заказ «за той машиной» (passengers.gd): обычная машина без сирены впереди pos едет к goal. Не исчезнет, пока её не отпустит dismiss; -1: места нет
+func lead(pos: Vector3, look: Vector3, goal: Vector3) -> int:
+	if not enabled:
+		return -1
+	var at := pos / S
+	var spots := []
+	for dx in range(-3, 4):
+		for dz in range(-3, 4):
+			for id: int in _spots.get(_cell(at) + Vector2i(dx, dz), []):
+				for dir: int in [1, -1]:
+					if G.lane_count(id, dir) < 1:
+						continue
+					for t: float in [0.15, 0.5, 0.85]:
+						var p: Array = G.lane_point(id, dir, t)
+						var away: Vector3 = p[0] - at
+						var d := _flat(away) * S
+						if d >= LEAD_NEAR and d <= LEAD_FAR and away.dot(look) > _flat(away) * 0.7 and not _car_near(p[0]):
+							spots.append([(p[1] as Vector3).dot(look) - d / 100.0, id, dir, t]) # лучше ближняя и едет туда же
+	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for spot: Array in spots.slice(0, 6):
+		var c := core.add(spot[1], spot[2], G.links[spot[1]].len * spot[3], "sedan")
+		if c == null:
+			continue
+		if not core.route(c, goal / S):
+			core.remove(c.id)
+			continue
+		_service[c.id] = {target = goal / S, since = _clock, arrived = -1.0, limit = LEAD_LIMIT}
+		_born[c.id] = _clock
+		_changed()
+		return c.id
+	return -1
 
 
 func retarget(id: int, pos: Vector3) -> bool:
@@ -557,7 +593,7 @@ func _remove_old(dt: float) -> void:
 			if call_.arrived < 0.0 and core.answer(c, call_.target):
 				call_.arrived = _clock
 				c.hold = true
-			if (_clock - call_.arrived < 90.0) if call_.arrived >= 0.0 else (_clock - call_.since < ROUTE_LIMIT):
+			if (_clock - call_.arrived < 90.0) if call_.arrived >= 0.0 else (_clock - call_.since < call_.get("limit", ROUTE_LIMIT)):
 				continue
 			dismiss(id)
 		var d := _flat(c.pos - _viewer.pos)
