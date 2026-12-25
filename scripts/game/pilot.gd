@@ -429,7 +429,7 @@ static func _assist(car: Object, rel: Vector3, speed: float, push: float) -> voi
 	var angle := atan2(rel.x, -rel.z)
 	var rate := clampf(real / 22.0, 0.55, 1.7)
 	var spin := -clampf(angle * 2.0, -rate, rate) if absf(angle) > 0.35 else 0.0
-	var help := absf(angle) < 0.9 and car.speed / U.STUD < speed * 0.85
+	var help: bool = absf(angle) < 0.9 and car.speed / U.STUD < speed * 0.85
 	car.assist(-car.global_basis.z * push if help else Vector3.ZERO, spin)
 
 

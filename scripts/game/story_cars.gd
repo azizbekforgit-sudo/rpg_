@@ -39,7 +39,7 @@ func put(name_: String, place: Dictionary) -> Object:
 		release("taxi")
 		_leave_seat(same)
 		parked = same
-		_set(same, Places.offset(place, 0.0, PARK_BACK))
+		_put(same, Places.offset(place, 0.0, PARK_BACK))
 		same.wake()
 	remove(name_)
 	var opts := {}
@@ -74,14 +74,14 @@ func _leave_seat(car: Object) -> void:
 		enter.eject()
 
 
-func _set(car: Object, place: Dictionary) -> void:
+func _put(car: Object, place: Dictionary) -> void:
 	car.place(Transform3D(Basis(Vector3.UP, place.yaw), place.pos * U.STUD + Vector3(0, car.height, 0)))
 
 
 ## та же машина на новом месте, целая. Игрок выходит, как раньше при замене машины
 func _shift(car: Object, place: Dictionary) -> void:
 	_leave_seat(car)
-	_set(car, place)
+	_put(car, place)
 	_list("taxi", car)
 	burn("taxi", "")
 	repair("taxi")
@@ -92,7 +92,7 @@ func _shift(car: Object, place: Dictionary) -> void:
 func bring_parked(near: Object) -> void:
 	var yaw: float = near.global_rotation.y
 	var at: Vector3 = near.global_position / U.STUD - Vector3(0, near.height / U.STUD, 0)
-	_set(parked, Places.offset({pos = at, yaw = yaw}, 0.0, PARK_BACK))
+	_put(parked, Places.offset({pos = at, yaw = yaw}, 0.0, PARK_BACK))
 	parked.wake()
 	parked = null
 
@@ -162,7 +162,7 @@ func move(name_: String, place: Dictionary) -> void:
 	var car := get_car(name_)
 	if car == null or name_ == "taxi" or place.is_empty():
 		return
-	_set(car, place)
+	_put(car, place)
 	car.wake()
 
 
