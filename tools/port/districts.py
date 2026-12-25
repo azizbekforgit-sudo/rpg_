@@ -3,7 +3,7 @@
   python tools/port/districts.py [--only mikro5,mikro8]
 Каждый раз собирает assets/districts заново. Модели не меняются.
 Пишет: *.nvm (куски 64 м), index.json, extra.json (огни и вывески), districts.json, hide.json, docs/plan8/HIDDEN.md.
-Деревья прошлых моделей, названные в PLACEMENT.md, вырезает из кусков assets/map (повторный запуск ничего не портит;
+Деревья прошлых моделей, названные в PLACEMENT.md, и старое место передвинутых (MOVED) вырезает из assets/map (повторный запуск ничего не портит;
 после новой выгрузки карты export_map.py запусти этот скрипт ещё раз)."""
 import collections, json, math, pathlib, re, struct, sys
 import numpy as np
@@ -13,6 +13,8 @@ from export_map import CLASS, CLASSES, CHUNK, BIG, BLOCK, CYL, BALL
 
 ROOT, STUD = city_new.ROOT, city_new.STUD
 OUT, MAP = ROOT / 'assets/districts', ROOT / 'assets/map'
+# прошлая модель, которую новая посылка велела передвинуть (раздел «Исправления» PLACEMENT.md areas_11): ставим вместе с районом
+MOVED = {'kombinat_idorasi': {'district': 'amir', 'lat': 40.10165, 'lon': 65.36355, 'yaw': 21}}
 HIDE_CELL = 4.0     # м, клетка пятна, под которым прячется простая карта
 # строка таблицы PLACEMENT.md: | `файл` | 768–771 | x | z | `дом` |  (номера с 0, включительно)
 TREE_ROW = re.compile(r'^\|\s*`(\w+)`\s*\|\s*(\d+)\s*[–-]\s*(\d+)\s*\|.*\|\s*`(\w+)`\s*\|\s*$', re.M)
@@ -103,7 +105,7 @@ def old_places():
 
 
 def keep_boxes():
-    spots = list(old_places())
+    spots = [p for p in old_places() if p['files'][0] not in MOVED]
     d, _, _ = city_new.load(spots)
     low, high = city_new.tops(d['R'], d['pos'], d['size'])
     r = (np.abs(d['R'][:, [0, 2], :]) * d['size'][:, None, :]).sum(2) / 2      # полуразмеры по x и z
@@ -115,8 +117,8 @@ def keep_boxes():
     return out
 
 
-def cut_map_trees(parts):
-    """вырезать названные детали прошлых моделей из кусков assets/map. Возвращает, сколько записей убрано сейчас"""
+def cut_map(parts):
+    """вырезать названные детали прошлых моделей (деревья, передвинутые дома) из кусков assets/map. Возвращает, сколько записей убрано сейчас"""
     spots = {p['files'][0]: p for p in old_places()}
     gone = collections.defaultdict(list)
     for name, nums in parts.items():
@@ -126,11 +128,12 @@ def cut_map_trees(parts):
         for i in nums:
             at = Y @ np.array(flat[i][3:6], float) * STUD + o
             gone['%d_%d' % tuple(np.floor(at[[0, 2]] / CHUNK).astype(int))].append(at)
+            gone['big'].append(at)      # длинные детали export_map.py кладёт в общий кусок
     total = 0
     for chunk, points in gone.items():
         f = MAP / f'{chunk}.nvm'
         if not f.exists(): continue
-        org = np.array([int(chunk.split('_')[0]), 0, int(chunk.split('_')[1])]) * [CHUNK, 0, CHUNK]
+        org = np.zeros(3) if chunk == 'big' else np.array([int(chunk.split('_')[0]), 0, int(chunk.split('_')[1])]) * [CHUNK, 0, CHUNK]
         points = np.array(points) - org; b = f.read_bytes(); n_groups, n_solid = struct.unpack_from('<2I', b, 4); at = 12; cut = 0
         def keep(count):
             nonlocal at, cut
@@ -145,6 +148,18 @@ def cut_map_trees(parts):
         solid = keep(n_solid)
         if cut: f.write_bytes(b'NVM1' + struct.pack('<2I', groups, len(solid)) + bytes(body) + solid.tobytes()); total += cut
     return total
+
+
+def cut_map_signs(names):
+    """вывески передвинутых домов на старом месте: убрать из assets/map/extra.json"""
+    spots = [p for p in old_places() if p['files'][0] in names]
+    if not spots: return 0
+    old = city_new.load(spots)[1]['signs']; f = MAP / 'extra.json'; extra = read_json(f); n = 0
+    for c in extra.values():
+        keep = [s for s in c['signs'] if not any(s['text'] == o['text'] and math.dist(s['pos'], o['pos']) < .1 for o in old)]
+        n += len(c['signs']) - len(keep); c['signs'] = keep
+    if n: json.dump(extra, open(f, 'w', encoding='utf-8'), ensure_ascii=False)
+    return n
 
 
 def write_chunks(d):
@@ -184,12 +199,14 @@ def write_chunks(d):
     return index
 
 
-def write_hidden(chosen, why, parts):
+def write_hidden(chosen, why, parts, moved):
     rows = ['# Что спрятано и почему', '', 'Пишет tools/port/districts.py. Простые объекты карты не удалены, а спрятаны.', '',
             '## Простые дома, дороги и деревья карты под районами (assets/districts/hide.json)']
     rows += [f"- `{p['id']}`: {p['name']}" for p in chosen]
     rows += ['', '## Деревья прошлых моделей и соседей, попавшие в новые дома']
     rows += [f"- `{n}`, детали {', '.join(map(str, sorted(parts[n])))}: мешают {', '.join(sorted(why[n]))}" for n in sorted(parts)] or ['- нет']
+    rows += ['', '## Передвинутые прошлые модели (на старом месте вырезаны из assets/map)']
+    rows += [f"- `{n}`: стоит в районе `{MOVED[n]['district']}`" for n in moved] or ['- нет']
     (ROOT / 'docs/plan8').mkdir(parents=True, exist_ok=True)
     (ROOT / 'docs/plan8/HIDDEN.md').write_text('\n'.join(rows) + '\n', encoding='utf-8')
 
@@ -202,6 +219,8 @@ def main(only):
     OUT.mkdir(parents=True, exist_ok=True)
     for f in OUT.glob('*.nvm'): f.unlink()
     whole, extra, info, hide = [], collections.defaultdict(lambda: {'lights': [], 'signs': []}), [], []
+    ids = {p['id'] for p in chosen}
+    moved = [n for n, m in MOVED.items() if m['district'] in ids]
     for p in chosen:
         files = [n for n in p['files'] if (ROOT / f'inbox/buildings/{n}/{n}.json').exists()]
         if len(files) < len(p['files']): print('НЕТ ПАПОК:', sorted(set(p['files']) - set(files)))
@@ -217,16 +236,27 @@ def main(only):
             for q in rows: extra['%d_%d' % (math.floor(q['pos'][0] / CHUNK), math.floor(q['pos'][2] / CHUNK))][what].append(q)
         whole.append(d)
         print(p['id'], '| файлов', len(files), '| деталей', len(d['pos']))
+    for name in moved:
+        m = MOVED[name]; x, z = game_xz(m)
+        d, ex, _ = city_new.load([{'name': name, 'files': [name], 'x': x, 'z': z, 'yaw': m['yaw']}])
+        d['tree'] = np.zeros(len(d['pos']), bool); del d['park'], d['place']
+        hide += footprint(d); whole.append(d)
+        for what, rows in ex.items():
+            for q in rows: extra['%d_%d' % (math.floor(q['pos'][0] / CHUNK), math.floor(q['pos'][2] / CHUNK))][what].append(q)
+        print(name, '| передвинут | деталей', len(d['pos']))
     d = {k: np.concatenate([w[k] for w in whole]) for k in whole[0]}
     d = split_long(d)
     index = write_chunks(d)
     write_json(OUT / 'extra.json', extra)
     write_json(OUT / 'districts.json', info)
     write_json(OUT / 'hide.json', {'boxes': hide, 'keep': keep_boxes()})
-    write_hidden(chosen, why, parts)
-    cut = cut_map_trees(parts)
+    write_hidden(chosen, why, parts, moved)
+    for name in moved:
+        parts[name] = set(range(sum(len(g['parts']) for g in read_json(ROOT / f'inbox/buildings/{name}/{name}.json')['GROUPS'])))
+    cut = cut_map(parts)
+    signs = cut_map_signs(moved)
     mb = sum(f.stat().st_size for f in OUT.glob('*.nvm')) / 1e6
-    print('Районов:', len(chosen), '| деталей', len(d['pos']), '| кусков', len(index), '| в big', index.get('big', 0), '| МБ %.1f' % mb, '| прямоугольников hide', len(hide), '| вырезано из assets/map', cut)
+    print('Районов:', len(chosen), '| деталей', len(d['pos']), '| кусков', len(index), '| в big', index.get('big', 0), '| МБ %.1f' % mb, '| прямоугольников hide', len(hide), '| вырезано из assets/map', cut, '| вывесок', signs)
 
 
 if __name__ == '__main__':
