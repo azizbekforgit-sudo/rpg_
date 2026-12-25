@@ -362,10 +362,13 @@ func begin(id := "") -> bool:
 
 ## общее начало: глава с первого этапа и глава из сохранения
 func _open(chapter: Dictionary, first: String) -> void:
-	for work: String in ["taxi", "jobs"]: # заказ до миссии не дожил: пассажир выходит, экран чистый
-		var system := game.sys(work) if game else null
-		if system:
-			system.drop()
+	# заказ до миссии не дожил: пассажир выходит, экран чистый
+	var taxi := game.sys("taxi") if game else null
+	if taxi:
+		taxi.drop()
+	var jobs := game.sys("jobs") if game else null
+	if jobs:
+		jobs.drop("Заказ снят: началась глава")
 	_choose(chapter)
 	_retire()
 	_unstand()

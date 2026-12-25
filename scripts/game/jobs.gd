@@ -1,6 +1,7 @@
 extends Node
 ## Курьер: заказ у двери, доставка к другой за время. Старое: MissionService, Courier. Расчёты в studs.
 
+const Words := preload("res://scripts/game/words.gd")
 const REACH := 14.0
 const PROMPT := 10.0 ## с такой дали берут заказ
 const COOLDOWN := 10.0
@@ -9,6 +10,7 @@ const MAX_DISTANCE := 4000.0
 const WALK_SPEED := 16.0
 const CAR_SPEED := 160.0 ## предел машины, если она своего не называет
 const BOOST := 1.25 * 1.15
+const WHY_TIME := 5.0 ## с: причина срыва видна и после затемнения
 
 var game: Game
 var job := {} ## {from, target, distance, started, until, speed, last}
@@ -73,10 +75,10 @@ func start() -> void:
 	_demo = game.testing and OS.get_cmdline_user_args().has("--job")
 	var player := game.sys("player")
 	if player and player.has_signal("died"):
-		player.died.connect(drop)
+		player.died.connect(func() -> void: drop("Заказ сорван: ты не дошёл"))
 	var wanted := game.sys("wanted")
 	if wanted:
-		wanted.busted.connect(func(_n: int) -> void: drop()) # арестованный заказ не довозит
+		wanted.busted.connect(func(_n: int) -> void: drop("Заказ сорван: тебя задержали"))
 
 
 func _at() -> Vector3:
@@ -111,17 +113,20 @@ func accept(door: Dictionary, roll: float = -1.0) -> bool:
 		return false
 	var distance := flat(door.pos, target.pos)
 	job = {from = door.pos, target = target.pos, distance = distance, started = _clock, until = _clock + time_limit(distance), speed = WALK_SPEED, last = _at()}
-	_toast("Заказ принят: %s сум" % reward(distance))
+	_toast(Words.f("Заказ принят: %s сум", [reward(distance)]))
 	return true
 
 
-func drop() -> void:
+## why: одна строка, почему заказ пропал; пусто, если он доставлен
+func drop(why := "") -> void:
 	if job.is_empty():
 		return
 	job = {}
 	_rested = _clock
 	var hud := game.sys("hud")
 	if hud:
+		if why:
+			hud.toast(Words.t(why), WHY_TIME)
 		hud.info("")
 		var story := game.sys("story")
 		if not (story and story.busy()): # в главе метка уже чужая
@@ -137,10 +142,14 @@ func _toast(text: String) -> void:
 func step(dt: float) -> void:
 	var player := game.sys("player")
 	var story := game.sys("story")
-	if player == null or player.hp <= 0 or _clock > job.until or (story and story.busy()):
-		if _clock > job.until:
-			_toast("Заказ опоздал")
-		drop()
+	if player == null or player.hp <= 0:
+		drop("Заказ сорван: ты не дошёл")
+		return
+	if story and story.busy():
+		drop("Заказ снят: началась глава")
+		return
+	if _clock > job.until:
+		drop("Заказ опоздал")
 		return
 	var top := WALK_SPEED
 	if player.seated():
@@ -151,7 +160,7 @@ func step(dt: float) -> void:
 		job.speed = maxf(job.speed, top) # для срока всей поездки
 	var at := _at()
 	if jumped(flat(at, job.last), dt, top):
-		drop()
+		drop("Заказ снят: ты слишком быстро переместился")
 		return
 	job.last = at
 	var hud := game.sys("hud")
@@ -165,7 +174,7 @@ func step(dt: float) -> void:
 		var economy := game.sys("economy")
 		if economy:
 			economy.add(reward(job.distance), "courier")
-		_toast("Заказ доставлен: +%d сум" % reward(job.distance))
+		_toast(Words.f("Заказ доставлен: +%d сум", [reward(job.distance)]))
 	drop()
 
 

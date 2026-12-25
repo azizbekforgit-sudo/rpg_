@@ -2,12 +2,27 @@ extends RefCounted
 ## Курьер: числа из старого Courier (tools/team/luau.mjs) и полный заказ.
 
 const J := preload("res://scripts/game/jobs.gd")
+const Words := preload("res://scripts/game/words.gd")
 
 class FakePlayer extends Node3D:
 	var hp := 100.0
 	var active := true
 	func seated() -> bool:
 		return false
+
+class FakeHud extends Node:
+	var said := ""
+	func toast(text: String, _sec := 2.0) -> void:
+		said = text
+	func info(_text: String) -> void:
+		pass
+	func marker(_at: Variant) -> void:
+		pass
+
+class FakeStory extends Node:
+	var on := false
+	func busy() -> bool:
+		return on
 
 class FakeEconomy extends Node:
 	var paid := 0
@@ -55,3 +70,42 @@ func test_full_order(t: Object) -> void:
 	t.ok(jobs.job.is_empty() and economy.paid == J.reward(700), "телепорт не оплачивается")
 	for n: Node in [jobs, player, economy, game]:
 		n.free()
+
+
+## заказ не пропадает молча: у каждого срыва есть строка на обоих языках
+func test_drop_reason(t: Object) -> void:
+	var was: bool = Words.uz
+	for uz: bool in [false, true]:
+		Words.uz = uz
+		var said := {}
+		for how: String in ["died", "late", "jump", "story", "busted"]:
+			var game := Game.new()
+			var player := FakePlayer.new()
+			var hud := FakeHud.new()
+			var story := FakeStory.new()
+			game._systems = {player = player, hud = hud, story = story}
+			game._focus = player
+			var jobs: Node = J.new()
+			jobs.game = game
+			jobs._doors = [{id = "a", pos = Vector3(0, 1, 0), name = "А"}, {id = "b", pos = Vector3(700, 1, 0), name = "Б"}]
+			jobs.accept(jobs._doors[0], 0.0)
+			hud.said = ""
+			match how:
+				"died": player.hp = 0.0
+				"late": jobs._clock += 1000.0
+				"jump": player.position = Vector3(500, 0, 0)
+				"story": story.on = true
+				"busted": jobs.drop("Заказ сорван: тебя задержали")
+			if how != "busted":
+				jobs.step(0.2)
+			t.ok(jobs.job.is_empty() and hud.said != "", "%s: причина на экране" % how)
+			said[hud.said] = true
+			hud.said = ""
+			jobs.drop("Заказ сорван: тебя задержали")
+			t.ok(hud.said == "", "%s: без заказа молчит" % how)
+			for n: Node in [jobs, player, hud, story, game]:
+				n.free()
+		t.ok(said.size() == 5, "причины разные")
+		if uz:
+			t.ok(said.keys().all(func(s: String) -> bool: return not s.contains("Заказ")), "узбекский перевод")
+	Words.uz = was
