@@ -40,7 +40,6 @@ var _heading := Vector3.ZERO
 var _faded: Node3D ## кого спрятали из-за близкой камеры
 var _fir: Node3D
 var _dist := 0.0
-var _reversing := 0.0
 var _last_vel := Vector3.ZERO
 var _shake_left := 0.0
 var _shake_k := 0.0
@@ -207,7 +206,6 @@ func _process(dt: float) -> void:
 		if car:
 			_fast = 0.0
 			_last_vel = car.linear_velocity
-			_reversing = 0.0
 			_heading = Vector3.ZERO
 			_dist = car.half.z * 2.0
 			_yaw = 0.0
@@ -342,9 +340,7 @@ func _in_car(player: Node3D, dt: float) -> void:
 		shake(0.4)
 	_last_vel = velocity
 	var forward := -xf.basis.z
-	_reversing = _reversing + dt if velocity.dot(forward) / S < -5.0 else 0.0
-	# задний ход дольше секунды: в 3-м лице смотрим назад, пока не трогают мышь
-	var back := Input.is_action_pressed("look_back") or (not first_person and _reversing > 1.0 and _idle > IDLE)
+	var back := Input.is_action_pressed("look_back") # на заднем ходу сама не разворачивается: при парковке кружило голову
 	# без мыши взгляд сам возвращается вперёд
 	if _idle > IDLE and speed > 5.0:
 		var k := exp(-3.0 * dt)
