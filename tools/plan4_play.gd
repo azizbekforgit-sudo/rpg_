@@ -7,6 +7,7 @@ extends SceneTree
 const Logic := preload("res://scripts/game/drive_logic.gd")
 const Graph := preload("res://scripts/cars/road_graph.gd")
 const Pilot := preload("res://scripts/game/pilot.gd")
+const AIM_FROM := 30.0 ## м: ближе из машины уже льёт воду (пушка достаёт на 34)
 const MOVES := ["move_forward", "move_back", "move_left", "move_right", "handbrake", "block", "sprint"]
 
 var game: Game
@@ -377,8 +378,17 @@ func _order(o: Array, dt: float) -> void:
 		"tap":
 			_release()
 			_tap(o[1], o[2])
-		"aim": # встать лицом к точке и держать кнопку
-			_face(o[1])
+		"aim": # встать лицом к точке и держать кнопку; из машины: подъехать, затормозить и держать
+			var car: Object = game.sys("enter").car_of_player()
+			if car and car.global_position.distance_to(o[1]) > AIM_FROM:
+				_press(o[2], 0.0)
+				_drive(o[1] / U.STUD, dt, true, 40.0)
+				return
+			_release()
+			if car == null:
+				_face(o[1])
+			elif car.linear_velocity.length() > 1.0:
+				_press("handbrake", 1.0)
 			_press(o[2], 1.0)
 
 
@@ -432,7 +442,7 @@ func _drive(to: Vector3, dt: float, stop: bool, top := 95.0, direct := false) ->
 	var side_ := 0.0
 	var out: Array = [-1.0 if forward > 3.0 else 0.0, 0.0]
 	if not (stop and away < 22.0):
-		var side: float = Pilot.dodge(car, game.sys("cars").all, target_car, forward, _stuck.jams) if rel.z < -14.0 else 0.0
+		var side: float = Pilot.dodge(car, game.sys("cars").all, target_car if is_instance_valid(target_car) else null, forward, _stuck.jams) if rel.z < -14.0 else 0.0
 		side_ = side
 		if side != 0.0:
 			rel = Vector3(side, 0, -maxf(20.0, absf(forward) * 0.5))
