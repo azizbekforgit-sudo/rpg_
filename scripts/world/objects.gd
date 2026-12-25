@@ -4,7 +4,8 @@ extends Node3D
 ## Грузятся только рядом с игроком. Столкновения из object_info.json.
 
 const NEAR := 80.0
-const FAR := 100.0
+const NEAR_CAR := 130.0 ## м: за рулём ставим раньше: на 100 км/ч 80 м это три секунды, предметы вырастали на глазах
+const KEEP := 20.0 ## м: убираем на столько дальше, чем ставим
 const CELL := 64.0 ## м: предметы по клеткам, вся карта целиком не перебирается
 const WIDE := 16.0 ## м: запас на половину самого крупного предмета
 const DIR := "res://assets/props/new/%s.glb"
@@ -61,15 +62,17 @@ func _process(_dt: float) -> void:
 	if rows.is_empty() or game.focus() == null:
 		return
 	var at := game.focus().global_position
+	var phone := game.quality == "phone"
+	var far := (NEAR if phone else NEAR_CAR) + KEEP # одинаково пешком и за рулём: вышел из машины, и ничего не исчезло
 	for i: int in _shown.keys():
 		var r: Dictionary = rows[i]
-		if at.distance_to(r.xform.origin) > FAR:
+		if at.distance_to(r.xform.origin) > far:
 			r.node.queue_free()
 			r.node = null
 			_shown.erase(i)
 	var best := -1
-	var near := NEAR
-	for i: int in _around(at, NEAR):
+	var near := NEAR_CAR if game.focus() is Car and not phone else NEAR
+	for i: int in _around(at, near):
 		var r: Dictionary = rows[i]
 		if r.node == null and not r.down and at.distance_to(r.xform.origin) < near:
 			near = at.distance_to(r.xform.origin)
