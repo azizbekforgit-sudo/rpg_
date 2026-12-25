@@ -24,6 +24,8 @@ const FAIL_TEXT := {
 }
 const MARKS := [["В", Vector2(1905, 4879)], ["Х", Vector2(-17, 8)]] ## studs
 const NITRO := 1.25 ## во столько раз быстрее на нитро (car_physics.gd)
+const PAUSE_AREA := Rect2(12, 84, 52, 48) ## px: кнопка паузы на телефоне (touch.gd, pause)
+const SAY_SIDES := 250.0 ## px: по бокам от реплик на телефоне кнопки «БЕГ» и «ОРУЖИЕ» (touch.gd)
 const GOAL_LEFT := 16.0 ## px: плашка цели от края
 const VIEW_MIN := 90.0 ## м: радиус карты пешком
 const VIEW_MAX := 150.0
@@ -463,6 +465,9 @@ func _paint_goal(v: Vector2, phone: bool) -> void:
 	if _how[1] <= 0.0 or _how[0] == "" or _card[2] > 0.0 or _title[3] > 0.0: # крупная подсказка говорит то же самое
 		return
 	var small := 11 if phone else 14
+	if phone and _goal_bottom < PAUSE_AREA.end.y: # рядом с кнопкой паузы, а не под ней
+		width -= PAUSE_AREA.end.x - at.x
+		at.x = PAUSE_AREA.end.x
 	var box := _font.get_multiline_string_size(_how[0], HORIZONTAL_ALIGNMENT_LEFT, width, small)
 	_box(Rect2(at.x, _goal_bottom + 4, minf(width, box.x) + 28, box.y + 12))
 	_ui.draw_multiline_string(_font, Vector2(at.x + 14, _goal_bottom + 10 + _font.get_ascent(small)), _how[0], HORIZONTAL_ALIGNMENT_LEFT, width, small, -1, DIM)
@@ -617,7 +622,7 @@ func _paint_level(right: float, y: float, phone: bool) -> float:
 
 
 func _paint_bars(phone: bool) -> void:
-	var y := maxf(112.0 if phone else 76.0, _goal_bottom + 8.0)
+	var y := maxf(PAUSE_AREA.end.y + 10.0 if phone else 76.0, _goal_bottom + 8.0)
 	for bar: Dictionary in _bars:
 		var w := 130.0 if phone else 240.0
 		var name_ := Words.t(bar.name)
@@ -760,7 +765,7 @@ func _paint_hints(v: Vector2, rows: Array) -> void:
 
 
 func _paint_bottom(v: Vector2, phone: bool) -> void:
-	var width := minf(420.0 if phone else 620.0, v.x * (0.5 if phone else 0.46))
+	var width := minf(420.0, v.x - SAY_SIDES * 2.0) if phone else minf(620.0, v.x * 0.46)
 	var bottom := v.y - (16.0 if phone else 24.0)
 	if not _say.is_empty():
 		var size := 15 if phone else 20
