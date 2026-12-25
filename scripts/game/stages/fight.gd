@@ -1,5 +1,6 @@
 extends RefCounted
-## Этап fight: трое шарфов и Тень; Тень вступает последним. Старое: Stages/fight.
+## Этап fight: трое шарфов и Тень; Тень вступает последним или когда его ударили.
+## Бьёт всегда один, остальные ходят вокруг и ждут: очередь держит мозг (npc_brain.take_slot).
 
 const CrewLogic := preload("res://scripts/game/crew_logic.gd")
 const SPOTS := {soya = Vector2(-5, 5), scarf_1 = Vector2(-8, 9), scarf_2 = Vector2(10, 4), scarf_3 = Vector2(-11, -2)} ## в осях места
@@ -15,6 +16,7 @@ var _zero := {}
 var _since := 0.0
 var _calm := 0.0
 var _fallen := {}
+var _health := {} ## who -> сколько было здоровья: стало меньше, значит ударили
 var _last := Vector3.ZERO ## где упал последний, studs
 var _won := false
 
@@ -107,7 +109,9 @@ func step(dt: float) -> void:
 			continue
 		left += 1
 		var id: int = _ctx.crew.npc_id(e.who)
-		if not e.get("last", false) or others == 0:
+		var npc: Variant = people.get_npc(id)
+		_health[e.who] = maxf(_health.get(e.who, 0.0), npc.hp)
+		if not e.get("last", false) or others == 0 or npc.hp < _health[e.who]:
 			if brain:
 				brain.attack(id)
 		elif player: # ждёт своей очереди и смотрит на игрока

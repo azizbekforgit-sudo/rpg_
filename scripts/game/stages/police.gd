@@ -1,11 +1,14 @@
 extends RefCounted
-## Этап police: уйти от полиции за 2-4 минуты. Машины ведёт pilot.gd, звёзды считает wanted.gd.
+## Этап police: уйти от полиции за 45-70 с. Машины ведёт pilot.gd, звёзды считает wanted.gd.
+## До first_star_off рация ведёт игрока, спрятаться нельзя. Потом полиция знает только место, где видела его:
+## не видит hidden_for секунд, и гаснет звезда, потом следующая. После EASE_FROM полиция выдыхается.
 ## Волны: press секунд давят, rest секунд передышка, потом новая машина спереди или сбоку.
-## Полиция знает только место, где видела игрока. Дворы из данных отмечены на карте.
 
 const Escape := preload("res://scripts/game/stages/escape.gd")
 const Drive := preload("res://scripts/game/stages/drive_to.gd")
 const SIGHT := 75.0 ## м
+const EASE_FROM := 45.0 ## с: дальше едут медленно и видят на SIGHT_LATE, чтобы этап не затянулся
+const SIGHT_LATE := 40.0 ## м
 const SPEED := 112.0 ## studs/с
 const REST := 62.0
 const BUST_DIST := 9.0 ## м
@@ -21,7 +24,6 @@ var _over := false
 var _wave := -1
 var _say_at := 0
 var _names: Array = []
-var _seen_now := false
 
 
 func prepare(ctx: Object) -> void:
@@ -66,14 +68,20 @@ func run(ctx: Object) -> void:
 	ctx.say(ctx.stage.lines)
 
 
-func _sees(car: Object, taxi: Object) -> bool:
+## кого ищут: такси, а если игрок вышел, его самого
+func _hunted(taxi: Object) -> CollisionObject3D:
+	var player: Node = _ctx.game.sys("player")
+	return taxi if player == null or _ctx.cars.player_in_taxi() else player
+
+
+func _sees(car: Object, who: CollisionObject3D) -> bool:
 	var from: Vector3 = car.global_position + Vector3.UP * 1.2
-	var to: Vector3 = taxi.global_position + Vector3.UP * 0.9
-	if from.distance_to(to) > SIGHT:
+	var to: Vector3 = who.global_position + Vector3.UP * 0.9
+	if from.distance_to(to) > (SIGHT if _elapsed < EASE_FROM else SIGHT_LATE):
 		return false
 	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.SIGHT_MASK)
-	q.exclude = [(car as CollisionObject3D).get_rid(), (taxi as CollisionObject3D).get_rid()]
-	return taxi.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	q.exclude = [(car as CollisionObject3D).get_rid(), who.get_rid()]
+	return who.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 ## новая машина спереди или сбоку: берём ту, что отстала или разбита
@@ -128,20 +136,22 @@ func step(dt: float) -> void:
 		if _wave >= 0 and _elapsed < _ctx.stage.reinforce_until:
 			_reinforce(taxi)
 		_wave = wave
+	var who := _hunted(taxi)
 	var by_seen := false
 	var close := false
 	for n: String in _names:
 		var car: Object = _ctx.cars.get_car(n)
-		if car and not _ctx.cars.broken(n) and _sees(car, taxi):
+		if car and not _ctx.cars.broken(n) and _sees(car, who):
 			by_seen = true
-			close = close or car.global_position.distance_to(taxi.global_position) < BUST_DIST
-	_seen_now = by_seen
-	if by_seen:
-		wanted.seen(taxi.global_position)
+			close = close or car.global_position.distance_to(who.global_position) < BUST_DIST
+	var left: float = _ctx.stage.first_star_off - _elapsed
+	if by_seen or left > 0.0: # сначала место игрока передаёт рация
+		wanted.seen(who.global_position)
 	var spot: Variant = wanted.last_seen()
 	for n: String in _names:
-		_pilot.police(n, SPEED if pressing else REST, (spot if spot != null else taxi.global_position) / U.STUD, by_seen)
-	_caught = _caught + passed if _elapsed > 20.0 and close and taxi.linear_velocity.length() < 1.6 else 0.0
+		_pilot.police(n, SPEED if pressing and _elapsed < EASE_FROM else REST, (spot if spot != null else who.global_position) / U.STUD, by_seen)
+	var pace: float = (who.linear_velocity if who is RigidBody3D else who.velocity).length()
+	_caught = _caught + passed if _elapsed > 20.0 and close and pace < 1.6 else 0.0
 	if _caught >= BUST_TIME:
 		_over = true
 		var hud: Node = _ctx.game.sys("hud")
@@ -154,7 +164,6 @@ func step(dt: float) -> void:
 	if _say_at < talk.size() and _elapsed >= talk[_say_at][0]:
 		_ctx.say([talk[_say_at][1]])
 		_say_at += 1
-	var left: float = _ctx.stage.first_star_off - _elapsed
 	_ctx.goal(_ctx.text("goal") if left > 0 else (_ctx.text("goal_seen") if by_seen else _ctx.text("goal_hidden")), _yard(taxi))
 	Escape.bars(_ctx, [])
 
