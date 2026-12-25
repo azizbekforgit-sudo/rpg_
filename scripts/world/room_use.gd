@@ -11,6 +11,10 @@ const FOG := { ## [цвет, размер, скорость, в секунду, 
 	snow = [Color8(250, 252, 255), 0.3, 6.0, 60, 9.0, -0.5], wind = [Color8(240, 246, 250), 0.8, 26.0, 60, 0.5, -10.0],
 }
 
+## автосалон: что открывает каждая табличка: страница окна, кнопка
+const DEALER := {"About this car": ["buy", "Купить машину"], "Paint colours": ["tune", "Улучшить и покрасить"],
+	"Reception": ["garage", "Мой гараж"]}
+
 var rooms: Rooms
 var baskets := {}
 var _washes := {} ## id комнаты -> что проехала машина
@@ -31,6 +35,11 @@ static func prompts(room: Dictionary) -> Array:
 		if p.kind == "sit":
 			p.yaw = float(room.data.SEATS[chairs])
 			chairs += 1
+		if DEALER.has(p.object):
+			p.kind = "dealer"
+			p.arg = DEALER[p.object][0]
+			p.action = DEALER[p.object][1]
+			p.object = ""
 		out.append(p)
 	return out
 
@@ -69,6 +78,9 @@ func use(room: Dictionary, p: Dictionary) -> void:
 		"gift": # подарок под ёлкой, бесплатный
 			_give(room, "Sparkler")
 			say(at, "Бенгальский огонь! Здоровья вашей семье.", 5.0)
+		"dealer":
+			if not _fighting():
+				rooms.open_shop(room, p.arg)
 		"say":
 			say(at, RoomText.say(p.arg), 5.0)
 		"tool":

@@ -12,6 +12,7 @@ var places: Array = [] ## записи places.json, studs и градусы
 var live: Array = [] ## [{place, data, node, inside, groups}]
 var _blink: Array = [] ## группы гирлянд
 var _use := RoomUse.new()
+var _shop: CarShop ## окно автосалона
 var _clock := 0.0
 var _wait := 0.0
 
@@ -40,6 +41,9 @@ func start() -> void:
 		live.append({place = place, data = cache[place.kind], node = node, inside = null, shell = groups, furniture = {}, sprays = [], prompts = []})
 	_use.rooms = self
 	add_child(_use)
+	_shop = CarShop.new()
+	_shop.game = game
+	add_child(_shop)
 
 
 func ask(pos: Vector3) -> Dictionary:
@@ -61,6 +65,12 @@ func place(id: String) -> Dictionary:
 
 func say(at_: Vector3, text: String, sec := 3.0) -> void:
 	_use.say(at_, text, sec)
+
+
+## окно автосалона: page "buy" | "tune" | "garage". Машину выкатят на дорогу перед входом
+func open_shop(room: Dictionary, page: String) -> void:
+	var front := RoomLogic.HALF.CarShowroom.y + 14.0
+	_shop.open(page, room.node.to_global(Vector3(0, 0, front) * U.STUD), room.node.global_position)
 
 
 func groups(room: Dictionary) -> Array:
@@ -138,14 +148,14 @@ func _watch(made: Dictionary) -> void:
 			_blink.append(made[n])
 
 
-## копии машин в салоне: только вид, без руля и столкновений
+## копии машин в салоне: только вид, без руля и столкновений. В каждом салоне свои три из продажи
 func _show_cars(room: Dictionary, inside: Node3D) -> void:
-	var kinds: Array = Car.KINDS.duplicate()
-	kinds.sort()
-	var i := 0
+	var kinds: Array = CarShop.SALE.map(func(s: Dictionary) -> String: return s.kind)
+	var rooms_ := live.filter(func(r: Dictionary) -> bool: return r.place.kind == "CarShowroom")
+	var i := rooms_.find(room)
 	for d: Array in room.data.CAR_PLACES:
-		var car := Car.create(kinds[i])
-		i += 1
+		var car := Car.create(kinds[i % kinds.size()])
+		i += maxi(rooms_.size(), 1) * 2
 		car.collision_layer = 0
 		car.collision_mask = 0
 		car.process_mode = Node.PROCESS_MODE_DISABLED

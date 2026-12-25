@@ -29,6 +29,13 @@ const TURN_GRIP := 0.95 ## какую долю сцепления просит �
 const QUICK := 1.8 ## во сколько раз быстрее руль на месте, чем на QUICK_TO
 const QUICK_TO := 100.0 ## studs/с, около 100 км/ч
 const STRAIGHT := 3.0 ## 1/с: без руля так быстро гаснет случайный поворот кузова
+# ===== улучшения: прибавка за каждую из 3 ступеней =====
+const UPGRADES := ["engine", "brakes", "tyres"]
+const MOST := 3 ## ступеней
+const UP_PULL := 0.16 ## мотор: разгон
+const UP_TOP := 0.04 ## мотор: наибольшая скорость
+const UP_STOP := 0.15 ## тормоза: пробел и S
+const UP_GRIP := 0.12 ## шины: сцепление, быстрее в повороте
 # ====================================
 
 ## Handling.luau: maxSpeed, maxReverse, accel, brake, gripFront, gripRear, drive, steerMax, mass
@@ -61,6 +68,8 @@ static var _cfg := {}
 
 var car: Car
 var cfg: Dictionary
+var up := {} ## "engine" | "brakes" | "tyres" -> ступень 0..3
+var _share := 1.0 ## доля разгона по здоровью
 var steer := 0.0
 var shown := 0.0
 var calm_left := 0.0
@@ -83,7 +92,7 @@ static func config(kind: String) -> Dictionary:
 		var slow := kind in ["truck", "fire"]
 		_cfg[kind] = {
 			mass = t[8], gripFront = float(t[4]), gripRear = float(t[5]), slip = 0.25, maxSpeed = float(t[0]), maxReverse = float(t[1]), accel = float(t[2]), accelTop = t[2] * 0.2,
-			drive = t[6], brake = float(t[3]), brakeBias = 0.55, coast = 5.0,
+			drive = t[6], brake = float(t[3]), hand = HAND_BRAKE, brakeBias = 0.55, coast = 5.0,
 			steerMax = float(t[7]), steerMin = 8.0 if slow else 7.0, steerFade = 120.0, steerSpeed = 3.5 if slow else 4.5,
 			x0 = soft[0], rest = soft[1], zc = soft[2], zr = soft[3], antiRoll = 0.2 if Car.BASE.get(kind, kind) == "hill_suv" else 0.35,
 		}
@@ -151,7 +160,7 @@ static func wheel_accel(c: Dictionary, front: bool, input: Dictionary, forward: 
 	if park:
 		long_a = oppose(long_v, maxf(c.brake, PARK_BRAKE), k, dt)
 	elif hand:
-		long_a = oppose(long_v, HAND_BRAKE, k, dt)
+		long_a = oppose(long_v, c.hand, k, dt)
 	elif throttle > 0.0:
 		if forward < -1.0:
 			long_a = oppose(long_v, brake, k, dt)
@@ -236,11 +245,43 @@ func _init(owner: Car) -> void:
 
 ## доля разгона: 1 у целой, 0 мотор заглох (тормоза работают). Решает car.gd по здоровью
 func power(share_: float) -> void:
-	cfg = config(car.kind)
-	if share_ < 1.0:
+	_share = share_
+	_tune()
+
+
+## ступень улучшения 0..3
+func set_upgrade(name_: String, level: int) -> void:
+	if not name_ in UPGRADES:
+		push_warning("[car] нет улучшения " + name_)
+		return
+	up[name_] = clampi(level, 0, MOST)
+	_tune()
+
+
+## числа этой машины: заводские, улучшения, здоровье мотора
+func _tune() -> void:
+	cfg = upgraded(config(car.kind), up)
+	if _share < 1.0:
 		cfg = cfg.duplicate()
-		cfg.accel *= share_
-		cfg.accelTop *= share_
+		cfg.accel *= _share
+		cfg.accelTop *= _share
+
+
+static func upgraded(c: Dictionary, levels: Dictionary) -> Dictionary:
+	if levels.values().all(func(n: int) -> bool: return n == 0):
+		return c
+	var out := c.duplicate()
+	var engine: int = levels.get("engine", 0)
+	var brakes: int = levels.get("brakes", 0)
+	var tyres: int = levels.get("tyres", 0)
+	out.accel *= 1.0 + UP_PULL * engine
+	out.accelTop *= 1.0 + UP_PULL * engine
+	out.maxSpeed *= 1.0 + UP_TOP * engine
+	out.brake *= 1.0 + UP_STOP * brakes
+	out.hand *= 1.0 + UP_STOP * brakes
+	out.gripFront *= 1.0 + UP_GRIP * tyres
+	out.gripRear *= 1.0 + UP_GRIP * tyres
+	return out
 
 
 ## машину переставили: старая высота дороги под колёсами больше не верна

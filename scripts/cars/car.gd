@@ -99,7 +99,7 @@ var _asked_smoke := 0 ## дым по сюжету: 0 нет, 1 белый, 2 ч�
 var speed: float: ## м/с вперёд
 	get: return linear_velocity.dot(-global_basis.z) if is_inside_tree() else 0.0
 var max_speed: float: ## м/с, без нитро
-	get: return CarPhysics.config(kind).maxSpeed * U.STUD
+	get: return (physics.cfg if physics else CarPhysics.config(kind)).maxSpeed * U.STUD
 var throttle := 0.0
 var steer := 0.0
 var gas_now := 0.0 ## педаль и руль на самом деле: плавно идут к throttle и steer
@@ -380,6 +380,16 @@ func _add_model() -> void:
 			if group == "Steering":
 				steering = mi
 				_steering_basis = mi.basis
+
+
+## улучшение своей машины: "engine" | "brakes" | "tyres", ступень 0..3
+func set_upgrade(upgrade: String, level: int) -> void:
+	physics.set_upgrade(upgrade, level)
+
+
+## гудок: номер в CarExtras.HORNS, 0 заводской
+func set_horn(n: int) -> void:
+	extras.horn_kind = clampi(n, 0, CarExtras.HORNS.size() - 1)
 
 
 ## перекрасить кузов (копия материала Paint, чужие машины не меняются)

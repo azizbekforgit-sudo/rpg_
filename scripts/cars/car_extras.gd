@@ -17,6 +17,9 @@ const CRASH_HEAVY := 10.0
 const SCRAPE_TO := 6.0 ## м/с: слабее на ходу слышно ещё и скрежет
 const GEARS := [0.0, 0.16, 0.34, 0.58, 1.0] ## доля наибольшей скорости, где включается передача
 const HORN_WAIT := 3.0 ## с: столько водитель терпит игрока перед бампером
+## гудки на выбор: название, звук, [высота тона каждого голоса]. 0: заводской, по виду машины
+const HORNS := [["Заводской", "", [1.0]], ["Звонкий", "horn_mini", [1.25]], ["Двойной", "horn_sedan", [1.0, 1.26]],
+	["Грузовой", "horn_truck", [1.0]], ["Теплоход", "horn_truck", [0.7, 0.88]]]
 const LIBRARY := "res://scripts/game/sounds.gd"
 ## мотор по кузову; остальные седаны
 const MOTOR := {city = "mini", tiny_car = "mini", kichik_xetchbek = "mini", xetchbek = "mini", quticha = "mini", supercar = "sport", coupe = "sport",
@@ -35,6 +38,7 @@ const ROOF_HINGE := Vector3(0, 1.23, 4.04)
 
 var car: Car
 var lights := false
+var horn_kind := 0 ## номер в HORNS
 var siren := false
 var roof_up := false
 var lid_open := false
@@ -178,7 +182,12 @@ func _on_crash(_car: Car, _other: Object, _zone: String, dv: float) -> void:
 
 func horn() -> void:
 	if _once("horn", 0.6):
-		_say("horn_" + {mini = "mini", truck = "truck"}.get(motor(car.kind), "sedan"), 0.9)
+		var sound_: String = HORNS[horn_kind][1]
+		if sound_ == "":
+			sound_ = "horn_" + {mini = "mini", truck = "truck"}.get(motor(car.kind), "sedan")
+		var tones: Array = HORNS[horn_kind][2]
+		for pitch: float in tones:
+			_say(sound_, 0.9 / sqrt(tones.size()), pitch)
 
 
 ## петля сама нарастает и стихает, поэтому без щелчка

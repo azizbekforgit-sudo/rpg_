@@ -1,13 +1,8 @@
 extends Node3D
-## Все машины игры. Ряд у старта и возврат брошенных: CarSpawnService.luau.
+## Все машины игры. Стоянки у мест города и возврат брошенных: CarSpawnService.luau. Свою машину игрока ставит garage.gd.
 
 const RoadGraph := preload("res://scripts/cars/road_graph.gd")
 const GAP := 6.0 ## studs: зазор, чтобы открывались двери
-const PER_ROW := 5
-const AISLE := 14.0 ## проезд между рядами
-## где стояла Gentra на старой карте (studs) и куда смотрела
-const GENTRA_AT := Vector3(121.04, 0.9, 21.31)
-const GENTRA_BACK := Vector2(0.32, 0.95)
 
 ## стоянки новых машин у мест из new_places.json
 const LOTS := {"Вокзал": ["oila_sedani", "miniven"], "Центральный базар": ["furgoncha", "eski_sedan"],
@@ -28,7 +23,6 @@ func start() -> void:
 		await game.started
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	park_row(Game.SPAWN)
 	var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/new_places.json"))
 	for place: String in LOTS:
 		lots[place] = Vector3(places[place].x, 1.0, places[place].z)
@@ -90,7 +84,7 @@ func _find_lot(base: Vector3, row: Array) -> Dictionary:
 		for step in 12:
 			var a := deg_to_rad(step * 30.0)
 			var away := Vector3(cos(a), 0, sin(a))
-			var found := _try_row(row, base + away * distance, away, false)
+			var found := _try_row(row, base + away * distance, away)
 			if not found.is_empty() and found.values().all(func(s: Array) -> bool: return _open(s[0])):
 				return found
 	return {}
@@ -105,49 +99,7 @@ func _open(at: Vector3) -> bool:
 	return not hit.is_empty() and absf(hit.position.y - at.y) < 0.3
 
 
-## ровное свободное место рядом со спавном: по кругу всё дальше, как findPlace
-func park_row(base: Vector3) -> void:
-	var places := {}
-	for distance in range(24, 81, 8):
-		for step in 8:
-			var a := deg_to_rad(step * 45.0)
-			var away := Vector3(cos(a), 0, sin(a))
-			places = _try_rows(base + away * (distance * U.STUD), away)
-			if not places.is_empty():
-				break
-		if not places.is_empty():
-			break
-	if places.is_empty():
-		push_warning("[cars] не нашлось ровного свободного места у спавна")
-	for kind: String in places:
-		var car := spawn(kind, places[kind][0], places[kind][1])
-		_homes[car] = {xform = car.transform, idle = 0.0}
-	var g := spawn("gentra", GENTRA_AT * U.STUD, atan2(GENTRA_BACK.x, GENTRA_BACK.y))
-	var ground: Variant = _ground(g.position)
-	if ground != null:
-		g.position.y = ground + g.height
-	_homes[g] = {xform = g.transform, idle = 0.0}
-
-
-func _try_rows(front: Vector3, away: Vector3) -> Dictionary:
-	var result := {}
-	var depth := 0.0
-	var order: Array = Car.OLD_KINDS.filter(func(k: String) -> bool: return k != "gentra")
-	for first in range(0, order.size(), PER_ROW):
-		var row: Array = order.slice(first, first + PER_ROW)
-		# дальние ряды смотрят наружу, иначе упираются в первый
-		var found := _try_row(row, front + away * depth, away, first > 0)
-		if found.is_empty():
-			return {}
-		result.merge(found)
-		var longest := 0.0
-		for k: String in row:
-			longest = maxf(longest, Car.parts(k).chassis[2])
-		depth += (longest + AISLE) * U.STUD
-	return result
-
-
-func _try_row(row: Array, front: Vector3, away: Vector3, outward: bool) -> Dictionary:
+func _try_row(row: Array, front: Vector3, away: Vector3) -> Dictionary:
 	var right := away.cross(Vector3.UP)
 	var width := -GAP
 	for k: String in row:
@@ -169,7 +121,7 @@ func _try_row(row: Array, front: Vector3, away: Vector3, outward: bool) -> Dicti
 				high = maxf(high, y)
 		if high - low > 0.5 * U.STUD:
 			return {}
-		var dir := away if outward else -away
+		var dir := -away
 		var yaw := atan2(-dir.x, -dir.z)
 		var box := BoxShape3D.new()
 		box.size = Vector3(size.x, 2.0, size.z)
@@ -181,6 +133,48 @@ func _try_row(row: Array, front: Vector3, away: Vector3, outward: bool) -> Dicti
 			return {}
 		result[k] = [Vector3(mid.x, high, mid.z), yaw]
 	return result
+
+
+## свободное место у правого края дороги рядом с base (м): {pos, yaw} или {}. Сюда салон выкатывает машину
+func road_spot(base: Vector3, kind: String) -> Dictionary:
+	var near := RoadGraph.nearest_link(base / U.STUD)
+	if near.is_empty():
+		return {}
+	var l: Dictionary = RoadGraph.links[near.link]
+	var size := Car.vec(Car.parts(kind).chassis) * U.STUD
+	var best := {}
+	var best_d := INF
+	for dir: int in [1, -1]:
+		var lanes := RoadGraph.lane_count(near.link, dir)
+		if lanes == 0:
+			continue
+		for i in range(-4, 5):
+			var t := clampf((near.t if dir > 0 else 1.0 - near.t) + i * 24.0 / l.len, 0.02, 0.98)
+			var lane: Array = RoadGraph.lane_point(near.link, dir * lanes, t)
+			var at: Vector3 = lane[0] * U.STUD
+			var y: Variant = _ground(at)
+			var d := at.distance_to(base)
+			if y == null or d >= best_d:
+				continue
+			at.y = y
+			var yaw := atan2(-lane[1].x, -lane[1].z)
+			if _free(at, yaw, size):
+				best = {pos = at, yaw = yaw}
+				best_d = d
+	return best
+
+
+func _free(at: Vector3, yaw: float, size: Vector3) -> bool:
+	var registry := game.sys("registry")
+	if registry and not registry.near(at, size.z / 2 + 3.0).is_empty():
+		return false
+	var box := BoxShape3D.new()
+	box.size = Vector3(size.x, 1.4, size.z)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = box
+	q.collision_mask = Layers.SOLID_MASK
+	q.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 1.1)
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 func _ground(at: Vector3) -> Variant:
