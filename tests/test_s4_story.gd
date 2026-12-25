@@ -21,6 +21,8 @@ class FakeEconomy extends Node:
 	func chapter(_id: String, reward: int) -> int:
 		paid.append(reward)
 		return reward
+	func chapter_done(_id: String) -> bool:
+		return not paid.is_empty()
 
 
 func _make(game: Game) -> Node:

@@ -5,9 +5,10 @@ func test_place(t: Object) -> void:
 	var list: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/places.json"))
 	var places: Array = list if list is Array else list.places
 	var p14: Dictionary = places.filter(func(p: Dictionary) -> bool: return p.id == "p14")[0]
-	t.near(p14.x, 0, 0.01, "x площади")
-	t.near(p14.z, 171.4, 0.01, "z площади")
-	t.near(p14.yaw, 0, 0.01, "поворот")
+	# площадь стоит на месте ёлки новой центральной площади: так её ставит tools/port/city_life.py, places()
+	t.near(p14.x, 104.0, 0.1, "x площади")
+	t.near(p14.z, 273.2, 0.1, "z площади")
+	t.near(p14.yaw, 21, 0.1, "поворот")
 
 
 func test_fir(t: Object) -> void:
