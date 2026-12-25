@@ -95,13 +95,13 @@ func test_drop_reason(t: Object) -> void:
 				"late": jobs._clock += 1000.0
 				"jump": player.position = Vector3(500, 0, 0)
 				"story": story.on = true
-				"busted": jobs.drop("Заказ сорван: тебя задержали")
+				"busted": jobs.drop("Заказ сорван: вас задержали")
 			if how != "busted":
 				jobs.step(0.2)
 			t.ok(jobs.job.is_empty() and hud.said != "", "%s: причина на экране" % how)
 			said[hud.said] = true
 			hud.said = ""
-			jobs.drop("Заказ сорван: тебя задержали")
+			jobs.drop("Заказ сорван: вас задержали")
 			t.ok(hud.said == "", "%s: без заказа молчит" % how)
 			for n: Node in [jobs, player, hud, story, game]:
 				n.free()

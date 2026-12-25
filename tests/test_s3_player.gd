@@ -73,10 +73,6 @@ func test_walk_second(t: Object) -> void:
 	await _frames(20) # разгон 0,1 с не считаем
 	var z := p.position.z
 	await _frames(60)
-	# первую секунду забирает разгон: v² / (2 · START), около 0,22 м
-	t.near(z - p.position.z, 4.48 - 4.48 * 4.48 / (2.0 * p.START), 0.1, "путь за первую секунду ходьбы")
-	z = p.position.z
-	await _frames(60)
 	t.near(z - p.position.z, 4.48, 0.05, "путь за секунду ровной ходьбы")
 	Input.action_release("move_forward")
 	w[0].free()

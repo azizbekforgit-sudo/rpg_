@@ -75,10 +75,10 @@ func start() -> void:
 	_demo = game.testing and OS.get_cmdline_user_args().has("--job")
 	var player := game.sys("player")
 	if player and player.has_signal("died"):
-		player.died.connect(func() -> void: drop("Заказ сорван: ты не дошёл"))
+		player.died.connect(func() -> void: drop("Заказ сорван: вы не дошли"))
 	var wanted := game.sys("wanted")
 	if wanted:
-		wanted.busted.connect(func(_n: int) -> void: drop("Заказ сорван: тебя задержали"))
+		wanted.busted.connect(func(_n: int) -> void: drop("Заказ сорван: вас задержали"))
 
 
 func _at() -> Vector3:
@@ -143,7 +143,7 @@ func step(dt: float) -> void:
 	var player := game.sys("player")
 	var story := game.sys("story")
 	if player == null or player.hp <= 0:
-		drop("Заказ сорван: ты не дошёл")
+		drop("Заказ сорван: вы не дошли")
 		return
 	if story and story.busy():
 		drop("Заказ снят: началась глава")
@@ -160,7 +160,7 @@ func step(dt: float) -> void:
 		job.speed = maxf(job.speed, top) # для срока всей поездки
 	var at := _at()
 	if jumped(flat(at, job.last), dt, top):
-		drop("Заказ снят: ты слишком быстро переместился")
+		drop("Заказ снят: вы слишком быстро переместились")
 		return
 	job.last = at
 	var hud := game.sys("hud")
