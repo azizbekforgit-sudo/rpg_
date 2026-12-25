@@ -450,7 +450,7 @@ func _lead_home(dt: float) -> void:
 
 ## та же машина с тем же водителем и номером снова копия потока
 func _give_back(car: Car, id: int) -> bool:
-	if not WEIGHTS.has(car.kind) or car.physics.grounded() < 3:
+	if car.physics.grounded() < 3:
 		return false
 	var look := -car.global_basis.z
 	var c := core.join(id, car.global_position / S, Vector3(look.x, 0, look.z).normalized(), car.kind)
