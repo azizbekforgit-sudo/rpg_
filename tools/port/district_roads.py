@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Дороги трафика и дорожки жителей в новых районах: убирает связи, которые упираются в стены районов.
 Столкновения самих домов лежат в кусках assets/districts (их пишет districts.py), здесь только графы.
+Узкий проезд, где стены задевают только края полос, не убирается, а сужается (полосы ближе к оси).
   python tools/port/district_roads.py [--only mikro5,...] [--dry]
-Повторный запуск ничего не меняет: связи только убираются, уже убранных нет."""
+Повторный запуск ничего не меняет: убранных связей уже нет, суженные проходят.
+lane_mask(d) для districts.py: мелкие детали районов на полосах дорог (столбы, заборы), им не нужны столкновения."""
 import json, math, sys
 import numpy as np
 sys.path.insert(0, str(__import__('pathlib').Path(__file__).parent))
-from city_new import ROOT, STUD, LAT0, LON0, KX, KZ, turn, tops, Spot
+from city_new import ROOT, STUD, LAT0, LON0, KX, KZ, GRID, turn, tops, Spot
 
 DATA = ROOT / 'assets/data'
 STEP = 0.5      # м, шаг проверки вдоль связи
 ROAD_HIT = 1.5  # м: столько дороги подряд в стене - связь убираем
+NARROW = 7.0    # studs, ширина полосы в узком проезде (машины ещё расходятся)
 
 
 def read(f): return json.load(open(f, encoding='utf-8'))
@@ -63,16 +66,57 @@ def run(mask):
 
 
 def cut(graph, iz, spots, lanes, hit):
-    """убрать связи графа, у которых в стенах больше hit метров. iz: где в узле лежит z"""
+    """убрать связи графа, у которых в стенах больше hit метров. iz: где в узле лежит z
+    lanes (дороги): сначала пробуем сузить полосы. Возвращает (убрано, сужено)"""
     nodes = np.array([[n[0], n[iz]] for n in graph['nodes']], float) * STUD
-    keep = []
+    keep = []; narrowed = 0
     for l in graph['links']:
         a, b = nodes[l[0] - 1], nodes[l[1] - 1]
-        offsets = (0.0, l[4] * STUD / 2, -l[4] * STUD / 2) if lanes else (0.0,)
         lo, hi = np.minimum(a, b) - 8, np.maximum(a, b) + 8
-        bad = any(not (hi[0] < s.x or hi[1] < s.z or lo[0] > s.x + s.a.shape[1] * .5 or lo[1] > s.z + s.a.shape[0] * .5) and blocked(a, b, s, offsets) > hit for s in spots)
-        if not bad: keep.append(l)
-    gone = len(graph['links']) - len(keep); graph['links'] = keep; return gone
+        near = [s for s in spots if not (hi[0] < s.x or hi[1] < s.z or lo[0] > s.x + s.a.shape[1] * .5 or lo[1] > s.z + s.a.shape[0] * .5)]
+        def bad(w):
+            offsets = (0.0, w * STUD / 2, -w * STUD / 2) if lanes else (0.0,)
+            return any(blocked(a, b, s, offsets) > hit for s in near)
+        if not bad(l[4] if lanes else 0):
+            keep.append(l)
+        elif lanes and l[2] <= 1 and l[3] <= 1 and not l[5] and l[4] > NARROW and not bad(NARROW):
+            l[4] = NARROW; narrowed += 1; keep.append(l)
+    gone = len(graph['links']) - len(keep); graph['links'] = keep; return gone, narrowed
+
+
+def lane_points(graph, step=0.4):
+    """точки на серединах полос всех дорог, метры"""
+    nodes = np.array([[n[0], n[1]] for n in graph['nodes']], float) * STUD
+    out = []
+    for l in graph['links']:
+        a, b = nodes[l[0] - 1], nodes[l[1] - 1]; d = b - a; n = float(np.hypot(*d))
+        if n < 1: continue
+        side = np.array([-d[1], d[0]]) / n; w = l[4] * STUD; fwd, back, median = l[2], l[3], l[5] * STUD
+        if back == 0: offs = [(k - .5 - fwd / 2) * w for k in range(1, fwd + 1)]
+        elif fwd == 0: offs = [(k - .5 - back / 2) * w for k in range(1, back + 1)]
+        else: offs = [s * (median / 2 + (k - .5) * w) for s, c in ((1, fwd), (-1, back)) for k in range(1, c + 1)]
+        line = a + d * np.linspace(0, 1, int(n / step) + 2)[:, None]
+        out += [line + side * o for o in offs]
+    return np.concatenate(out)
+
+
+def lane_mask(d, graph=None):
+    """d: детали city_new.load (R, pos, size, cc). True: твёрдая мелкая деталь на полосе дороги на высоте машины"""
+    p = lane_points(graph or read(DATA / 'road_graph.json'))
+    lo = p.min(0) - 2; im = np.zeros(((p.max(0) - lo + 4) / .5).astype(int), bool)
+    at = ((p - lo) / .5).astype(int)
+    for i in (-1, 0, 1):
+        for k in (-1, 0, 1): im[at[:, 0] + i, at[:, 1] + k] = True
+    low, top = tops(d['R'], d['pos'], d['size'])
+    rows = np.flatnonzero(d['cc'] & (top > .3) & (low < 2.0) & (d['size'].max(1) <= 8))
+    out = np.zeros(len(d['pos']), bool)
+    for part in np.array_split(rows, len(rows) // 20000 + 1):
+        q = np.einsum('gj,nj,nij->ngi', GRID, d['size'][part], d['R'][part]) + d['pos'][part][:, None, :]
+        c = np.floor((q[:, :, [0, 2]] - lo) / .5).astype(int)
+        ok = ((c >= 0) & (c < im.shape)).all(2)
+        c = np.clip(c, 0, np.array(im.shape) - 1)
+        out[part] = (ok & im[c[:, :, 0], c[:, :, 1]]).any(1)
+    return out
 
 
 def main():
@@ -85,9 +129,9 @@ def main():
         print('район', key, '| файлов', len(names))
     if not spots: raise SystemExit('ОШИБКА: районов не найдено')
     for name, iz, lanes, hit in (('road_graph', 1, True, ROAD_HIT), ('foot_graph', 2, False, 0.4)):
-        f = DATA / f'{name}.json'; g = read(f); gone = cut(g, iz, spots, lanes, hit)
-        print(name, '| убрано связей', gone, '| осталось', len(g['links']))
-        if gone and not dry: json.dump(g, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        f = DATA / f'{name}.json'; g = read(f); gone, narrowed = cut(g, iz, spots, lanes, hit)
+        print(name, '| убрано связей', gone, '| сужено', narrowed, '| осталось', len(g['links']))
+        if (gone or narrowed) and not dry: json.dump(g, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     f = DATA / 'npc_poi.json'; g = read(f); k = [q for q in g if not any(s(q['x'] * STUD, q['z'] * STUD) for s in spots)]
     print('точки жителей в стенах', len(g) - len(k))   # файл не наш (A4): только сообщаем
 

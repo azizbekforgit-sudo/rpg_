@@ -34,6 +34,7 @@ var _top: Control
 var _font: FontVariation
 var _lines := {} ## [главная, ширина м] -> PackedVector2Array отрезков, метры
 var _marks: Array = [] ## [метка, место м, цвет, радиус]; мелкие раньше, важные сверху
+var _areas: Array = [] ## [название, середина м] новых районов (assets/districts)
 var _at := Vector2.ZERO ## м: что в середине экрана
 var _k := NEAR ## пикселей на метр
 var _drawn := 0.0 ## при каком _k нарисованы дороги
@@ -86,6 +87,7 @@ func open() -> void:
 		return
 	if _lines.is_empty():
 		_take_roads(hud)
+		_take_areas()
 	_marks = _collect(hud)
 	var me := _me()
 	var goal: Variant = hud._where()
@@ -142,6 +144,17 @@ func _take_roads(hud: Node) -> void:
 			(_lines.get_or_add(key, []) as Array).append_array([seg[0], seg[1]])
 	for key: Array in _lines:
 		_lines[key] = PackedVector2Array(_lines[key])
+
+
+## подписи районов; папки районов может не быть (не собрана districts.py)
+func _take_areas() -> void:
+	var file := "res://assets/districts/districts.json"
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
+	_areas = []
+	if data is Array:
+		for d: Dictionary in data:
+			var box: Array = d.box
+			_areas.append([(d.name as String).get_slice(" (", 0), Vector2(box[0] + box[2], box[1] + box[3]) / 2.0])
 
 
 func _collect(hud: Node) -> Array:
@@ -303,6 +316,10 @@ func _paint_top() -> void:
 		_top.draw_polyline(line, hud.LINE, 5.0 * u, true)
 	var frame := Rect2(Vector2.ZERO, _size()).grow(20.0)
 	var close_up := _k >= NEAR * u * 0.9
+	for a: Array in _areas:
+		var mid := _screen(a[1])
+		if frame.has_point(mid):
+			_text(_top, mid, a[0], int(13 * u), Color(0.66, 0.70, 0.78), true)
 	for m: Array in _marks:
 		var at := _screen(m[1])
 		if frame.has_point(at):
