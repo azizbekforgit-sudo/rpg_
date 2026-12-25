@@ -23,6 +23,7 @@ const FAIL_TEXT := {
 	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Вас обогнали",
 }
 const MARKS := [["В", Vector2(1905, 4879)], ["Х", Vector2(-17, 8)]] ## studs
+const NITRO := 1.25 ## во столько раз быстрее на нитро (car_physics.gd)
 const GOAL_LEFT := 16.0 ## px: плашка цели от края
 const VIEW_MIN := 90.0 ## м: радиус карты пешком
 const VIEW_MAX := 150.0
@@ -396,6 +397,11 @@ static func goal_width(v: Vector2, phone: bool) -> float:
 	return minf(228.0 if phone else 420.0, guide_rect(v, phone).position.x - GOAL_LEFT - 28.0 - 10.0)
 
 
+## предел шкалы спидометра: свой у каждой машины, до следующих 20 км/ч
+static func speed_top(fastest: float) -> float:
+	return ceilf(fastest / 20.0) * 20.0
+
+
 func _box(r: Rect2, color: Color = BG, radius: float = 10.0) -> void:
 	var s := StyleBoxFlat.new()
 	s.bg_color = color
@@ -708,7 +714,10 @@ func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 	var r := 48.0 if phone else 92.0
 	var c := Vector2(v.x / 2, 56) if phone else Vector2(v.x - r - 18, v.y - r - 14)
 	_ui.draw_circle(c, r, BG)
-	var lit := int(roundf(clampf(_kmh / 180.0, 0.0, 1.0) * 36))
+	var top := 180.0
+	if car is Car:
+		top = speed_top((car as Car).max_speed * 3.6 * (NITRO if Car.INFO[car.kind].get("boost", false) else 1.0))
+	var lit := int(roundf(clampf(_kmh / top, 0.0, 1.0) * 36))
 	for i in 37:
 		var dir := Vector2.from_angle(deg_to_rad(-210.0 + i * 240.0 / 36.0))
 		_ui.draw_line(c + dir * r * 0.8, c + dir * r * 0.94, ACCENT if i <= lit and _kmh > 1.0 else Color(0.27, 0.29, 0.33), 2.0 if phone else 3.5, true)

@@ -32,3 +32,11 @@ func test_goal_and_guide(t: Object) -> void:
 			var goal := Rect2(Hud.GOAL_LEFT, 16, Hud.goal_width(v, phone) + 28.0, v.y)
 			t.ok(not goal.intersects(Hud.guide_rect(v, phone)), "стрелка на цели: экран %s, цель до %d" % [v, goal.end.x])
 			t.ok(Hud.goal_width(v, phone) >= 150.0, "цель слишком узкая: %s" % v)
+
+
+func test_speed_scale(t: Object) -> void:
+	for kind: String in Car.KINDS:
+		var fastest: float = CarPhysics.config(kind).maxSpeed * U.STUD * 3.6
+		var top: float = Hud.speed_top(fastest)
+		t.ok(top >= fastest and top - fastest < 20.0, "%s: едет %d, шкала до %d" % [kind, fastest, top])
+	t.near(Hud.speed_top(206.6), 220.0, 0.1, "суперкар: стрелка не упирается")
