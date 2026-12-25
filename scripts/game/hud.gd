@@ -23,6 +23,7 @@ const FAIL_TEXT := {
 	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Вас обогнали",
 }
 const MARKS := [["В", Vector2(1905, 4879)], ["Х", Vector2(-17, 8)]] ## studs
+const GOAL_LEFT := 16.0 ## px: плашка цели от края
 const VIEW_MIN := 90.0 ## м: радиус карты пешком
 const VIEW_MAX := 150.0
 const CELL := 200.0 ## м: ячейка поиска дорог
@@ -384,6 +385,17 @@ static func map_rect(v: Vector2, phone: bool) -> Rect2:
 	return Rect2(c - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 
 
+## стрелка поворота: сверху посередине, на телефоне под спидометром
+static func guide_rect(v: Vector2, phone: bool) -> Rect2:
+	var size := Vector2(210, 44) if phone else Vector2(330, 66)
+	return Rect2(Vector2((v.x - size.x) / 2, 112.0 if phone else 14.0), size)
+
+
+## ширина текста цели: плашка (поля по 14) кончается, не доходя до стрелки поворота. Длинная цель идёт в две строки
+static func goal_width(v: Vector2, phone: bool) -> float:
+	return minf(228.0 if phone else 420.0, guide_rect(v, phone).position.x - GOAL_LEFT - 28.0 - 10.0)
+
+
 func _box(r: Rect2, color: Color = BG, radius: float = 10.0) -> void:
 	var s := StyleBoxFlat.new()
 	s.bg_color = color
@@ -427,7 +439,7 @@ func _paint() -> void:
 	_paint_center(v)
 
 
-func _paint_goal(_v: Vector2, phone: bool) -> void:
+func _paint_goal(v: Vector2, phone: bool) -> void:
 	var text := Words.t(_goal)
 	if text == "" and not _next.is_empty():
 		text = "%s, %s" % [_next.text, Words.far(_guide.left)]
@@ -435,10 +447,10 @@ func _paint_goal(_v: Vector2, phone: bool) -> void:
 	if text == "":
 		return
 	var size := 15 if phone else 19
-	var width := 228.0 if phone else 420.0
+	var width := goal_width(v, phone)
 	var h := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, size).y
 	var w := minf(width, _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
-	var at := Vector2(16, 16)
+	var at := Vector2(GOAL_LEFT, 16)
 	_box(Rect2(at, Vector2(w + 28, h + 18)))
 	_ui.draw_multiline_string(_font, at + Vector2(14, 9 + _font.get_ascent(size)), text, HORIZONTAL_ALIGNMENT_LEFT, width, size)
 	_goal_bottom = at.y + h + 18
@@ -473,11 +485,14 @@ func _paint_guide(v: Vector2, phone: bool) -> void:
 		head = Words.t({left = "Налево", right = "Направо", back = "Развернись"}[turn.kind])
 		if turn.dist > 12.0:
 			head += " " + Words.f("через %d м", [int(ceilf(turn.dist / 10.0)) * 10])
-	var size := Vector2(210, 44) if phone else Vector2(330, 66)
-	var at := Vector2((v.x - size.x) / 2, 112.0 if phone else 14.0) # на телефоне под спидометром
-	_box(Rect2(at, size))
+	var box := guide_rect(v, phone)
+	var size := box.size
+	var at := box.position
+	_box(box)
 	_arrow(at + Vector2(size.y / 2 + 4, size.y / 2), size.y * 0.36, angle)
 	var fs := 15 if phone else 22
+	while fs > 10 and _font.get_string_size(Words.t(head), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - size.y - 22: # по-узбекски длиннее
+		fs -= 1
 	_text(at + Vector2(size.y + 12, size.y * (0.46 if sub != "" else 0.62)), Words.t(head), fs)
 	if sub != "":
 		_text(at + Vector2(size.y + 12, size.y * 0.85), sub, 11 if phone else 16, DIM)

@@ -23,3 +23,12 @@ func test_letters(t: Object) -> void:
 	var f := ThemeDB.fallback_font
 	for ch: String in ["ў", "қ", "ғ", "ҳ", "Ж"]:
 		t.ok(f.has_char(ch.unicode_at(0)), "нет буквы " + ch)
+
+
+## стрелка поворота не закрывает цель: ПК от 5:4 до 21:9, телефоны
+func test_goal_and_guide(t: Object) -> void:
+	for phone: bool in [false, true]:
+		for v: Vector2 in ([Vector2(640, 360), Vector2(740, 360), Vector2(800, 360), Vector2(915, 412)] if phone else [Vector2(1152, 648), Vector2(1152, 720), Vector2(1152, 922), Vector2(1512, 648)]):
+			var goal := Rect2(Hud.GOAL_LEFT, 16, Hud.goal_width(v, phone) + 28.0, v.y)
+			t.ok(not goal.intersects(Hud.guide_rect(v, phone)), "стрелка на цели: экран %s, цель до %d" % [v, goal.end.x])
+			t.ok(Hud.goal_width(v, phone) >= 150.0, "цель слишком узкая: %s" % v)
