@@ -4,13 +4,13 @@ extends Node
 ## Файла не нашлось уже в игре: game.sys("check").missing("ролик", "race: нет film.mp4").
 
 const Logic := preload("res://scripts/game/crew_logic.gd")
+const Story := preload("res://scripts/game/story.gd")
 const StoryCars := preload("res://scripts/game/story_cars.gd")
 const Objects := preload("res://scripts/world/objects.gd")
 const OUT := "res://docs/MISSING.md" ## пишется только при запуске из редактора или из папки проекта
 const DATA := "res://assets/data/"
 const FILES := ["car_parts", "film_street", "fleet", "foot_graph", "new_places", "npc_lines", "npc_poi", "object_info",
 	"objects", "places", "prop_index", "road_graph", "road_signals", "story_places"]
-const CHAPTERS := ["chapter_one", "missions"]
 const PLACE_KEYS := ["place", "home"] ## в этапе и в его launch
 const WHO_KEYS := ["who", "waits", "passenger"]
 
@@ -21,13 +21,12 @@ var found := {} ## "вид: что" -> true
 func start() -> void:
 	_data()
 	var places: Variant = _json(DATA + "story_places.json")
-	for file: String in CHAPTERS:
-		var got: Variant = _json(DATA + file + ".json")
-		if got == null:
-			missing("данные", file + ".json")
+	for file: String in Story.CONTENT:
+		var chapter: Variant = _json(file)
+		if not chapter is Dictionary:
+			missing("данные", file.trim_prefix(DATA))
 			continue
-		for chapter: Dictionary in (got if got is Array else [got]):
-			_chapter(chapter, places if places is Dictionary else {})
+		_chapter(chapter, places if places is Dictionary else {})
 	_world()
 	_systems()
 	_write()
@@ -82,6 +81,8 @@ func _chapter(c: Dictionary, places: Dictionary) -> void:
 						missing("место", "%s: «%s»" % [at, name_])
 		if s.type == "video" and not ResourceLoader.exists("res://assets/story/%s.ogv" % s.video):
 			missing("ролик", "%s: assets/story/%s.ogv" % [at, s.video])
+		if s.has("film") and not ResourceLoader.exists("res://assets/story/%s_%s.ogv" % [c.id, s.film]): # пока вместо него сценка
+			missing("ролик", "%s: inbox/story/%s/film_%s.mp4" % [at, c.id, s.film])
 		_walk(s, c, at, s.type == "video")
 	for p: Array in c.get("props", []):
 		if not places.has(p[1]):

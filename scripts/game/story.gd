@@ -14,7 +14,9 @@ const Places := preload("res://scripts/game/places.gd")
 const ORDER_TYPES := ["go_to", "video", "drive_to", "escape", "chase", "police", "fight", "pickup",
 	"scene", "talk", "choice", "race", "firefight"]
 const SHOWS := ["video", "scene"] ## ролик и сценка: под ними расставляется следующий этап
-const CONTENT := ["res://assets/data/chapter_one.json", "res://assets/data/missions.json"]
+## главы и миссии по порядку показа, каждая в своём файле. Их же проверяет core/check.gd
+const CONTENT := ["res://assets/data/chapter_one.json", "res://assets/data/missions/birthday.json",
+	"res://assets/data/missions/osh.json", "res://assets/data/missions/race.json", "res://assets/data/missions/fire.json"]
 const RETRY := 3.5 ## с перед повтором этапа: игрок читает, почему не вышло
 const FILM_HOUR := 16.6 ## время суток в роликах: пока идёт глава с роликом, в городе столько же
 const BROKEN := 1.5 ## с: этапа нет, идём дальше
@@ -563,6 +565,8 @@ func _play() -> void:
 		module.prepare(_attempt.ctx)
 		_run.fresh = false
 	var mine := _attempt
+	if stage.type in SHOWS: # у ролика и сценки свои голоса
+		_hush()
 	module.run(_attempt.ctx)
 	var hud := game.sys("hud")
 	if hud and stage.has("how") and not mine.closed:
@@ -655,6 +659,7 @@ func _advance(attempt: Dictionary) -> void:
 		_play()
 		return
 	var hud := game.sys("hud")
+	_hush()
 	if hud:
 		hud.fail(reason, _by_id[stage_id].type)
 		hud.goal(Words.t("Сейчас повторим этот этап"))
@@ -816,11 +821,15 @@ func _process(dt: float) -> void:
 		if menu and menu.mode != "":
 			if _attempt.get("module") and _attempt.module.has_method("hold"):
 				_attempt.module.hold(true)
+			if _voice:
+				_voice.stream_paused = true
 			return
 	step(dt)
 
 
 func step(dt: float) -> void:
+	if _voice:
+		_voice.stream_paused = false
 	# сначала отложенное, потом этап
 	var due := []
 	for item: Array in _later.duplicate():
