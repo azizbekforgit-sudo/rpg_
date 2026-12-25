@@ -282,13 +282,17 @@ def write_chunks(d):
     return index
 
 
-def write_hidden(chosen, why, parts, moved):
+def write_hidden(chosen, why, parts, moved, boxes, dots):
     rows = ['# Что спрятано и почему', '', 'Пишет tools/port/districts.py. Простые объекты карты не удалены, а спрятаны.', '',
-            '## Простые дома, дороги и деревья карты под районами (assets/districts/hide.json)']
+            '## Простые дома, дороги и деревья карты под районами (assets/districts/hide.json)',
+            'Почему: на этом месте стоит готовая модель района, простые объекты торчали бы сквозь неё. Земля карты не прячется, дыр не остаётся.',
+            f'Прямоугольников пятна: {boxes}, точечных квадратов: {dots}. Районы:']
     rows += [f"- `{p['id']}`: {p['name']}" for p in chosen]
     rows += ['', 'Не прячется только пятно деталей наших прошлых моделей (keep, клетки %d м).' % KEEP_CELL,
-             'Крыши, стены, деревья и фонари простой карты, торчащие из-за края пятна, спрятаны точечными квадратами 0,6 м.']
-    rows += ['', '## Деревья прошлых моделей и соседей, попавшие в новые дома']
+             'Крыши, стены, деревья и фонари простой карты, торчащие из-за края пятна, спрятаны точечными квадратами 0,6 м.',
+             'Спрятано не всё: часть полос крыш на высоте остаётся в новых домах, потому что scripts/world/hide.gd считает их землёй (PLAN.md, решения A2, 52).']
+    rows += ['', '## Деревья прошлых моделей и соседей, попавшие в новые дома',
+             'Почему: так велят PLACEMENT.md посылок, дерево росло бы внутри дома. Вырезаны из assets/map и районов, файлы inbox не тронуты.']
     rows += [f"- `{n}`, детали {', '.join(map(str, sorted(parts[n])))}: мешают {', '.join(sorted(why[n]))}" for n in sorted(parts)] or ['- нет']
     rows += ['', '## Передвинутые прошлые модели (на старом месте вырезаны из assets/map)']
     rows += [f"- `{n}`: стоит в районе `{MOVED[n]['district']}`" for n in moved] or ['- нет']
@@ -340,13 +344,14 @@ def main(only):
     index = write_chunks(d)
     write_json(OUT / 'extra.json', extra)
     write_json(OUT / 'districts.json', info)
-    write_hidden(chosen, why, parts, moved)
+    listed = dict(parts)        # в список идут только деревья, без передвинутых домов
     for name in moved:
         parts[name] = set(range(sum(len(g['parts']) for g in read_json(ROOT / f'inbox/buildings/{name}/{name}.json')['GROUPS'])))
     cut = cut_map(parts)
     signs = cut_map_signs(moved)
     keep = keep_boxes(); dots = stray_boxes(hide, keep); hide += dots      # после cut_map: читает уже вырезанную карту
     write_json(OUT / 'hide.json', {'boxes': hide, 'keep': keep})
+    write_hidden(chosen, why, listed, moved, len(hide) - len(dots), len(dots))
     print('точечных квадратов под крыши, стены и деревья', len(dots))
     mb = sum(f.stat().st_size for f in OUT.glob('*.nvm')) / 1e6
     print('Районов:', len(chosen), '| деталей', len(d['pos']), '| кусков', len(index), '| в big', index.get('big', 0), '| МБ %.1f' % mb, '| прямоугольников hide', len(hide), '| вырезано из assets/map', cut, '| вывесок', signs)
