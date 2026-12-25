@@ -22,6 +22,7 @@ const FOV_SPEED := 6.0 ## как быстро меняется угол обзо
 const BUMP_SPEED := 9.0 ## как быстро камера догоняет машину по высоте: меньше, тем мягче на кочках
 const BUMP_MAX := 0.5 ## м: сильнее от машины по высоте не отстаёт
 const SHAKE_TIME := 0.25 ## с
+const FIR_WAIT := 2.0 ## с: поиск ёлки обходит всю игру, чаще не ищем
 const GENTRA_EYE := Vector3(-1.43, 2.36, 0.31) ## studs, CarConfig.EyePoint
 
 var game: Game
@@ -39,6 +40,7 @@ var _idle := 10.0
 var _heading := Vector3.ZERO
 var _faded: Node3D ## кого спрятали из-за близкой камеры
 var _fir: Node3D
+var _fir_at := -INF ## когда искали ёлку
 var _dist := 0.0
 var _last_vel := Vector3.ZERO
 var _shake_left := 0.0
@@ -323,9 +325,10 @@ func _free(target: Vector3, dir: Vector3, want: float, player: Node3D, car: Car)
 		skip.append(car.get_rid())
 	q.exclude = skip
 	var out: float = want * get_world_3d().direct_space_state.cast_motion(q)[0]
-	if not is_instance_valid(_fir):
+	if not is_instance_valid(_fir) and _clock - _fir_at >= FIR_WAIT:
+		_fir_at = _clock
 		_fir = get_tree().root.find_child("Fir", true, false) as Node3D
-	if _fir and _fir.global_position.distance_to(target) < 30.0:
+	if is_instance_valid(_fir) and _fir.global_position.distance_to(target) < 30.0:
 		out = fir_free(target, dir, out, _fir.global_position)
 	return out
 

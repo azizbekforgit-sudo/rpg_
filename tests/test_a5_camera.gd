@@ -27,3 +27,32 @@ func test_reverse(t: Object) -> void:
 	t.ok(off < 20.0, "камера сама развернулась на %d°" % off)
 	for n: Node in [cam, player, car]:
 		n.free()
+
+
+## 8 тысяч узлов без ёлки: сколько стоит кадр камеры
+func test_fir_search(t: Object) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	var many := Node.new()
+	for i in 8000:
+		many.add_child(Node.new())
+	tree.root.add_child(many)
+	var cam: Node3D = C.new()
+	cam.set_process(false)
+	tree.root.add_child(cam)
+	await tree.physics_frame
+	var from := Time.get_ticks_usec()
+	for i in 120:
+		cam._clock += 1.0 / 60.0
+		cam._free(Vector3.UP * 50.0, Vector3.BACK, 4.5, null, null)
+	var each := (Time.get_ticks_usec() - from) / 120.0 / 1000.0
+	print("      камера за кадр: %.3f мс" % each)
+	t.ok(each < 0.1, "поиск ёлки тратит %.2f мс каждый кадр" % each)
+	var fir := Node3D.new()
+	fir.name = "Fir"
+	tree.root.add_child(fir)
+	cam._clock += C.FIR_WAIT
+	cam._free(Vector3.UP * 50.0, Vector3.BACK, 4.5, null, null)
+	t.ok(cam._fir == fir, "ёлку нашла")
+	for n: Node in [cam, many, fir]:
+		n.free()
