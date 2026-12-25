@@ -14,9 +14,10 @@ DATA = ROOT / 'assets/data'
 STEP = 0.5      # м, шаг проверки вдоль связи
 ROAD_HIT = 1.5  # м: столько дороги подряд в стене - связь убираем
 NARROW = 7.0    # studs, ширина полосы в узком проезде (машины ещё расходятся)
-CLEAR = 2       # клеток по 0,5 м в каждую сторону от середины полосы: метр с лишним, половина ширины машины
-SMALL = 8.0     # м: деталь длиннее уже не мелочь...
-POST = 0.6      # м: ...но если она тоньше этого, то это столб или труба любой высоты (фонари бывают 8,4 м)
+SMALL = 8.0     # м: деталь длиннее уже не мелочь
+CLEAR = 1       # клеток по 0,5 м в каждую сторону от середины полосы, где мелочи не мешают
+POST = 0.6      # м: стоячая деталь тоньше этого: столб любой высоты (фонари бывают 8,4 м)
+POST_CLEAR = 2  # клеток для столбов: метр с лишним, половина ширины машины. Стены и заборы так далеко не трогаем
 # проспект у вокзала в vyol: граф карты обрывается на перекрёстке (x 1905), а асфальт района идёт дальше. Метры игры
 MAIN = [1, 1, 12.5, 0.0, 2, 0.8, 0, 'secondary']
 YARD = [1, 1, 8.04, 0.0, 0, 0.05, 8, 'service']
@@ -143,13 +144,20 @@ def lane_points(graph, step=0.4):
 def lane_mask(d, graph=None):
     """d: детали city_new.load (R, pos, size, cc). True: твёрдая мелкая деталь на полосе дороги на высоте машины"""
     p = lane_points(graph or read(DATA / 'road_graph.json'))
+    low, top = tops(d['R'], d['pos'], d['size'])
+    near = d['cc'] & (top > .3) & (low < 2.0)
+    long = d['size'].max(1)
+    post = (np.sort(d['size'], axis=1)[:, 1] <= POST) & (top - low > long * .8)
+    return _on_lanes(d, p, near & (long <= SMALL), CLEAR) | _on_lanes(d, p, near & post, POST_CLEAR)
+
+
+def _on_lanes(d, p, which, clear):
+    """какие из which задевают полосы p, расширенные на clear клеток"""
     lo = p.min(0) - 2; im = np.zeros(((p.max(0) - lo + 4) / .5).astype(int), bool)
     at = ((p - lo) / .5).astype(int)
-    for i in range(-CLEAR, CLEAR + 1):
-        for k in range(-CLEAR, CLEAR + 1): im[at[:, 0] + i, at[:, 1] + k] = True
-    low, top = tops(d['R'], d['pos'], d['size'])
-    small = (d['size'].max(1) <= SMALL) | (np.sort(d['size'], axis=1)[:, 1] <= POST)
-    rows = np.flatnonzero(d['cc'] & (top > .3) & (low < 2.0) & small)
+    for i in range(-clear, clear + 1):
+        for k in range(-clear, clear + 1): im[at[:, 0] + i, at[:, 1] + k] = True
+    rows = np.flatnonzero(which)
     out = np.zeros(len(d['pos']), bool)
     for part in np.array_split(rows, len(rows) // 20000 + 1):
         q = np.einsum('gj,nj,nij->ngi', GRID, d['size'][part], d['R'][part]) + d['pos'][part][:, None, :]
