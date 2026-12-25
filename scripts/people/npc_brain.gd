@@ -707,24 +707,29 @@ func sweep() -> void:
 		director.step()
 
 
-## ближайший спокойный житель ближе 8 studs: ему можно сказать «привет»
-func _talk_target() -> Variant:
+## первый из list (ближний первым), с кем можно говорить: кто лежит, дерётся или сидит в машине, не заслоняет остальных
+static func talkable(list: Array) -> Variant:
+	for n: Variant in list:
+		if n.ride == null and n.state in ["Walk", "Job", "Talk"]:
+			return n
+	return null
+
+
+## ближайший спокойный житель ближе 8 studs: ему можно сказать «привет». По нему же touch.gd показывает кнопку
+func talk_target() -> Variant:
 	if not player or player.hp <= 0 or player.seated() or not player.active: # в сценке подсказок нет
 		return null
 	var story: Node = game.sys("story")
 	if story and story.has_method("busy") and story.busy(): # люди сюжета говорят по сюжету
 		return null
-	var list: Array = people.near(player.global_position, TALK_RANGE)
-	if list.is_empty() or list[0].ride != null or list[0].state not in ["Walk", "Job", "Talk"]:
-		return null
-	return list[0]
+	return talkable(people.near(player.global_position, TALK_RANGE))
 
 
 func _physics_process(_dt: float) -> void:
 	if not game or not game.is_ready:
 		return
 	sweep()
-	var target: Variant = _talk_target()
+	var target: Variant = talk_target()
 	var hud: Node = game.sys("hud") # и на плашку награды или BUSTED тоже
 	var covered: bool = hud != null and (hud._title[3] > 0.0 or hud._busted > 0.0)
 	_hint.visible = target != null and target.state != "Talk" and not covered # пока говорит, не налезаем на реплику
@@ -745,7 +750,7 @@ static func hint_text(russian: bool, touch: bool) -> String:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if game and event.is_action_pressed("talk"):
-		var target: Variant = _talk_target()
+		var target: Variant = talk_target()
 		if target != null:
 			talk_to(target.id)
 

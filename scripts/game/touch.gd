@@ -134,9 +134,9 @@ func _current() -> Dictionary:
 			if not (combat and combat.fighting()):
 				continue
 		elif name_ == "talk":
-			var people := game.sys("people")
+			var brain := game.sys("brain")
 			var fight := game.sys("combat")
-			if people == null or player == null or (fight and fight.fighting()) or people.near(player.global_position, 3.0).is_empty():
+			if brain == null or (fight and fight.fighting()) or brain.talk_target() == null: # кнопка есть, только когда ответят
 				continue
 		out[name_] = label
 	return out
