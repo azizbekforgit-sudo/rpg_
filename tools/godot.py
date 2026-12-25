@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Запуск Godot для агентов. Очередь одна на всех: пока работает один, остальные ждут (память 16 ГБ).
   python tools/godot.py import                 обновить импорт и имена классов
+  python tools/godot.py code                   открыть каждый .gd из scripts и tools; файл, строка, ошибка; код 1
   python tools/godot.py test [часть имени]     тесты tests/test_*.gd без окна
   python tools/godot.py shot <имя> [--at x,y,z] [--look x,y,z] [--do "move_forward:3 interact:0.2 wait:1"] [--quality phone]
         настоящая игра на видеокарте, снимок docs/proof/<имя>.png. Открой его через Read и ПОСМОТРИ
 Путь к Godot: переменная GODOT или .agents/godot_path.txt"""
-import os, pathlib, shutil, subprocess, sys, time
+import os, pathlib, re, shutil, subprocess, sys, time
 for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
 ROOT = pathlib.Path(__file__).resolve().parents[1]; SAVED = ROOT / '.agents/godot_path.txt'; LOCK = ROOT / '.agents/godot.lock'
 
@@ -48,8 +49,34 @@ def run(args, limit):
     text = log.read_text(encoding='utf-8', errors='replace') if log.exists() else ''
     return code, [l for l in text.splitlines() if l.strip() and not l.startswith(('Godot Engine', 'OpenGL API', 'Vulkan', 'ALSA'))]
 
+def errors(lines):
+    """строки лога -> 'файл:строка: ошибка' без повторов"""
+    found = []
+    for i, l in enumerate(lines):
+        if not l.startswith('SCRIPT ERROR:'): continue
+        at = re.search(r'\((res://[^)]*?):(\d+)\)', lines[i + 1] if i + 1 < len(lines) else '')
+        where = f'{at[1][6:]}:{at[2]}' if at else '?'
+        item = f'{where}: {l[len("SCRIPT ERROR:"):].strip()}'
+        if item not in found: found.append(item)
+    for l in lines:  # файл не открылся, а строки с ошибкой нет
+        m = re.match(r'(?:CHECK_BAD |ERROR: Failed to load script ")res://([^"]+\.gd)', l)
+        if m and not any(x.startswith(m[1] + ':') for x in found): found.append(f'{m[1]}:?: не открылся')
+    return found
+
+def code_check():
+    with Lock():
+        run(['--headless', '--import'], 600)
+        code, out = run(['--headless', '-s', 'res://tools/check_code.gd'], 300)
+    bad = errors(out)
+    done = next((l.split()[1] for l in out if l.startswith('CHECK_DONE ')), None)
+    print('\n'.join(bad))
+    if done is None: print('\n'.join(out[-20:])); print('Проверка не дошла до конца, код', code)
+    print(f'ОШИБОК: {len(bad)}' if bad else f'OK, проверено файлов: {done}')
+    raise SystemExit(1 if bad or done is None else 0)
+
 def main():
     a = sys.argv[1:]
+    if a[:1] == ['code']: code_check()
     if not a or a[0] not in ('import', 'test', 'shot'): raise SystemExit(__doc__)
     with Lock():
         code, out = run(['--headless', '--import'], 600)
