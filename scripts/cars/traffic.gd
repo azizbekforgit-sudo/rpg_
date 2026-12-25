@@ -256,6 +256,11 @@ func quiet(pos: Vector3, radius: float, seconds: float) -> void:
 		_quiet.append({pos = pos / S, r = radius / S, until = _clock + seconds})
 
 
+## этап сюжета кончился: поток снова везде (зовёт story.gd)
+func quiet_off() -> void:
+	_quiet.clear()
+
+
 func is_quiet(at: Vector3) -> bool:
 	return _quiet.any(func(q: Dictionary) -> bool: return _clock < q.until and _flat(at - q.pos) < q.r)
 

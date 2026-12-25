@@ -1,8 +1,12 @@
 extends Node
 ## Ядро главы: порядок этапов, контекст, провал и повтор только этого этапа, награда. Старое: StoryService.
-## Этап: scripts/game/stages/<type>.gd, на каждую попытку новый объект:
-##   prepare(ctx)?  расставить мир (при начале видео перед этапом и перед повтором)
-##   run(ctx)       начать; step(dt)? каждый кадр; cleanup()? убрать за собой; finish()? расстановка после главы
+## Этап: scripts/game/stages/<type>.gd, на каждую попытку новый объект. Порядок у всех один:
+##   1. prepare(ctx)?  расставить мир: под роликом, после сценки, перед повтором и после загрузки сохранения
+##   2. run(ctx)       начать; step(dt)? каждый кадр
+##   3. ctx.done() или ctx.fail(причина): первый ответ главный. Мёртвый игрок этап не проходит
+##   4. cleanup()?     этап убирает своё; за ним _restore() возвращает камеру, время, управление, поток, звёзды и экран
+## Шаг 4 идёт всегда, через _close(): успех, провал, смерть, выход из миссии.
+## Начало каждого этапа пишется в сохранение (checkpoint), resume() продолжает с него.
 ## go_to ещё умеет stand(story) / unstand() / ask(pos): профессор ждёт вне главы.
 
 const Words := preload("res://scripts/game/words.gd")
@@ -17,6 +21,9 @@ const BROKEN := 1.5 ## с: этапа нет, идём дальше
 const STAND_AGAIN := 12.0 ## с после конца главы убираем её людей и чужие машины
 const SEATS := 2 ## в машине меньше мест: миссия даёт такси
 const OWN_NEAR := 70.0 ## м: ближе дорога уже твёрдая, такси не провалится
+const HOW_FOR := 25.0 ## с: сколько под целью видно, как её сделать; при повторе весь этап
+const SEAT_TIME := 1.5 ## с от начала этапа: игрока ещё сажают в машину
+const GROUND_WAIT := 8.0 ## с: дольше не ждём землю после загрузки
 const LEFT_FAR := 120.0 ## м: отсюда не видно, как убирают пожарную машину
 
 
@@ -37,6 +44,10 @@ class Ctx extends RefCounted:
 	func goal(text: String, at: Variant = null) -> void:
 		if not alive():
 			return
+		# вышел из машины посреди погони: цель сейчас одна, сесть обратно
+		if stage.get("car", "") == "taxi" and _attempt.time > SEAT_TIME and cars and cars.health("taxi") > 0.0 and not cars.player_in_taxi():
+			text = Words.t("Вернись в машину")
+			at = cars.get_car("taxi").global_position
 		story.target = at
 		var hud := game.sys("hud")
 		if hud:
@@ -159,8 +170,8 @@ func next_goal() -> Dictionary:
 			var me := game.focus().global_position
 			var enter := game.sys("enter")
 			var on_foot: bool = enter != null and enter.car_of_player() == null
-			if not next.has("after"):
-				return {pos = at, text = Words.f("Сядь в жёлтое такси: подойди и нажми %s", ["E"])}
+			if not next.has("after") and own_car() == null:
+				return {pos = at, text = Words.f("Сядь в жёлтое такси: подойди и нажми %s", [Keys.label("interact")])}
 			if on_foot and own_car() and at.distance_to(me) > 60.0 and own.global_position.distance_to(me) < at.distance_to(me):
 				return {pos = own.global_position, text = Words.t("Садись в своё такси")}
 			if at.distance_to(me) < 25.0 and not on_foot:
@@ -318,9 +329,17 @@ func begin(id := "") -> bool:
 		return false
 	if driven():
 		own = driven()
-	_choose(chapters.get(id, chapters.values()[0]))
-	if not _by_id.has(data.stages[0].next):
+	var chapter: Dictionary = chapters.get(id, chapters.values()[0])
+	if not chapter.stages.any(func(stage: Dictionary) -> bool: return stage.id == chapter.stages[0].next):
 		return false
+	_open(chapter, chapter.stages[0].next)
+	_after(0.0, _play) # после ответа на E
+	return true
+
+
+## общее начало: глава с первого этапа и глава из сохранения
+func _open(chapter: Dictionary, first: String) -> void:
+	_choose(chapter)
 	_retire()
 	_unstand()
 	_sweep(true)
@@ -329,7 +348,7 @@ func begin(id := "") -> bool:
 	if own_car() and _run.cars: # второе такси не появляется: этапы ставят и ведут эту
 		_run.cars.adopt("taxi", own)
 		_run.fresh = true # первый этап поставит её на место и посадит игрока
-	stage_id = data.stages[0].next
+	stage_id = first
 	_film_light(data.stages.any(func(stage: Dictionary) -> bool: return stage.type == "video"))
 	facts = {}
 	bonus = 0
@@ -338,8 +357,106 @@ func begin(id := "") -> bool:
 		if hud.has_method("cast"):
 			hud.cast(data.get("cast", {}))
 		hud.title(Words.t("Миссия. " if data.has("after") else "Глава 1. ") + title_of(data), 3.0)
-	_after(0.0, _play) # после ответа на E
+
+
+# ---------- сохранение этапа ----------
+
+## начало этапа: где такси и игрок, что уже случилось. Повтор его не трогает
+func _checkpoint() -> void:
+	var save := game.sys("save") if game else null
+	var player: Node3D = game.sys("player") if game else null
+	if save == null or player == null or _run.places == null:
+		return
+	var spots := {}
+	for name_: String in _run.places._own:
+		spots[name_] = _pack(_run.places._own[name_])
+	var at := {chapter = data.id, stage = stage_id, facts = facts.duplicate(true), bonus = bonus, spots = spots,
+		player = _pack({pos = player.global_position, yaw = player.global_rotation.y})}
+	var taxi: Object = _run.cars.get_car("taxi") if _run.cars else null
+	if taxi:
+		at.taxi = _pack({pos = taxi.global_position / U.STUD - Vector3(0, taxi.height / U.STUD, 0), yaw = taxi.global_rotation.y})
+	save.store("checkpoint", at)
+	if not game.testing:
+		save.flush()
+
+
+## глава кончилась или игрок вышел из неё: продолжать нечего
+func _forget_checkpoint() -> void:
+	var save := game.sys("save") if game else null
+	if save:
+		save.store("checkpoint", {})
+		if not game.testing:
+			save.flush()
+
+
+static func _pack(place: Dictionary) -> Array:
+	return [place.pos.x, place.pos.y, place.pos.z, place.yaw]
+
+
+## {} если в файле не место
+static func _unpack(raw: Variant) -> Dictionary:
+	if not raw is Array or raw.size() != 4 or raw.any(func(n: Variant) -> bool: return not (n is float or n is int)):
+		return {}
+	return {pos = Vector3(raw[0], raw[1], raw[2]), yaw = float(raw[3])}
+
+
+## сохранённый этап: {} если его нет, он из другой версии игры или испорчен
+func saved_stage() -> Dictionary:
+	var save := game.sys("save") if game else null
+	var at: Variant = save.take("checkpoint", {}) if save else {}
+	if not at is Dictionary or not chapters.has(at.get("chapter")) or _unpack(at.get("player")).is_empty():
+		return {}
+	var here: Array = chapters[at.chapter].stages.filter(func(stage: Dictionary) -> bool: return stage.id == at.get("stage"))
+	return at if not here.is_empty() and here[0].type != "go_to" else {}
+
+
+## «Продолжить» в меню: с начала того этапа, на котором вышел
+func resume() -> bool:
+	var at := saved_stage()
+	var player := game.sys("player") if game else null
+	if at.is_empty() or busy() or player == null:
+		return false
+	at = at.duplicate(true)
+	_open(chapters[at.chapter], at.stage)
+	_run.fresh = true # мир пустой: этап расставит его сам
+	facts = at.facts if at.get("facts") is Dictionary else {}
+	bonus = int(at.get("bonus", 0))
+	var spots: Dictionary = at.spots if at.get("spots") is Dictionary else {}
+	for name_: String in spots:
+		var spot := _unpack(spots[name_])
+		if not spot.is_empty():
+			_run.places.set_place(name_, spot)
+	var hero := _unpack(at.player)
+	player.teleport(hero.pos + Vector3.UP * 0.5, hero.yaw)
+	player.set_physics_process(false) # земли под ногами ещё нет
+	game.sys("state").hold("resume", "PLAY")
+	_run.landing = true
+	var mine := _generation
+	var land := func() -> void: _land(mine, _unpack(at.get("taxi")))
+	var city := game.sys("city")
+	if city:
+		city.jump()
+		city.ready_around.connect(land, CONNECT_ONE_SHOT)
+	_after(GROUND_WAIT if city else 0.0, land)
 	return true
+
+
+## земля загрузилась: ставим такси и начинаем этап
+func _land(generation: int, taxi: Dictionary) -> void:
+	if generation != _generation or not _run.get("landing", false):
+		return
+	_on_ground()
+	if _run.cars and not taxi.is_empty():
+		_run.cars.put("taxi", taxi)
+	_play()
+
+
+func _on_ground() -> void:
+	if not _run.get("landing", false):
+		return
+	_run.landing = false
+	game.sys("player").set_physics_process(true)
+	game.sys("state").release("resume")
 
 
 ## игрока вырубили (player.gd зовёт после смерти)
@@ -349,10 +466,11 @@ func player_down() -> void:
 	_finish(_attempt, "fail", "knocked_out")
 
 
-## выйти из главы
+## выйти из главы (меню, «Выйти из миссии»)
 func abort() -> void:
 	if not busy():
 		return
+	_forget_checkpoint()
 	var run := _free()
 	_take_car(run)
 	_clear_world(run)
@@ -431,7 +549,9 @@ func _play() -> void:
 		_after(0.5, _play) # ждём живого персонажа
 		return
 	var stage: Dictionary = _by_id[stage_id]
-	_attempt = {module = null, ctx = null, closed = false, result = "", reason = ""}
+	if _run.try == 1:
+		_checkpoint()
+	_attempt = {module = null, ctx = null, closed = false, result = "", reason = "", time = 0.0}
 	if not modules.has(stage.type):
 		push_warning("[story] нет этапа " + stage.type)
 		_after(BROKEN, _finish.bind(_attempt, "done", ""))
@@ -444,9 +564,10 @@ func _play() -> void:
 		_run.fresh = false
 	var mine := _attempt
 	module.run(_attempt.ctx)
-	if stage.has("how") and _run.try == 1 and not mine.closed:
-		var hud := game.sys("hud")
-		if hud:
+	var hud := game.sys("hud")
+	if hud and stage.has("how") and not mine.closed:
+		hud.how(Words.of(stage, "how"), HOW_FOR if _run.try == 1 else INF)
+		if _run.try == 1:
 			hud.card(Words.of(stage, "goal"), Words.of(stage, "how"))
 	var camera := game.sys("camera")
 	if camera and camera.has_method("snap") and stage.type not in SHOWS and stage.type != "choice" and _run.try > 1: # повтор: камера сразу за машиной
@@ -465,11 +586,15 @@ func _prepare_next(video: Dictionary) -> void:
 		var ctx := _context(next)
 		module.prepare(ctx)
 		_run.prepared = next.id
+		_run.fresh = false # уже расставлено, второй раз не надо
 
 
 func _finish(attempt: Dictionary, result: String, reason: String) -> void:
 	if attempt != _attempt or attempt.is_empty() or attempt.closed or attempt.result != "":
 		return
+	var player := game.sys("player") if game else null
+	if result == "done" and player and player.hp <= 0 and _by_id[stage_id].type not in SHOWS:
+		return # упал в последний миг: это провал, его пришлёт player_down()
 	attempt.result = result
 	attempt.reason = reason
 	_after(0.0, _advance.bind(attempt))
@@ -483,6 +608,34 @@ func _close() -> void:
 	_attempt = {}
 	if attempt.module and attempt.module.has_method("cleanup"):
 		attempt.module.cleanup()
+	_restore()
+
+
+## всё, что этап мог взять у города, возвращается, даже если его cleanup() сломался или забыл
+func _restore() -> void:
+	Engine.time_scale = 1.0
+	if game == null:
+		return
+	var state := game.sys("state")
+	if state:
+		for why: String in ["video", "choice", "scene"]:
+			state.release(why)
+	var camera := game.sys("camera")
+	if camera and camera.mode == "taken":
+		camera.give_back()
+	var combat := game.sys("combat")
+	if combat:
+		combat.set_process_unhandled_input(true)
+	var traffic := game.sys("traffic")
+	if traffic:
+		traffic.quiet_off()
+	var wanted := game.sys("wanted")
+	if wanted and wanted.stars > 0:
+		wanted.story({})
+	target = null
+	var hud := game.sys("hud")
+	if hud:
+		hud.stage_over()
 
 
 func _advance(attempt: Dictionary) -> void:
@@ -503,13 +656,15 @@ func _advance(attempt: Dictionary) -> void:
 		return
 	var hud := game.sys("hud")
 	if hud:
-		hud.fail(reason)
+		hud.fail(reason, _by_id[stage_id].type)
+		hud.goal(Words.t("Сейчас повторим этот этап"))
 	_run.try += 1
 	_after(RETRY, _play)
 
 
 func _free() -> Dictionary:
 	_close()
+	_on_ground()
 	_film_light(false)
 	var run := _run
 	_run = {}
@@ -530,6 +685,7 @@ func _clear_world(run: Dictionary) -> void:
 
 func _complete() -> void:
 	var run := _free()
+	_forget_checkpoint()
 	var paid := 0
 	var economy := game.sys("economy")
 	var sum := int(facts.get("reward", data.reward)) + bonus
@@ -566,8 +722,13 @@ func _take_car(run: Dictionary) -> void:
 		own = cars.parked
 		cars.bring_parked(car)
 		_left_car = car
+	elif car.kind == "fire": # миссию продолжили из сохранения: своё такси появится рядом само
+		own = null
+		_left_car = car
 	else:
 		own = car
+	if car.health <= 0.0: # вышел из миссии на разбитой
+		car.repair()
 
 
 ## пожарную убираем, когда игрок вышел и уехал; now: сразу, началась другая миссия
@@ -680,5 +841,7 @@ func step(dt: float) -> void:
 		if s.has_method("step"):
 			s.step(dt)
 	var module: Object = _attempt.get("module")
-	if module and not _attempt.closed and module.has_method("step"):
-		module.step(dt)
+	if module and not _attempt.closed:
+		_attempt.time += dt
+		if module.has_method("step"):
+			module.step(dt)

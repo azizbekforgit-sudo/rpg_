@@ -95,11 +95,20 @@ func play() -> void:
 	close()
 
 
+## миссию можно бросить: всё убирается, начать её заново можно у метки
+func leave_mission() -> void:
+	game.sys("story").abort()
+	close()
+
+
 func resume_saved() -> void:
 	var save := game.sys("save")
 	var player := game.sys("player")
 	close()
 	if save == null or player == null:
+		return
+	var story := game.sys("story")
+	if story and story.resume(): # вышел посреди миссии: с начала того же этапа
 		return
 	var p: Variant = save.take("pos")
 	if p is Array and p.size() == 3:
@@ -189,6 +198,9 @@ func _build() -> void:
 		_label("Пауза", 36, ACCENT)
 		_play = _button("Продолжить", close, true)
 		_button("Настройки", _show_settings.bind(true))
+		var story := game.sys("story")
+		if story and story.busy():
+			_button("Выйти из миссии", leave_mission)
 		_button("Выход из игры", func() -> void: get_tree().quit())
 	if _play and not _play.disabled:
 		_play.grab_focus.call_deferred()

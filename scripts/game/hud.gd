@@ -36,6 +36,8 @@ var _goal := ""
 var _marker: Variant = null
 var _guide: Node
 var _next := {} ## куда ехать, пока миссии нет: {pos, text}
+var _how := ["", 0.0] ## как сделать, строкой под целью; осталось секунд
+var _goal_bottom := 0.0 ## px: полоски машин рисуются ниже цели
 var _card := ["", "", 0.0] ## что сделать, как, осталось секунд
 var _beam: MeshInstance3D
 var _queue: Array = [] ## [имя, цвет, текст, секунды]
@@ -128,16 +130,31 @@ func title(text: String, sec: float, sub: String = "", color: Color = ACCENT) ->
 	_title = [text, sub, color, sec]
 
 
-func fail(reason: String) -> void:
+## stage: тип этапа, у некоторых свой совет
+func fail(reason: String, stage := "") -> void:
 	hush()
 	_card[2] = 0.0
 	var why := Words.t(FAIL_TEXT.get(reason, "Не вышло"))
-	title(why, FAIL_TIME, Words.keys(Words.tip(reason), _phone()), RED)
+	title(why, FAIL_TIME, Words.keys(Words.tip(reason, stage), _phone()), RED)
 
 
 ## крупная подсказка в начале этапа: что сделать и как. {gas} и другие метки станут кнопками игрока
 func card(what: String, how: String) -> void:
 	_card = [Words.t(what), Words.keys(Words.t(how), _phone()), CARD_TIME]
+
+
+## то же «как», мелко под целью: крупная подсказка уже ушла, а игрок забыл
+func how(text: String, sec: float) -> void:
+	_how = [Words.keys(Words.t(text), _phone()), sec]
+
+
+## этап кончился: его цель, полоски и счётчик больше не нужны. Реплики договариваются
+func stage_over() -> void:
+	_goal = ""
+	_marker = null
+	_bars = []
+	_info = ""
+	_how[1] = 0.0
 
 
 func done(head: String, reward: int) -> void:
@@ -167,9 +184,7 @@ func bars(list: Array) -> void:
 
 func clear() -> void:
 	hush()
-	_goal = ""
-	_marker = null
-	_bars = []
+	stage_over()
 	_title[3] = 0.0
 	_card[2] = 0.0
 
@@ -279,6 +294,7 @@ func _process(dt: float) -> void:
 			_say_left = _say[3]
 	_title[3] = maxf(0.0, _title[3] - dt)
 	_card[2] = maxf(0.0, _card[2] - dt)
+	_how[1] = maxf(0.0, _how[1] - dt)
 	_busted = maxf(0.0, _busted - dt)
 	_toast_left = maxf(0.0, _toast_left - dt)
 	_gain_left = maxf(0.0, _gain_left - dt)
@@ -392,6 +408,7 @@ func _paint_goal(_v: Vector2, phone: bool) -> void:
 	var text := Words.t(_goal)
 	if text == "" and not _next.is_empty():
 		text = "%s, %s" % [_next.text, Words.far(_guide.left)]
+	_goal_bottom = 0.0
 	if text == "":
 		return
 	var size := 15 if phone else 19
@@ -401,13 +418,23 @@ func _paint_goal(_v: Vector2, phone: bool) -> void:
 	var at := Vector2(16, 16)
 	_box(Rect2(at, Vector2(w + 28, h + 18)))
 	_ui.draw_multiline_string(_font, at + Vector2(14, 9 + _font.get_ascent(size)), text, HORIZONTAL_ALIGNMENT_LEFT, width, size)
+	_goal_bottom = at.y + h + 18
+	if _how[1] <= 0.0 or _how[0] == "" or _card[2] > 0.0 or _title[3] > 0.0: # крупная подсказка говорит то же самое
+		return
+	var small := 11 if phone else 14
+	var box := _font.get_multiline_string_size(_how[0], HORIZONTAL_ALIGNMENT_LEFT, width, small)
+	_box(Rect2(at.x, _goal_bottom + 4, minf(width, box.x) + 28, box.y + 12))
+	_ui.draw_multiline_string(_font, Vector2(at.x + 14, _goal_bottom + 10 + _font.get_ascent(small)), _how[0], HORIZONTAL_ALIGNMENT_LEFT, width, small, -1, DIM)
+	_goal_bottom += box.y + 16
 
 
 ## стрелка к следующему повороту и метры; рядом с целью стрелка смотрит прямо на неё
 func _paint_guide(v: Vector2, phone: bool) -> void:
 	var to: Variant = _where()
 	var cam := get_viewport().get_camera_3d()
-	if to == null or cam == null or _title[3] > 0.0 or _card[2] > 0.0 or _busted > 0.0:
+	if to == null or cam == null:
+		return
+	if v.y < 500.0 and (_title[3] > 0.0 or _card[2] > 0.0 or _busted > 0.0): # на телефоне плашка на том же месте
 		return
 	var turn: Dictionary = _guide.turn
 	var angle := 0.0
@@ -519,7 +546,7 @@ func _paint_status(v: Vector2, phone: bool) -> void:
 
 
 func _paint_bars(phone: bool) -> void:
-	var y := 112.0 if phone else 76.0
+	var y := maxf(112.0 if phone else 76.0, _goal_bottom + 8.0)
 	for bar: Dictionary in _bars:
 		var w := 130.0 if phone else 240.0
 		var name_ := Words.t(bar.name)

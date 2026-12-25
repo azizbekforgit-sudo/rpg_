@@ -10,6 +10,7 @@ const UZ := {
 	"Сядь в жёлтое такси: подойди и нажми %s": "Sariq taksiga o'tiring: yaqin borib %s bosing",
 	"Садись в своё такси": "Taksingizga o'tiring", "Вернись в машину": "Mashinaga qayting",
 	"Въезжай в жёлтый кружок и остановись": "Sariq doiraga kirib to'xtang",
+	"Сейчас повторим этот этап": "Hozir shu bosqichni takrorlaymiz",
 	"Прямо": "To'g'ri", "Налево": "Chapga", "Направо": "O'ngga", "Развернись": "Orqaga buriling", "Цель рядом": "Manzil yaqin",
 	"через %d м": "%d m dan keyin", "до цели %s": "manzilgacha %s", "%d м": "%d m", "%.1f км": "%.1f km",
 	"Продолжение следует": "Davomi bor",
@@ -35,11 +36,12 @@ const UZ := {
 }
 ## причина провала -> [что попробовать, по-узбекски]
 const TIPS := {
-	"car_destroyed": ["Не бейся о стены. Отъедь на 5 с: машина чинится сама", "Devorga urilmang. 5 soniya chetda turing: mashina o'zi tuzaladi"],
+	"car_destroyed": ["Бей бортом и не бейся о стены. Чёрный дым: машина на пределе, уезжай", "Yon tomon bilan uring, devorga urilmang. Qora tutun: mashina tugayapti, qoching"],
 	"knocked_out": ["Держи {block}: блок. Отходи, когда бьют двое", "{block} bosib turing: himoya. Ikkitasi ursa, chekining"],
 	"hurt": ["Здоровье само растёт до половины, еда из магазина лечит дальше", "Sog'liq yarmigacha o'zi tiklanadi, qolganini do'kondagi ovqat davolaydi"],
 	"busted": ["Не останавливайся рядом с полицией. Заезжай во двор: метка «Д»", "Politsiya yonida to'xtamang. «Д» belgili hovliga kiring"],
 	"time": ["Езжай по линии на карте, не сворачивай", "Xaritadagi chiziq bo'ylab yuring"],
+	"time_chase": ["Тарань красную сзади и в бок: каждый сильный удар укорачивает её полоску", "Qizil mashinani orqadan va yondan uring: har kuchli zarba chizig'ini qisqartiradi"],
 	"target_lost": ["Держись ближе 200 м: смотри на стрелку сверху", "200 metrdan uzoqlashmang: tepadagi strelkaga qarang"],
 	"cargo_lost": ["Тормози заранее, поворачивай мягко", "Oldindan tormoz bering, yumshoq buriling"],
 	"race_lost": ["Тормози до поворота, а не в нём", "Burilishdan oldin tormoz bering"],
@@ -77,8 +79,8 @@ static func keys(text: String, phone: bool) -> String:
 	return text
 
 
-static func tip(reason: String) -> String:
-	return TIPS.get(reason, ["", ""])[1 if uz else 0]
+static func tip(reason: String, stage := "") -> String:
+	return TIPS.get(reason + "_" + stage, TIPS.get(reason, ["", ""]))[1 if uz else 0]
 
 
 static func far(metres: float) -> String:

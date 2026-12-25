@@ -108,7 +108,7 @@ func flush() -> bool:
 	return write_file(path, data)
 
 
-## место и здоровье: только пешком или в машине вне главы (глава начинается заново)
+## место и здоровье: только вне главы. В главе место хранит checkpoint, его пишет story.gd
 func _remember_player() -> void:
 	if game == null or not game.is_ready or game.testing:
 		return
