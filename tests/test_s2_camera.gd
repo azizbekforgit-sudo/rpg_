@@ -18,3 +18,16 @@ func test_eyes(t: Object) -> void:
 		var p: Dictionary = Car.parts(k)
 		if k != "gentra":
 			t.ok(p.has("eye") and p.eye[1] > p.seats[0].pos[1] + 2.0, "глаза над креслом: " + k)
+
+
+func test_look_up(t: Object) -> void:
+	var C: GDScript = load("res://scripts/cars/game_camera.gd")
+	var cam: Node3D = C.new()
+	cam.game = Game.new()
+	cam._rotate(Vector2(0, -5000))
+	t.near(rad_to_deg(cam._foot_pitch), 60.0, 0.5, "пешком видно крыши")
+	cam._rotate(Vector2(0, 5000))
+	t.near(cam._foot_pitch, -0.6, 0.001, "вниз как раньше")
+	t.near(C.IDLE, 3.0, 0.001, "камера ждёт 3 с без мыши")
+	cam.game.free()
+	cam.free()

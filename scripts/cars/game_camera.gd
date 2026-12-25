@@ -5,12 +5,14 @@ extends Node3D
 const S := U.STUD
 const FOOT_DIST := 4.5 ## м
 const FIGHT_DIST := 6.2 ## м: в драке дальше, чтобы были видны герой и враги
-const IDLE := 1.5 ## с без мыши: камера сама встаёт за спину или за машину (тачпад)
+const IDLE := 3.0 ## с без мыши: камера сама встаёт за спину или за машину (тачпад)
 const BEHIND_SPEED := 1.6 ## рад/с: как быстро заходит за спину
 const BEHIND_PITCH := -0.2 ## наклон, к которому возвращается
 const FIGHT_KEEP := 0.6 ## рад: враг дальше от середины кадра, камера доворачивает к нему
 const CLOSE := 1.2 ## м: ближе камера оказалась бы в голове, человека прячем
 const FOOT_HEIGHT := 1.4
+const FOOT_DOWN := -0.6 ## рад: пешком вниз
+const FOOT_UP := 1.05 ## рад, 60°: пешком вверх, чтобы видеть крыши домов
 const FOV := 70.0
 const FOV_FIRST := 78.0
 const BLEND := 0.35 ## переход между видами, с
@@ -119,8 +121,8 @@ static func ease_dist(dist: float, allowed: float, dt: float) -> float:
 
 
 ## сдвиг вида мышью: [yaw, pitch]
-static func turn(yaw: float, pitch: float, delta: Vector2, sens: float) -> Array:
-	return [yaw - delta.x * 0.005 * sens, clampf(pitch - delta.y * 0.004 * sens, deg_to_rad(-35), deg_to_rad(40))]
+static func turn(yaw: float, pitch: float, delta: Vector2, sens: float, low := deg_to_rad(-35), high := deg_to_rad(40)) -> Array:
+	return [yaw - delta.x * 0.005 * sens, clampf(pitch - delta.y * 0.004 * sens, low, high)]
 
 
 ## насколько довернуть камеру пешком к курсу героя. Идёт на камеру: синус около нуля, она не крутится
@@ -150,9 +152,9 @@ func _rotate(delta: Vector2) -> void:
 		_yaw = r[0]
 		_pitch = r[1]
 	else:
-		var r := turn(_foot_yaw, _foot_pitch, delta, _sensitivity())
+		var r := turn(_foot_yaw, _foot_pitch, delta, _sensitivity(), FOOT_DOWN, FOOT_UP)
 		_foot_yaw = r[0]
-		_foot_pitch = clampf(r[1], -0.6, 0.45)
+		_foot_pitch = r[1]
 	_idle = 0.0
 
 
