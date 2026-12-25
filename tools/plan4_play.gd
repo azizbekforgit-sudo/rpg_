@@ -457,7 +457,7 @@ func _drive(to: Vector3, dt: float, stop: bool, top := 95.0, direct := false) ->
 	if not here.is_empty() and Logic.narrow(Graph, here.link): # во дворе не гоняет
 		speed = minf(speed, 45.0)
 	if stop:
-		speed = minf(speed, sqrt(2.0 * (14.0 if car.kind == "fire" else 40.0) * maxf(0.0, away - 14.0)) + 4.0) # грузовик тормозит долго
+		speed = minf(speed, sqrt(2.0 * (9.0 if car.kind == "fire" else 40.0) * maxf(0.0, away - 14.0)) + 4.0) # грузовик тормозит долго
 	var forward: float = car.speed / U.STUD
 	var side_ := 0.0
 	var out: Array = [-1.0 if forward > 3.0 else 0.0, 0.0]
