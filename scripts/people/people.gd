@@ -48,6 +48,7 @@ const BUMP_DIST := 2.0 * S
 const BUMP_SPEED := 9.0 * S
 const MAX_HP := 100.0
 const STEP := 0.05 ## шаг расчёта
+const WARM_BY := 4 ## сколько внешностей готовить за кадр на экране загрузки
 const PRIORITY := {Down = 100, Fall = 95, Stagger = 90, Dodge = 85, HandsUp = 80, Flee = 70, Fight = 60, Cower = 55,
 	Duty = 50, Report = 40, Argue = 35, Watch = 30, Talk = 20, Job = 10, Walk = 5}
 const KEEP := ["Fight", "Talk", "Down", "Fall"] ## дерётся, говорит, лежит: не убираем
@@ -133,6 +134,17 @@ func _ready() -> void:
 
 func start() -> void:
 	add_child(RoomPeople.new(game, self))
+	var city: Node = game.sys("city")
+	if city and not game.is_ready:
+		PersonMesh.data(1)
+		var ids := PersonMesh.people.keys()
+		for i in range(0, ids.size(), WARM_BY):
+			city.warm.append(_warm.bind(ids.slice(i, i + WARM_BY)))
+
+
+func _warm(ids: Array) -> void:
+	for id: String in ids:
+		PersonMesh.mesh_of(int(id))
 
 
 func now() -> float:
@@ -247,7 +259,7 @@ func set_state(id: int, state: String) -> void:
 
 func move_to(id: int, points: Array, speed := WALK) -> void:
 	var n := get_npc(id)
-	if n:
+	if n and n.seat < 0: # сидящий в машине сам не идёт
 		n.anim = ""
 		n.path = points.duplicate()
 		n.from = FootGraph.nearest(n.base)
@@ -285,7 +297,7 @@ func face(id: int, pos: Vector3) -> void:
 ## поза дела из Pose до смены шага или состояния
 func play(id: int, anim: String) -> void:
 	var n := get_npc(id)
-	if n:
+	if n and n.seat < 0:
 		n.anim = anim
 		n.anim_state = n.state
 		n.anim_until = _clock + Pose.ONCE[anim] if Pose.ONCE.has(anim) else INF
@@ -717,16 +729,29 @@ func seat(model_id: int, car: Node3D, index := -1) -> int:
 	var id := spawn(model_id, car.global_position if car.is_inside_tree() else car.position, {keep = true})
 	if id == 0:
 		return 0
+	ride(id, car, index)
+	if car.seats[index].driver:
+		car.driver = str(id)
+	return id
+
+
+## готового человека на место index. Один путь для водителей потока и людей главы
+func ride(id: int, car: Node3D, index: int) -> void:
 	var n := get_npc(id)
+	if n == null:
+		return
+	stop(id)
 	n.ride = car
 	n.seat = index
 	n.anim = "car_drive" if car.seats[index].driver else "car_passenger"
 	n.anim_state = n.state
 	n.anim_until = INF
-	if car.seats[index].driver:
-		car.driver = str(id)
 	_ride(n)
-	return id
+
+
+## занято кем-то кроме самого who
+func seat_taken(car: Node3D, index: int, who := 0) -> bool:
+	return _npcs.values().any(func(n: Npc) -> bool: return n.id != who and n.seat == index and n.ride == car)
 
 
 ## высадить: тот же человек встаёт в точке at и дальше обычный прохожий
@@ -743,10 +768,13 @@ func unseat(id: int, at: Vector3) -> void:
 	n.node = FootGraph.nearest(at)
 
 
-## ступни под сиденьем по той же посадке, что у игрока (Enter.seat_top, player._ride)
+## где человек для расчётов. Рисует его в машине npc_view: каждый кадр и с наклоном кузова
 func _ride(n: Npc) -> void:
 	if not is_instance_valid(n.ride): # машину убрали
-		despawn(n.id)
+		if n.story: # человека главы убирает только сюжет
+			unseat(n.id, n.pos)
+		else:
+			despawn(n.id)
 		return
 	var car := n.ride
 	var enter: Node = game.sys("enter") if game else null

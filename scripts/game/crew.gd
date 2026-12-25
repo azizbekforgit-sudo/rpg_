@@ -8,7 +8,7 @@ const TWIN := 60.0 ## м: рядом двойника нет
 const STAT := "tough"
 
 var game: Game
-var members := {} ## who -> {id, car, seat}
+var members := {} ## who -> {id}
 
 var _cast := {}
 var _after := {}
@@ -46,7 +46,7 @@ func put(who: String, pos: Vector3, look: Variant = null, opts := {}) -> int:
 	var id: int = people.spawn(model, at, spawn)
 	if id == 0:
 		return 0
-	members[who] = {id = id, car = null, seat = -1}
+	members[who] = {id = id}
 	var brain := game.sys("brain")
 	if brain:
 		brain.hold(id, {punch = opts.get("punch", 1.0)})
@@ -55,28 +55,31 @@ func put(who: String, pos: Vector3, look: Variant = null, opts := {}) -> int:
 	return id
 
 
-## driver: за руль; иначе заднее правое сиденье
+## driver: за руль; иначе заднее правое сиденье, занято: соседнее. Дальше везёт people.ride, как водителей потока
 func seat(who: String, car: Object, driver := false) -> void:
+	var people := game.sys("people")
+	if people == null or car == null:
+		return
 	var index: int = car.driver_seat()
 	if not driver:
 		var best := -INF
 		for i in car.seats.size():
 			var at: Vector3 = car.seats[i].pos
-			if not car.seats[i].driver and at.z * 10.0 + at.x > best:
+			if not car.seats[i].driver and not people.seat_taken(car, i, npc_id(who)) and at.z * 10.0 + at.x > best:
 				best = at.z * 10.0 + at.x
 				index = i
+		if best == -INF: # свободных нет: за руль пассажира не сажаем
+			push_warning("[crew] нет места для " + who)
+			return
 	var id := npc_id(who)
 	if id == 0:
 		id = put(who, car.seat_position(index) / U.STUD)
-	if id == 0:
-		return
-	members[who].car = car
-	members[who].seat = index
-	_sync()
+	people.ride(id, car, index)
 
 
 func seated(who: String) -> bool:
-	return members.has(who) and members[who].car != null
+	var id := npc_id(who)
+	return id != 0 and game.sys("people").get_npc(id).seat >= 0
 
 
 func play(who: String, anim: String) -> void:
@@ -110,22 +113,3 @@ func clear() -> void:
 	_after = {}
 	for fn: Callable in after.values():
 		fn.call()
-
-
-func _sync() -> void:
-	var people := game.sys("people")
-	for who: String in members:
-		var m: Dictionary = members[who]
-		if m.car == null:
-			continue
-		if not is_instance_valid(m.car): # машину убрали
-			m.car = null
-			continue
-		var car: Node3D = m.car
-		var id: int = m.id
-		people.place(id, car.seat_position(m.seat) - Vector3(0, U.STUD, 0), car.global_rotation.y)
-		people.play(id, "sit")
-
-
-func _physics_process(_dt: float) -> void:
-	_sync()

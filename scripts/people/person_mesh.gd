@@ -57,16 +57,21 @@ static func build(id: int, wear := "") -> Skeleton3D:
 			from = _at(r[5])
 		sk.set_bone_rest(b, Transform3D(Basis.IDENTITY, r[6] - from))
 	sk.reset_bone_poses()
-	var key := "%d%s" % [id, wear]
-	if not _cache.has(key):
-		_cache[key] = _mesh(d, wear)
 	var mi := MeshInstance3D.new()
-	mi.mesh = _cache[key]
+	mi.mesh = mesh_of(id, wear)
 	sk.add_child(mi)
 	mi.skin = sk.create_skin_from_rest_transforms()
 	mi.skeleton = NodePath("..")
 	sk.scale = Vector3.ONE * (float(d.height) / BASE_HEIGHT * STUD)
 	return sk
+
+
+## сетка одна на всех одинаковых; первая сборка 7-15 мс, поэтому people.gd собирает их на экране загрузки
+static func mesh_of(id: int, wear := "") -> ArrayMesh:
+	var key := "%d%s" % [id, wear]
+	if not _cache.has(key):
+		_cache[key] = _mesh(data(id), wear)
+	return _cache[key]
 
 
 static func _at(joint: String) -> Vector3:

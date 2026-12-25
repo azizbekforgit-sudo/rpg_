@@ -14,6 +14,10 @@ const BODY_DIST := 3.0 ## тело включаем чуть раньше, че�
 const BUBBLE_TIME := 3.5
 const STEPS := "Step_F"
 const LYING := ["Down", "Fall"]
+const SIT_TALL := 6.0 ## studs: выше этого в машине не сидят, рост для салона уменьшаем
+const SIT_LEAST := 0.7 ## меньше этой доли фигуру не сжимаем
+const ROOF := 0.2 ## studs: толщина крыши, до неё голова не достаёт
+const PELVIS := 2.2 ## таз над ступнями в единицах фигуры
 const POOL_MAX := 24 ## скрытых видов в запасе, остальные освобождаем
 
 var people: Node
@@ -47,6 +51,8 @@ class Shown extends RefCounted:
 	var down_until := 0.0 ## сбит, но не нокаутирован
 	var hands_until := 0.0 ## держит руки «сдаюсь»
 	var car_pose := "" ## сидит в машине: поза поставлена один раз
+	var car: Node3D ## в какой машине сидит
+	var seat_at := Vector3.ZERO ## где ступни внутри машины, м
 	var size := Vector3.ONE ## масштаб роста от PersonMesh
 
 
@@ -263,20 +269,45 @@ func _animate(s: Shown, npc: Variant, speed: float, dt: float, now: float) -> vo
 	_fight(s, npc, speed)
 
 
-## в машине: место берём как есть, поза не считается каждый кадр
+## в машине: каждый кадр там же, где нарисован кузов, и с его наклоном. Поза и место внутри считаются один раз
 func _sit_in_car(s: Shown, npc: Variant) -> void:
-	s.root.position = npc.pos
-	s.yaw = npc.yaw
-	s.root.rotation.y = s.yaw
 	s.shape.disabled = true
 	s.bubble.visible = false
-	if s.car_pose == npc.anim or not is_instance_valid(npc.ride):
+	if not is_instance_valid(npc.ride):
 		return
+	var car: Node3D = npc.ride
+	if s.car_pose != npc.anim or s.car != car:
+		_fit_in_car(s, npc)
+	var at := car.get_global_transform_interpolated() if car.is_inside_tree() else car.transform
+	s.root.global_transform = Transform3D(at.basis.orthonormalized(), at * s.seat_at)
+	s.yaw = npc.yaw
+
+
+## рост под салон: высокий и в шапке раньше торчал сквозь крышу
+func _fit_in_car(s: Shown, npc: Variant) -> void:
+	var car: Node3D = npc.ride
+	s.car = car
 	s.car_pose = npc.anim
+	var enter: Node = people.game.sys("enter")
+	var fit: Array = [0.85, 0.35, 0.0]
+	var seat: Vector3 = car.seats[npc.seat].pos
+	var pelvis := seat + Vector3.UP * 0.47 * U.STUD
+	if enter:
+		if car.kind == "gentra":
+			fit = enter.SIT_GENTRA
+		pelvis = enter.seat_top(car, npc.seat) + Vector3.UP * (PELVIS * fit[0] - 1.5) * 6.0 / PersonMesh.BASE_HEIGHT * U.STUD
+	var size := minf(s.size.y / U.STUD, SIT_TALL / PersonMesh.BASE_HEIGHT) * float(fit[0])
+	var roof := -INF
+	for cab: Dictionary in Car.parts(car.kind).cabin:
+		roof = maxf(roof, cab.pos[1] + cab.size[1] * 0.5)
+	if roof - seat.y / U.STUD > 3.0: # у открытой машины крыши нет
+		var room := roof - ROOF - pelvis.y / U.STUD
+		size = clampf(room / (s.mesh.mesh.get_aabb().end.y - PELVIS), SIT_LEAST, size)
+	s.seat_at = pelvis - Vector3.UP * PELVIS * size * U.STUD
 	s.skeleton.rotation = Vector3.ZERO
 	s.pace = 0.0
 	s.vel = Vector3.ZERO
-	s.skeleton.scale = s.size * 0.85
+	s.skeleton.scale = Vector3.ONE * size * U.STUD
 	var frame := CarPoses.get_pose(npc.anim, "Gentra" if npc.ride.kind == "gentra" else "")
 	for b in s.skeleton.get_bone_count():
 		var a: Vector3 = frame.get(s.skeleton.get_bone_name(b), Vector3.ZERO)
@@ -287,6 +318,8 @@ func _sit_in_car(s: Shown, npc: Variant) -> void:
 func _stand_up(s: Shown) -> void:
 	if s.car_pose != "":
 		s.car_pose = ""
+		s.car = null
+		s.root.rotation = Vector3(0, s.yaw, 0) # наклон кузова с собой не берёт
 		s.skeleton.scale = s.size
 		s.ground = INF
 
