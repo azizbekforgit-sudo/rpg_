@@ -12,7 +12,7 @@ const RADIUS := 0.33
 const HEIGHT := 1.68
 const WALK := 16.0 * U.STUD ## 4.48 м/с
 const SPRINT := 1.6
-const JUMP_HEIGHT := 7.2 * U.STUD ## 2.0 м
+const JUMP_HEIGHT := 1.1 ## м: сильный прыжок человека (в Roblox было 2)
 const STEP := 0.35
 # ===== плавность: что можно крутить =====
 const START := 45.0 ## м/с²: разгон (шаг набирается за 0,1 с)
@@ -56,7 +56,6 @@ var _seat: Variant
 var _dead := 0.0
 var _why := "hurt" ## почему упал: ключ FAIL_TEXT в hud.gd
 var _fade: ColorRect
-var _hop := false ## прыжок нажали в игре и ещё держат: прыгает снова. Пробел, зажатый с ролика или руля, не считается
 
 
 func _ready() -> void:
@@ -167,7 +166,6 @@ func _physics_process(dt: float) -> void:
 
 
 func _ride() -> void:
-	_hop = false
 	if not is_instance_valid(_car):
 		stand(global_position)
 		return
@@ -192,10 +190,6 @@ func _move(dt: float) -> void:
 	var state := game.sys("state") if game else null
 	if active or (state and state.playing()): # садится, вылезает, упал: нажатие помним, в ролике нет
 		Keys.note("jump")
-		if Input.is_action_just_pressed("jump"):
-			_hop = true
-	if not Input.is_action_pressed("jump"):
-		_hop = false
 	if active:
 		var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		var cam := get_viewport().get_camera_3d()
@@ -207,7 +201,7 @@ func _move(dt: float) -> void:
 				fwd = f.normalized()
 		var right := fwd.cross(Vector3.UP)
 		dir = (right * v.x - fwd * v.y).limit_length(1.0)
-		jump = is_on_floor() and (Keys.take("jump") or _hop)
+		jump = is_on_floor() and Keys.take("jump")
 		if Input.is_action_pressed("sprint"):
 			speed *= SPRINT
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(dir * speed, (LED if not active else (START if dir.length() > 0.1 else STOP)) * dt)

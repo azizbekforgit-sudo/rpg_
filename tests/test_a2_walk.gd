@@ -65,9 +65,7 @@ func _pool(t: Object, player: CharacterBody3D, cam: Camera3D, rooms: Rooms) -> v
 	await _wait(1.0)
 	var hp: float = player.hp
 	for p: Array in [[210.0, "вошёл"], [245.0, "вышел"]]:
-		Input.action_press("jump")
-		var ok := await _go(player, cam, node.global_transform * (Vector3(0, 0, p[0]) * U.STUD))
-		Input.action_release("jump")
+		var ok := await _go(player, cam, node.global_transform * (Vector3(0, 0, p[0]) * U.STUD), true)
 		await _wait(1.0)
 		var local: Vector3 = node.global_transform.affine_inverse() * player.global_position
 		print("      бассейн: ", p[1] if ok else "НЕ " + p[1], " z %.1f studs, высота %.2f м" % [local.z / U.STUD, player.global_position.y])
@@ -113,7 +111,8 @@ func _seats(t: Object, player: CharacterBody3D, cam: Camera3D, rooms: Rooms) -> 
 		print("      ", id, ": мест ", seats.size(), ", сел и встал ", done, " ", texts.keys())
 
 
-func _go(player: CharacterBody3D, cam: Camera3D, goal: Vector3) -> bool:
+func _go(player: CharacterBody3D, cam: Camera3D, goal: Vector3, hops := false) -> bool:
+	var step := 0
 	var best := INF
 	var lost := 0.0
 	while lost < 2.5:
@@ -121,17 +120,25 @@ func _go(player: CharacterBody3D, cam: Camera3D, goal: Vector3) -> bool:
 		to.y = 0
 		if to.length() < 0.6:
 			Input.action_release("move_forward")
+			Input.action_release("jump")
 			await _wait(0.3)
 			return true
 		cam.look_at_from_position(player.global_position + Vector3.UP * 3.0, player.global_position + Vector3.UP * 3.0 + to.normalized())
 		cam.make_current()
 		Input.action_press("move_forward")
+		if hops: # прыгает нажатиями: одно нажатие, один прыжок
+			step += 1
+			if step % 40 == 1:
+				Input.action_press("jump")
+			elif step % 40 == 10:
+				Input.action_release("jump")
 		await tree.physics_frame
 		lost += 1.0 / Engine.physics_ticks_per_second
 		if to.length() < best - 0.2:
 			best = to.length()
 			lost = 0.0
 	Input.action_release("move_forward")
+	Input.action_release("jump")
 	return false
 
 
