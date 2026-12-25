@@ -57,6 +57,11 @@ func busy() -> bool:
 	return rules.busy()
 
 
+## подсказка E: пока только оружейный магазин
+func ask(pos: Vector3) -> Dictionary:
+	return weapons.ask(pos) if weapons else {}
+
+
 ## идёт драка: кнопки «блок» и «уклон» на телефоне показывать
 func fighting() -> bool:
 	return now() <= _fight_until or aimed.get("hostile", false)

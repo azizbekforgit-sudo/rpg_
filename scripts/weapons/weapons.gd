@@ -1,10 +1,15 @@
 extends Node3D
-## Оружие игрока (inbox/guns_info/WEAPONS.md). Пока только burgut; остальные виды и магазин: задача 64.
+## Оружие игрока (inbox/guns_info/WEAPONS.md): 10 видов, патроны в сохранении ("guns"), магазин в gun_shop.gd.
 ## Узел создаёт combat.gd: он идёт после игрока, поэтому поза рук ложится поверх ходьбы.
-## 1 достать и убрать, ЛКМ огонь, ПКМ прицел, G перезарядка. Жители, полиция, медики и животные урон не получают.
+## 1–9 и колесо выбрать, та же цифра убрать, ЛКМ огонь, ПКМ прицел, G перезарядка. Жители, полиция, медики и животные урон не получают.
 
 const Words := preload("res://scripts/game/words.gd")
-const GUN := "burgut"
+const LIST := ["burgut", "boron", "qoplon", "lochin", "chaqmoq", "sher", "yulduz", "ajdar", "mushak", "momaqaldiroq"]
+const GIFTS := ["burgut", "boron"] ## по сюжету дают в главе 2, её ещё нет: свои сразу
+const GunShop := preload("res://scripts/weapons/gun_shop.gd")
+const SHOP := Vector3(1063.8, 0.9, 1645.5) ## studs: дверь торгового центра (npc_poi.json), модели gun_shop в inbox нет
+const SHOP_REACH := 4.0 ## м
+const SCOPE_R := 0.42 ## круг оптики, доля высоты экрана
 const DIR := "res://assets/weapons/"
 const UPPER := ["Waist", "Neck", "LeftShoulder", "LeftElbow", "LeftWrist", "RightShoulder", "RightElbow", "RightWrist"]
 const KICK_TIME := 0.22
@@ -20,7 +25,21 @@ var aiming := false
 var data := {}
 var mag := 0
 var spare := 0
+var cur := "burgut"
+var owned := {} ## id -> [в магазине, в запасе]
 
+var shop: CanvasLayer
+var _list: PanelContainer ## выбор оружия на телефоне
+var _defs := {} ## id -> json
+var _shells: Array = [] ## летящие хлопушки и ракеты
+var _mats := {}
+var _meshes := {}
+var _nodes := {} ## подвижные части: имя -> [узел, место, поворот]
+var _spin := 0.0 ## рад/с, стволы ajdar
+var _turns := 0 ## выстрелов для барабана
+var _drum := 0.0
+var _bright_at := -INF
+var _eject_at := INF
 var _player: CharacterBody3D
 var _people: Node
 var _camera: Node
@@ -28,10 +47,6 @@ var _poses := {}
 var _hand: BoneAttachment3D
 var _gun: Node3D
 var _muzzle: Node3D
-var _slide: Node3D
-var _mag_node: Node3D
-var _slide_z := 0.0
-var _mag_y := 0.0
 var _held := false
 var _clock := 0.0
 var _shot_at := -INF
@@ -64,11 +79,18 @@ func start() -> void:
 		return
 	_action("gun", KEY_1)
 	_action("reload", KEY_G)
-	data = JSON.parse_string(FileAccess.get_file_as_string(DIR + GUN + ".json"))
+	for id: String in LIST:
+		_defs[id] = JSON.parse_string(FileAccess.get_file_as_string(DIR + id + ".json"))
+	_restore()
 	_poses = JSON.parse_string(FileAccess.get_file_as_string(DIR + "gun_poses.json"))
-	mag = int(data.magazine)
-	spare = int(data.spare_ammo_max)
-	_attach()
+	_hand = BoneAttachment3D.new()
+	_hand.bone_name = "RightWrist"
+	_player.person.add_child(_hand)
+	_load(cur)
+	_shop_sign()
+	shop = GunShop.new()
+	shop.weapons = self
+	add_child(shop)
 	var after := AfterCamera.new()
 	after.owner_ = self
 	add_child(after)
@@ -91,29 +113,122 @@ static func _action(name_: String, key: Key) -> void:
 	InputMap.action_add_event(name_, e)
 
 
-## пистолет в правой ладони: точка Grip в кисти, ствол туда же, куда пальцы
-func _attach() -> void:
-	var sk: Skeleton3D = _player.person
-	_hand = BoneAttachment3D.new()
-	_hand.bone_name = "RightWrist"
-	sk.add_child(_hand)
-	var scene := load(DIR + GUN + ".glb") as PackedScene
+# ---------- что своё ----------
+
+func _restore() -> void:
+	var save := game.sys("save")
+	var old: Variant = save.take("guns", {}) if save else {}
+	var had: Dictionary = old.get("own", {}) if old is Dictionary and old.get("own") is Dictionary else {}
+	for id: String in LIST:
+		var full := [int(_defs[id].magazine), int(_defs[id].spare_ammo_max)]
+		var a: Variant = had.get(id)
+		if a is Array and a.size() == 2:
+			owned[id] = [clampi(int(a[0]), 0, full[0]), clampi(int(a[1]), 0, full[1])]
+		elif id in GIFTS:
+			owned[id] = full
+	var last := str(old.get("cur", "")) if old is Dictionary else ""
+	cur = last if owned.has(last) else "burgut"
+	data = _defs[cur]
+	mag = owned[cur][0]
+	spare = owned[cur][1]
+
+
+func _keep() -> void:
+	owned[cur] = [mag, spare]
+	var save := game.sys("save")
+	if save:
+		save.store("guns", {own = owned.duplicate(true), cur = cur})
+
+
+## свои по порядку таблицы
+func mine() -> Array:
+	return LIST.filter(func(id: String) -> bool: return owned.has(id))
+
+
+func def(id: String) -> Dictionary:
+	return _defs[id]
+
+
+## купить или пополнить: полный магазин и запас
+func fill(id: String) -> void:
+	owned[cur] = [mag, spare]
+	owned[id] = [int(_defs[id].magazine), int(_defs[id].spare_ammo_max)]
+	if id == cur:
+		mag = owned[id][0]
+		spare = owned[id][1]
+		_reloading = false
+	_keep()
+
+
+## достать id; тот, что уже в руке, убрать
+func select(id: String) -> void:
+	if not owned.has(id):
+		return
+	if armed and id == cur:
+		draw_gun(false)
+		return
+	if not _allowed():
+		return
+	draw_gun(false)
+	if id != cur:
+		_keep()
+		cur = id
+		mag = owned[id][0]
+		spare = owned[id][1]
+		_load(id)
+	draw_gun(true)
+
+
+## модель в правой ладони: точка Grip в кисти, ствол туда же, куда пальцы
+func _load(id: String) -> void:
+	data = _defs[id]
+	_nodes = {}
+	_muzzle = null
+	_spin = 0.0
+	if _gun:
+		_gun.queue_free()
+		_gun = null
+	var scene := load(DIR + id + ".glb") as PackedScene
 	if scene == null:
-		push_warning("[weapons] нет модели, нужен godot.py import")
+		push_warning("[weapons] нет модели, нужен godot.py import: " + id)
 		return
 	_gun = scene.instantiate()
 	_hand.add_child(_gun)
 	var grip := _gun.find_child("Grip", true, false) as Node3D
 	_muzzle = _gun.find_child("Muzzle", true, false) as Node3D
-	_slide = _gun.find_child("Slide", true, false) as Node3D
-	_mag_node = _gun.find_child("Mag", true, false) as Node3D
-	_slide_z = _slide.position.z if _slide else 0.0
-	_mag_y = _mag_node.position.y if _mag_node else 0.0
-	var k := 1.0 / sk.scale.x # кости в единицах модели, оружие в метрах
+	for part: String in ["Slide", "Mag", "Bolt", "Pump", "Drum", "Hammer", "Barrels", "Rocket", "Eject"]:
+		var node := _gun.find_child(part, true, false) as Node3D
+		if node:
+			_nodes[part] = [node, node.position, node.rotation]
+	var k := 1.0 / (_player.person as Node3D).scale.x # кости в единицах модели, оружие в метрах
 	var b := Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * k)
 	var palm := Vector3(0, -0.175 - 0.04 * k, 0) # середина кисти и 4 см к пальцам
 	_gun.transform = Transform3D(b, palm - b * (grip.position if grip else Vector3.ZERO))
 	_gun.visible = false
+
+
+# ---------- магазин ----------
+
+func _shop_sign() -> void:
+	var sign_ := Label3D.new()
+	sign_.text = "QUROL DO'KONI" if Words.uz else "ОРУЖЕЙНЫЙ МАГАЗИН"
+	sign_.font_size = 64
+	sign_.outline_size = 16
+	sign_.pixel_size = 0.005
+	sign_.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign_.visibility_range_end = 60.0
+	sign_.top_level = true
+	add_child(sign_)
+	sign_.global_position = SHOP * U.STUD + Vector3.UP * 2.8
+
+
+## подсказка у двери: зовёт combat.ask
+func ask(pos: Vector3) -> Dictionary:
+	var at := SHOP * U.STUD
+	var dist := Vector2(pos.x - at.x, pos.z - at.z).length()
+	if shop == null or dist > SHOP_REACH or absf(pos.y - at.y) > 3.0:
+		return {}
+	return {dist = dist, text = "Qurol do'koni" if Words.uz else "Оружейный магазин", call = shop.open.bind(at)}
 
 
 # ---------- чистые функции ----------
@@ -162,6 +277,9 @@ static func ray_person(from: Vector3, dir: Vector3, feet: Vector3) -> Dictionary
 func _allowed() -> bool:
 	if _player == null or _player.hp <= 0 or _player.seated() or not _player.active:
 		return false
+	var state := game.sys("state")
+	if state and state.mode() not in ["PLAY", "MENU"]: # ролик, разговор, арест, магазин
+		return false
 	var story := game.sys("story")
 	# глава 1 идёт на кулаках
 	if story and story.has_method("busy") and story.busy() and str(story.data.get("id", "")) == Game.FIRST:
@@ -181,13 +299,24 @@ func draw_gun(on: bool) -> void:
 	_held = false
 	_reloading = false # убрал: патроны не добавляются
 	_shot_at = -INF
+	_eject_at = INF
+	_spin = 0.0
 	_gun.visible = on
+	_player.set("gun_pace", float(data.get("walk_speed_multiplier", 1.0)) if on else 1.0)
+	_keep()
 
 
 func reload() -> void:
 	if armed and not _reloading and mag < int(data.magazine) and spare > 0:
 		_reloading = true
 		_reload_at = _clock
+		_sound("reload")
+
+
+func _sound(what: String) -> void:
+	var sounds := game.sys("sounds")
+	if sounds:
+		sounds.play("gun_%s_%s" % [cur, what], _player.global_position + Vector3.UP * 1.3, 1.0)
 
 
 # ---------- ввод ----------
@@ -195,10 +324,28 @@ func reload() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _player == null or (event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION):
 		return
-	if event.is_action_pressed("gun"):
-		draw_gun(not armed)
+	var state := game.sys("state")
+	if state and not state.playing():
 		return
+	if event.is_action_pressed("gun"):
+		if event is InputEventAction:
+			_toggle_list()
+		elif not mine().is_empty():
+			select(mine()[0])
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var n: int = event.physical_keycode - KEY_2 + 1
+		if n >= 1 and n < 9 and n < mine().size():
+			select(mine()[n])
+			return
 	if not armed:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var have := mine()
+		var step := 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+		if have.size() > 1:
+			select(have[posmod(have.find(cur) + step, have.size())])
+		get_viewport().set_input_as_handled()
 		return
 	var phone := event is InputEventAction # кнопки телефона
 	if event.is_action_pressed("attack"):
@@ -212,6 +359,46 @@ func _unhandled_input(event: InputEvent) -> void:
 		aiming = false
 	elif event.is_action_pressed("reload") or (phone and event.is_action_pressed("dodge")):
 		reload()
+
+
+## телефон: кнопка «оружие» открывает список своих
+func _toggle_list() -> void:
+	if _list:
+		_close_list()
+		return
+	if not _allowed():
+		return
+	_list = PanelContainer.new()
+	_list.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_list.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_list.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var box := GridContainer.new()
+	box.columns = 2
+	_list.add_child(box)
+	for id: String in mine():
+		_row(box, "%s  %d" % [_defs[id].name_uz if Words.uz else _defs[id].name_ru, owned[id][0] + owned[id][1] if id != cur else mag + spare], func() -> void:
+			_close_list()
+			if not (armed and id == cur):
+				select(id))
+	_row(box, "Yashirish" if Words.uz else "Убрать", func() -> void:
+		_close_list()
+		draw_gun(false))
+	_ui.get_parent().add_child(_list)
+
+
+func _row(box: Control, text: String, call_: Callable) -> void:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(230, 56)
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(call_)
+	box.add_child(b)
+
+
+func _close_list() -> void:
+	if _list:
+		_list.queue_free()
+		_list = null
 
 
 # ---------- выстрел ----------
@@ -256,43 +443,148 @@ func _enemy(n: Variant) -> bool:
 func _fire() -> void:
 	if not armed or _reloading or _clock - _shot_at < 1.0 / float(data.shots_per_second):
 		return
+	if data.has("spin_up_seconds") and _spin < 5.0 * TAU * 0.98:
+		return # стволы ещё раскручиваются
 	if mag <= 0:
-		reload()
+		if spare > 0:
+			reload()
+		else:
+			_shot_at = _clock
+			_sound("empty")
 		return
-	if _look(0.0).npc != null and not _look(0.0).enemy:
+	var first := _look(0.0)
+	if first.npc != null and not first.enemy:
 		return # в мирных не стреляем
 	var spread: float = data.spread_aim_deg if aiming else data.spread_hip_deg
 	if Vector2(_player.velocity.x, _player.velocity.z).length() > U.STUD * 18.0:
 		spread *= 1.5
 	_face_camera()
-	var aim := _look(spread)
-	if game.quality == "phone":
-		aim = _help(aim)
 	_shot_at = _clock
 	mag -= 1
+	_turns += 1
+	_keep()
 	var start_ := _muzzle.global_position if _muzzle else _player.global_position + Vector3.UP * 1.3
-	# второй луч от ствола: стена на пути забирает пулю
-	var q := PhysicsRayQueryParameters3D.create(start_, start_.lerp(aim.point, 0.995), Layers.SOLID_MASK)
-	q.exclude = [_player.get_rid()]
-	var got := get_world_3d().direct_space_state.intersect_ray(q)
-	if not got.is_empty():
-		aim = {point = got.position, npc = null, enemy = false, head = false, wall = true}
-	_flash(start_)
-	_tracer(start_, aim.point)
-	if aim.npc != null and aim.enemy:
-		var dmg: float = data.damage * (data.head_multiplier if aim.head else 1.0)
-		_people.hit(aim.npc.id, dmg, {kind = "player", id = 1})
-		_hit_at = _clock
-		_hit_head = aim.head
-		_burst(aim.point, [Color(0.95, 0.95, 0.93), Color(0.97, 0.78, 0.27)])
-	elif aim.wall:
-		_burst(aim.point, [Color(0.6, 0.6, 0.62)])
+	var bright: bool = not data.automatic or _clock - _bright_at >= 0.34 # не чаще трёх ярких вспышек в секунду
+	if bright:
+		_bright_at = _clock
+	_flash(start_, bright)
+	_sound("shot")
+	if _nodes.has("Eject"):
+		_eject_at = _clock + (0.35 if _nodes.has("Pump") else 0.0)
+	if data.has("projectile_speed_m_s"):
+		_launch(start_, _look(spread))
+	else:
+		_bullets(start_, spread)
 	if _camera:
 		_camera.shake(float(data.shake))
 	if _people:
 		_people.stimulus.emit("shot", _player.global_position, {source = {kind = "player", id = 1}})
 	if mag <= 0:
 		reload()
+
+
+## луч на каждую дробину; урон по врагу складывается и наносится разом
+func _bullets(start_: Vector3, spread: float) -> void:
+	var hurt := {} ## id -> [урон, в голову]
+	for i in int(data.pellets):
+		var aim := _look(spread)
+		if game.quality == "phone" and i == 0:
+			aim = _help(aim)
+		# второй луч от ствола: стена на пути забирает пулю
+		var got := _wall(start_, start_.lerp(aim.point, 0.995))
+		if not got.is_empty():
+			aim = {point = got.position, npc = null, enemy = false, head = false, wall = true}
+		_tracer(start_, aim.point)
+		if aim.npc != null and aim.enemy:
+			var had: Array = hurt.get(aim.npc.id, [0.0, false])
+			hurt[aim.npc.id] = [had[0] + data.damage * (data.head_multiplier if aim.head else 1.0), had[1] or aim.head]
+			_burst(aim.point, [Color(0.95, 0.95, 0.93), Color(0.97, 0.78, 0.27)])
+		elif aim.wall:
+			_burst(aim.point, [Color(0.6, 0.6, 0.62)])
+	for id: int in hurt:
+		_people.hit(id, hurt[id][0], {kind = "player", id = 1})
+		_hit_at = _clock
+		_hit_head = hurt[id][1]
+	if not hurt.is_empty() and float(data.hit_stop_seconds) > 0.0:
+		ClipPlayer.hit_stop()
+
+
+func _wall(from: Vector3, to: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.SOLID_MASK)
+	q.exclude = [_player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
+# ---------- салют и ракета ----------
+
+func _launch(from: Vector3, aim: Dictionary) -> void:
+	var dir: Vector3 = (aim.point - from).normalized()
+	var ball := _bit(_box(Vector3(0.09, 0.09, 0.22)), Color(1.0, 0.82, 0.25), from, Vector3.ZERO, INF, false)
+	if absf(dir.y) < 0.99:
+		ball.look_at(from + dir)
+	_shells.append({node = ball, dir = dir, speed = float(data.projectile_speed_m_s), left = float(data.range_m), def = data})
+
+
+func _fly(dt: float) -> void:
+	for i in range(_shells.size() - 1, -1, -1):
+		var s: Dictionary = _shells[i]
+		var from: Vector3 = s.node.global_position
+		var reach := minf(s.speed * dt, s.left)
+		var to: Vector3 = from + s.dir * reach
+		var got := _wall(from, to)
+		var best: float = reach if got.is_empty() else from.distance_to(got.position)
+		var struck := not got.is_empty()
+		if _people:
+			for n: Variant in _people.near(from, reach + 2.0):
+				if n.state == "Down" or n.seat >= 0:
+					continue
+				var hit := ray_person(from, s.dir, n.pos)
+				if not hit.is_empty() and hit.t <= best:
+					best = hit.t
+					struck = true
+		s.left -= reach
+		if struck or s.left <= 0.0:
+			_blast(from + s.dir * maxf(0.0, best - 0.15), s.def)
+			s.node.queue_free()
+			_shells.remove_at(i)
+		else:
+			s.node.global_position = to
+
+
+## хлопок: враги по расстоянию и не за стеной, игрок получает треть, машины и дома целы
+func _blast(at: Vector3, def_: Dictionary) -> void:
+	var radius: float = def_.blast_radius_m
+	var big := str(def_.blast_sound) == "explosion"
+	if _people:
+		for n: Variant in _people.near(at, radius + 1.0):
+			var chest: Vector3 = n.pos + Vector3.UP
+			var d := at.distance_to(chest)
+			if d < radius and _enemy(n) and _wall(at, chest).is_empty():
+				_people.hit(n.id, float(def_.damage) * (1.0 - d / radius), {kind = "player", id = 1})
+				_hit_at = _clock
+				_hit_head = false
+		_people.stimulus.emit("shot", at, {source = {kind = "player", id = 1}})
+	var me := _player.global_position + Vector3.UP
+	var far := at.distance_to(me)
+	if far < radius and not _player.seated() and _wall(at, me).is_empty():
+		_player.hurt(float(def_.damage) * (1.0 - far / radius) / 3.0)
+	var half := 0.5 if game.quality == "phone" else 1.0
+	var colors := [Color(1.0, 0.82, 0.25), Color(1.0, 0.45, 0.75), Color(0.4, 0.75, 1.0), Color(0.97, 0.97, 0.97)]
+	for i in int((24 if big else 16) * half):
+		var dir := Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)).normalized()
+		_bit(_box(Vector3.ONE * 0.12), colors[i % 4], at, dir * radius * 2.0, 0.7)
+	for i in int((6 if big else 3) * half):
+		var smoke := _bit(_ball(0.4), Color(0.92, 0.92, 0.92, 0.75), at + Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * radius * 0.3, Vector3.ZERO, 0.8, false)
+		smoke.scale = Vector3.ONE * 0.2
+		var tw := smoke.create_tween()
+		tw.tween_property(smoke, "scale", Vector3.ONE * 1.4, 0.4)
+		tw.tween_property(smoke, "scale", Vector3.ONE * 0.05, 0.4)
+	_bit(_ball(radius * 0.4), Color(1.0, 0.97, 0.85, 0.35), at, Vector3.ZERO, 0.05, false)
+	if _camera:
+		_camera.shake(float(def_.shake) * clampf(1.0 - far / 25.0, 0.0, 1.0))
+	var sounds := game.sys("sounds")
+	if sounds:
+		sounds.play("gun_%s_%s" % [def_.id, def_.blast_sound], at, 1.0)
 
 
 ## на телефоне враг в 3° от середины считается целью
@@ -321,50 +613,71 @@ func _face_camera() -> void:
 
 # ---------- вспышка, след, пыль ----------
 
-func _bit(mesh: Mesh, color: Color, at: Vector3, vel: Vector3, life: float) -> MeshInstance3D:
+## мелочь на время; capped: входит в предел PARTS_MAX, старые убираются первыми
+func _bit(mesh: Mesh, color: Color, at: Vector3, vel: Vector3, life: float, capped := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = color
-	mi.material_override = m
+	if not _mats.has(color):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = color
+		if color.a < 1.0:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mats[color] = m
+	mi.material_override = _mats[color]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mi.top_level = true
 	add_child(mi)
 	mi.global_position = at
-	_parts.append({node = mi, vel = vel, left = life})
-	while _parts.size() > (PARTS_MAX / 2 if game.quality == "phone" else PARTS_MAX):
-		_parts.pop_front().node.queue_free()
+	if life < INF:
+		_parts.append({node = mi, vel = vel, left = life, capped = capped})
+		if capped:
+			var old := _parts.filter(func(p: Dictionary) -> bool: return p.capped)
+			if old.size() > (PARTS_MAX / 2 if game.quality == "phone" else PARTS_MAX):
+				old[0].node.queue_free()
+				_parts.erase(old[0])
 	return mi
 
 
-func _flash(at: Vector3) -> void:
-	var star := SphereMesh.new()
-	star.radius = 0.07
-	star.height = 0.14
-	star.radial_segments = 5
-	star.rings = 2
-	_bit(star, Color(1.0, 0.85, 0.3), at, Vector3.ZERO, 0.04)
+func _box(size: Vector3) -> BoxMesh:
+	if not _meshes.has(size):
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		_meshes[size] = mesh
+	return _meshes[size]
+
+
+func _ball(r: float) -> SphereMesh:
+	var key := Vector2(r, 0)
+	if not _meshes.has(key):
+		var mesh := SphereMesh.new()
+		mesh.radius = r
+		mesh.height = r * 2.0
+		mesh.radial_segments = 5
+		mesh.rings = 2
+		_meshes[key] = mesh
+	return _meshes[key]
+
+
+func _flash(at: Vector3, bright: bool) -> void:
+	_bit(_ball(0.07), Color(1.0, 0.85, 0.3) if bright else Color(1.0, 0.9, 0.6, 0.35), at, Vector3.ZERO, 0.04)
 
 
 func _tracer(from: Vector3, to: Vector3) -> void:
 	var length := from.distance_to(to)
 	if length < 0.2:
 		return
-	var line := BoxMesh.new()
-	line.size = Vector3(0.012, 0.012, length)
-	var mi := _bit(line, Color(1.0, 0.95, 0.75), from.lerp(to, 0.5), Vector3.ZERO, 0.06)
+	var mi := _bit(_box(Vector3(0.012, 0.012, 1.0)), Color(1.0, 0.95, 0.75), from.lerp(to, 0.5), Vector3.ZERO, 0.06)
 	var up := Vector3.RIGHT if absf((to - from).normalized().y) > 0.99 else Vector3.UP
 	mi.look_at(to, up)
+	mi.scale.z = length
 
 
 func _burst(at: Vector3, colors: Array) -> void:
-	var cube := BoxMesh.new()
-	cube.size = Vector3.ONE * 0.06
 	for i in 5:
 		var vel := Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.5), randf_range(-1.5, 1.5))
-		_bit(cube, colors[i % colors.size()], at, vel, 0.35)
+		_bit(_box(Vector3.ONE * 0.06), colors[i % colors.size()], at, vel, 0.35)
 
 
 # ---------- каждый кадр ----------
@@ -384,15 +697,25 @@ func _physics_process(dt: float) -> void:
 		var r := refill(mag, spare, int(data.magazine))
 		mag = r[0]
 		spare = r[1]
+		_keep()
+	if data.has("spin_up_seconds"):
+		var full := 5.0 * TAU
+		var on := armed and _held and not _reloading and mag > 0
+		_spin = move_toward(_spin, full if on else 0.0, full * dt / (float(data.spin_up_seconds) if on else 0.8))
 	if armed and _held and data.automatic:
 		_fire()
+	if _clock >= _eject_at and _nodes.has("Eject"):
+		_eject_at = INF
+		var port: Node3D = _nodes.Eject[0]
+		_bit(_box(Vector3(0.02, 0.02, 0.05)), Color(0.85, 0.65, 0.2), port.global_position, _player.global_basis.x * 1.5 + Vector3.UP * 1.5, 0.5)
+	_fly(dt)
 	_weight = move_toward(_weight, 1.0 if armed else 0.0, dt / 0.15)
 	if _weight <= 0.0:
 		return
 	if _raised():
 		_face_camera()
 	_pose()
-	_move_parts()
+	_move_parts(dt)
 
 
 func _pose() -> void:
@@ -420,15 +743,34 @@ func _pose() -> void:
 		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(FightKin.euler(v.x, v.y, v.z), _weight))
 
 
-## затвор назад при выстреле, магазин вниз при перезарядке
-func _move_parts() -> void:
-	if _slide:
-		var t := _clock - _shot_at
-		var back := t / 0.04 if t < 0.04 else maxf(0.0, 1.0 - (t - 0.04) / 0.08)
-		_slide.position.z = _slide_z + 0.07 * back
-	if _mag_node:
-		var t := (_clock - _reload_at) / float(data.reload_seconds) if _reloading else 0.0
-		_mag_node.position.y = _mag_y - 0.25 * sin(PI * clampf(t, 0.0, 1.0))
+## подвижные части из паспортов моделей
+func _move_parts(dt: float) -> void:
+	var t := _clock - _shot_at
+	var r := clampf((_clock - _reload_at) / float(data.reload_seconds), 0.0, 1.0) if _reloading else 0.0
+	_drum = move_toward(_drum, _turns * PI / 3.0, dt * PI * 2.0)
+	for part: String in _nodes:
+		var node: Node3D = _nodes[part][0]
+		var at: Vector3 = _nodes[part][1]
+		var rot: Vector3 = _nodes[part][2]
+		match part:
+			"Slide":
+				node.position.z = at.z + 0.07 * (t / 0.04 if t < 0.04 else maxf(0.0, 1.0 - (t - 0.04) / 0.08))
+			"Mag": # кристалл yulduz уходит вверх, остальные магазины вниз
+				node.position.y = at.y + (0.25 if cur == "yulduz" else -0.25) * sin(PI * r)
+			"Bolt":
+				var k := sin(PI * t / 0.7) if t < 0.7 else 0.0
+				node.position.z = at.z + 0.08 * k
+				node.rotation.z = rot.z + deg_to_rad(50.0) * k
+			"Pump":
+				node.position.z = at.z + (0.13 * sin(PI * t / 0.35) if t < 0.35 else 0.0)
+			"Drum":
+				node.rotation.z = rot.z + _drum
+			"Hammer":
+				node.rotation.x = rot.x + deg_to_rad(35.0) * maxf(0.0, 1.0 - t / 0.15)
+			"Barrels":
+				node.rotate_object_local(Vector3.BACK, _spin * dt)
+			"Rocket":
+				node.visible = mag > 0
 
 
 ## камера за правым плечом, ближе и уже в прицеле, отдача вверх
@@ -468,6 +810,10 @@ func _process(dt: float) -> void:
 			p.node.global_position += p.vel * dt
 	var state := game.sys("state")
 	_ui.visible = armed and (state == null or state.playing())
+	if _list and not _allowed():
+		_close_list()
+	if _gun:
+		_gun.visible = armed and not _scoped()
 	if _ui.visible:
 		_friend = false
 		var got := _look(0.0)
@@ -475,8 +821,18 @@ func _process(dt: float) -> void:
 		_ui.queue_redraw()
 
 
+func _scoped() -> bool:
+	return armed and aiming and data.scope and _zoom > 0.8
+
+
 func _paint() -> void:
 	var mid := _ui.size / 2.0
+	if _scoped(): # круглая оптика: всё вне круга чёрное
+		var radius := _ui.size.y * SCOPE_R
+		var wide := _ui.size.length()
+		_ui.draw_arc(mid, radius + wide / 2.0, 0.0, TAU, 128, Color.BLACK, wide)
+		_ui.draw_line(mid - Vector2(radius, 0), mid + Vector2(radius, 0), Color(0, 0, 0, 0.8), 1.0)
+		_ui.draw_line(mid - Vector2(0, radius), mid + Vector2(0, radius), Color(0, 0, 0, 0.8), 1.0)
 	var color := Color(0.55, 0.55, 0.55, 0.8) if _friend else Color(1, 1, 1, 0.9)
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		_ui.draw_line(mid + d * 4.0, mid + d * 10.0, color, 2.0)

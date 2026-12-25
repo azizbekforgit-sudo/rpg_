@@ -31,6 +31,7 @@ const DEAD_TIME := 3.0
 var game: Game
 var active := true ## false: видео, меню, посадка. Меняет только core/state.gd
 var hp := FightModel.HP
+var gun_pace := 1.0 ## с тяжёлым оружием шаг медленнее (weapons.gd)
 var person: Skeleton3D
 var yaw := 0.0
 
@@ -180,7 +181,7 @@ func _ride() -> void:
 func _move(dt: float) -> void:
 	var dir := Vector3.ZERO
 	var jump := false
-	var speed := WALK
+	var speed := WALK * gun_pace
 	var state := game.sys("state") if game else null
 	if active or (state and state.playing()): # садится, вылезает, упал: нажатие помним, в ролике нет
 		Keys.note("jump")
