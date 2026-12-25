@@ -44,6 +44,7 @@ def places():
     skip = SKIP | set(life('skip'))
     out = []
     for f in sorted((ROOT / 'inbox').glob('_info_*/placement.json')):
+        if f.parent.name.startswith('_info_areas_'): continue      # новые районы ставит districts.py
         d = json.load(open(f, encoding='utf-8'))
         for p in d.get('places', [d]):
             if 'раньше' in p['place']: continue      # ЦУМ, «Фарход», спорт ставит landmarks.py
@@ -53,16 +54,18 @@ def places():
     return out
 
 
-def load():
-    """все детали новых мест в осях карты, метры"""
-    d = collections.defaultdict(list); extra = {'lights': [], 'signs': []}; spots = places()
+def load(spots=None):
+    """все детали мест в осях карты, метры. У места могут быть y (высота) и drop (номера деталей файла, которые не ставить)"""
+    d = collections.defaultdict(list); extra = {'lights': [], 'signs': []}; spots = places() if spots is None else spots
     for n, p in enumerate(spots):
-        Y = turn(0, p['yaw'], 0); o = np.array([p['x'], 0, p['z']])
+        Y = turn(0, p['yaw'], 0); o = np.array([p['x'], p.get('y', 0), p['z']])
         for name in p['files']:
-            data = json.load(open(ROOT / f'inbox/buildings/{name}/{name}.json', encoding='utf-8')); col = data['COLORS']
+            data = json.load(open(ROOT / f'inbox/buildings/{name}/{name}.json', encoding='utf-8')); col = data['COLORS']; num = -1; drop = p.get('drop', ())      # num: номер детали по порядку всех GROUPS
             for g in data['GROUPS']:
-                if isinstance(g['set'], dict) and g['set'].get('Auto') or g['name'] in SKIP_GROUPS.get(name, ()): continue      # двери открыты
+                if isinstance(g['set'], dict) and g['set'].get('Auto') or g['name'] in SKIP_GROUPS.get(name, ()): num += len(g['parts']); continue      # двери открыты
                 for q in g['parts']:
+                    num += 1
+                    if num in drop: continue
                     code = q[7]
                     d['R'].append(Y @ turn(*q[8:11]) if len(q) > 8 else Y); d['pos'].append(Y @ np.array(q[3:6], float) * STUD + o)
                     d['size'].append(np.array(q[:3], float) * STUD); d['shape'].append('BCSW'.index(code[0])); d['rgb'].append(col[int(q[6]) - 1])

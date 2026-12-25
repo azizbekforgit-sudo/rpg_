@@ -10,3 +10,4 @@ archive/
 .agents/godot.log
 .agents/godot.lock
 .agents/team1/.lock
+assets/districts/
