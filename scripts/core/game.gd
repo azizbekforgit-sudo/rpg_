@@ -83,6 +83,7 @@ func _ready() -> void:
 		city.solid = 60.0
 		city.dfar = 200.0
 		city.dmid = 100.0
+		city.dnear = 45.0
 		city.dout = 50.0
 	if sys("player") == null: # пока персонажа нет, город грузится вокруг пустой точки
 		_focus = Node3D.new()

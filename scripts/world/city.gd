@@ -33,7 +33,8 @@ const LOOK := { # класс: шероховатость, металл, свеч
 @export var solid := 90.0 ## м: столкновения
 @export var per_frame := 3 ## кусков за кадр
 @export var dfar := 400.0 ## м: районы, дома и земля (на телефоне game.gd ставит вдвое меньше)
-@export var dmid := 200.0 ## м: в районах деревья и мелочь (lod 1 и 2)
+@export var dmid := 200.0 ## м: в районах деревья и окна (lod 1)
+@export var dnear := 90.0 ## м: в районах мелочь (lod 2): дальше дом остаётся из стен и окон
 @export var dout := 100.0 ## м: выгрузка районов дальше загрузки
 
 const FRAME := 2000 ## мкс за кадр на приём кусков и столько же на столкновения. Больше: рывки при езде
@@ -218,9 +219,7 @@ func _process(_dt: float) -> void:
 		_planned = Vector2.INF
 	if _planned.distance_to(Vector2(at.x, at.z)) > STEP:
 		_plan(at)
-	while _busy.size() < 8 and not _want.is_empty():
-		var n: String = _want.pop_front()[1]
-		_busy[n] = WorkerThreadPool.add_task(_load.bind(n))
+	_queue()
 	var from := Time.get_ticks_usec()
 	_build_solid(at, from + budget)
 	worst.solid = maxf(worst.solid, (Time.get_ticks_usec() - from) / 1000.0)
@@ -228,6 +227,21 @@ func _process(_dt: float) -> void:
 	if not _told and _want.is_empty() and _busy.is_empty() and _raw.is_empty() and warm.is_empty() and _planned != Vector2.INF:
 		_told = true
 		ready_around.emit()
+
+
+## ближние куски в потоки. В игре куски районов читаются по одному: очередь не забивает кадр и память
+func _queue() -> void:
+	var district := _told and _busy.keys().any(func(n: String) -> bool: return n.begins_with(D))
+	var i := 0
+	while _busy.size() < 8 and i < _want.size():
+		var n: String = _want[i][1]
+		if _told and n.begins_with(D): # на экране загрузки все сразу
+			if district:
+				i += 1
+				continue
+			district = true
+		_want.remove_at(i)
+		_busy[n] = WorkerThreadPool.add_task(_load.bind(n))
 
 
 ## что грузить, что убрать и где не хватает столкновений. Не каждый кадр, а через STEP метров или после нового куска
@@ -526,7 +540,7 @@ func _accept(n: String, data: Dictionary) -> void:
 	node.position = _corner(n)
 	var common := n.ends_with("big")
 	var reach_mid := dmid if n.begins_with(D) else mid
-	var reach_near := dmid if n.begins_with(D) else near
+	var reach_near := dnear if n.begins_with(D) else near
 	var kept: Array = []
 	for g: Array in data.groups:
 		var mm := MultiMesh.new()
