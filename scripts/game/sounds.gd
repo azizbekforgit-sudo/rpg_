@@ -30,6 +30,7 @@ const BEDS := {city_day = 0.5, city_night = 0.4, wind = 0.35, leaves = 0.5, bird
 const NAMES := ["step", "swing", "hit", "block", "money", "city"] ## старые файлы: играют, если нового нет
 const NEW := {step = "step_asphalt"}
 const SCREEN := ["ui", "money", "star", "success", "fail", "phone"]
+const SCREENS := 4 ## столько экранных звуков звучит сразу: победа, деньги, звезда и щелчок не рвут друг друга
 const KIND := ["asphalt", "tile", "grass", "wood"]
 const WOOD := ["Mansion", "SportPalace", "Farhod", "new_bolalar_teatri"] ## внутри деревянный пол
 ## места: [x, z (м), до скольких метров слышно, что]
@@ -52,7 +53,7 @@ static var _map_box := Rect2i()
 var game: Game
 var _shots: Array[AudioStreamPlayer3D] = []
 var _beds := {} ## имя -> {player, now, want}
-var _screen: AudioStreamPlayer
+var _screens: Array[AudioStreamPlayer] = [] ## экранные звуки, раньше начатый первым
 var _clock := 0.0
 var _slow := 0.0
 var _fast := 0.0
@@ -137,10 +138,12 @@ func _ready() -> void:
 		p.attenuation_filter_cutoff_hz = 9000.0
 		add_child(p)
 		_shots.append(p)
-	_screen = AudioStreamPlayer.new()
-	_screen.bus = &"Screen"
-	_screen.process_mode = Node.PROCESS_MODE_ALWAYS # меню и пауза
-	add_child(_screen)
+	for i in SCREENS:
+		var s := AudioStreamPlayer.new()
+		s.bus = &"Screen"
+		s.process_mode = Node.PROCESS_MODE_ALWAYS # меню и пауза
+		add_child(s)
+		_screens.append(s)
 	if not InputMap.has_action("horn"):
 		InputMap.add_action("horn")
 		var key := InputEventKey.new()
@@ -224,10 +227,15 @@ func play(name_: String, pos: Vector3, volume := 1.0, bus := &"World", pitch := 
 
 func screen(name_: String, volume := 1.0) -> void:
 	var stream := pick(name_)
-	if stream:
-		_screen.stream = stream
-		_screen.volume_db = linear_to_db(volume)
-		_screen.play()
+	if stream == null:
+		return
+	var free := _screens.filter(func(p: AudioStreamPlayer) -> bool: return not p.playing)
+	var s: AudioStreamPlayer = _screens[0] if free.is_empty() else free[0] # все заняты: обрываем самый старый
+	_screens.erase(s)
+	_screens.append(s)
+	s.stream = stream
+	s.volume_db = linear_to_db(volume)
+	s.play()
 
 
 ## не чаще раза в sec
