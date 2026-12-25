@@ -1,19 +1,27 @@
 class_name Signs
 extends Streamed
-## Вывески карты из assets/map/extra.json (задача 10). Видны ближе 120 м. Буквы на крышах стоят поштучно, так и надо.
+## Вывески карты из assets/map/extra.json (задача 10). Видны ближе 120 м (телефон 60 м). Буквы на крышах стоят поштучно, так и надо.
 
 const FILE := "res://assets/map/extra.json"
 const DISTRICTS := "res://assets/districts/extra.json"
 const SHOW := 120.0
+const SHOW_PHONE := 60.0 ## м: дальше буквы на телефоне не прочитать, а каждая вывеска это объект отрисовки
 const SHOPS := "res://assets/map/details.json" ## вывески магазинов на первых этажах (tools/port/details.py)
 const SHOP_LIGHT := 0.6 ## подсветка щита магазина
 const BOARD := 250.0 ## щит с фоном виден дальше букв, иначе вдали он белый
+const BOARD_PHONE := 120.0
+
+static var _show := SHOW ## дальности для этого устройства, ставит _ready
+static var _board := BOARD
 
 
 func _ready() -> void:
 	cell = 64.0
-	detail = SHOW
-	reach = BOARD
+	var phone := Game.quality == "phone"
+	_show = SHOW_PHONE if phone else SHOW
+	_board = BOARD_PHONE if phone else BOARD
+	detail = _show
+	reach = _board
 	var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	for key: String in extra:
 		for s: Dictionary in extra[key].signs:
@@ -83,7 +91,7 @@ static func board(s: Dictionary) -> MeshInstance3D:
 	text.free()
 	out.position -= Vector3(s.normal[0], s.normal[1], s.normal[2]).normalized() * 0.015
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.visibility_range_end = BOARD
+	out.visibility_range_end = _board
 	return out
 
 
@@ -100,7 +108,7 @@ static func label(s: Dictionary) -> Label3D:
 	out.pixel_size = minf(float(s.w) * 0.92 / (longest * 38.0), float(s.h) * 0.9 / (lines.size() * 76.0))
 	out.modulate = Color(s.color[0], s.color[1], s.color[2])
 	out.double_sided = false
-	out.visibility_range_end = SHOW
+	out.visibility_range_end = _show
 	var normal := Vector3(s.normal[0], s.normal[1], s.normal[2]).normalized()
 	var up := Vector3(s.up[0], s.up[1], s.up[2]).normalized()
 	out.basis = Basis(up.cross(normal), up, normal) # Label3D смотрит в свой +Z
