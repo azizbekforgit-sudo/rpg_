@@ -34,12 +34,14 @@ func hunt(name_: String, speed: float) -> void:
 	_add(name_, "hunt", speed)
 
 
-## готовый маршрут (studs): lead один раз, потом loop по кругу без конца. После удара возвращается на него же
-func track(name_: String, speed: float, lead: Array, loop: Array) -> void:
+## готовый маршрут (studs): lead один раз, потом loop по кругу без конца. После удара возвращается на него же.
+## edges: насколько можно отойти от линии влево (минус) и вправо при объезде, чтобы не выехать на тротуар
+func track(name_: String, speed: float, lead: Array, loop: Array, edges := Vector2(-INF, INF)) -> void:
 	_add(name_, "track", speed)
 	var d: Dictionary = drivers[name_]
 	d.ring = lead + loop
 	d.lead = lead.size()
+	d.edges = edges
 	var car: Object = cars.get_car(name_)
 	d.at = nearest_on(d.ring, car.global_position / U.STUD, 0, d.ring.size(), d.lead) if car else 0
 
@@ -77,12 +79,6 @@ static func track_speed(ring: Array, at: int, lead: int, speed: float) -> float:
 	return out
 
 
-## гонка: ехать по кольцу точек (studs), пока не остановят
-func race(name_: String, speed: float, ring: Array) -> void:
-	_add(name_, "race", speed)
-	drivers[name_].ring = ring
-
-
 func drop(name_: String) -> void:
 	drivers.erase(name_)
 
@@ -97,7 +93,7 @@ func clear() -> void:
 
 func _add(name_: String, mode: String, speed: float) -> void:
 	drivers[name_] = {mode = mode, speed = speed, points = [], routed = 0.0, stuck = Logic.new_state(),
-		flipped = 0.0, burst = 0.0, ring = [], at = 0, lead = 0, keep = 0.0, catch = true, spot = Vector3.ZERO, sees = false,
+		flipped = 0.0, burst = 0.0, ring = [], at = 0, lead = 0, edges = Vector2(-INF, INF), keep = 0.0, catch = true, spot = Vector3.ZERO, sees = false,
 		idle = 0.0, idle_at = Vector3.INF, retry = 0.0}
 
 
@@ -196,8 +192,8 @@ static func corner(pos: Vector3, points: Array, speed: float) -> float:
 	return out
 
 
-## объезд: насколько взять вбок (studs), если впереди медленная машина
-static func dodge(car: Node3D, all: Array, skip: Object, speed: float, jams := 0) -> float:
+## объезд: насколько взять вбок (studs), если впереди медленная машина. room: край дороги слева и справа от машины
+static func dodge(car: Node3D, all: Array, skip: Object, speed: float, jams := 0, room := Vector2(-INF, INF)) -> float:
 	var reach := clampf(speed * 0.9, 25.0, 110.0)
 	var near := reach
 	var block := Vector3.INF
@@ -221,9 +217,22 @@ static func dodge(car: Node3D, all: Array, skip: Object, speed: float, jams := 0
 	var first := -11.0 if (block.x > -2.0) == (jams % 2 == 0) else 11.0 # чаще слева, как при обгоне; не вышло - справа
 	for side: float in [first, -first]: # туда, где никто не едет рядом
 		var x := block.x + side
+		if x < room.x or x > room.y:
+			continue
 		if not others.any(func(r: Vector3) -> bool: return r != block and absf(r.x - x) < 7.0 and r.z < 10.0 and r.z > block.z - 25.0):
 			return x
-	return block.x + first
+	return clampf(block.x + first, room.x, room.y)
+
+
+## край дороги слева и справа от машины (studs), если у маршрута он задан
+static func room_of(d: Dictionary, pos: Vector3) -> Vector2:
+	if d.mode != "track" or not is_finite(d.edges.x):
+		return d.edges
+	var a: Vector3 = d.ring[d.at]
+	var b: Vector3 = d.ring[wrap_on(d.at + 1, d.ring.size(), d.lead)]
+	var dir := Vector2(b.x - a.x, b.z - a.z).normalized()
+	var off := Vector2(pos.x - a.x, pos.z - a.z).dot(Vector2(-dir.y, dir.x))
+	return Vector2(minf(d.edges.x - off, 0.0), maxf(d.edges.y - off, 0.0))
 
 
 ## съехала с дороги и до цели не проехать по прямой: сначала обратно на дорогу. null - прямо можно
@@ -320,20 +329,6 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 		for i in 3:
 			d.points.append(d.ring[wrap_on(d.at + ahead + i, d.ring.size(), d.lead)])
 		goal = d.points[0]
-	elif d.mode == "race":
-		while not d.points.is_empty() and (Logic.passed(pos, look, d.points[0]) or Vector2(d.points[0].x - pos.x, d.points[0].z - pos.z).length() < 26.0):
-			d.points.pop_front()
-		if d.points.is_empty(): # старт или сбился: ближайшая точка впереди
-			var best := INF
-			for i: int in d.ring.size():
-				var far: float = pos.distance_to(d.ring[i])
-				if far < best and (d.ring[i] - pos).dot(look) > 0.0:
-					best = far
-					d.at = i
-		while d.points.size() < 5:
-			d.points.append(d.ring[d.at % d.ring.size()])
-			d.at += 1
-		goal = d.points[0]
 	var out_of: Variant = detour(car, graph, goal)
 	if out_of != null:
 		goal = out_of
@@ -353,8 +348,8 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 		speed = 14.0
 	var rel: Vector3 = car.global_transform.affine_inverse() * (goal * U.STUD) / U.STUD
 	var system: Object = cars.game.sys("registry") if cars.get("game") else null
-	if system and rel.z < -14.0 and d.mode != "race":
-		var side := dodge(car, system.all().map(func(e: Dictionary) -> Object: return e.car), cars.get_car("taxi") if hunting else null, car.speed / U.STUD, d.stuck.jams)
+	if system and rel.z < -14.0:
+		var side := dodge(car, system.all().map(func(e: Dictionary) -> Object: return e.car), cars.get_car("taxi") if hunting else null, car.speed / U.STUD, d.stuck.jams, room_of(d, pos))
 		if side != 0.0:
 			rel = Vector3(side, 0, -maxf(20.0, absf(car.speed / U.STUD) * 0.5))
 	var was: int = d.stuck.jams

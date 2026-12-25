@@ -8,6 +8,8 @@ const Escape := preload("res://scripts/game/stages/escape.gd")
 const Drive := preload("res://scripts/game/stages/drive_to.gd")
 const Props := preload("res://scripts/world/film_street.gd")
 const GATE_NEAR := 24.0 ## studs от середины ворот
+const STEP := 32.0 ## studs между точками, по которым едут соперники
+const EDGE := 9.0 ## studs от середины дороги: дальше соперник при объезде не выезжает (бордюр в 12,5)
 const COLORS := {lola_car = Color8(230, 60, 140), temur_car = Color8(40, 120, 230), jasmina_car = Color8(250, 170, 40)}
 
 var _ctx: Object
@@ -48,12 +50,12 @@ func _place(s: float, side: float) -> Dictionary:
 	return {pos = Vector3(at.x, _ctx.places.get_place(_ctx.stage.place).pos.y, at.y), yaw = atan2(-p[1].x, -p[1].y)}
 
 
-## длина s ближайшей точки кольца к pos в окне вокруг from
-func _project(pos: Vector3, from: float) -> float:
+## длина s ближайшей точки кольца к pos: от from - 40 до from + ahead
+func _project(pos: Vector3, from: float, ahead := 160.0) -> float:
 	var best := from
 	var near := INF
 	var s := from - 40.0
-	while s < from + 160.0:
+	while s < from + ahead:
 		var d: float = (_point(s)[0] as Vector2).distance_to(Vector2(pos.x, pos.z))
 		if d < near - 0.01:
 			near = d
@@ -65,12 +67,20 @@ func _project(pos: Vector3, from: float) -> float:
 func _setup(ctx: Object) -> void:
 	_ctx = ctx
 	var start: Dictionary = ctx.places.get_place(ctx.stage.place)
-	var first := Vector2(ctx.stage.loop[0][0], ctx.stage.loop[0][1])
 	var line := Vector2(start.pos.x, start.pos.z)
+	var ring: Array = ctx.stage.loop.map(func(p: Array) -> Vector2: return Vector2(p[0], p[1]))
+	var after := 0 # между какими точками кольца линия старта
+	var near := INF
+	for i in ring.size():
+		var on := Geometry2D.get_closest_point_to_segment(line, ring[i], ring[(i + 1) % ring.size()])
+		if on.distance_to(line) < near:
+			near = on.distance_to(line)
+			after = i
 	_path = [line]
-	for i in range(1, ctx.stage.loop.size()):
-		_path.append(Vector2(ctx.stage.loop[i][0], ctx.stage.loop[i][1]))
-	_path.append(first)
+	for i in ring.size():
+		var p: Vector2 = ring[(after + 1 + i) % ring.size()]
+		if p.distance_to(line) > 1.0:
+			_path.append(p)
 	_s = []
 	_len = 0.0
 	for i in _path.size():
@@ -160,19 +170,19 @@ func _start() -> void:
 	for name_: String in _rivals:
 		_ctx.cars.hold(name_, false)
 		var side: float = _ctx.stage.grid[name_][0]
+		var lane := side * 0.8
 		var ring := []
-		var n := int(_len / 40.0)
+		var n := int(_len / STEP)
 		for i in n:
-			var s := (i + 0.5) * _len / n
-			ring.append(_place(s, side * (0.8 if i > 3 else 1.0)).pos)
-		_pilot.race(name_, _ctx.stage.base * _rivals[name_].pace, ring)
+			ring.append(_place(i * _len / n, lane).pos)
+		_pilot.track(name_, _ctx.stage.base * _rivals[name_].pace, [], ring, Vector2(-EDGE - lane, EDGE - lane))
 		_ctx.cars.launch(name_, 5.0)
 
 
 ## сколько прошёл игрок: ворота считаются, между ними по дороге
 func _mine(taxi: Object) -> float:
 	var from: float = _gate_s(_passed - 1)
-	return clampf(_project(taxi.global_position / U.STUD, from), from - 60.0, _gate_s(_passed))
+	return clampf(_project(taxi.global_position / U.STUD, from, _len / _gates + 40.0), from - 60.0, _gate_s(_passed))
 
 
 func step(dt: float) -> void:
