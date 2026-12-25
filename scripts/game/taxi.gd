@@ -64,6 +64,7 @@ var _id := 0 ## пассажир
 var _car: Object = null ## машина заказа
 var _rode: Object = null ## чей crashed слушаем
 var _pois: Array = [] ## {pos (studs), name}
+var _areas: Array = [] ## новые районы: {name, box: [x0, z0, x1, z1] в м}
 var _stops: Array = [] ## curbs(), считается один раз в другом потоке
 var _wait := 0.0 ## с до предложения
 var _left := 0.0 ## с: сколько осталось состоянию (ответ, срок, посадка)
@@ -140,7 +141,8 @@ static func road(graph: Object, from: Vector3, to: Vector3) -> float:
 
 ## все места, где такси может встать: середина каждой улицы на обеих сторонах, дворы не берём.
 ## {pos (studs), stop, walk: метры, где машина и где человек, name: место рядом, photo: рядом памятник}. pois: [{pos (studs), name, photo}]
-static func curbs(graph: Object, pois: Array) -> Array:
+## areas: новые районы, там пассажир ждёт и без точки рядом
+static func curbs(graph: Object, pois: Array, areas := []) -> Array:
 	var out := []
 	for id in range(1, graph.links.size()):
 		var l: Dictionary = graph.links[id]
@@ -160,11 +162,15 @@ static func curbs(graph: Object, pois: Array) -> Array:
 				if d < best:
 					best = d
 					name_ = p.name
-			if best > EMPTY: # за городом никто не ждёт
+			var area := ""
+			for a: Dictionary in areas:
+				if lane[0].x * S >= a.box[0] and lane[0].z * S >= a.box[1] and lane[0].x * S <= a.box[2] and lane[0].z * S <= a.box[3]:
+					area = a.name
+			if best > EMPTY and area == "": # за городом никто не ждёт
 				continue
 			var right := Vector3(-lane[1].z, 0.0, lane[1].x)
 			out.append({pos = lane[0], stop = (lane[0] + right * (l.w / 2.0 - 6.3)) * S, walk = (lane[0] + right * (l.w / 2.0 + 9.0)) * S,
-				name = name_ if best <= NAMED else "Адрес на карте", photo = photo})
+				name = name_ if best <= NAMED else (area if area != "" else "Адрес на карте"), photo = photo})
 	return out
 
 
@@ -205,11 +211,14 @@ static func make(stops: Array, avoid: Array, from: Vector3, kind: String, seed_:
 # ---------- сборка ----------
 
 func start() -> void:
-	var list: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/npc_poi.json"))
-	if list is Array:
-		for p: Dictionary in list:
-			if POINTS.has(p.kind):
-				_pois.append({pos = Vector3(p.x, p.y, p.z), name = p.name if p.get("name") else POINTS[p.kind], photo = p.kind == "photo"})
+	Poi.ensure() # вместе с точками новых районов и без тех, что оказались внутри новых стен
+	for p: Dictionary in Poi.points:
+		if POINTS.has(p.kind):
+			_pois.append({pos = p.pos / S, name = p.name if p.name else POINTS[p.kind], photo = p.kind == "photo"})
+	var file := "res://assets/districts/districts.json"
+	if FileAccess.file_exists(file):
+		for d: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(file)):
+			_areas.append({name = (d.name as String).get_slice(" (", 0), box = d.box})
 	var player := game.sys("player")
 	if player:
 		player.died.connect(drop)
@@ -662,7 +671,7 @@ func _offer(dt: float) -> void:
 	_rest()
 	_task = WorkerThreadPool.add_task(func() -> void:
 		if _stops.is_empty():
-			_stops = curbs(Graph.new(), _pois)
+			_stops = curbs(Graph.new(), _pois, _areas)
 		_found = make(_stops, marks, from, kind, seed_))
 
 

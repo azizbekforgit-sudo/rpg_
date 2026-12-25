@@ -65,12 +65,11 @@ static func jumped(moved: float, dt: float, max_speed: float) -> bool:
 # ---------- игра ----------
 
 func start() -> void:
-	var list: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/npc_poi.json"))
 	var economy := preload("res://scripts/game/economy.gd")
-	if list is Array:
-		for p: Dictionary in list:
-			if p.kind == "door" and not economy.is_shop(p.kind, p.get("name")):
-				_doors.append({id = p.id, pos = Vector3(p.x, p.y, p.z), name = p.get("name") if p.get("name") else "Курьер"})
+	Poi.ensure() # без дверей, оказавшихся внутри новых стен
+	for p: Dictionary in Poi.points:
+		if p.kind == "door" and not economy.is_shop(p.kind, p.name):
+			_doors.append({id = p.id, pos = p.pos / U.STUD, name = p.name if p.name else "Курьер"})
 	_demo = game.testing and OS.get_cmdline_user_args().has("--job")
 	var player := game.sys("player")
 	if player and player.has_signal("died"):
