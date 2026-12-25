@@ -16,6 +16,7 @@ OUT, MAP = ROOT / 'assets/districts', ROOT / 'assets/map'
 # прошлая модель, которую новая посылка велела передвинуть (раздел «Исправления» PLACEMENT.md areas_11): ставим вместе с районом
 MOVED = {'kombinat_idorasi': {'district': 'amir', 'lat': 40.10165, 'lon': 65.36355, 'yaw': 21}}
 HIDE_CELL = 4.0     # м, клетка пятна, под которым прячется простая карта
+KEEP_CELL = 2.0     # м, клетка пятна прошлых моделей: под ним ничего не прячется
 # строка таблицы PLACEMENT.md: | `файл` | 768–771 | x | z | `дом` |  (номера с 0, включительно)
 TREE_ROW = re.compile(r'^\|\s*`(\w+)`\s*\|\s*(\d+)\s*[–-]\s*(\d+)\s*\|.*\|\s*`(\w+)`\s*\|\s*$', re.M)
 
@@ -116,15 +117,86 @@ def old_places():
 
 
 def keep_boxes():
-    spots = [p for p in old_places() if p['files'][0] not in MOVED]
-    d, _, _ = city_new.load(spots)
-    low, high = city_new.tops(d['R'], d['pos'], d['size'])
-    r = (np.abs(d['R'][:, [0, 2], :]) * d['size'][:, None, :]).sum(2) / 2      # полуразмеры по x и z
-    xz = d['pos'][:, [0, 2]]
+    """пятно деталей прошлых моделей, клетки KEEP_CELL. Не общий прямоугольник на файл: он бывает в километр, и под ним торчала простая карта"""
+    d, _, _ = city_new.load([p for p in old_places() if p['files'][0] not in MOVED])
+    x0, z0 = np.floor(d['pos'][:, [0, 2]].min(0) - 80); x1, z1 = np.ceil(d['pos'][:, [0, 2]].max(0) + 80)
+    spot = city_new.Spot((x0, z0, x1, z1)); spot.add(d['R'], d['pos'], d['size']); spot.done()
+    k = int(KEEP_CELL / city_new.CELL); a = spot.a
+    a = np.pad(a, ((0, -a.shape[0] % k), (0, -a.shape[1] % k)))
+    a = a.reshape(a.shape[0] // k, k, a.shape[1] // k, k).any((1, 3))
+    return [[round(float(v), 1) for v in (x0 + i * KEEP_CELL, z0 + j * KEEP_CELL, x0 + u * KEEP_CELL, z0 + w * KEEP_CELL)] for i, j, u, w in rects(a)]
+
+
+def map_parts():
+    """все детали assets/map: центр, полные размеры по осям мира, базис с размерами, лежит ли в общем куске"""
+    B, P, big = [], [], []
+    for name in read_json(MAP / 'index.json')['chunks']:
+        org = np.zeros(3) if name == 'big' else np.array([int(name.split('_')[0]), 0, int(name.split('_')[1])]) * [CHUNK, 0, CHUNK]
+        b = (MAP / f'{name}.nvm').read_bytes(); n_groups, n_solid = struct.unpack_from('<2I', b, 4); at = 12
+        for g in range(n_groups + 1):
+            solid = g == n_groups
+            n = n_solid if solid else struct.unpack_from('<4I', b, at)[3]; at += 0 if solid else 16
+            a = np.frombuffer(b, '<f4', n * 16, at).reshape(-1, 16).astype(float); at += n * 64
+            M = a[:, :12].reshape(-1, 3, 4)
+            B.append(M[:, :, :3] * a[:, None, 12:15] if solid else M[:, :, :3]); P.append(M[:, :, 3] + org); big.append(np.full(n, name == 'big'))
+    B = np.concatenate(B)
+    return np.concatenate(P), np.abs(B).sum(2), B, np.concatenate(big)
+
+
+def stray_boxes(boxes, keep):
+    """Игра прячет деталь по центру, а длинную только когда спрятана вся площадь: крыши и стены простых домов оставались висеть
+    в новых. Возвращает точечные квадраты в hide: под деталь, чьё пятно спрятано на 60% и больше, и под деревья и фонари у новых стен."""
+    every = np.array(boxes + keep)
+    x0, z0 = np.floor(every[:, :2].min(0) - 100); x1, z1 = np.ceil(every[:, 2:].max(0) + 100)
+    cell = city_new.CELL; W, H = int((x1 - x0) / cell) + 1, int((z1 - z0) / cell) + 1
+    def grid(rows):
+        a = np.zeros((H, W), bool)
+        for r in rows:
+            i0, j0, i1, j1 = (np.ceil((np.array(r) - [x0, z0, x0, z0]) / cell - .5)).astype(int)
+            a[max(j0, 0):max(j1, 0), max(i0, 0):max(i1, 0)] = True
+        return a
+    kept = grid(keep); hid = grid(boxes) & ~kept
+    def cells(x, z):
+        i = np.clip(((np.asarray(x) - x0) / cell).astype(int), 0, W - 1); j = np.clip(((np.asarray(z) - z0) / cell).astype(int), 0, H - 1)
+        return j, i
     out = []
-    for i in range(len(spots)):
-        m = d['place'] == i
-        if m.any(): out.append([round(float(v), 1) for v in (*(xz[m] - r[m]).min(0), *(xz[m] + r[m]).max(0))])
+    def dot(x, z): out.append([round(float(x) - .3, 1), round(float(z) - .3, 1), round(float(x) + .3, 1), round(float(z) + .3, 1)])
+
+    P, full, B, big = map_parts()
+    raised = (P[:, 1] + full[:, 1] / 2 > .8) & (full[:, 1] > .4)
+    lo, hi = P[:, [0, 2]] - full[:, [0, 2]] / 2, P[:, [0, 2]] + full[:, [0, 2]] / 2
+    ja, ia = cells(lo[:, 0], lo[:, 1]); jb, ib = cells(hi[:, 0], hi[:, 1])
+    total = np.zeros((H + 1, W + 1), np.int32); total[1:, 1:] = hid.cumsum(0, dtype=np.int32).cumsum(1, dtype=np.int32)
+    touch = total[jb + 1, ib + 1] - total[ja, ib + 1] - total[jb + 1, ia] + total[ja, ia] > 0
+    seen = set()
+    for n in np.flatnonzero(raised & touch & (big | ~hid[cells(P[:, 0], P[:, 2])])):
+        key = tuple(np.round(P[n], 2))
+        if key in seen: continue      # та же деталь в столкновениях
+        seen.add(key)
+        q = (city_new.CORNERS @ B[n].T + P[n])[:, [0, 2]]; c = q.mean(0); q = q[np.argsort(np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]))]
+        q = q[city_new.hull(q)]
+        if len(q) < 3: continue
+        j0, i0, j1, i1 = ja[n], ia[n], jb[n], ib[n]
+        im = city_new.Image.new('1', (int(i1 - i0) + 1, int(j1 - j0) + 1))
+        city_new.ImageDraw.Draw(im).polygon([((x - x0) / cell - i0, (z - z0) / cell - j0) for x, z in q], fill=1)
+        m = np.array(im)
+        if not m.any() or hid[j0:j1 + 1, i0:i1 + 1][m].mean() < .6: continue
+        if not big[n]: dot(P[n, 0], P[n, 2]); continue
+        # те же точки, что проверяет Hide.covers (scripts/world/hide.gd, STEP = 4 м)
+        nx, nz = (max(1, math.ceil(full[n, a] / 4)) for a in (0, 2))
+        gx, gz = np.meshgrid(lo[n, 0] + full[n, 0] * (np.arange(nx + 1) / nx * .98 + .01), lo[n, 1] + full[n, 2] * (np.arange(nz + 1) / nz * .98 + .01))
+        at = cells(gx.ravel(), gz.ravel())
+        if kept[at].any(): continue      # под частью детали стоит прошлая модель
+        for x, z, done in zip(gx.ravel(), gz.ravel(), hid[at]):
+            if not done: dot(x, z)
+
+    green = read_json(MAP / 'green.json')['chunks'].values()
+    at = np.array([(t[1], t[3]) for c in green for t in c['t']] + [(l[2], l[4]) for c in green for l in c['l']])
+    near = ~hid[cells(at[:, 0], at[:, 1])] & ~kept[cells(at[:, 0], at[:, 1])]
+    r = int(1.5 / cell)
+    for x, z in at[near]:
+        j, i = cells(x, z)
+        if hid[max(j - r, 0):j + r + 1, max(i - r, 0):i + r + 1].any(): dot(x, z)
     return out
 
 
@@ -214,6 +286,8 @@ def write_hidden(chosen, why, parts, moved):
     rows = ['# Что спрятано и почему', '', 'Пишет tools/port/districts.py. Простые объекты карты не удалены, а спрятаны.', '',
             '## Простые дома, дороги и деревья карты под районами (assets/districts/hide.json)']
     rows += [f"- `{p['id']}`: {p['name']}" for p in chosen]
+    rows += ['', 'Не прячется только пятно деталей наших прошлых моделей (keep, клетки %d м).' % KEEP_CELL,
+             'Крыши, стены, деревья и фонари простой карты, торчащие из-за края пятна, спрятаны точечными квадратами 0,6 м.']
     rows += ['', '## Деревья прошлых моделей и соседей, попавшие в новые дома']
     rows += [f"- `{n}`, детали {', '.join(map(str, sorted(parts[n])))}: мешают {', '.join(sorted(why[n]))}" for n in sorted(parts)] or ['- нет']
     rows += ['', '## Передвинутые прошлые модели (на старом месте вырезаны из assets/map)']
@@ -266,12 +340,14 @@ def main(only):
     index = write_chunks(d)
     write_json(OUT / 'extra.json', extra)
     write_json(OUT / 'districts.json', info)
-    write_json(OUT / 'hide.json', {'boxes': hide, 'keep': keep_boxes()})
     write_hidden(chosen, why, parts, moved)
     for name in moved:
         parts[name] = set(range(sum(len(g['parts']) for g in read_json(ROOT / f'inbox/buildings/{name}/{name}.json')['GROUPS'])))
     cut = cut_map(parts)
     signs = cut_map_signs(moved)
+    keep = keep_boxes(); dots = stray_boxes(hide, keep); hide += dots      # после cut_map: читает уже вырезанную карту
+    write_json(OUT / 'hide.json', {'boxes': hide, 'keep': keep})
+    print('точечных квадратов под крыши, стены и деревья', len(dots))
     mb = sum(f.stat().st_size for f in OUT.glob('*.nvm')) / 1e6
     print('Районов:', len(chosen), '| деталей', len(d['pos']), '| кусков', len(index), '| в big', index.get('big', 0), '| МБ %.1f' % mb, '| прямоугольников hide', len(hide), '| вырезано из assets/map', cut, '| вывесок', signs)
 
