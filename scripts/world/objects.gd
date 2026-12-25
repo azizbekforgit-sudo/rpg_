@@ -14,6 +14,7 @@ var rows: Array = [] ## {n, xform, node, down}; down: сбит машиной, �
 var _info := {}
 var _weights := {} ## имя -> PropStrength.weigh
 var _scenes := {}
+var _shapes := {} ## имя -> [[форма, место, наклон]]: формы общие на все копии предмета
 var _grid := {} ## Vector2i -> номера в rows
 var _shown := {} ## номер в rows -> true, у кого сейчас есть узел
 
@@ -147,16 +148,11 @@ func _make(r: Dictionary) -> Node3D:
 	node.transform = r.xform
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.PROPS
-	for b: Array in _info.get(r.n, []):
-		if maxf(b[0], maxf(b[1], b[2])) < 0.5: # мелочь не мешает ходить
-			continue
+	for s: Array in _boxes(r.n):
 		var c := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(b[0], b[1], b[2])
-		c.shape = box
-		c.position = Vector3(b[3], b[4], b[5])
-		if b.size() > 6:
-			c.rotation.x = deg_to_rad(b[6])
+		c.shape = s[0]
+		c.position = s[1]
+		c.rotation.x = s[2]
 		body.add_child(c)
 	if body.get_child_count() > 0:
 		node.add_child(body)
@@ -164,3 +160,16 @@ func _make(r: Dictionary) -> Node3D:
 		body.free()
 	add_child(node)
 	return node
+
+
+func _boxes(n: String) -> Array:
+	if not _shapes.has(n):
+		var out: Array = []
+		for b: Array in _info.get(n, []):
+			if maxf(b[0], maxf(b[1], b[2])) < 0.5: # мелочь не мешает ходить
+				continue
+			var box := BoxShape3D.new()
+			box.size = Vector3(b[0], b[1], b[2])
+			out.append([box, Vector3(b[3], b[4], b[5]), deg_to_rad(b[6]) if b.size() > 6 else 0.0])
+		_shapes[n] = out
+	return _shapes[n]

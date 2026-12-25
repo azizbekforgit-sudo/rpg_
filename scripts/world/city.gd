@@ -53,6 +53,7 @@ var warm: Array[Callable] = [] ## чужая подготовка (модели 
 ## имя -> {node, groups: [{mi, rows, wide}], solid: PackedFloat32Array, gone: {начало строки: true}, next, bodies: [[город, предметы]], slots, shapes}
 ## rows: копия буфера MultiMesh, читать его из видеокарты долго. next: с какой строки solid строить дальше
 var _live := {}
+var _corners := {} ## имя -> угол куска на плоскости: разбор имени при каждом переборе стоил дорого
 var _want: Array = [] ## [м, имя] ещё не загруженные куски, ближние первыми
 var _raw: Array = [] ## [м, имя] куски, где столкновения ещё не достроены
 var _planned := Vector2.INF ## где был target, когда считали _want и _raw
@@ -84,6 +85,9 @@ func _ready() -> void:
 		_dclasses = more.classes
 		for n: String in more.chunks:
 			chunks[D + n] = true
+	for n: String in chunks:
+		var c := _corner(n)
+		_corners[n] = Vector2(c.x, c.z)
 	_meshes = [_block(), _cylinder(), _ball(), _wedge()]
 	var noise := NoiseTexture2D.new()
 	noise.seamless = true
@@ -216,7 +220,7 @@ func _process(_dt: float) -> void:
 		var t := Time.get_ticks_usec()
 		_accept(g[0], g[1])
 		worst.accept = maxf(worst.accept, (Time.get_ticks_usec() - t) / 1000.0)
-		_planned = Vector2.INF
+		_want_solid(g[0], at) # весь план заново не считаем: при езде это было почти каждый кадр
 	if _planned.distance_to(Vector2(at.x, at.z)) > STEP:
 		_plan(at)
 	_queue()
@@ -274,6 +278,14 @@ func _plan(at: Vector3) -> void:
 	_raw.sort()
 
 
+## новый кусок рядом: в очередь на столкновения, ближние первыми
+func _want_solid(n: String, at: Vector3) -> void:
+	var d := _dist(n, at)
+	if d < solid + STEP and _live[n].next < _live[n].solid.size():
+		_raw.append([d, n])
+		_raw.sort()
+
+
 ## столкновения порциями до времени until (мкс); рядом с target сразу целиком
 func _build_solid(at: Vector3, until: int) -> void:
 	while not _raw.is_empty():
@@ -300,8 +312,7 @@ func jump() -> void:
 func _dist(n: String, at: Vector3) -> float:
 	if n.ends_with("big"):
 		return 0.0
-	var corner := _corner(n)
-	var a := Vector2(corner.x, corner.z)
+	var a: Vector2 = _corners[n]
 	var q := Vector2(at.x, at.z)
 	return q.distance_to(q.clamp(a, a + Vector2.ONE * chunk))
 

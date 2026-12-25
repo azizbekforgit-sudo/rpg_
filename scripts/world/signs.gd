@@ -20,7 +20,7 @@ func _ready() -> void:
 	var phone := Game.quality == "phone"
 	_show = SHOW_PHONE if phone else SHOW
 	_board = BOARD_PHONE if phone else BOARD
-	detail = _show
+	detail = _show + 20.0 # клетка 64 м: буква у её края ближе середины на 45 м
 	reach = _board
 	var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	for key: String in extra:
@@ -46,14 +46,16 @@ func _put_sign(s: Dictionary, simple: bool) -> void:
 	_cells[at].append(s)
 
 
-func build(key: Vector2i, _detailed: bool) -> Array:
+## дальние клетки только щиты: буквы там всё равно не видны, а в новых районах их тысячи
+func build(key: Vector2i, detailed: bool) -> Array:
 	var made: Array = []
 	for s: Dictionary in _cells[key]:
 		if s.get("off", false):
 			continue
-		var out := label(s)
-		add_child(out)
-		made.append(out)
+		if detailed:
+			var out := label(s)
+			add_child(out)
+			made.append(out)
 		if s.has("bg"):
 			var back := board(s)
 			add_child(back)
