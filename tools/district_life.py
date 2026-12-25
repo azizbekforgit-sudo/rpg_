@@ -6,10 +6,10 @@ skip_poi и skip_objects: старые точки из npc_poi.json и стро�
 Предмет стоит спиной к сплошной стене или ограде, под открытым небом, на свободном месте: не на дороге, не в проёме, не в доме."""
 import json, math, pathlib, random, sys, zlib
 import numpy as np
-from scipy import ndimage
+from scipy import ndimage, spatial
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent / 'port'))
-import city_new, districts
+import city_new, districts, district_roads
 
 ROOT, STUD, CELL = city_new.ROOT, city_new.STUD, city_new.CELL
 GAP = 9.0       # м между предметами
@@ -17,26 +17,32 @@ PER_FILE = 3    # не больше предметов на один файл м
 
 # слово в имени файла -> (зона жителей, предметы по смыслу). Первое подходящее
 THEMES = [
-    ('yer daraxt kocha yollar yolak quvur', None, ''),
+    ('yer daraxt kocha yollar yolak quvur rels temir_ poyezd vagon kopriq silos', None, ''),
     ('bozor rasta qatori', 'market', 'meva_rastasi qovunlar ziravorlar non_rastasi aravacha karton_quti xarid_savati'),
-    ('dokon savdo gum bank aloqa art_house bellagio darxon texno sotuv xizmat', 'shop', 'reklama_doskasi posilka_shkafi karton_quti skameyka axlat_qutisi gulzor'),
-    ('kafe restoran shirin choyxona', 'shop', 'soyabon_stul tapchan samovar mangal osh_qozoni axlat_qutisi'),
+    ('dokon market gilam mebel_ savdo gum bank aloqa art_house bellagio darxon texno sotuv xizmat', 'shop', 'reklama_doskasi posilka_shkafi karton_quti skameyka axlat_qutisi gulzor'),
+    ('kafe restoran oshxona shirin choyxona', 'shop', 'soyabon_stul tapchan samovar mangal osh_qozoni axlat_qutisi'),
     ('bogcha quyoshli baxt', 'school', 'belanchak bolalar_aravachasi velosiped varrak skameyka gulzor'),
     ('maktab litsey kollej institut universitet fakultet texnikum yotoq prezident ilm', 'school', 'skameyka velosiped ryukzak axlat_qutisi gulzor gazeta_javoni'),
     ('klinika shifo tibbiyot perinatal onko ftizia endokrin teri shoshilinch sanepid bolimlar', 'hospital', 'skameyka nogironlar_aravachasi gulzor axlat_qutisi suv_jomragi'),
-    ('sport stadion tribuna suzish olympia strong', 'sport', 'turniklar stol_tennisi basketbol_stendi futbol_tupi skameyka suv_jomragi'),
-    ('kino cherkov markazi majmua maydon bog teatr mumtoz', 'culture', 'skameyka park_chirogi gulzor axlat_qutisi oyoq_kiyim_tozalash kichik_archa'),
+    ('sport boks stadion tribuna suzish olympia strong', 'sport', 'turniklar stol_tennisi basketbol_stendi futbol_tupi skameyka suv_jomragi'),
+    ('kino cherkov markazi majmua maydon bog teatr mumtoz muzey favvora galaba', 'culture', 'skameyka park_chirogi gulzor axlat_qutisi oyoq_kiyim_tozalash kichik_archa'),
     ('hokim idora adliya sud ofis matbuot televid milliy mehmonxona', 'gov', 'skameyka gulzor kichik_archa axlat_qutisi park_chirogi'),
     ('qurilish', 'yard', 'gisht_taxlami sement_qopi zambil_arava konus yol_tosigi kabel_galtak narvon generator'),
-    ('avto garaj ustaxona', 'yard', 'shina_taxlami domkrat kanistra asbob_qutisi ustaxona_stoli ot_ochirgich'),
-    ('dacha_ hovli', 'dacha', 'tandir tovuq_uyasi otin_garami tok_sori tapchan kir_ipi sopol_koza leyka'),
+    ('avto garaj ustaxona ehtiyot ombor un_zavodi toqimachilik', 'yard', 'shina_taxlami domkrat kanistra asbob_qutisi ustaxona_stoli ot_ochirgich'),
+    ('dacha_ hovli xovli', 'dacha', 'tandir tovuq_uyasi otin_garami tok_sori tapchan kir_ipi sopol_koza leyka'),
     ('', 'yard', 'skameyka axlat_qutisi kir_ipi belanchak velosiped tapchan gulzor gaz_qutisi shaxmat_taxtasi bolalar_aravachasi supurgi'),
 ]
 POI = {'skameyka': ('bench', 2), 'tapchan': ('bench', 3), 'meva_rastasi': ('stall', 2), 'non_rastasi': ('stall', 2),
        'soyabon_stul': ('stall', 2), 'axlat_qutisi': ('bin', 1), 'turniklar': ('sport', 2), 'stol_tennisi': ('sport', 2)}
 
 
+# районы, чьё имя само совпадает со словом темы (bank_*, maktab16_*): тему ищем без приставки
+PREFIX = ('bank_', 'maktab16_', 'zavod_')
+
+
 def theme(name):
+    if name.startswith(PREFIX):
+        name = name.split('_', 1)[1]
     for words, zone, props in THEMES:
         if not words or any(w in name for w in words.split()):
             return zone, props.split()
@@ -68,6 +74,7 @@ def main():
     free = ndimage.distance_transform_edt(~solid) * CELL
     far, near = ndimage.distance_transform_edt(~wall, return_indices=True)
     far *= CELL
+    lanes = spatial.cKDTree(district_roads.lane_points(json.load(open(ROOT / 'assets/data/road_graph.json', encoding='utf-8'))))
     info = json.load(open(ROOT / 'assets/data/object_info.json', encoding='utf-8'))
     have = {f.stem for f in (ROOT / 'assets/props/new').glob('*.glb')}
 
@@ -109,7 +116,7 @@ def main():
             k = at(px, pz)
             if not (0 <= k[0] < solid.shape[0] and 0 <= k[1] < solid.shape[1]):
                 continue
-            if roof[k] or free[k] < r + .2 or not r + .2 <= far[k] <= r + 1.1 or crowded(px, pz):
+            if roof[k] or free[k] < r + .2 or not r + .2 <= far[k] <= r + 1.1 or crowded(px, pz) or lanes.query((px, pz))[0] < r + 1.8:        # 1,8 м: полполосы
                 continue
             wz, wx = near[0][k] * CELL + z0 + CELL / 2, near[1][k] * CELL + x0 + CELL / 2
             back = np.array([wx - px, wz - pz]); back /= np.linalg.norm(back)
