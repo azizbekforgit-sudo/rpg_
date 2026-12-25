@@ -5,6 +5,8 @@ extends Node3D
 
 const NEAR := 80.0
 const FAR := 100.0
+const CELL := 64.0 ## м: предметы по клеткам, вся карта целиком не перебирается
+const WIDE := 16.0 ## м: запас на половину самого крупного предмета
 const DIR := "res://assets/props/new/%s.glb"
 
 var game: Game
@@ -12,7 +14,8 @@ var rows: Array = [] ## {n, xform, node, down}; down: сбит машиной, �
 var _info := {}
 var _weights := {} ## имя -> PropStrength.weigh
 var _scenes := {}
-var _next := 0
+var _grid := {} ## Vector2i -> номера в rows
+var _shown := {} ## номер в rows -> true, у кого сейчас есть узел
 
 
 func start() -> void:
@@ -35,7 +38,9 @@ func start() -> void:
 			push_warning("[objects] нет места или модели: %s, %s" % [r.at, r.n])
 			continue
 		var local := Transform3D(Basis(Vector3.UP, deg_to_rad(float(r.yaw))), Vector3(r.p[0], r.p[1], r.p[2]))
-		rows.append({n = r.n, xform = frames[r.at] * local, node = null, down = false})
+		var xform: Transform3D = frames[r.at] * local
+		_grid.get_or_add(_cell(xform.origin), []).append(rows.size())
+		rows.append({n = r.n, xform = xform, node = null, down = false})
 	var city: City = game.sys("city")
 	if city == null or game.is_ready:
 		return
@@ -55,18 +60,37 @@ func _process(_dt: float) -> void:
 	if rows.is_empty() or game.focus() == null:
 		return
 	var at := game.focus().global_position
-	for i in mini(60, rows.size()): # по кругу, не больше 60 проверок за кадр
-		_next = (_next + 1) % rows.size()
-		var r: Dictionary = rows[_next]
-		var d := at.distance_to(r.xform.origin)
-		if r.down:
-			continue
-		if r.node == null and d < NEAR:
-			r.node = _make(r)
-			return # по одному за кадр
-		elif r.node != null and d > FAR:
+	for i: int in _shown.keys():
+		var r: Dictionary = rows[i]
+		if at.distance_to(r.xform.origin) > FAR:
 			r.node.queue_free()
 			r.node = null
+			_shown.erase(i)
+	var best := -1
+	var near := NEAR
+	for i: int in _around(at, NEAR):
+		var r: Dictionary = rows[i]
+		if r.node == null and not r.down and at.distance_to(r.xform.origin) < near:
+			near = at.distance_to(r.xform.origin)
+			best = i
+	if best >= 0: # по одному за кадр, ближний первым
+		rows[best].node = _make(rows[best])
+		_shown[best] = true
+
+
+static func _cell(p: Vector3) -> Vector2i:
+	return Vector2i((Vector2(p.x, p.z) / CELL).floor())
+
+
+## номера предметов из клеток в квадрате ±reach метров вокруг точки
+func _around(at: Vector3, reach: float) -> Array:
+	var out: Array = []
+	var from := _cell(at - Vector3(reach, 0, reach))
+	var to := _cell(at + Vector3(reach, 0, reach))
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			out.append_array(_grid.get(Vector2i(x, y), []))
+	return out
 
 
 # ===== для props.gd: сбить и вернуть =====
@@ -74,7 +98,7 @@ func _process(_dt: float) -> void:
 ## стоящие рядом предметы как записи props.gd (at в studs). id отрицательные: старые предметы нумеруются с 1
 func records(at: Vector2, radius: float) -> Array:
 	var out: Array = []
-	for i in rows.size():
+	for i: int in _around(Vector3(at.x, 0, at.y) * U.STUD, radius * U.STUD + WIDE):
 		var r: Dictionary = rows[i]
 		if r.node == null or r.down:
 			continue
@@ -102,6 +126,7 @@ func take(id: int) -> Node3D:
 		return null
 	r.node = null
 	r.down = true
+	_shown.erase(-1 - id)
 	for c: Node in node.get_children():
 		if c is StaticBody3D:
 			node.remove_child(c)
