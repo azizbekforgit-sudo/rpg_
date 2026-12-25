@@ -29,9 +29,10 @@ func _ready() -> void:
 		_full.append(LampMesh.build(kind, 0))
 		_simple.append(LampMesh.build(kind, 1))
 	for key: String in raw:
-		if (raw[key].l as Array).is_empty():
+		var rows: Array = (raw[key].l as Array).filter(func(r: Array) -> bool: return not Hide.point(r[2], r[4]))
+		if rows.is_empty():
 			continue
-		chunks[key] = Trees.pack(raw[key].l)
+		chunks[key] = Trees.pack(rows)
 		var p := key.split("_")
 		Trees._push(_cells, Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / FAR_CELL).floor()), key)
 

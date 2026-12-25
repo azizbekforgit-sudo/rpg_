@@ -46,14 +46,18 @@ func load_index() -> void:
 	for row: Array in JSON.parse_string(FileAccess.get_file_as_string(FILE)):
 		var id := int(row[0])
 		kinds[id] = row[1]
-		if row[1] != "tree" and not str(row[1]).begins_with("lamp_"):
+		if row[1] != "tree" and not str(row[1]).begins_with("lamp_") and not Hide.point(row[2] * U.STUD, row[3] * U.STUD):
 			_add({id = id, kind = row[1], at = Vector2(row[2], row[3]), y = NAN, yaw = row[4], trunk = float(row[5]), source = "", key = ""})
 	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	for key: String in chunks:
 		for t: Array in chunks[key].t:
+			if Hide.point(t[1], t[3]):
+				continue
 			# куст машине не мешает: для props его как дерева нет
 			_add({id = int(t[0]), kind = "bush" if int(t[6]) == 2 else "tree", at = Vector2(t[1], t[3]) / U.STUD, y = float(t[2]), yaw = t[4], trunk = float(t[5]), source = "Trees", key = key})
 		for l: Array in chunks[key].l:
+			if Hide.point(l[2], l[4]):
+				continue
 			var kind: String = kinds.get(int(l[0]), "")
 			if not kind.begins_with("lamp_"):
 				kind = LAMP_KIND[int(l[1])]

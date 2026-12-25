@@ -149,7 +149,8 @@ func _page(pages: Dictionary, x: int, z: int) -> PackedByteArray:
 ## клетка 0,5 м с мировым номером: Vector4(что лежит, клеток до края, высота, краска)
 func _look(pages: Dictionary, x: int, z: int) -> Vector4:
 	var page := _page(pages, floori(float(x) / _side), floori(float(z) / _side))
-	if page.is_empty():
+	var step := city.chunk / _side
+	if page.is_empty() or Hide.point(x * step, z * step): # в новых районах своя земля, трава карты торчала бы
 		return Vector4.ZERO
 	var i := posmod(z, _side) * _side + posmod(x, _side)
 	var area := _side * _side

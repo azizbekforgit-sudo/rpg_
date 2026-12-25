@@ -63,6 +63,8 @@ func prepare(key: Vector2i, _detailed: bool) -> Variant:
 	var origin := Vector3(key.x * cell, 0, key.y * cell)
 	var kinds := {}
 	for o in range(0, rows.size(), 8):
+		if Hide.point(rows[o + 1], rows[o + 3]):
+			continue
 		var one := _row(rows.slice(o, o + 8), origin)
 		var color: Color = one[1]
 		var buffer: PackedFloat32Array = kinds.get(int(rows[o]), PackedFloat32Array())
@@ -108,7 +110,7 @@ func near(kind: int, at: Vector3, r: float) -> Array:
 			for o in range(0, rows.size(), 8):
 				if int(rows[o]) == kind:
 					var p := Vector3(rows[o + 1], rows[o + 2], rows[o + 3])
-					if p.distance_to(at) < r:
+					if p.distance_to(at) < r and not Hide.point(p.x, p.z):
 						found.append(p)
 	found.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
 	return found

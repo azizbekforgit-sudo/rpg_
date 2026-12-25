@@ -6,6 +6,8 @@ extends Node3D
 signal ready_around ## всё рядом с target загружено, можно убирать экран загрузки
 
 const DIR := "res://assets/map/"
+const DDIR := "res://assets/districts/" ## новые районы, формат тот же; их куски здесь зовутся "d:x_z"
+const D := "d:"
 ## матовые классы рисуются одним материалом: в разы меньше вызовов отрисовки
 const MERGE := ["plastic", "wood", "fabric", "stone", "asphalt", "ground", "grass"]
 const KINDS := ["plastic", "wood", "fabric", "stone", "asphalt", "ground", "grass", "metal", "neon"] ## номер вида в part.gdshader
@@ -30,6 +32,10 @@ const LOOK := { # класс: шероховатость, металл, свеч
 @export var near := 55.0 ## м: мелочь
 @export var solid := 90.0 ## м: столкновения
 @export var per_frame := 3 ## кусков за кадр
+@export var dfar := 400.0 ## м: районы, дома и земля (на телефоне game.gd ставит вдвое меньше)
+@export var dmid := 200.0 ## м: в районах деревья и окна
+@export var dnear := 90.0 ## м: в районах мелочь до 0,9 м
+@export var dout := 100.0 ## м: выгрузка районов дальше загрузки
 
 const FRAME := 2000 ## мкс за кадр на приём кусков и столько же на столкновения. Больше: рывки при езде
 const FRAME_LOADING := 12000 ## то же, пока стоит экран загрузки
@@ -42,6 +48,7 @@ var is_prop := Callable() ## (точка, м) -> bool: деталь предме
 var chunk := 64.0
 var classes: Array = []
 var chunks := {} ## имя -> true
+var _dclasses: Array = [] ## классы районов: номера в их кусках свои
 var warm: Array[Callable] = [] ## чужая подготовка (модели машин...): на экране загрузки по одной за кадр, без неё загрузка не кончится
 ## имя -> {node, groups: [{mi, rows, wide}], solid: PackedFloat32Array, gone: {начало строки: true}, next, bodies: [[город, предметы]], slots, shapes}
 ## rows: копия буфера MultiMesh, читать его из видеокарты долго. next: с какой строки solid строить дальше
@@ -71,6 +78,12 @@ func _ready() -> void:
 	chunk = info.chunk
 	classes = info.classes
 	chunks = info.chunks
+	Hide.open()
+	if FileAccess.file_exists(DDIR + "index.json"):
+		var more: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DDIR + "index.json"))
+		_dclasses = more.classes
+		for n: String in more.chunks:
+			chunks[D + n] = true
 	_meshes = [_block(), _cylinder(), _ball(), _wedge()]
 	var noise := NoiseTexture2D.new()
 	noise.seamless = true
@@ -113,6 +126,8 @@ func _ready() -> void:
 	shared.set_shader_parameter("bump_tex", bump_tex)
 	_shared = shared
 	_accept("big", _read("big"))
+	if chunks.has(D + "big"):
+		_accept(D + "big", _read(D + "big"))
 	var trees := Trees.new() # старые деревья из карты убраны, ставим новые модели
 	trees.name = "Trees"
 	trees.city = self
@@ -221,22 +236,23 @@ func _plan(at: Vector3) -> void:
 	_planned = Vector2(at.x, at.z)
 	_want = []
 	_raw = []
-	var r := ceili(far / chunk)
+	var r := ceili(maxf(far, dfar) / chunk)
 	var cx := floori(at.x / chunk)
 	var cz := floori(at.z / chunk)
 	for x in range(cx - r, cx + r + 1):
 		for z in range(cz - r, cz + r + 1):
-			var n := "%d_%d" % [x, z]
-			if chunks.has(n) and not _live.has(n) and not _busy.has(n):
-				var d := _dist(n, at)
-				if d < far:
-					_want.append([d, n])
+			var key := "%d_%d" % [x, z]
+			for n: String in [key, D + key]:
+				if chunks.has(n) and not _live.has(n) and not _busy.has(n):
+					var d := _dist(n, at)
+					if d < (dfar if n.begins_with(D) else far):
+						_want.append([d, n])
 	_want.sort()
 	for n: String in _live.keys():
-		if n == "big":
+		if n.ends_with("big"):
 			continue
 		var d := _dist(n, at)
-		if d > far + chunk:
+		if d > (dfar + dout if n.begins_with(D) else far + chunk):
 			_drop(n)
 		elif d > solid + STEP * 2.0: # запас, чтобы на границе не строить и не ломать по кругу
 			_free_body(_live[n])
@@ -264,10 +280,20 @@ func jump() -> void:
 
 
 func _dist(n: String, at: Vector3) -> float:
-	var p := n.split("_")
-	var a := Vector2(p[0].to_int(), p[1].to_int()) * chunk
+	if n.ends_with("big"):
+		return 0.0
+	var corner := _corner(n)
+	var a := Vector2(corner.x, corner.z)
 	var q := Vector2(at.x, at.z)
 	return q.distance_to(q.clamp(a, a + Vector2.ONE * chunk))
+
+
+## угол куска в мире; у общего ноль
+func _corner(n: String) -> Vector3:
+	if n.ends_with("big"):
+		return Vector3.ZERO
+	var p := n.trim_prefix(D).split("_")
+	return Vector3(p[0].to_int() * chunk, 0, p[1].to_int() * chunk)
 
 
 func _load(n: String) -> void:
@@ -278,7 +304,10 @@ func _load(n: String) -> void:
 
 
 func _read(n: String) -> Dictionary:
-	var f := FileAccess.open(DIR + n + ".nvm", FileAccess.READ)
+	var district := n.begins_with(D)
+	var f := FileAccess.open((DDIR if district else DIR) + n.trim_prefix(D) + ".nvm", FileAccess.READ)
+	if f == null:
+		return {groups = [], solid = PackedFloat32Array()}
 	f.get_32()
 	var count := f.get_32()
 	var solids := f.get_32()
@@ -287,9 +316,18 @@ func _read(n: String) -> Dictionary:
 		var g := [f.get_32(), f.get_32(), f.get_32(), f.get_32()]
 		g.append(f.get_buffer(g[3] * 64).to_float32_array())
 		groups.append(g)
-	var parts := n.split("_")
-	var corner := Vector3.ZERO if n == "big" else Vector3(parts[0].to_int() * chunk, 0, parts[1].to_int() * chunk)
-	return {groups = merge(split(groups, classes, corner, _shores), classes), solid = f.get_buffer(solids * 64).to_float32_array()}
+	var corner := _corner(n)
+	var solid_rows := f.get_buffer(solids * 64).to_float32_array()
+	if district:
+		for g: Array in groups:
+			g[1] = maxi(0, classes.find(_dclasses[g[1]]))
+	elif n == "big" or Hide.touches(Rect2(corner.x, corner.z, chunk, chunk).grow(chunk / 2)):
+		for g: Array in groups:
+			g[4] = Hide.cut(g[4], corner, false, n == "big")
+			g[3] = (g[4] as PackedFloat32Array).size() / 16
+		groups = groups.filter(func(g: Array) -> bool: return g[3] > 0)
+		solid_rows = Hide.cut(solid_rows, corner, true, n == "big")
+	return {groups = merge(split(groups, classes, corner, _shores), classes), solid = solid_rows}
 
 
 ## из стекла и неона карты отделить воду (LAKE) и окна домов (WINDOW); у них по 20 чисел, как после merge.
@@ -393,7 +431,7 @@ func set_glow(title: String, value: float) -> void:
 func take(at: Vector3, reach: float, mine: Callable, look_only := false) -> Array:
 	var out: Array = []
 	for n: String in _live:
-		if n == "big" or _dist(n, at) > reach:
+		if n.ends_with("big") or _dist(n, at) > reach:
 			continue
 		var c: Dictionary = _live[n]
 		var origin: Vector3 = c.node.position
@@ -480,10 +518,11 @@ func give_back(taken: Array) -> void:
 
 func _accept(n: String, data: Dictionary) -> void:
 	var node := Node3D.new()
-	node.name = "c" + n
-	if n != "big":
-		var p := n.split("_")
-		node.position = Vector3(p[0].to_int() * chunk, 0, p[1].to_int() * chunk)
+	node.name = "c" + n.replace(":", "_")
+	node.position = _corner(n)
+	var common := n.ends_with("big")
+	var reach_mid := dmid if n.begins_with(D) else mid
+	var reach_near := dnear if n.begins_with(D) else near
 	var kept: Array = []
 	for g: Array in data.groups:
 		var mm := MultiMesh.new()
@@ -497,14 +536,14 @@ func _accept(n: String, data: Dictionary) -> void:
 		mi.multimesh = mm
 		mi.material_override = _mats[g[1]] if g[1] >= 0 else {SHARED: _shared, LAKE: _lake, WINDOW: _window}[g[1]]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if g[2] == 2 or g[1] == LAKE or g[1] == WINDOW or (g[2] == 1 and Game.quality == "phone") or (g[1] >= 0 and classes[g[1]] == "glass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		if n != "big" and g[2] > 0:
-			mi.visibility_range_end = (mid if g[2] == 1 else near) + chunk * 0.7
+		if not common and g[2] > 0:
+			mi.visibility_range_end = (reach_mid if g[2] == 1 else reach_near) + chunk * 0.7
 		node.add_child(mi)
-		if n != "big": # из общего куска предметы не вынимают
+		if not common: # из общего куска предметы не вынимают
 			kept.append({mi = mi, rows = g[4], wide = 20 if g[1] < 0 else 16})
 	add_child(node)
 	_live[n] = {node = node, groups = kept, solid = data.solid, gone = {}, next = 0, bodies = [], slots = PackedInt32Array(), shapes = []}
-	if n == "big": # одним телом: порции на весь город мешали бы лучам друг друга
+	if common: # одним телом: порции на весь город мешали бы лучам друг друга
 		_solid_part(n, data.solid.size() / 16)
 
 

@@ -3,6 +3,7 @@ extends Streamed
 ## Вывески карты из assets/map/extra.json (задача 10). Видны ближе 120 м. Буквы на крышах стоят поштучно, так и надо.
 
 const FILE := "res://assets/map/extra.json"
+const DISTRICTS := "res://assets/districts/extra.json"
 const SHOW := 120.0
 const SHOPS := "res://assets/map/details.json" ## вывески магазинов на первых этажах (tools/port/details.py)
 const SHOP_LIGHT := 0.6 ## подсветка щита магазина
@@ -16,16 +17,25 @@ func _ready() -> void:
 	var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	for key: String in extra:
 		for s: Dictionary in extra[key].signs:
-			var at := Vector2i((Vector2(s.pos[0], s.pos[2]) / cell).floor())
-			if not _cells.has(at):
-				_cells[at] = []
-			_cells[at].append(s)
+			_put_sign(s, true)
 	if FileAccess.file_exists(SHOPS):
 		for s: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(SHOPS)).signs:
-			var at := Vector2i((Vector2(s.pos[0], s.pos[2]) / cell).floor())
-			if not _cells.has(at):
-				_cells[at] = []
-			_cells[at].append(s)
+			_put_sign(s, true)
+	if FileAccess.file_exists(DISTRICTS):
+		var more: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DISTRICTS))
+		for key: String in more:
+			for s: Dictionary in more[key].get("signs", []):
+				_put_sign(s, false)
+
+
+## вывеска в свою клетку; simple: вывеска карты, в новых районах она прячется вместе с домом
+func _put_sign(s: Dictionary, simple: bool) -> void:
+	if simple and Hide.point(s.pos[0], s.pos[2]):
+		return
+	var at := Vector2i((Vector2(s.pos[0], s.pos[2]) / cell).floor())
+	if not _cells.has(at):
+		_cells[at] = []
+	_cells[at].append(s)
 
 
 func build(key: Vector2i, _detailed: bool) -> Array:
