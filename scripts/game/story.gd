@@ -886,7 +886,7 @@ func step(dt: float) -> void:
 			_stood_at = _level()
 			_stand_up()
 	for s: Object in _stands.duplicate(): # въезд в кружок начинает миссию и убирает список
-		if s.has_method("step"):
+		if s in _stands and s.has_method("step"): # первый кружок мог начать миссию и убрать остальные
 			s.step(dt)
 	var module: Object = _attempt.get("module")
 	if module and not _attempt.closed:
