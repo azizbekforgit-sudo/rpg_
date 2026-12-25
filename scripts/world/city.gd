@@ -273,6 +273,11 @@ func _build_solid(at: Vector3, until: int) -> void:
 		_solid_part(n, BATCH)
 
 
+## [кусков в памяти, из них районных] для счётчика (perf.gd)
+func loaded() -> Array:
+	return [_live.size(), _live.keys().filter(func(n: String) -> bool: return n.begins_with(D)).size()]
+
+
 ## Мгновенный перенос (сюжет, больница): вызвать, поставить target, ждать ready_around
 func jump() -> void:
 	_told = false

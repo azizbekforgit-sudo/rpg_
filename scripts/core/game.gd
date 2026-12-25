@@ -39,6 +39,7 @@ const SYSTEMS := {
 	sounds = "res://scripts/game/sounds.gd",
 	save = "res://scripts/game/save.gd",
 	check = "res://scripts/core/check.gd",
+	perf = "res://scripts/core/perf.gd",
 }
 const SPAWN := Vector3(30.58, 1.0, 3.5) ## SpawnLocation старой карты, у хокимията
 const FIRST := "chapter_one" ## пока она не пройдена, игрок появляется у её такси
