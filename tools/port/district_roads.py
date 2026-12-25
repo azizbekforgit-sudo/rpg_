@@ -90,6 +90,22 @@ def cut(graph, iz, spots, lanes, hit):
     gone = len(graph['links']) - len(keep); graph['links'] = keep; return gone, narrowed
 
 
+def linked(links):
+    """узлы самой большой связной сети"""
+    adj = {}
+    for l in links: adj.setdefault(l[0], []).append(l[1]); adj.setdefault(l[1], []).append(l[0])
+    best, seen = set(), set()
+    for start in adj:
+        if start in seen: continue
+        part, todo = {start}, [start]
+        while todo:
+            for j in adj[todo.pop()]:
+                if j not in part: part.add(j); todo.append(j)
+        seen |= part
+        if len(part) > len(best): best = part
+    return best
+
+
 def extend(graph, roads):
     """дописать дороги в граф: готовый узел ближе 2 м берётся как есть, готовая связь не повторяется"""
     nodes, links = graph['nodes'], graph['links']
@@ -152,7 +168,11 @@ def main():
     for name, iz, lanes, hit in (('road_graph', 1, True, ROAD_HIT), ('foot_graph', 2, False, 0.4)):
         f = DATA / f'{name}.json'; g = read(f); before = json.dumps(g)
         added = extend(g, STATION) if lanes and (not only or 'vyol' in only) else 0
+        net = linked(g['links']) if lanes else set()
         gone, narrowed = cut(g, iz, spots, lanes, hit)
+        if lanes:   # обрубки, отрезанные этой обрезкой: по ним навигатор никуда не проложит путь
+            off = net - linked(g['links']); n = len(g['links'])
+            g['links'] = [l for l in g['links'] if l[0] not in off]; gone += n - len(g['links'])
         print(name, '| добавлено', added, '| убрано связей', gone, '| сужено', narrowed, '| осталось', len(g['links']))
         if json.dumps(g) != before and not dry: json.dump(g, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     f = DATA / 'npc_poi.json'; g = read(f); k = [q for q in g if not any(s(q['x'] * STUD, q['z'] * STUD) for s in spots)]
