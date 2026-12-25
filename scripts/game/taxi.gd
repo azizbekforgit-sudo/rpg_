@@ -676,7 +676,7 @@ func _offer(dt: float) -> void:
 
 
 func _can_offer() -> bool:
-	if _driven() == null:
+	if _driven() == null or _driven().health <= 0.0: # на разбитой новый заказ сорвался бы сразу
 		return false
 	if state == "line":
 		var wanted := game.sys("wanted")

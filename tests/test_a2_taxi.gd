@@ -5,6 +5,32 @@ const Taxi := preload("res://scripts/game/taxi.gd")
 const Eco := preload("res://scripts/game/economy.gd")
 
 
+class FakeStory extends Node:
+	var car: Car
+	func driven() -> Object:
+		return car
+	func own_car() -> Object:
+		return car
+
+
+## на разбитой заказов не предлагаем: взятый сорвался бы в ту же секунду
+func test_wreck(t: Object) -> void:
+	var game := Game.new()
+	var story := FakeStory.new()
+	story.car = Car.new()
+	game._systems["story"] = story
+	var taxi: Node = Taxi.new()
+	taxi.game = game
+	taxi.state = "line"
+	t.ok(taxi._can_offer(), "целая на линии: заказы идут")
+	story.car.health = 0.0
+	t.ok(not taxi._can_offer(), "разбитая: заказов нет")
+	taxi.free()
+	story.car.free()
+	story.free()
+	game.free()
+
+
 func test_money(t: Object) -> void:
 	t.near(Taxi.fare(1000.0), 35000, 0, "1 км")
 	t.near(Taxi.pay(1000.0, "simple", 5, 0), 46000, 0, "5 звёзд: сверху 30 %")
