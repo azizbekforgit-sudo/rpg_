@@ -178,7 +178,7 @@ func _hit_cars(car: Car, v: Vector3, registry: Node, dt: float) -> bool:
 func crash(car: Car, other: Object, zone: String, dv: float, at: Vector3) -> void:
 	car.crashed.emit(car, other, zone, dv * S)
 	if not car.only_player or (other is Car and (other as Car).driver == "player"):
-		car.hurt(R.damage(dv * S * 3.6))
+		car.hurt(R.damage(dv * S * 3.6 + car.ram))
 	var traffic := game.sys("traffic")
 	if traffic:
 		traffic.panic_near(car.global_position) # поток пугается удара рядом

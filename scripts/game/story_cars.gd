@@ -112,11 +112,13 @@ func broken(name_: String) -> bool:
 	return cars.has(name_) and health(name_) <= 0.0
 
 
-## крепость врага из этапа (120, 200, 420): машина целая, но урон делится на прочность
-func set_health(name_: String, value: float) -> void:
+## крепость врага из этапа (120, 200, 420): машина целая, но урон делится на прочность.
+## ram: сколько км/ч прибавить к каждому тарану игрока
+func set_health(name_: String, value: float, ram := 0.0) -> void:
 	var car := get_car(name_)
 	if car:
 		car.toughness = value / 100.0 * ENEMY_TOUGH
+		car.ram = ram
 		car.repair()
 
 
@@ -181,6 +183,7 @@ func release(name_: String) -> void:
 			car.remove_meta("story_car")
 		_douse(car)
 		car.toughness = 1.0
+		car.ram = 0.0
 		car.only_player = false
 		if car.health_changed.is_connected(_on_health):
 			car.health_changed.disconnect(_on_health)
