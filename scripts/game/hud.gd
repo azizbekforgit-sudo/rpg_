@@ -6,6 +6,7 @@ const Words := preload("res://scripts/game/words.gd")
 const Guide := preload("res://scripts/game/guide.gd")
 const Meter := preload("res://scripts/game/meter.gd")
 const CARD_TIME := 5.0 ## с: сколько висит подсказка в начале этапа
+const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг вырос
 const FAIL_TIME := 4.0 ## с: сколько видно, почему провал и что попробовать
 const LINE := Color(0.72, 0.36, 1.0) ## линия маршрута на мини-карте
 const BG := Color(0.055, 0.063, 0.078, 0.74)
@@ -167,9 +168,27 @@ func busted() -> void:
 
 
 ## короткое сообщение сверху (банк, магазин, заказ)
-func toast(text: String) -> void:
+func toast(text: String, sec := 2.0) -> void:
 	_toast = text
-	_toast_left = 2.0
+	_toast_left = sec
+
+
+## рейтинг такси вырос: что теперь можно
+func _level_up(n: int) -> void:
+	var open := []
+	var kinds: Dictionary = preload("res://scripts/game/taxi.gd").KINDS
+	for k: String in kinds:
+		if kinds[k].level == n:
+			open.append(Words.f("заказы «%s»", [Words.t(kinds[k].title)]))
+	var story := game.sys("story")
+	if story:
+		for c: Dictionary in story.chapters.values():
+			if int(c.get("level", 1)) == n:
+				open.append(Words.f("миссия «%s»", [story.title_of(c)]))
+	if CarShop.SALE.any(func(s: Dictionary) -> bool: return s.level == n):
+		open.append(Words.t("новая машина в автосалоне"))
+	var text := Words.f("Рейтинг %d из 10!", [n])
+	toast(text + ("" if open.is_empty() else " " + Words.t("Открыто") + ": " + ", ".join(PackedStringArray(open))), LEVEL_TIME)
 
 
 ## строка под деньгами (заказ курьера); "" убрать
@@ -221,6 +240,9 @@ func _ready() -> void:
 func start() -> void:
 	_beam = _make_beam()
 	game.add_child(_beam)
+	var economy := game.sys("economy")
+	if economy:
+		economy.level_up.connect(_level_up)
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--hud")
 	if game.testing and at >= 0 and at + 1 < args.size():
@@ -533,6 +555,7 @@ func _paint_status(v: Vector2, phone: bool) -> void:
 		var fs := 14 if phone else 20
 		_text(Vector2(right, y + fs), _info, fs, Color.WHITE, 1, true)
 		y += fs + 8
+	y = _paint_level(right, y, phone)
 	var hp: float = _value("player", "hp", 100.0)
 	var max_hp: float = _value("player", "max_hp", 100.0)
 	var w := 110.0 if phone else 190.0
@@ -544,6 +567,32 @@ func _paint_status(v: Vector2, phone: bool) -> void:
 		if k > 0.02:
 			_box(Rect2(right - w, y, w * k, 9), row[1], 4)
 		y += 15
+
+
+## рейтинг такси: полоска до следующего и миссия, которая его ждёт. В миссии не мешает. Возвращает новый y
+func _paint_level(right: float, y: float, phone: bool) -> float:
+	var economy := game.sys("economy")
+	var story := game.sys("story")
+	if economy == null or not economy.has_method("progress") or story and story.busy():
+		return y
+	var p: Dictionary = economy.progress()
+	var fs := 11 if phone else 15
+	var text := Words.f("Рейтинг %d из 10", [economy.level()])
+	if p.need > 0:
+		text += " · " + Words.f("до следующего %d", [p.need - p.have])
+	_text(Vector2(right, y + fs), text, fs, Color.WHITE, 1, true)
+	y += fs + 5
+	if p.need > 0:
+		var w := 110.0 if phone else 190.0
+		_box(Rect2(right - w, y, w, 6), BG, 3)
+		if p.have > 0:
+			_box(Rect2(right - w, y, maxf(6.0, w * p.have / p.need), 6), ACCENT, 3)
+		y += 12
+	var wait: Dictionary = story.waiting() if story and _next.is_empty() else {}
+	if not wait.is_empty():
+		_text(Vector2(right, y + fs), Words.f("Миссия «%s»: с рейтинга %d", [story.title_of(wait), int(wait.level)]), fs, DIM, 1, true)
+		y += fs + 6
+	return y
 
 
 func _paint_bars(phone: bool) -> void:

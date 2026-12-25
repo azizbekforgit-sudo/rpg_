@@ -94,10 +94,16 @@ var _attempt := {} ## {module, ctx, closed, result, reason}
 var _stands: Array = [] ## ждут игрока вне главы: [модуль]
 var _later: Array = [] ## [[осталось, поколение, что]]
 var _generation := 0
-var own: Object = null ## машина игрока: на ней он ездит между миссиями, миссия берёт её же
+var own: Object = null: ## машина игрока из гаража: на ней он ездит между миссиями, миссия берёт её же
+	set(car):
+		own = car
+		var garage := game.sys("garage") if game and car else null
+		if garage:
+			garage.dress(car)
 var _left_car: Object = null ## пожарная после миссии: уберём, когда игрок уедет
 var _ended := {} ## прошлая миссия: её люди и чужие машины ещё в городе
 var _look := 0.0 ## с до проверки своей машины
+var _stood_at := 1 ## при каком рейтинге расставлены миссии
 
 
 func _init() -> void:
@@ -148,9 +154,26 @@ func passed(id: String) -> bool:
 	return economy != null and economy.chapter_done(id)
 
 
-## миссия открыта, когда пройдена та, что в after; пройденная открыта всегда (старые сохранения)
+## миссия открыта, когда пройдена та, что в after, и хватает рейтинга level; пройденная открыта всегда (старые сохранения)
 func opened(chapter: Dictionary) -> bool:
-	return not chapter.has("after") or passed(str(chapter.after)) or passed(chapter.id)
+	return passed(chapter.id) or _after_done(chapter) and _level() >= int(chapter.get("level", 1))
+
+
+func _after_done(chapter: Dictionary) -> bool:
+	return not chapter.has("after") or passed(str(chapter.after))
+
+
+func _level() -> int:
+	var economy := game.sys("economy") if game else null
+	return economy.level() if economy and economy.has_method("level") else 1
+
+
+## миссия, которой не хватает только рейтинга: {} если такой нет
+func waiting() -> Dictionary:
+	for chapter: Dictionary in chapters.values():
+		if not passed(chapter.id) and _after_done(chapter) and not opened(chapter):
+			return chapter
+	return {}
 
 
 ## первая открытая и ещё не пройденная: {} если пройдено всё
@@ -205,15 +228,15 @@ func _own_nearby() -> void:
 	if not game.is_ready or own_car() or driven() or not passed("chapter_one"):
 		return
 	var menu := game.sys("menu")
-	var cars := game.sys("cars")
-	if cars == null or menu and menu.mode != "":
+	var garage := game.sys("garage")
+	if game.sys("cars") == null or garage == null or menu and menu.mode != "":
 		return
 	var graph: Object = preload("res://scripts/game/pilot.gd").load_graph()
 	var place: Dictionary = Places.pick(graph, game.focus().global_position / U.STUD, 0.66) if graph else {}
 	if place.is_empty() or (place.pos * U.STUD).distance_to(game.focus().global_position) > OWN_NEAR:
 		_look = -4.0 # дорога далеко: спросим позже
 	else:
-		own = cars.spawn("taxi", place.pos * U.STUD, place.yaw, {})
+		own = garage.make(place.pos * U.STUD, place.yaw)
 
 
 func busy() -> bool:
@@ -329,8 +352,6 @@ func begin(id := "") -> bool:
 		if screen:
 			screen.toast(Words.t("Сначала уйди от полиции"))
 		return false
-	if driven():
-		own = driven()
 	var chapter: Dictionary = chapters.get(id, chapters.values()[0])
 	if not chapter.stages.any(func(stage: Dictionary) -> bool: return stage.id == chapter.stages[0].next):
 		return false
@@ -351,9 +372,12 @@ func _open(chapter: Dictionary, first: String) -> void:
 	_sweep(true)
 	_generation += 1
 	_run = {try = 1, errors = 0, prepared = "", crew = _part("crew"), cars = _part("story_cars"), places = _part("places")}
-	if own_car() and _run.cars: # второе такси не появляется: этапы ставят и ведут эту
+	if own_car() and own.seats.size() >= SEATS and _run.cars: # второе такси не появляется: этапы ставят и ведут эту
 		_run.cars.adopt("taxi", own)
-		_run.fresh = true # первый этап поставит её на место и посадит игрока
+	_run.fresh = true # первый этап поставит машину на место и посадит игрока
+	var enter := game.sys("enter") if game else null
+	if enter and enter.car_of_player() and enter.car_of_player() != own: # приехал на чужой: миссия на своей
+		enter.eject()
 	stage_id = first
 	_film_light(data.stages.any(func(stage: Dictionary) -> bool: return stage.type == "video"))
 	facts = {}
@@ -706,7 +730,7 @@ func _complete() -> void:
 		hud.done(title_of(data), paid if paid > 0 else sum)
 	if data.has("after"):
 		_remember_facts()
-		if next_chapter().is_empty():
+		if next_chapter().is_empty() and waiting().is_empty():
 			_after(7.0, _to_be_continued)
 	if modules.has("go_to"):
 		var ending: Object = modules.go_to.new()
@@ -718,7 +742,7 @@ func _complete() -> void:
 	_after(STAND_AGAIN, _retire)
 
 
-## машина миссии снова просто машина игрока. Пожарную не отдаём: своя ждёт рядом
+## машина миссии снова просто машина игрока. Чужую (пожарную, такси вместо купленной) не отдаём: своя ждёт или появится рядом
 func _take_car(run: Dictionary) -> void:
 	var cars: Object = run.get("cars")
 	if cars == null or not cars.has_method("release"):
@@ -731,13 +755,18 @@ func _take_car(run: Dictionary) -> void:
 		own = cars.parked
 		cars.bring_parked(car)
 		_left_car = car
-	elif car.kind == "fire": # миссию продолжили из сохранения: своё такси появится рядом само
-		own = null
-		_left_car = car
-	else:
+	elif own_car() == null and _is_mine(car):
 		own = car
+	elif car != own_car():
+		_left_car = car
 	if car.health <= 0.0: # вышел из миссии на разбитой
 		car.repair()
+
+
+## такая же, как текущая в гараже
+func _is_mine(car: Object) -> bool:
+	var garage := game.sys("garage")
+	return garage == null or garage.list[garage.now].kind == car.kind
 
 
 ## пожарную убираем, когда игрок вышел и уехал; now: сразу, началась другая миссия
@@ -801,10 +830,10 @@ func _retire() -> void:
 
 
 func _stand_up() -> void:
-	if not _stands.is_empty() or busy() or not modules.has("go_to"):
+	if busy() or not modules.has("go_to"):
 		return
 	for chapter: Dictionary in chapters.values():
-		if not opened(chapter):
+		if not opened(chapter) or _stands.any(func(s: Object) -> bool: return is_same(s.get("_data"), chapter)):
 			continue
 		_build_props(chapter)
 		var module: Object = modules.go_to.new()
@@ -822,7 +851,7 @@ func _unstand() -> void:
 func _process(dt: float) -> void:
 	if get_tree() and get_tree().paused:
 		var menu := game.sys("menu")
-		if menu and menu.mode != "":
+		if menu and menu.mode != "" or game.sys("state").holds("map"):
 			if _attempt.get("module") and _attempt.module.has_method("hold"):
 				_attempt.module.hold(true)
 			if _voice:
@@ -850,6 +879,9 @@ func step(dt: float) -> void:
 		_look = 0.0
 		_sweep()
 		_own_nearby()
+		if _level() != _stood_at: # рейтинг вырос: открылась новая миссия
+			_stood_at = _level()
+			_stand_up()
 	for s: Object in _stands.duplicate(): # въезд в кружок начинает миссию и убирает список
 		if s.has_method("step"):
 			s.step(dt)

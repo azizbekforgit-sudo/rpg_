@@ -17,6 +17,8 @@ const UZ := {
 	"Обычный заказ": "Oddiy buyurtma", "Опаздывает": "Kechikyapti", "Туристы": "Sayyohlar", "Осторожно, укачивает": "Ehtiyot, ko'ngli aynib turibdi", "За той машиной": "Anavi mashina ortidan",
 	"Забрать: %s": "Olib ketish: %s", "Везти: %s, %s": "Yetkazish: %s, %s", "%s взять, %s отказаться": "%s olish, %s rad etish",
 	"Не упусти чужую машину": "Anavi mashinani yo'qotmang", "Остановись и высади пассажира": "To'xtang va yo'lovchini tushiring", "Без оплаты": "To'lovsiz", "В машине нет места": "Mashinada joy yo'q", "Дослушай радио": "Radioni oxirigacha tinglang",
+	"Рейтинг %d из 10!": "Reyting: 10 dan %d!", "Рейтинг %d из 10": "Reyting: 10 dan %d", "до следующего %d": "keyingisigacha %d", "Открыто": "Ochildi",
+	"заказы «%s»": "«%s» buyurtmalari", "миссия «%s»": "«%s» missiyasi", "новая машина в автосалоне": "avtosalonda yangi mashina", "Миссия «%s»: с рейтинга %d": "«%s» missiyasi: %d-reytingdan",
 	"Адрес на карте": "Xaritadagi manzil", "Жилой дом": "Turar joy", "Подъезд": "Yo'lak", "Киоск": "Do'koncha", "Остановка": "Bekat", "Стоянка такси": "Taksi bekati", "Памятник": "Haykal", "Спортплощадка": "Sport maydoni",
 	"Сейчас нельзя": "Hozir mumkin emas", "Сначала закончи доставку": "Avval yetkazib berishni tugating", "Для такси нужна своя машина": "Taksi uchun o'z mashinangiz kerak",
 	"Ты на линии: жди заказ": "Liniyadasiz: buyurtmani kuting", "Работа такси закончена": "Taksi ishi tugadi",

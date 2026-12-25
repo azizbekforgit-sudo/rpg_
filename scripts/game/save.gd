@@ -1,5 +1,5 @@
 extends Node
-## Сохранение в user://save.json: деньги, банк, место, здоровье, глава, настройки. Старое: DataService, DataLogic.
+## Сохранение в user://save.json: деньги, банк, место, здоровье, этап главы, настройки, рейтинг (points), машины (garage). Старое: DataService, DataLogic.
 ## Другие системы: store(ключ, значение), take(ключ, по_умолчанию).
 
 const PATH := "user://save.json"
@@ -45,6 +45,8 @@ static func sanitize(raw: Variant) -> Dictionary:
 	d.bank = money(d.get("bank"), 0)
 	d.missions = d.get("missions") if d.get("missions") is Dictionary else {}
 	d.stats = stats
+	var done: int = d.missions.values().filter(func(m: Variant) -> bool: return m is Dictionary and m.get("done") == true).size()
+	d.points = money(d.get("points"), done * preload("res://scripts/game/economy.gd").MISSION_POINTS) # рейтинг такси; старому сохранению очки за пройденные миссии
 	return d
 
 

@@ -433,6 +433,9 @@ func _result() -> void:
 		if economy:
 			economy.add(sum, "taxi")
 			economy.rate(points(got))
+			var save := game.sys("save")
+			if save:
+				save.flush()
 		if hud:
 			var note := Words.f("Оценка %d из 5", [got])
 			if TIPS.has(got):
