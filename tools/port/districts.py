@@ -20,6 +20,10 @@ HIDE_CELL = 4.0     # м, клетка пятна, под которым пря�
 TREE_ROW = re.compile(r'^\|\s*`(\w+)`\s*\|\s*(\d+)\s*[–-]\s*(\d+)\s*\|.*\|\s*`(\w+)`\s*\|\s*$', re.M)
 
 
+# areas_8 пишет деревья текстом в строке района: «shoh_daraxt_4, детали 1025–1026 и 1041–1042» (номера с 1, крона: ещё 2 детали следом)
+TREE_TEXT = re.compile(r'(\w+_daraxt_\d+),? детал[ьи] ((?:\d+\s*[–-]\s*\d+(?:,\s*|\s+и\s+)?)+)')
+
+
 def read_json(f): return json.load(open(f, encoding='utf-8'))
 def write_json(f, d): json.dump(d, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 def game_xz(p): return (p['lon'] - city_new.LON0) * city_new.KX, -(p['lat'] - city_new.LAT0) * city_new.KZ
@@ -43,9 +47,16 @@ def removed_trees(ids):
     """{файл: номера деталей}, {файл: {дом}}: деревья, попавшие в дома выбранных районов"""
     parts, why = collections.defaultdict(set), collections.defaultdict(set)
     for f in sorted((ROOT / 'inbox').glob('_info_areas_*/PLACEMENT.md')):
-        for name, a, b, house in TREE_ROW.findall(f.read_text(encoding='utf-8')):
+        text = f.read_text(encoding='utf-8')
+        for name, a, b, house in TREE_ROW.findall(text):
             if house.split('_')[0] in ids:
                 parts[name] |= set(range(int(a), int(b) + 1)); why[name].add(house)
+        for row in text.splitlines():
+            house = re.search(r'\|\s*(\w+?)_\* \(', row)
+            if not house or house[1] not in ids: continue
+            for name, nums in TREE_TEXT.findall(row):
+                for a, b in re.findall(r'(\d+)\s*[–-]\s*(\d+)', nums):
+                    parts[name] |= set(range(int(a) - 1, int(b) + 2)); why[name].add(house[1] + '_*')
     return parts, why
 
 
@@ -207,6 +218,9 @@ def write_hidden(chosen, why, parts, moved):
     rows += [f"- `{n}`, детали {', '.join(map(str, sorted(parts[n])))}: мешают {', '.join(sorted(why[n]))}" for n in sorted(parts)] or ['- нет']
     rows += ['', '## Передвинутые прошлые модели (на старом месте вырезаны из assets/map)']
     rows += [f"- `{n}`: стоит в районе `{MOVED[n]['district']}`" for n in moved] or ['- нет']
+    rows += ['', '## Столкновения и точки жителей',
+             '- Мелкие детали районов на полосах дорог (столбы, заборы, ветки) видны, но без столкновений (district_roads.lane_mask).',
+             '- Старые точки жителей assets/data/npc_poi.json, оказавшиеся внутри новых стен, отключены списком skip_poi в district_life.json (A4): спрятаны, не удалены.']
     (ROOT / 'docs/plan8').mkdir(parents=True, exist_ok=True)
     (ROOT / 'docs/plan8/HIDDEN.md').write_text('\n'.join(rows) + '\n', encoding='utf-8')
 
@@ -245,6 +259,9 @@ def main(only):
             for q in rows: extra['%d_%d' % (math.floor(q['pos'][0] / CHUNK), math.floor(q['pos'][2] / CHUNK))][what].append(q)
         print(name, '| передвинут | деталей', len(d['pos']))
     d = {k: np.concatenate([w[k] for w in whole]) for k in whole[0]}
+    import district_roads
+    free = district_roads.lane_mask(d); d['cc'] &= ~free      # столбы и заборы на полосах: видны, но без столкновений
+    print('без столкновений на полосах', int(free.sum()))
     d = split_long(d)
     index = write_chunks(d)
     write_json(OUT / 'extra.json', extra)
