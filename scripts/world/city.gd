@@ -33,8 +33,7 @@ const LOOK := { # класс: шероховатость, металл, свеч
 @export var solid := 90.0 ## м: столкновения
 @export var per_frame := 3 ## кусков за кадр
 @export var dfar := 400.0 ## м: районы, дома и земля (на телефоне game.gd ставит вдвое меньше)
-@export var dmid := 200.0 ## м: в районах деревья и окна
-@export var dnear := 90.0 ## м: в районах мелочь до 0,9 м
+@export var dmid := 200.0 ## м: в районах деревья и мелочь (lod 1 и 2)
 @export var dout := 100.0 ## м: выгрузка районов дальше загрузки
 
 const FRAME := 2000 ## мкс за кадр на приём кусков и столько же на столкновения. Больше: рывки при езде
@@ -527,7 +526,7 @@ func _accept(n: String, data: Dictionary) -> void:
 	node.position = _corner(n)
 	var common := n.ends_with("big")
 	var reach_mid := dmid if n.begins_with(D) else mid
-	var reach_near := dnear if n.begins_with(D) else near
+	var reach_near := dmid if n.begins_with(D) else near
 	var kept: Array = []
 	for g: Array in data.groups:
 		var mm := MultiMesh.new()

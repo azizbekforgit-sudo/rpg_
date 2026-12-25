@@ -6,38 +6,70 @@ const FILE := "res://assets/districts/hide.json"
 const SLAB_THIN := 0.6 ## м: тоньше этого и шире SLAB_WIDE с обеих сторон это земля, под ней дыра
 const SLAB_WIDE := 30.0
 
-static var boxes: Array[Rect2] = []
-static var keep: Array[Rect2] = []
+const CELL := 32.0 ## м: прямоугольников тысячи (сетка 4 м), поэтому ищем по клеткам
+const STEP := 4.0 ## м: так проверяем площадь длинной детали
+
+## клетка -> прямоугольники, которые в неё заходят
+static var _boxes := {}
+static var _keep := {}
 
 
 static func open() -> void:
-	boxes = []
-	keep = []
+	_boxes = {}
+	_keep = {}
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
 	if data is Dictionary:
-		for b: Array in data.get("boxes", []):
-			boxes.append(Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1]).abs())
-		for b: Array in data.get("keep", []):
-			keep.append(Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1]).abs())
+		_fill(_boxes, data.get("boxes", []))
+		_fill(_keep, data.get("keep", []))
 
 
-static func point(x: float, z: float) -> bool:
-	var p := Vector2(x, z)
-	for b in boxes:
-		if b.has_point(p):
-			for k in keep:
-				if k.has_point(p):
-					return false
+static func _fill(grid: Dictionary, rows: Array) -> void:
+	for b: Array in rows:
+		var r := Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1]).abs()
+		var from := Vector2i((r.position / CELL).floor())
+		var to := Vector2i((r.end / CELL).floor())
+		for x in range(from.x, to.x + 1):
+			for y in range(from.y, to.y + 1):
+				grid.get_or_add(Vector2i(x, y), []).append(r)
+
+
+static func _in(grid: Dictionary, p: Vector2) -> bool:
+	for r: Rect2 in grid.get(Vector2i((p / CELL).floor()), []):
+		if r.has_point(p):
 			return true
 	return false
 
 
+static func point(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	return _in(_boxes, p) and not _in(_keep, p)
+
+
 static func touches(area: Rect2) -> bool:
-	return boxes.any(func(b: Rect2) -> bool: return b.intersects(area))
+	var from := Vector2i((area.position / CELL).floor())
+	var to := Vector2i((area.end / CELL).floor())
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			if _boxes.has(Vector2i(x, y)):
+				return true
+	return false
+
+
+## вся площадь спрятана
+static func covers(area: Rect2) -> bool:
+	var nx := maxi(1, ceili(area.size.x / STEP))
+	var nz := maxi(1, ceili(area.size.y / STEP))
+	for i in nx + 1:
+		for j in nz + 1:
+			# края чуть внутрь: has_point не берёт правую и нижнюю границу
+			var p := area.position + area.size * (Vector2(float(i) / nx, float(j) / nz) * 0.98 + Vector2(0.01, 0.01))
+			if not point(p.x, p.y):
+				return false
+	return true
 
 
 ## строки куска карты (по 16 чисел) без спрятанных. solid: размеры лежат в 12..14, иначе внутри базиса.
-## whole: деталь общего куска прячется, только если целиком в box: она может быть длиной в полкарты
+## whole: деталь общего куска прячется, только если спрятана вся её площадь: она может быть длиной в полкарты
 static func cut(rows: PackedFloat32Array, corner: Vector3, solid: bool, whole: bool) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for o in range(0, rows.size(), 16):
@@ -49,11 +81,7 @@ static func cut(rows: PackedFloat32Array, corner: Vector3, solid: bool, whole: b
 		var z := rows[o + 11] + corner.z
 		var gone := false
 		if not (high < SLAB_THIN and minf(wide, deep) > SLAB_WIDE):
-			if whole:
-				var area := Rect2(x - wide / 2, z - deep / 2, wide, deep)
-				gone = boxes.any(func(b: Rect2) -> bool: return b.encloses(area)) and not keep.any(func(k: Rect2) -> bool: return k.intersects(area))
-			else:
-				gone = point(x, z)
+			gone = covers(Rect2(x - wide / 2, z - deep / 2, wide, deep)) if whole else point(x, z)
 		if not gone:
 			out.append_array(rows.slice(o, o + 16))
 	return out
