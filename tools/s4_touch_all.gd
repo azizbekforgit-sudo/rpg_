@@ -325,8 +325,9 @@ func _main_menu() -> void:
 		await _wait(1.0)
 	else:
 		rows.append("| главное меню: Продолжить | не проверено | кнопка есть только при сохранении |")
-	found = await _tap_button(menu, "Играть")
-	_row("главное меню: Играть", found and menu.mode == "", "режим '%s'" % menu.mode)
+	await _tap_button(menu, "На место старта")
+	found = await _tap_button(menu, "Точно?")
+	_row("главное меню: На место старта", found and menu.mode == "", "режим '%s'" % menu.mode)
 	rows.append("| главное меню: Выход | не нажималась | иначе проверка закроется |")
 	await _wait(1.0)
 	await _shot(72, "после «Играть»: кнопки пешком и пауза")
