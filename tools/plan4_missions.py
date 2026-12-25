@@ -1,10 +1,14 @@
-"""Четыре миссии Умара: inbox/story/<id>/story.lua -> assets/data/missions.json, голоса -> assets/story/voice.
-python tools/plan4_missions.py. Слова, выборы, числа и награды берутся из story.lua без правок; здесь только места и постановка сценок."""
+"""Миссия Умара заново: inbox/story/<id>/story.lua -> assets/data/missions/<id>.json, её места и недостающие голоса.
+python tools/plan4_missions.py race    одна миссия за раз, чужие файлы и места не трогает.
+Осторожно: правки, сделанные в самом json руками, пропадут, а места после правок дорог могут переехать. Мелочь правь прямо в json.
+Ролики: tools/films.py. Слова, выборы, числа и награды берутся из story.lua без правок; здесь только места и постановка сценок."""
 import collections, heapq, json, math, pathlib, re, shutil, struct, subprocess, sys
 import numpy as np
 sys.stdout.reconfigure(encoding='utf-8')
 S = 1 / 3.571
 ROOT = pathlib.Path('inbox/story')
+ONLY = sys.argv[1] if len(sys.argv) > 1 else ''
+if ONLY not in ('birthday', 'osh', 'race', 'fire'): sys.exit(__doc__)
 
 # ---------- story.lua ----------
 TOKEN = re.compile(r'\s+|--[^\n]*|(?P<s>"(?:\\.|[^"\\])*")|(?P<n>-?\d+(?:\.\d+)?)|(?P<w>[A-Za-z_]\w*)|(?P<p>[{}=,\[\];])')
@@ -263,42 +267,19 @@ HOW = {
     ('fire', 'drive'): ('Ты за рулём пожарной. Она тяжёлая: тормози раньше. Едь по стрелке', "Siz o't o'chirish mashinasidasiz. U og'ir: ertaroq tormoz bering. Strelka bo'ylab yuring"),
     ('fire', 'fight_fire'): ('Держи {water}: пушка сама бьёт по ближнему огню. Потом выйди ({exit}), потуши комнаты и выведи людей', "{water} bosib turing: suv yaqin olovga o'zi tegadi. Keyin tushing ({exit}), xonalarni o'chiring va odamlarni olib chiqing"),
 }
-# ролики Умара: inbox/story/<id>/film_start.mp4 и film_end.mp4 (или один film.mp4 в начало) вместо сценок. Нет файла: остаётся сценка
-BEGIN, FINAL = 'start', {'birthday': 'end', 'osh': 'arrive', 'race': 'win', 'fire': 'end'}
-LIMIT = 95e6 # байт
-def film(src, name):
-    '''mp4 -> assets/story/<name>.ogv 1280x720 со звуком, не больше LIMIT. Вернёт длину, с'''
-    import imageio_ffmpeg
-    ff = imageio_ffmpeg.get_ffmpeg_exe(); dst = pathlib.Path(f'assets/story/{name}.ogv')
-    if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
-        for q in (7, 5, 3, 1):
-            subprocess.run([ff, '-v', 'error', '-y', '-i', str(src), '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:-1:-1', '-c:v', 'libtheora', '-q:v', str(q), '-g', '30', '-c:a', 'libvorbis', '-q:a', '5', str(dst)], check=True)
-            if dst.stat().st_size < LIMIT: break
-    h, m_, s_ = re.search(r'Duration: (\d+):(\d+):([\d.]+)', subprocess.run([ff, '-i', str(dst)], capture_output=True, text=True, errors='ignore').stderr).groups()
-    return int(h) * 3600 + int(m_) * 60 + float(s_)
-for m in out:
-    by = {s['id']: s for s in m['stages']}; d_ = ROOT / m['id']
-    begin = d_ / 'film_start.mp4' if (d_ / 'film_start.mp4').exists() else d_ / 'film.mp4'
-    for src, part, key in ((begin, 'start', BEGIN), (d_ / 'film_end.mp4', 'end', FINAL[m['id']])):
-        if not src.exists(): print('нет ролика, остаётся сценка:', m['id'], part); continue
-        name = f"{m['id']}_{part}"; sec = film(src, name); s = by[key]
-        words = s['lines'] or s.get('lines_end', [])
-        new = {k: s[k] for k in ('id', 'place', 'next', 'reset', 'bonus', 'reward', 'remember') if k in s}
-        new.update(type='video', video=name, to=round(sec, 1), lines=words, times=[round(sec * i / max(1, len(words)), 1) for i in range(len(words))])
-        new['from'] = 0; s.clear(); s.update(new)
-        after_ = by.get(s['next'], {})
-        if part == 'start' and after_.get('type') == 'drive_to': after_['launch'] = {'place': s['place'], 'x': PLACES[s['place']]['half'] - 6.3, 'z': 0, 'kmh': 0}
-        print('ролик', name, sec, 'с')
-
+# film: у этой сценки может быть готовый ролик assets/story/<миссия>_<film>.ogv (tools/films.py)
+FILM = {('birthday', 'start'): 'start', ('birthday', 'end'): 'end', ('osh', 'start'): 'start', ('osh', 'arrive'): 'end',
+    ('race', 'start'): 'start', ('race', 'win'): 'end', ('fire', 'start'): 'start', ('fire', 'end'): 'end'}
 for m in out:
     for s in m['stages']:
         if (m['id'], s['id']) in HOW: s['how'], s['how_uz'] = HOW[m['id'], s['id']]
+        if (m['id'], s['id']) in FILM: s['film'] = FILM[m['id'], s['id']]
 
-old = json.load(open('assets/data/story_places.json', encoding='utf-8')); old.update(PLACES)
+old = json.load(open('assets/data/story_places.json', encoding='utf-8')); old.update({k: v for k, v in PLACES.items() if k.startswith(ONLY + '_')})
 json.dump(old, open('assets/data/story_places.json', 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)
-json.dump(out, open('assets/data/missions.json', 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)
+m = next(m for m in out if m['id'] == ONLY)
+json.dump(m, open(f'assets/data/missions/{ONLY}.json', 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)
 dst = pathlib.Path('assets/story/voice'); dst.mkdir(parents=True, exist_ok=True); n = 0
-for f in (ROOT / 'voice').glob('*.mp3'): shutil.copyfile(f, dst / f.name); n += 1
-missing = [f"{m['id']}_{i}" for m in out for i in m['lines'] if not (dst / f"{m['id']}_{i}.mp3").exists()]
-print('голосов', n, 'без голоса', missing)
-print({k: [round(v['x'] * S), round(v['z'] * S), round(v['half'] * S, 1)] for k, v in PLACES.items() if 'half' in v})
+for f in (ROOT / 'voice').glob(ONLY + '_*.mp3'):
+    if not (dst / f.name).exists(): shutil.copyfile(f, dst / f.name); n += 1 # готовый голос не затирает: его могли исправить
+print('новых голосов', n, 'без голоса', [i for i in m['lines'] if not (dst / f'{ONLY}_{i}.mp3').exists()])

@@ -1,0 +1,469 @@
+{
+ "id": "race",
+ "title": "Такси против гонщиков",
+ "title_uz": "Taksi poygaga qarshi",
+ "players": [
+  1,
+  1
+ ],
+ "reward": 250000,
+ "after": "osh",
+ "cast": {
+  "player": {
+   "name": "",
+   "look": "Hero"
+  },
+  "lola": {
+   "name": "Лола",
+   "uz": "Lola",
+   "look": "Priya Sharma"
+  },
+  "temur": {
+   "name": "Темур",
+   "uz": "Temur",
+   "look": "Diego"
+  },
+  "jasmina": {
+   "name": "Жасмина",
+   "uz": "Jasmina",
+   "look": "Isabella"
+  },
+  "radio": {
+   "name": "Рация полиции",
+   "uz": "Politsiya",
+   "look": "голос, человека нет"
+  },
+  "nilufar": {
+   "name": "Нилуфар",
+   "uz": "Nilufar",
+   "look": "Amina Yusuf"
+  },
+  "hero": {
+   "name": "Вы",
+   "look": "Hero"
+  }
+ },
+ "places": {
+  "start": "широкая прямая улица, место для четырёх машин в два ряда",
+  "track": "кольцо по дорогам города, один круг 700-1000 студов"
+ },
+ "stages": [
+  {
+   "id": "meet",
+   "type": "go_to",
+   "who": "lola",
+   "place": "race_start",
+   "car": "taxi",
+   "next": "start"
+  },
+  {
+   "id": "start",
+   "type": "scene",
+   "place": "race_start",
+   "actors": {
+    "lola": [
+     21.5,
+     -2
+    ],
+    "hero": [
+     19.5,
+     6
+    ],
+    "temur": [
+     25.5,
+     -12
+    ],
+    "jasmina": [
+     28.5,
+     -8
+    ]
+   },
+   "lines": [
+    "Start_1",
+    "Start_2",
+    "Start_3",
+    "Start_4",
+    "Start_5"
+   ],
+   "next": "race",
+   "cars": {
+    "taxi": [
+     6.25,
+     16
+    ],
+    "lola_car": [
+     6.25,
+     0
+    ],
+    "temur_car": [
+     -6.25,
+     0
+    ],
+    "jasmina_car": [
+     -6.25,
+     16
+    ]
+   },
+   "enter": {
+    "hero": [
+     21.5,
+     30
+    ]
+   },
+   "board": [
+    "lola",
+    "hero"
+   ],
+   "reset": true,
+   "film": "start"
+  },
+  {
+   "id": "race",
+   "type": "race",
+   "place": "race_start",
+   "car": "taxi",
+   "goal": "Приди первым",
+   "goal_uz": "Birinchi bo'lib keling",
+   "laps": 3,
+   "gates_every": 130,
+   "shortcuts": true,
+   "start_count": 3,
+   "rivals": [
+    {
+     "who": "lola",
+     "car": "lola_car",
+     "pace": 1.0
+    },
+    {
+     "who": "temur",
+     "car": "temur_car",
+     "pace": 0.965
+    },
+    {
+     "who": "jasmina",
+     "car": "jasmina_car",
+     "pace": 0.93
+    }
+   ],
+   "rubber_band": {
+    "behind": 1.16,
+    "ahead": 0.76
+   },
+   "event": {
+    "at_part": 0.72,
+    "what": "приезжает полиция, машина Лолы глохнет на дороге впереди игрока, из мотора идёт дым",
+    "lines": [
+     "Event_1",
+     "Event_2",
+     "Event_3"
+    ],
+    "hint": "Остановись у Лолы или езжай к победе",
+    "hint_uz": "Lola yonida to'xtang yoki g'alabaga boring"
+   },
+   "results": [
+    {
+     "when": "stopped_near_lola",
+     "within": 20,
+     "slower_than": 8,
+     "next": "help"
+    },
+    {
+     "when": "first",
+     "next": "win"
+    }
+   ],
+   "fail": [
+    "car_destroyed",
+    "knocked_out",
+    "race_lost"
+   ],
+   "loop": [
+    [
+     33.7,
+     3832.5
+    ],
+    [
+     134.6,
+     3794.7
+    ],
+    [
+     235.5,
+     3756.9
+    ],
+    [
+     336.4,
+     3719.2
+    ],
+    [
+     348.6,
+     3695.7
+    ],
+    [
+     342.9,
+     3664.1
+    ],
+    [
+     307.1,
+     3588.8
+    ],
+    [
+     294.8,
+     3579.0
+    ],
+    [
+     275.7,
+     3579.5
+    ],
+    [
+     178.1,
+     3618.3
+    ],
+    [
+     80.5,
+     3657.1
+    ],
+    [
+     -17.0,
+     3695.9
+    ]
+   ],
+   "widths": [
+    12.5,
+    12.5,
+    12.5,
+    12.5,
+    12.5,
+    12.5,
+    12.5,
+    12.5,
+    12.5,
+    12.5,
+    12.5,
+    12.5
+   ],
+   "base": 78,
+   "next": "win",
+   "win": "win",
+   "help": "help",
+   "grid": {
+    "taxi": [
+     6.25,
+     16
+    ],
+    "lola_car": [
+     6.25,
+     0
+    ],
+    "temur_car": [
+     -6.25,
+     0
+    ],
+    "jasmina_car": [
+     -6.25,
+     16
+    ]
+   },
+   "how": "Проезжай ворота по порядку, 3 круга. {gas} газ, перед поворотом {brake}",
+   "how_uz": "Darvozalardan ketma-ket o'ting, 3 aylana. {gas} gaz, burilishdan oldin {brake}"
+  },
+  {
+   "id": "help",
+   "type": "scene",
+   "place": "",
+   "actors": {
+    "lola": [
+     17.5,
+     -6
+    ],
+    "hero": [
+     15.5,
+     3
+    ]
+   },
+   "lines": [
+    "Help_1",
+    "Help_2",
+    "Help_3",
+    "Help_4",
+    "Help_5"
+   ],
+   "next": "done",
+   "here": true,
+   "reward": 0,
+   "remember": "lola_helped",
+   "cars": {
+    "lola_car": [
+     6.25,
+     -14
+    ]
+   },
+   "smoke": "lola_car"
+  },
+  {
+   "id": "win",
+   "type": "scene",
+   "place": "race_start",
+   "actors": {
+    "lola": [
+     19.5,
+     -4
+    ],
+    "hero": [
+     17.5,
+     4
+    ],
+    "temur": [
+     24.5,
+     -10
+    ],
+    "jasmina": [
+     26.5,
+     -6
+    ]
+   },
+   "lines": [
+    "Win_1",
+    "Win_2"
+   ],
+   "next": "done",
+   "bonus": 150000,
+   "cars": {
+    "taxi": [
+     6.25,
+     16
+    ],
+    "lola_car": [
+     6.25,
+     0
+    ],
+    "temur_car": [
+     -6.25,
+     0
+    ],
+    "jasmina_car": [
+     -6.25,
+     16
+    ]
+   },
+   "cheer": [
+    "temur",
+    "jasmina"
+   ],
+   "film": "end"
+  }
+ ],
+ "cars": {
+  "taxi": {
+   "model": "Taxi"
+  },
+  "lola_car": {
+   "model": "SportsCoupe",
+   "color": [
+    230,
+    60,
+    140
+   ]
+  },
+  "temur_car": {
+   "model": "HillSUV",
+   "color": [
+    40,
+    120,
+    230
+   ]
+  },
+  "jasmina_car": {
+   "model": "CityCar",
+   "color": [
+    250,
+    170,
+    40
+   ]
+  },
+  "police": {
+   "model": "PoliceCar"
+  }
+ },
+ "remember": [
+  "helper_lola",
+  "lola_helped"
+ ],
+ "lines": {
+  "Start_1": {
+   "who": "lola",
+   "text": "Ой, такси! И счётчик есть?",
+   "uz": "Voy, taksi! Hisoblagichi ham bormi?"
+  },
+  "Start_2": {
+   "who": "player",
+   "text": "Есть. Обгоню тебя, платишь ты.",
+   "uz": "Bor. Seni yutsam, haqini sen to'laysan."
+  },
+  "Start_3": {
+   "who": "lola",
+   "text": "Слышали? Таксист нас обгонит!",
+   "uz": "Eshitdinglarmi? Taksichi bizni yutarmish!"
+  },
+  "Start_4": {
+   "who": "player",
+   "text": "Я объезжаю эти улицы двадцать раз в день. А ты?",
+   "uz": "Ko'chani men kuniga yigirma marta aylanaman. Sen-chi?"
+  },
+  "Start_5": {
+   "who": "lola",
+   "text": "Ну, вставай на линию. И счётчик выключи.",
+   "uz": "Qani, chiziqqa tur. Hisoblagichingni o'chirib qo'y."
+  },
+  "Event_1": {
+   "who": "radio",
+   "text": "Гонщикам! Остановиться!",
+   "uz": "Poygachilarga! To'xtanglar!"
+  },
+  "Event_2": {
+   "who": "lola",
+   "text": "У меня заглох мотор! Меня поймают!",
+   "uz": "Motorim o'chdi! Ular meni ushlashadi!"
+  },
+  "Event_3": {
+   "who": "nilufar",
+   "text": "Таксист, Лола застряла на дороге. Решай сам.",
+   "uz": "Taksichi, Lola yo'lda qoldi. O'zing hal qil."
+  },
+  "Help_1": {
+   "who": "lola",
+   "text": "Зачем ты остановился? Ты же выигрывал!",
+   "uz": "Nega to'xtading? Yutayotgan eding-ku!"
+  },
+  "Help_2": {
+   "who": "player",
+   "text": "Таксист не бросает пассажира на дороге.",
+   "uz": "Taksichi yo'lovchini yo'lda qoldirmaydi."
+  },
+  "Help_3": {
+   "who": "lola",
+   "text": "Ты потерял свои деньги, знаешь?",
+   "uz": "Pulingni yo'qotding-a, bilasanmi?"
+  },
+  "Help_4": {
+   "who": "player",
+   "text": "Знаю. Садись быстрее, полиция едет.",
+   "uz": "Bilaman. O'tir tezroq, politsiya kelyapti."
+  },
+  "Help_5": {
+   "who": "lola",
+   "text": "Ладно. Только никому об этом не говори.",
+   "uz": "Bo'pti. Lekin bu gapni hech kimga aytma."
+  },
+  "Win_1": {
+   "who": "lola",
+   "text": "Такси? Нас обогнало такси?",
+   "uz": "Taksi-ya? Bizni taksi yutdimi?"
+  },
+  "Win_2": {
+   "who": "player",
+   "text": "Счётчик тикает. Кто платит?",
+   "uz": "Hisoblagich ishlab turibdi. Kim to'laydi?"
+  }
+ },
+ "mark": "4"
+}

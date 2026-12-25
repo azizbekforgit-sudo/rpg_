@@ -1,13 +1,17 @@
 extends RefCounted
 ## Этап video: раздел from..to ролика на весь экран, мир на паузе. Старое: Stages/video, VideoShow, VideoLogic.
+## Этот же показ зовёт сценка (scene.gd), у которой есть готовый ролик: run(ctx, "birthday_start"), ролик идёт целиком.
 
 const Words := preload("res://scripts/game/words.gd")
 const LOAD_WAIT := 8.0 ## с: не открылось, показываем текст
 const EARLY := 0.15 ## с до конца раздела
 const EXTRA := 15.0 ## с сверх длины: считаем, что кончилось
 const SKIP_AFTER := 1.0
+const FILM_MAX := 180.0 ## с: длину целого ролика узнать не удалось, дольше не ждём
 
 var _ctx: RefCounted
+var _part := {} ## что показать: {video, from, to, lines, times}
+var _whole := false ## ролик вместо сценки: реплики только в нём самом
 var _layer: CanvasLayer
 var _video: VideoStreamPlayer
 var _cover: ColorRect
@@ -60,11 +64,15 @@ static func line_at(times: Array, t: float) -> int:
 
 # ---------- показ ----------
 
-func run(ctx: RefCounted) -> void:
+static func path_of(film: String) -> String:
+	return "res://assets/story/%s.ogv" % film
+
+
+func run(ctx: RefCounted, film := "") -> void:
 	_ctx = ctx
-	var game: Game = ctx.game
-	var stage: Dictionary = ctx.stage
-	ctx.story.opened_show(stage)
+	_whole = film != ""
+	_part = {video = film, from = 0.0, to = FILM_MAX} if _whole else ctx.stage
+	ctx.story.opened_show(ctx.stage)
 	_layer = CanvasLayer.new()
 	_layer.layer = 30
 	_layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -73,7 +81,7 @@ func run(ctx: RefCounted) -> void:
 	black.color = Color.BLACK
 	black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_layer.add_child(black)
-	var path := "res://assets/story/%s.ogv" % stage.video
+	var path := path_of(_part.video)
 	var has := ResourceLoader.exists(path)
 	if has:
 		var frame := AspectRatioContainer.new()
@@ -85,7 +93,10 @@ func run(ctx: RefCounted) -> void:
 		_video.stream = load(path)
 		frame.add_child(_video)
 		_video.play()
-		_video.stream_position = stage.from
+		if _whole and _video.get_stream_length() > 0.0:
+			_part.to = _video.get_stream_length()
+		if _part.from > 0.0:
+			_video.stream_position = _part.from
 	_cover = ColorRect.new()
 	_cover.color = Color.BLACK
 	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -103,8 +114,8 @@ func run(ctx: RefCounted) -> void:
 	_skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_skip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_layer.add_child(_skip)
-	_state = new_state(stage.from, stage.to, has, 0.0)
-	_send_off(stage.get("gone", []))
+	_state = new_state(_part.from, _part.to, has, 0.0)
+	_send_off(ctx.stage.get("gone", []))
 	_quiet(true)
 
 
@@ -152,7 +163,6 @@ func hold(on: bool) -> void:
 func step(dt: float) -> void:
 	hold(false)
 	_time += dt
-	var stage: Dictionary = _ctx.stage
 	var down := Input.is_action_pressed("skip")
 	if _time >= SKIP_AFTER:
 		if not _skip.visible:
@@ -163,8 +173,9 @@ func step(dt: float) -> void:
 	_skip_was = down
 	var position := _video.stream_position if _video else 0.0
 	var ended: bool = _video != null and not _video.is_playing() and _state.seen
-	if _skipped or advance(_state, _time, _video != null and _video.is_playing(), position, ended) or _time >= stage.to - stage.from + EXTRA:
-		_ctx.story.closed_show(stage)
+	var over := advance(_state, _time, _video != null and _video.is_playing(), position, ended)
+	if _skipped or over or _time >= _part.to - _part.from + EXTRA or _whole and _state.phase == "text":
+		_ctx.story.closed_show(_ctx.stage)
 		_ctx.done()
 		return
 	if _ctx.game.testing and int(_time) != int(_time - dt):
@@ -173,9 +184,9 @@ func step(dt: float) -> void:
 	if _state.phase == "text":
 		if _video:
 			_video.stop()
-		var n := line_at(stage.times, _time - _state.since)
+		var n := line_at(_part.times, _time - _state.since)
 		if n > 0:
-			var line: Dictionary = _ctx.data.lines[stage.lines[n - 1]]
+			var line: Dictionary = _ctx.data.lines[_part.lines[n - 1]]
 			var who: Dictionary = _ctx.data.cast.get(line.who, {})
 			_name.text = Words.t("Вы") if line.who == "player" else (str(who.uz) if Words.uz and who.has("uz") else str(who.get("name", "")))
 			_line.text = line.uz if Words.uz and line.has("uz") else line.text

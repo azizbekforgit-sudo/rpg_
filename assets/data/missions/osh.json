@@ -1,0 +1,301 @@
+{
+ "id": "osh",
+ "title": "Не пролей плов",
+ "title_uz": "Osh to'kilmasin",
+ "players": [
+  1,
+  1
+ ],
+ "reward": 250000,
+ "after": "birthday",
+ "cast": {
+  "player": {
+   "name": "",
+   "look": "Hero"
+  },
+  "tolqin": {
+   "name": "Тулкин-ошпаз",
+   "uz": "To'lqin oshpaz",
+   "look": "Chef Antonio"
+  },
+  "host": {
+   "name": "Хозяин свадьбы",
+   "uz": "To'y egasi",
+   "look": "Farmer Joseph"
+  },
+  "nilufar": {
+   "name": "Нилуфар",
+   "uz": "Nilufar",
+   "look": "Amina Yusuf"
+  },
+  "hero": {
+   "name": "Вы",
+   "look": "Hero"
+  }
+ },
+ "places": {
+  "start": "у входа в кафе",
+  "wedding": "площадь или двор, 800-1500 студов от start, по дороге не меньше четырёх поворотов"
+ },
+ "stages": [
+  {
+   "id": "meet",
+   "type": "go_to",
+   "who": "tolqin",
+   "place": "osh_start",
+   "car": "taxi",
+   "next": "start"
+  },
+  {
+   "id": "start",
+   "type": "scene",
+   "place": "osh_start",
+   "actors": {
+    "tolqin": [
+     21.5,
+     -4
+    ],
+    "hero": [
+     20.5,
+     5
+    ]
+   },
+   "lines": [
+    "Start_1",
+    "Start_2",
+    "Start_3",
+    "Start_4",
+    "Start_5"
+   ],
+   "next": "drive",
+   "enter": {
+    "hero": [
+     21.5,
+     30
+    ]
+   },
+   "props": [
+    [
+     "kazan",
+     28.5,
+     -5
+    ]
+   ],
+   "board": [
+    "hero"
+   ],
+   "reset": true,
+   "film": "start"
+  },
+  {
+   "id": "drive",
+   "type": "drive_to",
+   "place": "osh_wedding",
+   "car": "taxi",
+   "goal": "Довези плов до гостей",
+   "goal_uz": "Oshni mehmonlarga yetkazing",
+   "hint": "Поворачивай мягко, но не ползи",
+   "hint_uz": "Yumshoq buriling, lekin sudralmang",
+   "cargo": {
+    "item": "большой казан с пловом на заднем сиденье",
+    "bar": "ПЛОВ",
+    "bar_uz": "OSH",
+    "full": 100,
+    "fail_below": 50,
+    "spill_when": {
+     "sideways": 60,
+     "braking": 109
+    },
+    "spill_per_second": 16,
+    "crash": 5,
+    "dogs": {
+     "count": 3,
+     "speed": 34,
+     "taxi_slower_than": 20,
+     "bite": 3,
+     "every": 1.6
+    }
+   },
+   "lines": [
+    "Way_1"
+   ],
+   "on_spill": [
+    "Spill_1"
+   ],
+   "on_bite": [
+    "Bite_1"
+   ],
+   "fail": [
+    "car_destroyed",
+    "knocked_out",
+    "cargo_lost"
+   ],
+   "next": "arrive",
+   "stop_within": 43,
+   "how": "Полоска «ПЛОВ»: сколько осталось. Тормози заранее ({brake}), поворачивай мягко, но не ползи: догонят собаки",
+   "how_uz": "«OSH» chizig'i: qancha qoldi. Oldindan tormoz bering ({brake}), yumshoq buriling, lekin sudralmang: itlar yetib oladi"
+  },
+  {
+   "id": "arrive",
+   "type": "scene",
+   "place": "osh_wedding",
+   "actors": {
+    "host": [
+     23.5,
+     -6
+    ],
+    "hero": [
+     21.5,
+     3
+    ]
+   },
+   "lines": [],
+   "next": "puppy",
+   "lines_if": [
+    {
+     "when": "cargo_over_85",
+     "lines": [
+      "Full_1"
+     ]
+    },
+    {
+     "when": "cargo_under_85",
+     "lines": [
+      "Less_1"
+     ]
+    }
+   ],
+   "lines_end": [
+    "End_1",
+    "End_2"
+   ],
+   "props": [
+    [
+     "kazan",
+     29.5,
+     -8
+    ],
+    [
+     "puppy",
+     24.5,
+     -1
+    ]
+   ],
+   "film": "end"
+  },
+  {
+   "id": "puppy",
+   "type": "choice",
+   "question": "Возьмёшь щенка?",
+   "question_uz": "Kuchukchani olib qolasizmi?",
+   "options": [
+    {
+     "text": "Да, будет ездить в такси",
+     "uz": "Ha, taksida yuradi",
+     "remember": "puppy",
+     "lines": [
+      "Puppy_1"
+     ]
+    },
+    {
+     "text": "Нет, пусть останется здесь",
+     "uz": "Yo'q, shu yerda qolsin"
+    }
+   ],
+   "next": "done"
+  }
+ ],
+ "cars": {
+  "taxi": {
+   "model": "Taxi"
+  }
+ },
+ "bonus": {
+  "cargo": 100000
+ },
+ "remember": [
+  "helper_tolqin",
+  "puppy"
+ ],
+ "lines": {
+  "Start_1": {
+   "who": "tolqin",
+   "text": "Брат, такси свободно? Моя машина сломалась, а плов готов!",
+   "uz": "Aka, taksi bo'shmi? Mashinam buzilib qoldi, osh esa tayyor!"
+  },
+  "Start_2": {
+   "who": "player",
+   "text": "Сколько порций?",
+   "uz": "Nechta porsiya?"
+  },
+  "Start_3": {
+   "who": "tolqin",
+   "text": "Двести. Всё в одном казане.",
+   "uz": "Ikki yuzta. Hammasi bitta qozonda."
+  },
+  "Start_4": {
+   "who": "player",
+   "text": "В моём такси? Ладно, ставьте назад.",
+   "uz": "Taksimda-ya? Mayli, qo'ying orqaga."
+  },
+  "Start_5": {
+   "who": "tolqin",
+   "text": "Поворачивайте мягко. Но и не ползите, собаки учуют!",
+   "uz": "Sekin burilasiz. Lekin sudralmang ham, itlar hidini oladi!"
+  },
+  "Way_1": {
+   "who": "nilufar",
+   "text": "Внимание, водители! В городе пахнет пловом. Собаки тоже заметили.",
+   "uz": "Diqqat, haydovchilar! Shaharda osh hidi kelyapti. Itlar ham sezibdi."
+  },
+  "Spill_1": {
+   "who": "tolqin",
+   "text": "Поворачивайте мягче! Плов проливается!",
+   "uz": "Sekinroq buriling! Osh to'kilyapti!"
+  },
+  "Bite_1": {
+   "who": "player",
+   "text": "Эй! Этот плов не для вас!",
+   "uz": "Hoy! Bu osh sizlarga emas!"
+  },
+  "Full_1": {
+   "who": "host",
+   "text": "Плов доехал весь! Золотые у вас руки.",
+   "uz": "Osh to'liq yetib kelibdi! Qo'lingiz oltin ekan."
+  },
+  "Less_1": {
+   "who": "host",
+   "text": "Плов приехал! Стало чуть меньше, но хватит.",
+   "uz": "Osh keldi! Sal kamaygan-u, mayli, yetadi."
+  },
+  "End_1": {
+   "who": "player",
+   "text": "Стойте. Кто это вздыхает под сиденьем?",
+   "uz": "To'xtang. O'rindiq tagida kim xo'rsinyapti?"
+  },
+  "End_2": {
+   "who": "host",
+   "text": "Да это щенок! Посмотрите на живот, хорошо поел.",
+   "uz": "Kuchukcha-ku! Qornini qarang, yaxshi ovqatlanibdi."
+  },
+  "Puppy_1": {
+   "who": "player",
+   "text": "Ладно, залезай. Но за проезд платишь.",
+   "uz": "Mayli, chiq. Lekin haqini to'laysan."
+  }
+ },
+ "mark": "3",
+ "props": [
+  [
+   "stall",
+   "osh_start",
+   "ОШ МАРКАЗИ",
+   "food"
+  ],
+  [
+   "wedding",
+   "osh_wedding",
+   "ТЎЙ"
+  ]
+ ]
+}

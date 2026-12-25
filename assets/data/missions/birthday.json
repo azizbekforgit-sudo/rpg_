@@ -1,0 +1,473 @@
+{
+ "id": "birthday",
+ "title": "Забытый день рождения",
+ "title_uz": "Unutilgan tug'ilgan kun",
+ "players": [
+  1,
+  1
+ ],
+ "reward": 250000,
+ "after": "chapter_one",
+ "cast": {
+  "player": {
+   "name": "",
+   "look": "Hero"
+  },
+  "otabek": {
+   "name": "Отабек",
+   "uz": "Otabek",
+   "look": "Bob Miller"
+  },
+  "nilufar": {
+   "name": "Нилуфар",
+   "uz": "Nilufar",
+   "look": "Amina Yusuf"
+  },
+  "hero": {
+   "name": "Вы",
+   "look": "Hero"
+  }
+ },
+ "places": {
+  "start": "тротуар у жилых домов",
+  "flowers": "цветочный лоток или любой магазин",
+  "cakes": "кафе",
+  "gifts": "любой магазин",
+  "radio": "вход в любое здание с вывеской или антенной: это радио Навои"
+ },
+ "stages": [
+  {
+   "id": "meet",
+   "type": "go_to",
+   "who": "otabek",
+   "place": "birthday_start",
+   "car": "taxi",
+   "next": "start"
+  },
+  {
+   "id": "start",
+   "type": "scene",
+   "place": "birthday_start",
+   "actors": {
+    "hero": [
+     20.5,
+     1
+    ],
+    "otabek": [
+     21.5,
+     -8
+    ]
+   },
+   "lines": [
+    "Start_1",
+    "Start_2",
+    "Start_3",
+    "Start_4"
+   ],
+   "next": "flowers",
+   "enter": {
+    "otabek": [
+     23.5,
+     -34
+    ]
+   },
+   "board": [
+    "otabek",
+    "hero"
+   ],
+   "reset": true,
+   "film": "start"
+  },
+  {
+   "id": "flowers",
+   "type": "drive_to",
+   "place": "birthday_flowers",
+   "car": "taxi",
+   "goal": "Купи цветы",
+   "goal_uz": "Gul oling",
+   "hint": "Слушай радио: что она любит?",
+   "hint_uz": "Radioga quloq soling: u nimani yaxshi ko'radi?",
+   "lines": [
+    "Radio_1",
+    "Radio_2"
+   ],
+   "fail": [
+    "car_destroyed",
+    "knocked_out"
+   ],
+   "next": "choose_flowers",
+   "passenger": "otabek",
+   "stop_within": 43,
+   "clock": true,
+   "how": "Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?",
+   "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?"
+  },
+  {
+   "id": "choose_flowers",
+   "type": "choice",
+   "question": "Какие цветы берём?",
+   "question_uz": "Qaysi gulni olamiz?",
+   "options": [
+    {
+     "text": "Розы",
+     "uz": "Atirgul",
+     "right": false
+    },
+    {
+     "text": "Тюльпаны",
+     "uz": "Lola",
+     "right": true
+    },
+    {
+     "text": "Гвоздики",
+     "uz": "Chinnigul",
+     "right": false
+    }
+   ],
+   "next": "cakes"
+  },
+  {
+   "id": "cakes",
+   "type": "drive_to",
+   "place": "birthday_cakes",
+   "car": "taxi",
+   "goal": "Купи торт",
+   "goal_uz": "Tort oling",
+   "hint": "Слушай радио: что она любит?",
+   "hint_uz": "Radioga quloq soling: u nimani yaxshi ko'radi?",
+   "lines": [
+    "Radio_3",
+    "Radio_4",
+    "Radio_5"
+   ],
+   "fail": [
+    "car_destroyed",
+    "knocked_out"
+   ],
+   "next": "choose_cakes",
+   "passenger": "otabek",
+   "stop_within": 43,
+   "clock": true,
+   "how": "Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?",
+   "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?"
+  },
+  {
+   "id": "choose_cakes",
+   "type": "choice",
+   "question": "Какой торт берём?",
+   "question_uz": "Qaysi tortni olamiz?",
+   "options": [
+    {
+     "text": "Шоколадный",
+     "uz": "Shokoladli",
+     "right": false
+    },
+    {
+     "text": "Фруктовый",
+     "uz": "Mevali",
+     "right": false
+    },
+    {
+     "text": "Медовый",
+     "uz": "Asalli",
+     "right": true
+    }
+   ],
+   "next": "gifts"
+  },
+  {
+   "id": "gifts",
+   "type": "drive_to",
+   "place": "birthday_gifts",
+   "car": "taxi",
+   "goal": "Купи подарок",
+   "goal_uz": "Sovg'a oling",
+   "hint": "Слушай радио: что она любит?",
+   "hint_uz": "Radioga quloq soling: u nimani yaxshi ko'radi?",
+   "lines": [
+    "Radio_6",
+    "Radio_7"
+   ],
+   "fail": [
+    "car_destroyed",
+    "knocked_out"
+   ],
+   "next": "choose_gifts",
+   "passenger": "otabek",
+   "stop_within": 43,
+   "clock": true,
+   "how": "Едь по стрелке и остановись у прилавка. Слушай радио: что она любит?",
+   "how_uz": "Strelka bo'ylab yurib, do'kon yonida to'xtang. Radioni tinglang: u nimani yaxshi ko'radi?"
+  },
+  {
+   "id": "choose_gifts",
+   "type": "choice",
+   "question": "Какой подарок берём?",
+   "question_uz": "Qaysi sovg'ani olamiz?",
+   "options": [
+    {
+     "text": "Синий платок",
+     "uz": "Ko'k ro'mol",
+     "right": true
+    },
+    {
+     "text": "Красная сумка",
+     "uz": "Qizil sumka",
+     "right": false
+    },
+    {
+     "text": "Золотые часы",
+     "uz": "Oltin soat",
+     "right": false
+    }
+   ],
+   "next": "radio"
+  },
+  {
+   "id": "radio",
+   "type": "drive_to",
+   "place": "birthday_radio",
+   "car": "taxi",
+   "goal": "Езжай на радио",
+   "goal_uz": "Radio uyiga boring",
+   "lines": [
+    "Way_1",
+    "Way_2"
+   ],
+   "fail": [
+    "car_destroyed",
+    "knocked_out"
+   ],
+   "next": "end",
+   "passenger": "otabek",
+   "stop_within": 43,
+   "clock": true,
+   "clock_end": true,
+   "how": "Едь по стрелке и остановись. Справа сверху время до конца смены",
+   "how_uz": "Strelka bo'ylab yurib to'xtang. O'ngda tepada smena oxirigacha vaqt"
+  },
+  {
+   "id": "end",
+   "type": "scene",
+   "place": "birthday_radio",
+   "actors": {
+    "nilufar": [
+     25.5,
+     -10
+    ],
+    "otabek": [
+     19.5,
+     -4
+    ],
+    "hero": [
+     17.5,
+     2
+    ]
+   },
+   "lines": [
+    "End_1"
+   ],
+   "next": "done",
+   "lines_if": [
+    {
+     "when": "on_time",
+     "lines": [
+      "OnTime_1"
+     ]
+    },
+    {
+     "when": "late",
+     "lines": [
+      "Late_1"
+     ]
+    },
+    {
+     "when": "right_3",
+     "lines": [
+      "All_1",
+      "All_2"
+     ]
+    },
+    {
+     "when": "right_1_2",
+     "lines": [
+      "Some_1"
+     ]
+    },
+    {
+     "when": "right_0",
+     "lines": [
+      "None_1"
+     ]
+    }
+   ],
+   "lines_end": [
+    "End_2",
+    "End_3"
+   ],
+   "props": [
+    [
+     "bouquet",
+     "otabek"
+    ]
+   ],
+   "film": "end"
+  }
+ ],
+ "clock": {
+  "per_stud": 0.044,
+  "add": 40,
+  "min": 75,
+  "seconds": 320
+ },
+ "cars": {
+  "taxi": {
+   "model": "Taxi"
+  }
+ },
+ "bonus": {
+  "per_right": 30000,
+  "on_time": 60000
+ },
+ "remember": [
+  "helper_nilufar"
+ ],
+ "lines": {
+  "Start_1": {
+   "who": "otabek",
+   "text": "Такси! Брат, спасайте!",
+   "uz": "Taksi! Aka, qutqaring meni!"
+  },
+  "Start_2": {
+   "who": "player",
+   "text": "Что случилось? Кто гонится?",
+   "uz": "Nima bo'ldi? Kim quvyapti?"
+  },
+  "Start_3": {
+   "who": "otabek",
+   "text": "Никто. У жены сегодня день рождения. А я забыл!",
+   "uz": "Hech kim. Xotinimning tug'ilgan kuni ekan bugun. Esimdan chiqibdi!"
+  },
+  "Start_4": {
+   "who": "player",
+   "text": "Значит, погонятся. Садитесь в машину!",
+   "uz": "Unda quvishadi. Mashinaga chiqing!"
+  },
+  "Radio_1": {
+   "who": "nilufar",
+   "text": "Привет всем водителям! Что-то сегодня все молчат.",
+   "uz": "Hamma haydovchilarga salom! Bugun negadir hech kim gaplashmayapti."
+  },
+  "Radio_2": {
+   "who": "nilufar",
+   "text": "Соскучилась я по весне. Когда цветут тюльпаны, улицы совсем другие.",
+   "uz": "Bahorni sog'indim-da. Lolalar ochilganda ko'chalar boshqacha bo'lardi."
+  },
+  "Radio_3": {
+   "who": "nilufar",
+   "text": "Я ещё и не ела. Сейчас бы кусочек чего-нибудь медового...",
+   "uz": "Ovqat ham yemadim hali. Hozir bir bo'lak asalli narsa bo'lsa bormi..."
+  },
+  "Radio_4": {
+   "who": "otabek",
+   "text": "А женщина на радио много болтает, да?",
+   "uz": "Radiodagi ayol ko'p gapirarkan-a?"
+  },
+  "Radio_5": {
+   "who": "player",
+   "text": "Вы слушайте, пригодится.",
+   "uz": "Quloq solib turing, foydasi tegadi."
+  },
+  "Radio_6": {
+   "who": "nilufar",
+   "text": "На улице ветер. Жаль, что я потеряла свой синий платок.",
+   "uz": "Tashqarida shamol turibdi. Ko'k ro'molimni yo'qotib qo'yganim chatoq bo'ldi-da."
+  },
+  "Radio_7": {
+   "who": "otabek",
+   "text": "Быстрее! Она сейчас уйдёт с работы!",
+   "uz": "Tezroq! U hozir ishdan chiqib ketadi!"
+  },
+  "Way_1": {
+   "who": "otabek",
+   "text": "Всё! Теперь к ней на работу. На радио!",
+   "uz": "Bo'ldi! Endi ishxonasiga. Radio uyi tomonga!"
+  },
+  "Way_2": {
+   "who": "player",
+   "text": "На радио? Минуточку...",
+   "uz": "Radio uyi? Bir daqiqa..."
+  },
+  "End_1": {
+   "who": "nilufar",
+   "text": "Отабек? Ты что здесь делаешь?",
+   "uz": "Otabek? Sen bu yerda nima qilyapsan?"
+  },
+  "OnTime_1": {
+   "who": "otabek",
+   "text": "С днём рождения, Нилуфар!",
+   "uz": "Tug'ilgan kuning bilan, Nilufar!"
+  },
+  "Late_1": {
+   "who": "otabek",
+   "text": "Опоздал, знаю. Но я помнил! Почти...",
+   "uz": "Kechikdim, bilaman. Lekin esimda edi! Deyarli..."
+  },
+  "All_1": {
+   "who": "nilufar",
+   "text": "Тюльпаны, медовый торт, синий платок... Откуда ты узнал?",
+   "uz": "Lola, asalli tort, ko'k ro'mol... Qayerdan bilding?"
+  },
+  "All_2": {
+   "who": "player",
+   "text": "Радио хорошо слушает.",
+   "uz": "Radioni yaxshi eshitarkan-da."
+  },
+  "Some_1": {
+   "who": "nilufar",
+   "text": "Ой, ты правда помнил? Спасибо!",
+   "uz": "Voy, rostdan esingdami? Rahmat!"
+  },
+  "None_1": {
+   "who": "nilufar",
+   "text": "Да мне ничего из этого не нравится! Но хорошо, что пришёл.",
+   "uz": "Bularning bittasi ham menga yoqmaydi-ku! Lekin kelganing yetadi."
+  },
+  "End_2": {
+   "who": "player",
+   "text": "Стойте. Голос на радио это вы?",
+   "uz": "To'xtang. Radiodagi ovoz sizmidingiz?"
+  },
+  "End_3": {
+   "who": "nilufar",
+   "text": "Я! Если на дороге понадобится помощь, зовите.",
+   "uz": "Men-da! Yo'lda yordam kerak bo'lsa, chaqiring."
+  }
+ },
+ "mark": "2",
+ "props": [
+  [
+   "stall",
+   "birthday_flowers",
+   "ЦВЕТЫ",
+   "flowers"
+  ],
+  [
+   "stall",
+   "birthday_cakes",
+   "ТОРТЫ",
+   "cakes"
+  ],
+  [
+   "stall",
+   "birthday_gifts",
+   "ПОДАРКИ",
+   "gifts"
+  ],
+  [
+   "radio",
+   "birthday_radio",
+   "РАДИО НАВОИ"
+  ]
+ ]
+}

@@ -1,13 +1,19 @@
 extends RefCounted
 ## Сценка прямо в игре: те же люди, машина, улица и время суток. Чёрные полосы, крупные планы, имя жёлтым, слова белым,
 ## узбекский голос, «Пропустить». Кадры строятся сами по репликам: общий, через плечо, крупный, двое, и посадка в машину.
+## Готовый ролик важнее сценки: film = "start" и файл assets/story/<миссия>_start.ogv есть, показываем его (video.gd).
+## Кадры идут не дольше LIMIT. Остальные реплики звучат уже в игре: с посадкой в машину в следующем этапе,
+## без посадки прямо здесь, игрок свободен и может уйти.
 ## Данные этапа: place, actors {кто: [x, z]} studs от оси дороги, enter {кто: откуда прибегает}, board [кто садится], cars, props, lines, lines_if, lines_end.
 
 const Props := preload("res://scripts/game/mission_props.gd")
-const Hud := preload("res://scripts/game/hud.gd")
+const Video := preload("res://scripts/game/stages/video.gd")
 const HEAD := 1.62 ## м, взрослый
-const OPEN := 2.8
-const CLOSE := 3.0
+const LIMIT := 10.0 ## с: вся сценка с посадкой
+const OPEN := 2.8 ## общий план, если реплик нет
+const CLOSE := 2.4 ## посадка в машину
+const LAST := 1.6 ## последний общий план
+const LEFT := 15.0 ## м: игрок ушёл, договаривать некому
 const GAP := 0.35
 const SKIP_AFTER := 0.8
 const RUN := 4.2 ## м/с
@@ -30,6 +36,11 @@ var _skipped := false
 var _skip_was := true
 var _props: Array = []
 var _over := false
+var _film: RefCounted ## идёт готовый ролик вместо сценки
+var _rest: Array = [] ## реплики, которые не поместились в LIMIT
+var _shown := false ## камера и люди сценки стоят
+var _talking := false ## кадры кончились, люди договаривают
+var _left := 0.0 ## с: сколько ещё говорят
 
 
 static func lines_of(stage: Dictionary, facts: Dictionary) -> Array:
@@ -60,12 +71,14 @@ func run(ctx: Object) -> void:
 	_ctx = ctx
 	var stage: Dictionary = ctx.stage
 	var story: Object = ctx.story
-	story.opened_show(stage)
 	_zero = _find_zero()
 	var traffic: Node = ctx.game.sys("traffic")
 	if traffic:
 		traffic.quiet(_zero.pos * U.STUD, 260.0 * U.STUD, 60.0)
 	_put_cars()
+	var film := _film_name()
+	story.opened_show(stage)
+	_shown = true
 	var player: Node3D = ctx.game.sys("player")
 	var enter: Node = ctx.game.sys("enter")
 	ctx.game.sys("state").hold("scene", "SHOW")
@@ -77,18 +90,25 @@ func run(ctx: Object) -> void:
 	for who: String in stage.actors:
 		var from: Vector3 = _marks[who]
 		var enters: Dictionary = stage.get("enter", {})
-		if enters.has(who):
+		if enters.has(who) and film == "":
 			from = _ground(ctx.places.offset(_zero, enters[who][0], enters[who][1]).pos * U.STUD)
 		ctx.crew.put(who, from / U.STUD, _middle(who) / U.STUD)
-		if enters.has(who):
+		if enters.has(who) and film == "":
 			ctx.game.sys("people").move_to(ctx.crew.npc_id(who), [_marks[who]], RUN if from.distance_to(_marks[who]) > 5.0 else 1.6)
 	if player:
 		player.teleport(_marks.get("hero", _zero.pos * U.STUD) + Vector3(0, 0.15, 0), 0.0)
 		player.visible = false
 	for p: Array in stage.get("props", []):
 		_prop(p)
+	if film != "": # люди и машины уже стоят так, как их увидят после ролика
+		_film = Video.new()
+		_film.run(ctx, film)
+		return
 	_screen()
-	_plan(lines_of(stage, story.facts))
+	var all := lines_of(stage, story.facts)
+	var many := fits(all.map(func(id: String) -> float: return story.line_time(id) + GAP), LIMIT - (CLOSE if stage.has("board") else LAST))
+	_rest = all.slice(many)
+	_plan(all.slice(0, many))
 	var hud: Node = ctx.game.sys("hud")
 	if hud:
 		hud.hush()
@@ -97,6 +117,29 @@ func run(ctx: Object) -> void:
 	story.add_child(_cam)
 	ctx.game.sys("camera").take(_cam)
 	_next()
+
+
+## готовый ролик этой сценки; "": его нет, играем сценку
+func _film_name() -> String:
+	if not _ctx.stage.has("film"):
+		return ""
+	var name_ := "%s_%s" % [_ctx.data.id, _ctx.stage.film]
+	if ResourceLoader.exists(Video.path_of(name_)):
+		return name_
+	var check: Node = _ctx.game.sys("check")
+	if check:
+		check.missing("ролик", "%s, этап %s: inbox/story/%s/film_%s.mp4" % [_ctx.data.id, _ctx.stage.id, _ctx.data.id, _ctx.stage.film])
+	return ""
+
+
+## сколько первых реплик помещается в limit секунд; одна звучит всегда
+static func fits(times: Array, limit: float) -> int:
+	var sum := 0.0
+	for i in times.size():
+		sum += times[i]
+		if sum > limit and i > 0:
+			return i
+	return times.size()
 
 
 ## here: сценка там, где сейчас стоит такси (Лола заглохла на дороге)
@@ -169,7 +212,7 @@ func _plan(ids: Array) -> void:
 	var right := Basis(Vector3.UP, _zero.yaw).x
 	var fwd := -Basis(Vector3.UP, _zero.yaw).z
 	var up := Vector3.UP
-	if stage.has("enter") or ids.is_empty():
+	if ids.is_empty():
 		_shots.append({len = OPEN, line = "", a = _clear(mid + up, mid - right * 9.0 - fwd * 6.0 + up * 3.4), b = _clear(mid + up, mid - right * 6.5 - fwd * 4.0 + up * 2.2), look_a = mid + up, look_b = mid + up * 1.2, fov = 50.0})
 	var closes := 0
 	for i in ids.size():
@@ -182,7 +225,14 @@ func _plan(ids: Array) -> void:
 		var way := Vector3(to.x - face.x, 0, to.z - face.z).normalized()
 		var side := way.cross(up)
 		var turn := 1.0 if closes % 2 == 0 else -1.0
-		if not _marks.has(who): # голос по рации: общий план
+		shot.i = i
+		if i == 0 and stage.has("enter"): # кто-то прибегает: общий план
+			shot.a = _clear(mid + up, mid - right * 9.0 - fwd * 6.0 + up * 3.4)
+			shot.b = _clear(mid + up, mid - right * 6.5 - fwd * 4.0 + up * 2.2)
+			shot.look_a = mid + up
+			shot.look_b = mid + up * 1.2
+			shot.fov = 50.0
+		elif not _marks.has(who): # голос по рации: общий план
 			shot.a = _clear(mid + up, mid - right * 8.0 + up * 3.0)
 			shot.b = shot.a - right * 0.6
 			shot.look_a = mid + up
@@ -213,7 +263,7 @@ func _plan(ids: Array) -> void:
 		var c: Vector3 = car.global_position + up * 0.6
 		_shots.append({len = CLOSE, line = "", board = true, a = _clear(c, c + fwd * 5.4 - right * 3.4 + up * 0.9), b = _clear(c, c + fwd * 4.4 - right * 4.2 + up * 0.6), look_a = c, look_b = c, fov = 48.0})
 	elif not ids.is_empty():
-		_shots.append({len = 2.2, line = "", a = _clear(mid + up, mid - right * 5.0 + fwd * 3.0 + up * 1.8), b = _clear(mid + up, mid - right * 8.0 + fwd * 5.0 + up * 3.6), look_a = mid + up, look_b = mid + up, fov = 46.0, cheer = true})
+		_shots.append({len = LAST, line = "", a = _clear(mid + up, mid - right * 5.0 + fwd * 3.0 + up * 1.8), b = _clear(mid + up, mid - right * 8.0 + fwd * 5.0 + up * 3.6), look_a = mid + up, look_b = mid + up, fov = 46.0, cheer = true})
 
 
 ## кому говорят: тот, кто говорил до или после; иначе ближайший
@@ -256,7 +306,7 @@ func _next() -> void:
 			continue
 		if _at > 0 and not shot.has("board"): # кто не добежал, уже стоит на месте
 			people.place(id, _marks[who], people.get_npc(id).yaw)
-			var other := _listener(who, _ids(), maxi(0, _at - 1))
+			var other := _listener(who, _ids(), shot.get("i", 0))
 			people.face(id, _marks[other] if other != "" else _middle(who))
 		people.set_state(id, "Talk" if shot.get("who", "") == who else "Idle")
 		if shot.has("cheer"):
@@ -343,11 +393,24 @@ func _label(top: float, size: int, color: Color) -> Label:
 
 
 func hold(on: bool) -> void:
-	_layer.visible = not on
-	_voice.stream_paused = on
+	if _film:
+		_film.hold(on)
+	elif _shown:
+		_layer.visible = not on
+		_voice.stream_paused = on
 
 
 func step(dt: float) -> void:
+	if _film:
+		_film.step(dt)
+		return
+	if _talking:
+		_left -= dt
+		var far: float = _ctx.game.focus().global_position.distance_to(_middle())
+		if _left <= 0.0 or far > LEFT:
+			_talking = false
+			_ctx.done()
+		return
 	if _over:
 		return
 	hold(false)
@@ -371,17 +434,40 @@ func _finish() -> void:
 		return
 	_over = true
 	_ctx.story.closed_show(_ctx.stage)
-	_ctx.done()
+	if _skipped or _rest.is_empty():
+		_ctx.done()
+		return
+	if _ctx.stage.has("board"): # поехали: договаривают в дороге
+		_ctx.say(_rest)
+		_ctx.done()
+		return
+	_give_back()
+	_ctx.say(_rest)
+	for id: String in _rest:
+		_left += _ctx.story.line_time(id)
+	_talking = true
 
 
 func cleanup() -> void:
+	if _film:
+		_film.cleanup()
+	_give_back()
+	for node: Node in _props: # пока договаривают, вещи ещё лежат
+		node.queue_free()
+	_ctx.story.after_scene()
+
+
+## кадры кончились: камера, управление и герой снова у игрока, люди сценки стоят на местах
+func _give_back() -> void:
+	if not _shown:
+		return
+	_shown = false
 	var game: Game = _ctx.game
 	var player: Node3D = game.sys("player")
-	_layer.queue_free()
-	_cam.queue_free()
-	game.sys("camera").give_back()
-	for node: Node in _props:
-		node.queue_free()
+	if _cam: # у готового ролика своей камеры и полос нет
+		_layer.queue_free()
+		_cam.queue_free()
+		game.sys("camera").give_back()
 	_ctx.crew.remove("hero")
 	for who: String in _marks:
 		var id: int = _ctx.crew.npc_id(who)
@@ -396,4 +482,3 @@ func cleanup() -> void:
 		_ctx.cars.hold(name_, false)
 	game.sys("state").release("scene")
 	game.sys("camera").snap()
-	_ctx.story.after_scene()

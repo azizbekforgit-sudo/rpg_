@@ -10,7 +10,8 @@ const Story := preload("res://scripts/game/story.gd")
 
 
 func test_data(t: Object) -> void:
-	var list: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/missions.json"))
+	var list: Array = ["birthday", "osh", "race", "fire"].map(func(id: String) -> Dictionary:
+		return JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/missions/%s.json" % id)))
 	t.ok(list.map(func(m: Dictionary) -> String: return m.id) == ["birthday", "osh", "race", "fire"], "четыре миссии")
 	var places: RefCounted = Places.new()
 	var before := "chapter_one"
@@ -27,6 +28,10 @@ func test_data(t: Object) -> void:
 		for id: String in m.lines:
 			t.ok(ResourceLoader.exists("res://assets/story/voice/%s_%s.mp3" % [m.id, id]), "голос %s_%s" % [m.id, id])
 			t.ok(m.lines[id].who == "player" or m.cast.has(m.lines[id].who), "кто говорит " + id)
+
+
+func test_scene_length(t: Object) -> void:
+	t.ok(Scene_.fits([3.0, 3.0, 3.0], 7.0) == 2 and Scene_.fits([9.0, 1.0], 7.0) == 1 and Scene_.fits([], 7.0) == 0, "сценка до 10 с")
 
 
 func test_rules(t: Object) -> void:
