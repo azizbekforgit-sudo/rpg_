@@ -37,6 +37,7 @@ const SYSTEMS := {
 	check = "res://scripts/core/check.gd",
 }
 const SPAWN := Vector3(30.58, 1.0, 3.5) ## SpawnLocation старой карты, у хокимията
+const FIRST := "chapter_one" ## пока она не пройдена, игрок появляется у её такси
 
 static var quality := "pc" ## pc или phone
 static var testing := false ## снимки и тесты: без меню и заставок
@@ -46,6 +47,7 @@ var is_ready := false
 var _systems := {}
 var _state := {}
 var _focus: Node3D
+var _first := {} ## место spawn из данных сюжета
 
 
 func _ready() -> void:
@@ -66,6 +68,8 @@ func _ready() -> void:
 			node.game = self
 		_systems[n] = node
 		_state[n] = "ok"
+	if sys("save"): # раньше всех: где появиться игроку, зависит от сохранения
+		sys("save").open()
 	var city: City = sys("city")
 	if quality == "phone":
 		city.far = 230.0
@@ -110,7 +114,28 @@ func set_focus(node: Node3D) -> void:
 
 
 func spawn_point() -> Vector3:
-	return SPAWN if spawn_override == Vector3.INF else spawn_override
+	if spawn_override != Vector3.INF:
+		return spawn_override
+	var first := _first_place()
+	return SPAWN if first.is_empty() else Vector3(first.x, first.y, first.z) * U.STUD + Vector3.UP
+
+
+func spawn_yaw() -> float:
+	return _first_place().get("yaw", 0.0) if spawn_override == Vector3.INF else 0.0
+
+
+## тротуар у такси главы 1 (story_places.json, spawn); {}: глава пройдена, снимок или тест
+func _first_place() -> Dictionary:
+	var save := sys("save")
+	if testing or save == null:
+		return {}
+	var mission: Variant = save.data.get("missions", {}).get(FIRST)
+	if mission is Dictionary and mission.get("done") == true:
+		return {}
+	if _first.is_empty():
+		var all: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/story_places.json"))
+		_first = all.get("spawn", {}) if all is Dictionary else {}
+	return _first
 
 
 func report() -> String:

@@ -71,7 +71,7 @@ func _ready() -> void:
 	add_child(person)
 	floor_snap_length = STEP
 	if game:
-		position = game.spawn_point()
+		teleport(game.spawn_point(), game.spawn_yaw())
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)

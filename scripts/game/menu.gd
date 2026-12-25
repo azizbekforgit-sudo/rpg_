@@ -5,6 +5,7 @@ extends CanvasLayer
 const CENTER := Vector2(-17, 8) ## хокимият, studs
 const ORBIT := 55.0 ## м
 const HEIGHT := 22.0
+const STREET := Vector2(28, 36) ## м: круг и высота, когда игрок появляется на улице, а не у хокимията
 const ACCENT := Color(1.0, 0.77, 0.18)
 const DEFAULTS := {quality = 0, volume = 0.8, sensitivity = 1.0, lang = "ru"}
 
@@ -247,7 +248,12 @@ func _refresh_loading() -> void:
 func _orbit(dt: float) -> void:
 	_angle += dt * 0.07
 	var c := Vector3(CENTER.x * U.STUD, 0, CENTER.y * U.STUD)
-	_cam.look_at_from_position(c + Vector3(sin(_angle) * ORBIT, HEIGHT, cos(_angle) * ORBIT), c + Vector3(0, 8, 0))
+	var size := Vector2(ORBIT, HEIGHT)
+	var spawn := game.spawn_point()
+	if spawn.distance_to(Game.SPAWN) > 200.0: # город загружен только вокруг игрока
+		c = Vector3(spawn.x, 0, spawn.z)
+		size = STREET
+	_cam.look_at_from_position(c + Vector3(sin(_angle) * size.x, size.y, cos(_angle) * size.x), c + Vector3(0, 4, 0))
 
 
 func _process(dt: float) -> void:

@@ -74,7 +74,8 @@ static func write_file(file: String, d: Dictionary) -> bool:
 
 # ---------- узел ----------
 
-func _ready() -> void:
+## зовёт game.gd до запуска остальных систем
+func open() -> void:
 	if game and game.testing:
 		path = TEST_PATH
 		data = default_profile()
