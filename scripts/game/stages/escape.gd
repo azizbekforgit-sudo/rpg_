@@ -150,12 +150,14 @@ func step(dt: float) -> void:
 		for e: Dictionary in alive:
 			var speed: float = Logic.enemy_speed(e.speed, _ctx.try_n) * (EASE if tired else 1.0)
 			_pilot.tune(e.car, speed, 0.0 if e.car == _attacker else KEEP, early)
-	var close: Variant = null # стрелка ведёт к ближней чёрной; потом надо уезжать, и вести некуда
+	var close: Variant = null # стрелка ведёт к ближней чёрной; потом надо уезжать, и ведёт туда, куда ехали
 	for e: Dictionary in alive:
 		var at: Vector3 = _ctx.cars.get_car(e.car).global_position
 		if close == null or at.distance_to(taxi.global_position) < close.distance_to(taxi.global_position):
 			close = at
-	_ctx.goal(_ctx.text("goal" if early else "goal_late"), close if early else null)
+	var drop: Dictionary = _ctx.places.get_place("drop")
+	var onward: Variant = drop.pos * U.STUD if not drop.is_empty() else null
+	_ctx.goal(_ctx.text("goal" if early else "goal_late"), close if early else onward)
 	bars(_ctx, [["black_1", "Чёрная 1"], ["black_2", "Чёрная 2"]])
 	_held = Logic.lost(_held, rule.studs, list, passed) if not early else 0.0
 	if alive.is_empty() or _held >= rule.seconds or _elapsed >= end:
