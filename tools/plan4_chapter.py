@@ -30,7 +30,7 @@ c['fail'] = ['car_destroyed', 'knocked_out', 'time', 'target_lost']
 p = st['police']
 for k in ('star_off_every', 'cars'): p.pop(k, None)
 p.update(launch=dict(place='crash', x=5.8, z=-106.5, kmh=62), behind=[27, 32, 60], first_star_off=21, hidden_for=8, press=15, rest=6,
-    reinforce_until=30, most=4, health=140, yards=['yard_1', 'yard_2', 'yard_3'], talk=[[14, 'Page_3']],
+    reinforce_until=30, most=4, health=140, yards=['yard_1', 'yard_2', 'yard_3'], talk=[],
     goal='Уходи от полиции! Дворы отмечены на карте', goal_seen='Скройся с глаз: спрячься во дворе', goal_hidden='Не показывайся, звёзды гаснут')
 st['library'].update(waits='karim', waits_x=17.2, waits_z=0, arrive_kmh=25)
 # кого нет в ролике и после него, убираем под роликом
