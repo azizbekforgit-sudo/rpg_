@@ -27,6 +27,8 @@ var _snap_left := 0.0
 var mode := "foot" ## "foot" | "car" | "first" | "taken"
 var first_person := false
 var camera: Camera3D
+var fov_add := 0.0 ## град: короткий наезд от сильного удара, ставит feel.gd
+var _angle := FOV ## обзор без наезда. Читать его из camera.fov нельзя: наезд копился бы каждый кадр
 var _yaw := 0.0 ## поворот мышью вокруг машины или головы
 var _pitch := 0.0
 var _foot_yaw := 0.0
@@ -182,7 +184,8 @@ func _anchor() -> Transform3D:
 
 
 func _fov(want: float, dt: float) -> void:
-	camera.fov = want if _snap_left > 0.0 else lerpf(camera.fov, want, 1.0 - exp(-FOV_SPEED * dt))
+	_angle = want if _snap_left > 0.0 else lerpf(_angle, want, 1.0 - exp(-FOV_SPEED * dt))
+	camera.fov = _angle + fov_add
 
 
 func _process(dt: float) -> void:

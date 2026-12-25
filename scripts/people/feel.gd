@@ -15,8 +15,6 @@ var _hp := {} ## ключ -> {value, hide}
 var _stamina := FightModel.STAMINA
 var _act_at := 0.0
 var _fov_off := 0.0
-var _wrote := -1.0
-var _base := 70.0
 var _bars: Control
 var _white: StandardMaterial3D
 var _ring: MeshInstance3D ## метка под врагом, которого ударит кнопка
@@ -179,19 +177,18 @@ func _mark() -> void:
 func _process(dt: float) -> void:
 	_mark()
 	_bars.queue_redraw()
-	var cam := get_viewport().get_camera_3d()
-	if not cam or (combat._player and combat._player.seated()):
-		return
 	var t: float = combat.now()
-	var fighting: bool = t <= _fight_until and combat._player != null and combat._player.hp > 0
-	# сильный удар: короткий наезд поверх того, что ставит камера. Дальше отъезжает сама камера
-	var k := 1.0 - exp(-6.0 * dt)
-	var want := -3.0 if fighting and t < _punch_until else 0.0
-	_fov_off = lerpf(_fov_off, want, 1.0 if t < _punch_until else k)
-	if not is_equal_approx(cam.fov, _wrote):
-		_base = cam.fov
-	_wrote = _base + _fov_off
-	cam.fov = _wrote
+	var seated: bool = combat._player and combat._player.seated()
+	var fighting: bool = t <= _fight_until and combat._player != null and combat._player.hp > 0 and not seated
+	# сильный удар: короткий наезд. Обзор считает камера, здесь только прибавка к нему
+	var punch := fighting and t < _punch_until
+	_fov_off = -3.0 if punch else lerpf(_fov_off, 0.0, 1.0 - exp(-6.0 * dt))
+	var cam_sys: Node = combat.game.sys("camera") if combat.game else null
+	if cam_sys:
+		cam_sys.fov_add = 0.0 if seated else _fov_off
+	var cam := get_viewport().get_camera_3d()
+	if not cam or seated:
+		return
 	var jitter := Vector2.ZERO
 	if t < _shake_until:
 		var amp := _shake * 0.3 * (_shake_until - t) / 0.15
