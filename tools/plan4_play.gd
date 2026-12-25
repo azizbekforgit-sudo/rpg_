@@ -355,7 +355,7 @@ func _step(dt: float) -> void:
 				var near_: bool = lola.global_position.distance_to(game.focus().global_position) < 5.0
 				_drive((lola.global_position + lola.global_basis.z * 5.0) / U.STUD, dt, true, 20.0 if near_ else 95.0)
 			else:
-				_order(module.bot(), dt)
+				_ring(module, dt)
 		"fight":
 			_fight(stage, dt)
 		"pickup":
@@ -400,6 +400,27 @@ func _tour_drive(places: Object, dt: float, top: float) -> void:
 	if car and Vector2(to.x - car.global_position.x / U.STUD, to.z - car.global_position.z / U.STUD).length() < 90.0:
 		_tour += 1
 	_drive(to, dt, false, top)
+
+
+## гонка: едет по кольцу и тормозит перед поворотом, как человек
+func _ring(m: Object, dt: float) -> void:
+	if not m._go:
+		return
+	var car: Object = game.sys("enter").car_of_player()
+	if car == null:
+		_board()
+		return
+	var pos: Vector3 = car.global_position / U.STUD
+	var s: float = m._mine(car)
+	var v: float = maxf(0.0, car.speed) / U.STUD
+	var top := 118.0
+	for k in 24:
+		var d := 10.0 * k
+		var turn: float = absf((m._point(s + d - 25.0)[1] as Vector2).angle_to(m._point(s + d + 25.0)[1]))
+		if turn > 0.4: # поворот впереди: к нему уже 45 studs/с
+			top = minf(top, sqrt(45.0 * 45.0 + 2.0 * 22.0 * maxf(0.0, d - 25.0)))
+	var a: Array = m._point(s + clampf(v * 0.55, 22.0, 60.0))
+	_drive(Vector3(a[0].x, pos.y, a[0].y), dt, false, top, true)
 
 
 ## видно по прямой, без стен и деревьев: тогда просто туда, как человек

@@ -8,6 +8,7 @@ const Escape := preload("res://scripts/game/stages/escape.gd")
 const Drive := preload("res://scripts/game/stages/drive_to.gd")
 const Props := preload("res://scripts/world/film_street.gd")
 const GATE_NEAR := 24.0 ## studs от середины ворот
+const GATE_WIDE := 50.0 ## studs вбок: проехал линию ворот по дороге или обочине, объезжая соперника, тоже засчитано
 const STEP := 32.0 ## studs между точками, по которым едут соперники
 const EDGE := 9.0 ## studs от середины дороги: дальше соперник при объезде не выезжает (бордюр в 12,5)
 const COLORS := {lola_car = Color8(230, 60, 140), temur_car = Color8(40, 120, 230), jasmina_car = Color8(250, 170, 40)}
@@ -26,6 +27,7 @@ var _go := false
 var _over := false
 var _event := false
 var _near := 0.0
+var _behind := 0.0 ## studs до линии ворот в прошлый раз: меньше нуля - ещё не доехал
 var _gate: Node3D
 var _since := 0.0
 
@@ -162,6 +164,7 @@ func _move_gate() -> void:
 	var at := _place(_gate_s(_passed), 0.0)
 	_gate.global_position = at.pos * U.STUD
 	_gate.rotation.y = at.yaw
+	_behind = 0.0
 
 
 func _start() -> void:
@@ -215,7 +218,11 @@ func step(dt: float) -> void:
 	var pos: Vector3 = taxi.global_position / U.STUD
 	var gate: Dictionary = _place(_gate_s(_passed), 0.0)
 	var total: int = _gates * int(_ctx.stage.laps)
-	if Vector2(pos.x - gate.pos.x, pos.z - gate.pos.z).length() < GATE_NEAR:
+	var off := Vector2(pos.x - gate.pos.x, pos.z - gate.pos.z)
+	var along := off.dot(Vector2(-sin(gate.yaw), -cos(gate.yaw)))
+	var through := crossed(off.length(), along, _behind)
+	_behind = along
+	if through:
 		_passed += 1
 		if _passed >= total:
 			_over = true
@@ -255,6 +262,11 @@ func step(dt: float) -> void:
 				_ctx.done(_ctx.stage.help)
 				return
 	_ctx.goal(text, marker)
+
+
+## ворота пройдены: рядом с серединой или пересёк их линию вперёд не дальше GATE_WIDE вбок. Всё в studs
+static func crossed(away: float, along: float, was: float) -> bool:
+	return away < GATE_NEAR or was < 0.0 and along >= 0.0 and away < GATE_WIDE
 
 
 ## резинка: отстал от игрока - быстрее, ушёл вперёд - медленнее. ahead: на сколько впереди, studs
