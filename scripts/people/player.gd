@@ -32,6 +32,7 @@ var game: Game
 var active := true ## false: видео, меню, посадка. Меняет только core/state.gd
 var hp := FightModel.HP
 var gun_pace := 1.0 ## с тяжёлым оружием шаг медленнее (weapons.gd)
+var vest := 0.0 ## запас жилета из оружейного магазина: тратится раньше здоровья
 var person: Skeleton3D
 var yaw := 0.0
 
@@ -129,6 +130,12 @@ func stop_pose() -> void:
 func hurt(dmg: float, from_who: Variant = null) -> void:
 	if _dead > 0 or not dmg > 0:
 		return
+	if vest > 0.0:
+		var taken := minf(vest, dmg)
+		vest -= taken
+		dmg -= taken
+		if game and game.sys("save"):
+			game.sys("save").store("vest", vest)
 	hp = maxf(0.0, hp - dmg)
 	_last_hurt = _clock
 	if hp <= 0:
@@ -274,7 +281,9 @@ func _die(dt: float) -> void:
 		var city: City = game.sys("city")
 		if city:
 			city.jump()
-		teleport(game.spawn_point())
+		var economy: Node = game.sys("economy")
+		var home: Vector3 = economy.home_spot() if economy else Vector3.INF
+		teleport(home if home != Vector3.INF else game.spawn_point())
 		var hud := game.sys("hud")
 		if hud:
 			hud.fail(_why) # в миссии причину и повтор показывает сюжет

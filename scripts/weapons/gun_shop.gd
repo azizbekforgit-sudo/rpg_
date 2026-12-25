@@ -95,6 +95,19 @@ func _show() -> void:
 		var b := _button("%s · %s" % [d.name_uz if Words.uz else d.name_ru, what], _buy.bind(id, price))
 		b.disabled = full or price > money
 		_list.add_child(b)
+	var vest: int = weapons.VEST.price
+	var text := ("Himoya nimchasi · %s so'm" if Words.uz else "Защитный жилет · %s сум") % Economy.format_sum(vest)
+	if weapons.has_vest():
+		text = "Himoya nimchasi kiyilgan" if Words.uz else "Жилет уже надет"
+	var vest_button := _button(text, _buy_vest)
+	vest_button.disabled = weapons.has_vest() or vest > money
+	_list.add_child(vest_button)
+
+
+func _buy_vest() -> void:
+	if weapons.game.sys("economy").spend(weapons.VEST.price, "vest"):
+		weapons.wear_vest()
+		_show()
 
 
 func _buy(id: String, price: int) -> void:

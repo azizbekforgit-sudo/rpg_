@@ -13,6 +13,9 @@ const DEATH := {part = 0.10, max = 200000, keep = 100000}
 const BUSTED := {per_star = 50000, max = 250000, keep = 100000}
 const FINE_GAP := 10.0
 const SHOP_RANGE := 14 * U.STUD
+## дом (inbox/story/economy): вилла из places.json, покупается после главы 1
+const HOUSE := {id = "p13", price = 4000000, after = "chapter_one", reach = 6.0, confirm = 5.0}
+const Words := preload("res://scripts/game/words.gd")
 const BANK_RANGE := 10 * U.STUD
 const SHOP_COOLDOWN := 1.0
 const BANK_COOLDOWN := 0.5
@@ -46,6 +49,7 @@ var _looked := 0.0
 var _fined := -INF
 var _bought := -INF
 var _moved := -INF
+var _asked := -INF ## первое нажатие у дома: покупка со второго
 
 
 # ---------- чистые функции ----------
@@ -190,7 +194,9 @@ func start() -> void:
 				_shops.append(at)
 	var player := game.sys("player")
 	if player and player.has_signal("died"):
-		player.died.connect(func() -> void: _fine(DEATH, "death", 1))
+		player.died.connect(func() -> void:
+			if not has_home(): # свой дом: больница бесплатна
+				_fine(DEATH, "death", 1))
 	var ui: Node = preload("res://scripts/game/shop_ui.gd").new()
 	ui.economy = self
 	add_child(ui)
@@ -245,6 +251,65 @@ func rate(more: int) -> void:
 	_profile().points = add_points(_points(), more)
 	if level() > was:
 		level_up.emit(level())
+
+
+# ---------- дом ----------
+
+func has_home() -> bool:
+	return _profile().get("home", false) == true
+
+
+## вход в дом, метры; Vector3.INF: заведений нет
+func _door() -> Vector3:
+	var rooms := game.sys("rooms") if game else null
+	var place: Dictionary = rooms.place(HOUSE.id) if rooms else {}
+	if place.is_empty():
+		return Vector3.INF
+	var front := Vector3(0, 0, RoomLogic.HALF.Mansion.y) * U.STUD
+	return (place.pos as Vector3) + front.rotated(Vector3.UP, deg_to_rad(float(place.yaw)))
+
+
+## где просыпаться после падения в городе; Vector3.INF: дома нет
+func home_spot() -> Vector3:
+	var door := _door()
+	return door + Vector3.UP if has_home() and door != Vector3.INF else Vector3.INF
+
+
+## подсказка E у дома: зовёт enter.gd
+func ask(pos: Vector3) -> Dictionary:
+	var door := _door()
+	if door == Vector3.INF or Vector2(pos.x - door.x, pos.z - door.z).length() > HOUSE.reach or absf(pos.y - door.y) > 3.0:
+		return {}
+	var text := ""
+	if has_home():
+		text = "Dam olish" if Words.uz else "Отдохнуть дома"
+	else:
+		text = ("Uy sotib olish · %s so'm" if Words.uz else "Купить дом · %s сум") % format_sum(HOUSE.price)
+	return {dist = Vector2(pos.x - door.x, pos.z - door.z).length(), text = text, call = _use_home}
+
+
+func _use_home() -> void:
+	var player := game.sys("player")
+	var note := ""
+	if has_home():
+		player.heal(FightModel.HP)
+		note = "Dam oldingiz" if Words.uz else "Вы отдохнули"
+	elif not chapter_done(HOUSE.after):
+		note = "Avval 1-bobni tugating" if Words.uz else "Дом продают после главы 1"
+	elif money < HOUSE.price:
+		note = "Pul yetmaydi" if Words.uz else "Не хватает денег"
+	elif _clock - _asked > HOUSE.confirm:
+		_asked = _clock
+		note = "Sotib olish uchun yana bosing" if Words.uz else "Нажмите ещё раз, чтобы купить дом"
+	elif spend(HOUSE.price, "house"):
+		_profile().home = true
+		var save := game.sys("save")
+		if save:
+			save.flush()
+		note = "Uy sizniki" if Words.uz else "Дом ваш. Здесь можно отдыхать и просыпаться после больницы"
+	var hud := game.sys("hud")
+	if hud:
+		hud.toast(note)
 
 
 ## зовётся story ровно раз за прохождение

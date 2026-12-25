@@ -9,6 +9,7 @@ const GIFTS := ["burgut", "boron"] ## по сюжету дают в главе 2
 const GunShop := preload("res://scripts/weapons/gun_shop.gd")
 const SHOP := Vector3(1063.8, 0.9, 1645.5) ## studs: дверь торгового центра (npc_poi.json), модели gun_shop в inbox нет
 const SHOP_REACH := 4.0 ## м
+const VEST := {price = 120000, extra = 50.0} ## inbox/story/economy: +50 здоровья до первого падения
 const SCOPE_R := 0.42 ## круг оптики, доля высоты экрана
 const DIR := "res://assets/weapons/"
 const UPPER := ["Waist", "Neck", "LeftShoulder", "LeftElbow", "LeftWrist", "RightShoulder", "RightElbow", "RightWrist"]
@@ -82,6 +83,8 @@ func start() -> void:
 	for id: String in LIST:
 		_defs[id] = JSON.parse_string(FileAccess.get_file_as_string(DIR + id + ".json"))
 	_restore()
+	var save := game.sys("save")
+	_player.vest = float(save.take("vest", 0.0)) if save else 0.0
 	_poses = JSON.parse_string(FileAccess.get_file_as_string(DIR + "gun_poses.json"))
 	_hand = BoneAttachment3D.new()
 	_hand.bone_name = "RightWrist"
@@ -147,6 +150,17 @@ func mine() -> Array:
 
 func def(id: String) -> Dictionary:
 	return _defs[id]
+
+
+func has_vest() -> bool:
+	return _player.vest >= VEST.extra
+
+
+func wear_vest() -> void:
+	_player.vest = VEST.extra
+	var save := game.sys("save")
+	if save:
+		save.store("vest", _player.vest)
 
 
 ## купить или пополнить: полный магазин и запас
