@@ -608,7 +608,7 @@ func hour() -> float:
 func target_count(viewers: Array) -> int:
 	var total := 0.0
 	for v: Dictionary in viewers:
-		var most := YARD if NpcZones.zone_at(v.pos) == "yard" else CENTER
+		var most := YARD if NpcZones.zone_at(v.pos) in ["yard", "dacha"] else CENTER
 		total += most * NpcZones.crowd(hour()) * _share
 	return mini(int(Quality.value("people")), roundi(total))
 

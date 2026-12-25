@@ -9,7 +9,13 @@ static var _taken := {} ## id -> {npc_id: true}
 
 static func ensure() -> void:
 	if points.is_empty():
-		load_rows(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/npc_poi.json")))
+		var rows: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/npc_poi.json"))
+		var path := "res://assets/data/district_life.json" # новые районы: tools/district_life.py
+		if FileAccess.file_exists(path):
+			var life: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+			var buried: Array = life.get("skip_poi", [])
+			rows = rows.filter(func(r: Dictionary) -> bool: return r.id not in buried) + life.get("poi", [])
+		load_rows(rows)
 
 
 static func load_rows(rows: Array) -> void:

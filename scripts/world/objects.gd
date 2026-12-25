@@ -24,7 +24,13 @@ func start() -> void:
 	var fresh: Dictionary = _read("new_places.json", {})
 	for n: String in fresh:
 		frames[n] = Transform3D(Basis(Vector3.UP, deg_to_rad(float(fresh[n].yaw))), Vector3(fresh[n].x, 0, fresh[n].z))
-	for r: Dictionary in _read("objects.json", []):
+	var life: Dictionary = _read("district_life.json", {}) # новые районы: tools/district_life.py
+	var list_all: Array = _read("objects.json", [])
+	var buried: Array = life.get("skip_objects", []).map(func(i: float) -> int: return int(i))
+	for i in range(list_all.size() - 1, -1, -1):
+		if i in buried:
+			list_all.remove_at(i)
+	for r: Dictionary in list_all + life.get("objects", []):
 		if not frames.has(r.at) or not ResourceLoader.exists(DIR % r.n):
 			push_warning("[objects] нет места или модели: %s, %s" % [r.at, r.n])
 			continue

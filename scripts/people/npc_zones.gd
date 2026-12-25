@@ -21,8 +21,21 @@ const BOOST := {
 	market = {seller = 5, buyer = 3, taxi = 2}, gov = {official = 4, police = 3, guard = 3, tourist = 2, janitor = 2},
 	shop = {buyer = 4, guard = 2, seller = 2}, culture = {musician = 6, tourist = 4, student = 2}, sport = {athlete = 6},
 	school = {student = 5, musician = 2}, post = {postman = 8}, avenue = {police = 2, janitor = 2}, yard = {pensioner = 3, builder = 2},
+	hospital = {pensioner = 3, buyer = 2}, dacha = {pensioner = 5, builder = 3, seller = 2},
 }
 const DENSITY := [0.6, 1.0, 0.9, 0.3]
+
+static var _near: Array = [] ## зоны новых районов [зона, x, z, радиус] в метрах
+static var _read := false
+
+
+static func district_zones() -> Array:
+	if not _read:
+		_read = true
+		var path := "res://assets/data/district_life.json"
+		if FileAccess.file_exists(path):
+			_near = JSON.parse_string(FileAccess.get_file_as_string(path)).get("zones", [])
+	return _near
 
 
 static func period(hour: float) -> int:
@@ -44,6 +57,9 @@ static func zone_at(at: Vector3) -> String:
 	for a: Array in AREAS:
 		if p.distance_squared_to(Vector2(a[1], a[2])) <= a[3] * a[3]:
 			return a[0]
+	for a: Array in district_zones():
+		if Vector2(at.x, at.z).distance_squared_to(Vector2(a[1], a[2])) <= a[3] * a[3]:
+			return a[0]
 	for line: Array in AVENUE:
 		for i in range(1, line.size()):
 			if Geometry2D.get_closest_point_to_segment(p, line[i - 1], line[i]).distance_to(p) < 140:
@@ -57,6 +73,8 @@ static func crowd(hour: float) -> float:
 
 
 static func weight(role: String, zone: String, hour: float) -> float:
+	if role == "medic" and zone == "hospital":
+		return 4.0 # врачи у больничных корпусов
 	if not BASE.has(role):
 		return 0.0 # медиков, пожарных и преступников выпускают службы
 	return BASE[role][period(hour)] * BOOST.get(zone, {}).get(role, 1)

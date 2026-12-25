@@ -577,7 +577,7 @@ func _breath(dt: float) -> void:
 func _rare(at: Vector3) -> void:
 	if _clock > _dog_at:
 		_dog_at = _clock + randf_range(25.0, 70.0)
-		if NpcZones.zone_at(at) == "yard":
+		if NpcZones.zone_at(at) in ["yard", "dacha"]:
 			var side := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
 			play("dog", at + side * randf_range(20.0, 45.0), 0.8)
 	if _clock > _radio_at:
