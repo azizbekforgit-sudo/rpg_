@@ -263,7 +263,7 @@ func _process(dt: float) -> void:
 			_show_settings(false)
 		elif mode == "pause":
 			close()
-		elif mode == "" and game.sys("state").mode() == "SHOP": # Esc сначала закрывает окно магазина
+		elif mode == "" and (game.sys("state").mode() == "SHOP" or game.sys("state").holds("map")): # Esc сначала закрывает магазин или карту
 			get_tree().call_group("windows", "close_window")
 		elif mode == "":
 			open_pause()
