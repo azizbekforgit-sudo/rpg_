@@ -1,7 +1,7 @@
 class_name Quality
 extends Node
 ## Одна настройка графики: 0 авто, 1 низкая, 2 обычная, 3 красивая. Выбирают в меню, хранит save (menu.gd, settings.quality).
-## Только выключаем и убавляем, ничего не удаляем. Авто на ПК: начинает с обычной и сама снижает, если медленно.
+## Только выключаем и убавляем, ничего не удаляем. Авто на ПК: начинает с обычной, снижает, если медленно, и возвращает, когда лаг прошёл.
 
 const NAMES := ["авто", "низкая", "обычная", "красивая"]
 const LEVELS := [
@@ -17,9 +17,15 @@ const SHADOW_FAR_PHONE := [0.0, 36.0, 60.0]
 const SUN_SIZE := 0.7 ## градусы: больше = тень мягче вдали от предмета. Только на «красивой»
 const LOW_SCALE := 0.75 ## на «низкой» мир рисуется в этой доле разрешения, надписи остаются чёткими
 const SLOW_PC := 45.0 ## FPS: медленнее этого в среднем за WINDOW авто на ПК снижает уровень
+const FAST_PC := 58.0 ## FPS: быстрее этого подряд WAIT секунд авто на ПК возвращает уровень
+const WAIT := 60.0 ## с
+const WAIT_MAX := 960.0 ## с: вернули и снова медленно, значит рано: каждый раз ждём вдвое дольше
+const TOP_PC := 2 ## выше обычной авто на ПК не поднимает, «красивую» выбирает игрок
+const CROWD := ["people", "traffic"] ## людей и машины авто на ПК убирает последними
 const WINDOW := 10.0 ## с
 
 static var level := 2 ## 1..3, читают night.gd (фонари), жители (anim, people) и машины (traffic)
+static var crowded := false ## низкая картинка, но людей и машин ещё как на обычной
 
 var manual := 0 ## 0 = авто
 var sun: DirectionalLight3D
@@ -28,10 +34,15 @@ var phone := false
 var _frames := 0
 var _window := 0.0
 var _since_raise := 0.0
+var _smooth := 0.0 ## ПК: с подряд быстро
+var _wait := WAIT
+var _raised := INF ## ПК: с после последнего возврата
 
 
 static func value(key: String) -> float:
 	var out: float = LEVELS[level - 1][key]
+	if crowded and key in CROWD:
+		out = maxf(out, LEVELS[1][key])
 	if key == "people" and Game.quality == "phone":
 		return 12.0
 	if key == "traffic" and Game.quality == "phone":
@@ -46,13 +57,28 @@ static func decor_on(index: int, share: float) -> bool:
 	return share >= 1.0 or (share > 0.0 and index % 2 == 0)
 
 
-## следующий уровень по среднему FPS за окно. На ПК только вниз: иначе картинка прыгала бы туда и обратно
-static func auto(now: int, fps: float, since_raise: float, on_phone := true) -> int:
-	if fps < (28.0 if on_phone else SLOW_PC) and now > 1:
+## телефон: следующий уровень по среднему FPS за окно
+static func auto(now: int, fps: float, since_raise: float) -> int:
+	if fps < 28.0 and now > 1:
 		return now - 1
-	if on_phone and fps > 50.0 and now < 3 and since_raise >= 60.0:
+	if fps > 50.0 and now < 3 and since_raise >= 60.0:
 		return now + 1
 	return now
+
+
+## ПК: [уровень, толпа на месте]. Вниз: сначала тени, трава и детали, потом люди и машины. Вверх в обратном порядке.
+## smooth: сколько секунд подряд быстро, wait: сколько нужно
+static func auto_pc(now: int, crowd: bool, fps: float, smooth: float, wait: float) -> Array:
+	if fps < SLOW_PC:
+		if now > 1:
+			return [now - 1, now == 2]
+		return [now, false]
+	if fps > FAST_PC and smooth >= wait:
+		if now == 1 and not crowd:
+			return [now, true]
+		if now < TOP_PC:
+			return [now + 1, false]
+	return [now, crowd]
 
 
 func _ready() -> void:
@@ -66,6 +92,10 @@ func choose(value_: int) -> void:
 	manual = clampi(value_, 0, 3)
 	_frames = 0
 	_window = 0.0
+	_smooth = 0.0
+	_wait = WAIT
+	_raised = INF
+	crowded = false
 	if is_inside_tree():
 		apply(manual if manual > 0 else (3 if phone else 2))
 
@@ -108,9 +138,32 @@ func _process(dt: float) -> void:
 	_window += dt
 	if _window < WINDOW:
 		return
-	var next := auto(level, _frames / _window, _since_raise, phone)
+	var fps := _frames / _window
+	var took := _window
 	_frames = 0
 	_window = 0.0
+	if not phone:
+		_step_pc(fps, took)
+		return
+	var next := auto(level, fps, _since_raise)
 	if next != level:
 		_since_raise = 0.0
 		apply(next)
+
+
+## окно измерения на ПК кончилось
+func _step_pc(fps: float, seconds: float) -> void:
+	_raised += seconds
+	_smooth = _smooth + seconds if fps > FAST_PC else 0.0
+	var next := auto_pc(level, crowded, fps, _smooth, _wait)
+	if next[0] == level and next[1] == crowded:
+		return
+	var up: bool = next[0] > level or (next[0] == level and next[1])
+	if up:
+		_raised = 0.0
+	elif _raised < _wait * 2.0: # вернули зря
+		_wait = minf(_wait * 2.0, WAIT_MAX)
+	_smooth = 0.0
+	crowded = next[1]
+	if next[0] != level:
+		apply(next[0])

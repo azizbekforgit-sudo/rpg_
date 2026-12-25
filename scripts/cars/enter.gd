@@ -668,7 +668,7 @@ func _leave_keys(dt: float) -> void:
 
 # ===== подсказка «нажми E», одна на всех =====
 
-## {dist, text, call, key} ближайшей машины из общего списка: поток, стоящие, полиция
+## {dist, text, call} ближайшей машины из общего списка: поток, стоящие, полиция
 func ask_car(pos: Vector3) -> Dictionary:
 	var registry := game.sys("registry")
 	if registry == null:
@@ -686,8 +686,7 @@ func ask_car(pos: Vector3) -> Dictionary:
 		if not _in_sight(pos, e.pos):
 			continue
 		var what := "Угнать" if e.driver != "" else "Сесть за руль"
-		return {dist = e.car.seat_position(e.car.driver_seat()).distance_to(pos), key = "interact", call = _take.bind(e.id),
-			text = "%s — %s · %s" % [Keys.label("interact"), what, title(e.car)]}
+		return {dist = e.car.seat_position(e.car.driver_seat()).distance_to(pos), call = _take.bind(e.id), text = "%s · %s" % [what, title(e.car)]}
 	return {}
 
 
@@ -739,7 +738,7 @@ func _prompts(p: Node) -> void:
 		passenger = _ask_seat(pos)
 	var hud := game.sys("hud")
 	if hud:
-		hud.prompt(_best.get("text", ""))
+		hud.prompt(Keys.ask(_best))
 	if not _best.is_empty() and Keys.take("interact"):
 		_best.call.call()
 	elif not passenger.is_empty() and Keys.take("passenger"):

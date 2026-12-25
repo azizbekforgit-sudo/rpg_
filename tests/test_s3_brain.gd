@@ -312,3 +312,12 @@ func test_carjack(t) -> void:
 	t.ok(traffic.stolen == 1 and gone[0] == thief.id and brain.director.jobs.is_empty(), "угнал и уехал: %d" % traffic.stolen)
 	brain.free()
 	town.free()
+
+
+## лежащий или сидящий в машине рядом не мешает заговорить со следующим
+func test_talk_past_lying(t: Object) -> void:
+	var lying := {ride = null, state = "Down"}
+	var rider := {ride = 7, state = "Walk"}
+	var free := {ride = null, state = "Walk"}
+	t.ok(preload("res://scripts/people/npc_brain.gd").talkable([lying, rider, free]) == free, "говорим со следующим")
+	t.ok(preload("res://scripts/people/npc_brain.gd").talkable([lying, rider]) == null, "говорить не с кем")

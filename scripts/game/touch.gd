@@ -50,6 +50,7 @@ static func rect(name_: String, size: Vector2) -> Rect2:
 
 func _ready() -> void:
 	layer = 8
+	process_mode = Node.PROCESS_MODE_ALWAYS # на паузе надо отпустить кнопки: палец снимут, когда игра стоит
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.draw.connect(_paint)
 	add_child(_ui)
@@ -134,9 +135,9 @@ func _current() -> Dictionary:
 			if not (combat and combat.fighting()):
 				continue
 		elif name_ == "talk":
-			var people := game.sys("people")
+			var brain := game.sys("brain")
 			var fight := game.sys("combat")
-			if people == null or player == null or (fight and fight.fighting()) or people.near(player.global_position, 3.0).is_empty():
+			if brain == null or (fight and fight.fighting()) or brain.talk_target() == null: # кнопка есть, только когда ответят
 				continue
 		out[name_] = label
 	return out

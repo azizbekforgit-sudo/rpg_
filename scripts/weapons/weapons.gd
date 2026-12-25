@@ -291,6 +291,8 @@ static func ray_person(from: Vector3, dir: Vector3, feet: Vector3) -> Dictionary
 func _allowed() -> bool:
 	if _player == null or _player.hp <= 0 or _player.seated() or not _player.active:
 		return false
+	if combat and not combat.is_processing_unhandled_input(): # кнопку удара забрал этап: на пожаре она льёт воду
+		return false
 	var state := game.sys("state")
 	if state and state.mode() not in ["PLAY", "MENU"]: # ролик, разговор, арест, магазин
 		return false

@@ -62,6 +62,12 @@ func became(id: int, car: Car) -> void:
 	_made = -1
 
 
+## настоящая машина снова едет в потоке под номером id: traffic.gd зовёт сам
+func returned(id: int) -> void:
+	_became.erase(id)
+	_made = -1
+
+
 func _collect(cars: Node) -> void:
 	_list = []
 	if cars:

@@ -9,7 +9,6 @@ const WALL := 0.9
 const TYRE := 0.04
 const STOP_FROM := 0.75
 const STOP_STIFF := 4.0
-const DRIFT := 0.6
 const PARK := 0.8
 const PARK_BRAKE := 45.0
 const MAX_UP := 60.0
@@ -29,6 +28,21 @@ const TURN_GRIP := 0.95 ## какую долю сцепления просит �
 const QUICK := 1.8 ## во сколько раз быстрее руль на месте, чем на QUICK_TO
 const QUICK_TO := 100.0 ## studs/с, около 100 км/ч
 const STRAIGHT := 3.0 ## 1/с: без руля так быстро гаснет случайный поворот кузова
+# ===== занос (Shift): что можно крутить =====
+const DRIFT := 0.72 ## доля сцепления задних колёс: меньше, и зад срывает резче
+const DRIFT_ANGLE := deg_to_rad(38.0) ## на столько нос уходит внутрь поворота при полном руле
+const DRIFT_HOLD := 4.0 ## 1/с: как быстро кузов доворачивается до этого угла
+const DRIFT_TURN := 14.0 ## рад/с²: резче этого не доворачивает
+const DRIFT_RATE := 2.6 ## рад/с: быстрее этого в заносе не крутит
+const DRIFT_FROM := 25.0 ## studs/с, около 25 км/ч: медленнее обычная езда
+const DRIFT_KEEP := 0.7 ## при полном газе такая доля потерянной в заносе скорости возвращается
+# ===== полёт с трамплина: что можно крутить =====
+const AIR_G := 12.0 ## м/с²: тяжесть в полёте. На земле остаётся обычная
+const AIR_RISE := 2.0 ## м/с вверх: с такой скоростью оторвалась, значит трамплин. Слабее: кочка или бордюр
+const AIR_WAIT := 0.1 ## с: и без трамплина столько в воздухе уже полёт (съехала с моста)
+const AIR_CALM := 4.0 ## 1/с: так быстро в полёте гаснет вращение
+const AIR_LEVEL := 20.0 ## рад/с²: с такой силой в полёте выравнивается, чтобы не воткнуться носом
+const AIR_NOSE := 0.35 ## наибольший наклон носа по траектории: 1 = 45°
 # ===== улучшения: прибавка за каждую из 3 ступеней =====
 const UPGRADES := ["engine", "brakes", "tyres"]
 const MOST := 3 ## ступеней
@@ -78,6 +92,9 @@ var calm_amount := 0.0 ## какая доля сцепления пропала 
 var comp := {FL = 0.0, FR = 0.0, RL = 0.0, RR = 0.0}
 var hit := {} ## тег -> {normal} колёс на земле
 var spin := 0.0
+var air := 0.0 ## с: столько передние колёса в воздухе
+var _ramp := false ## в воздух бросил трамплин
+var tossed := false ## подбросили нарочно (прыжок монстра, сюжет): летит с обычной тяжестью
 var _along := 0.0 ## сглаженные ускорения для клевка и крена
 var _across := 0.0
 var _road := {}
@@ -393,7 +410,11 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 	if input.get("steer", 0.0) == 0.0 and grounded() >= 3 and calm_left <= 0.0 and not input.get("drift", false):
 		car.angular_velocity.y *= exp(-STRAIGHT * dt)
 
+	if input.get("drift", false):
+		_drift(input.get("steer", 0.0), dt)
+
 	cast(dt, exclude, true)
+	_fly(dt)
 	var com := car.global_transform * car.center_of_mass
 	var soft := calm_share(calm_left, calm_all, calm_amount)
 	calm_left = maxf(0.0, calm_left - dt)
@@ -430,6 +451,13 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 		car.apply_impulse((right * a[1] + ahead * a[0]) * U.STUD * mass / 4.0 * dt, contact + up * height * 0.75 - car.global_position)
 		lowest = height / U.STUD
 
+	# в заносе колёса едут боком и съедают скорость: газ возвращает её вдоль движения
+	if input.get("drift", false) and on_ground >= 3:
+		var way := car.linear_velocity.slide(road_normal())
+		if way.length() > DRIFT_FROM * U.STUD:
+			var lost := maxf(0.0, -(car.global_basis.x * across).dot(way.normalized()))
+			car.apply_central_impulse(way.normalized() * lost * DRIFT_KEEP * maxf(0.0, input.get("throttle", 0.0)) * U.STUD * mass * dt)
+
 	# клевок и крен: добавляем момент до нужного наклона
 	var k := 1.0 - exp(-dt / LEAN_TIME)
 	_along = lerpf(_along, along, k)
@@ -440,6 +468,45 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 		var roll := lean_arm(cfg, _track, cfg.gripFront, ROLL, G, 1.0 + 2.0 * cfg.antiRoll) - arm
 		var push := look * (_along * maxf(0.0, pitch)) + car.global_basis.x * (_across * maxf(0.0, roll))
 		car.apply_torque_impulse((-up).cross(push) * mass * dt * U.STUD * U.STUD)
+
+
+## занос: руль задаёт угол между носом и движением, кузов сам доворачивается до него и дальше не уходит
+func _drift(input_steer: float, dt: float) -> void:
+	var v := car.linear_velocity
+	if grounded() < 3 or Vector2(v.x, v.z).length() < DRIFT_FROM * U.STUD or v.dot(-car.global_basis.z) < 0.0:
+		return
+	var nose := angle_difference(atan2(-v.x, -v.z), car.global_rotation.y) # влево больше нуля
+	# сама скорость тоже поворачивает: боковая сила колёс, делённая на скорость. Без этого угол отставал бы
+	var turning := -_across * cos(nose) * U.STUD / v.length()
+	var want := clampf(turning + (-input_steer * DRIFT_ANGLE - nose) * DRIFT_HOLD, -DRIFT_RATE, DRIFT_RATE)
+	car.angular_velocity.y = move_toward(car.angular_velocity.y, want, DRIFT_TURN * dt)
+
+
+## полёт: тяжесть игры большая ради езды и прыжка, с ней с трамплина падаешь камнем.
+## Полёт начинается, когда сошли передние колёса: иначе тяжесть успевает уронить нос с края
+func _fly(dt: float) -> void:
+	if hit.has("FL") or hit.has("FR"):
+		if air > 0.0: # приземлилась
+			tossed = false
+		air = 0.0
+		return
+	var rise := car.linear_velocity.y
+	if air == 0.0:
+		_ramp = rise > AIR_RISE
+	air += dt
+	if tossed or car.global_basis.y.y < 0.5:
+		return
+	var clear := car.get_contact_count() == 0 and grounded() == 0
+	if not (_ramp and (clear or rise > 0.0)) and not (clear and air > AIR_WAIT):
+		return
+	# нос идёт по траектории, крена нет
+	var v := car.linear_velocity
+	var level := Vector3(v.x, 0.0, v.z)
+	var up := Vector3.UP
+	if level.length() > 1.0:
+		up = (Vector3.UP - level.normalized() * clampf(v.y / level.length(), -AIR_NOSE, AIR_NOSE)).normalized()
+	car.angular_velocity = car.angular_velocity * exp(-AIR_CALM * dt) + car.global_basis.y.cross(up) * AIR_LEVEL * dt
+	car.apply_central_impulse(Vector3.UP * (U.GRAVITY - AIR_G) * car.mass * dt)
 
 
 ## колёса и руль: сжатие, поворот, вращение. input_steer -1..1

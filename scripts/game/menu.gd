@@ -18,6 +18,8 @@ var _angle := 0.6
 var _panel: PanelContainer
 var _box: VBoxContainer
 var _play: Button
+var _fresh: Button ## «На место старта», только при сохранении
+var _sure := false
 var _bar: ProgressBar
 var _loading: Label
 var _was_pause := false
@@ -96,6 +98,15 @@ func play() -> void:
 	close()
 
 
+## есть сохранение: старт с начала сотрёт место выхода, поэтому первый раз кнопка только спрашивает
+func _fresh_start() -> void:
+	if _sure:
+		play()
+		return
+	_sure = true
+	_fresh.text = "Точно? Место, где вы вышли, забудется"
+
+
 ## миссию можно бросить: всё убирается, начать её заново можно у метки
 func leave_mission() -> void:
 	game.sys("story").abort()
@@ -126,6 +137,8 @@ func _clear() -> void:
 		_panel.queue_free()
 		_panel = null
 	_play = null
+	_fresh = null
+	_sure = false
 	_bar = null
 
 
@@ -183,10 +196,14 @@ func _build() -> void:
 	elif mode == "main":
 		_label("ЕДИНЫЙ ГОРОД · ГЛАВА 1", 13, Color(0.63, 0.67, 0.73))
 		_label("НАВОИ", 46, ACCENT)
-		_play = _button("Играть", play, true)
 		var save := game.sys("save")
 		if save and save.existed:
-			_button("Продолжить", resume_saved)
+			_play = _button("Продолжить", resume_saved, true)
+			_fresh = _button("На место старта", _fresh_start)
+			_fresh.custom_minimum_size.y = 34
+			_fresh.add_theme_font_size_override("font_size", 14)
+		else:
+			_play = _button("Играть", play, true)
 		_button("Настройки", _show_settings.bind(true))
 		_button("Выход", func() -> void: get_tree().quit())
 		_loading = _label("Загружаю Навои", 15)
@@ -241,6 +258,8 @@ func _refresh_loading() -> void:
 	if _play.disabled and ready_now:
 		_play.grab_focus.call_deferred()
 	_play.disabled = not ready_now
+	if _fresh:
+		_fresh.disabled = not ready_now
 	_bar.visible = not ready_now
 	_loading.visible = not ready_now
 

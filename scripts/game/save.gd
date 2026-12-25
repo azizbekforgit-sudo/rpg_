@@ -121,6 +121,9 @@ func flush() -> bool:
 func _remember_player() -> void:
 	if game == null or not game.is_ready or game.testing:
 		return
+	var menu := game.sys("menu")
+	if menu and menu.mode == "main": # ещё не начал: игрок стоит на старте, прошлое место не трогаем
+		return
 	var story := game.sys("story")
 	if story and story.has_method("busy") and story.busy():
 		return

@@ -240,12 +240,12 @@ func ask(pos: Vector3) -> Dictionary:
 		var d: float = pos.distance_to(_spots[who])
 		if d < TAKE and (best.is_empty() or d < best.dist):
 			var hot := _hot(_spots[who])
-			best = {dist = d, text = "Сначала потуши огонь рядом" if hot else "E — вывести из дома", call = func() -> void:
+			best = {dist = d, wait = hot, text = Words.t("Сначала потуши огонь рядом" if hot else "вывести из дома"), call = func() -> void:
 				if not _hot(_spots[who]):
 					_follow.append(who)}
 	if not _cat_with and not _cat_done and pos.distance_to(_at(CAT)) < TAKE:
 		var early := _saved.size() < WHO.size()
-		best = {dist = 0.1, text = "Сначала выведи людей" if early else "E — взять кота", call = func() -> void:
+		best = {dist = 0.1, wait = early, text = Words.t("Сначала выведи людей" if early else "взять кота"), call = func() -> void:
 			if not early:
 				_cat_with = true}
 	return best
@@ -276,7 +276,7 @@ func _words(outs: Array, ins: Array, inside: bool, phone: bool, me: Vector3) -> 
 		return
 	for who: String in WHO:
 		if who not in _saved and who not in _follow:
-			_ctx.goal("Выведи людей: E рядом с человеком", _spots[who])
+			_ctx.goal(Words.keys(Words.t("Выведи людей: {take} рядом с человеком"), phone), _spots[who])
 			return
 	_ctx.goal("Остался кот!", _at(CAT))
 

@@ -76,6 +76,7 @@ const CALM := 0.8 ## с: за сколько возвращается сцепл
 const CALM_FROM := 30.0 ## км/ч: удар слабее сцепления не отнимает
 const CALM_FULL := 80.0 ## км/ч: от такого удара пропадает доля CALM_MOST
 const CALM_MOST := 0.45
+const SCRAPE := 0.3 ## трение о стену: вдоль неё теряешь скорость. Больше 0.6 машина прилипает
 const COAST := 1.5 ## с: толкнутая стоящая катится, потом ручник
 const TURN_FORCE := 7.0 ## рад/с²: как быстро assist доводит поворот
 # ===== здоровье =====
@@ -162,7 +163,7 @@ func _build(k: String, color: Variant) -> void:
 	freeze = true
 	max_contacts_reported = CONTACTS
 	var slip := PhysicsMaterial.new()
-	slip.friction = 0.0
+	slip.friction = 0.0 # о стену трётся SCRAPE, о дорогу и край трамплина днище скользит
 	slip.bounce = 0.0
 	physics_material_override = slip
 
@@ -514,6 +515,7 @@ func toss(change: Vector3, turn: Vector3) -> void:
 	wake()
 	linear_velocity += change
 	angular_velocity = turn
+	physics.tossed = true
 	_steady = 0.0
 	moved = true
 
@@ -568,10 +570,18 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	while not touched.is_empty() and now - touched[0][0] > TOUCH_KEEP:
 		touched.pop_front()
 	var inv := state.transform.affine_inverse()
+	var press := 0.0
 	for i in state.get_contact_count():
 		var normal := state.get_contact_local_normal(i)
 		if absf(normal.y) < 0.7:
-			touched.append([now, inv * state.get_contact_local_position(i), normal, state.get_contact_impulse(i).length()])
+			var power := state.get_contact_impulse(i).length()
+			touched.append([now, inv * state.get_contact_local_position(i), normal, power])
+			if not state.get_contact_collider_object(i) is RigidBody3D: # удары машин считает crash.gd
+				press += power
+	if press > 0.0:
+		# тормозит всю машину, а не угол: нос о стену не цепляется
+		var flat := Vector3(state.linear_velocity.x, 0.0, state.linear_velocity.z)
+		state.linear_velocity -= flat.normalized() * minf(flat.length(), SCRAPE * press / mass)
 
 
 func _physics_process(dt: float) -> void:

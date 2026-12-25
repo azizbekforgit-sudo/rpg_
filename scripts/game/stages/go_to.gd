@@ -90,8 +90,8 @@ func ask(pos: Vector3) -> Dictionary:
 
 static func prompt_text(done: bool, who := "") -> String:
 	if who == "":
-		return Words.t("E — начать сюжет заново" if done else "E — Начать сюжет")
-	return Words.f("E — помочь ещё раз (%s)" if done else "E — помочь (%s)", [who])
+		return Words.t("начать сюжет заново" if done else "Начать сюжет")
+	return Words.f("помочь ещё раз (%s)" if done else "помочь (%s)", [who])
 
 
 func step(dt: float) -> void:

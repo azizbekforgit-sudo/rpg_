@@ -6,12 +6,16 @@ const R := preload("res://scripts/cars/crash_rules.gd")
 const S := U.STUD
 const HARD := 9.0 ## studs/с: слабее машины просто упираются
 const PAIR_WAIT := 0.5 ## с: столько та же пара машин (и машина со стеной) второй раз не считается
+const SCARE := 30.0 ## км/ч: слабее этого удара поток вокруг не пугается
+const KEEP := 10.0 ## с: раз в столько забываем старые удары
 const FEEL_FULL := 85.0 ## studs/с: удар, от которого искры, звук и тряска полные
 
 var game: Game
 var _clock := 0.0
 var _samples := {} ## id машины -> [[t, скорость studs/с]]
 var _pair := {} ## "a:b" -> время
+var _puffs := {} ## вид облачка -> готовая сетка: новый материал на каждый удар дёргал картинку
+var _forget_at := 0.0
 var _wall_at := {} ## id -> раньше этого стену не считаем
 
 
@@ -52,6 +56,9 @@ func _push(car: Car, was: Vector3, after: Dictionary) -> void:
 
 func _physics_process(dt: float) -> void:
 	_clock += dt
+	if _clock >= _forget_at:
+		_forget_at = _clock + KEEP
+		_forget()
 	var cars := game.sys("cars") if game else null
 	if cars == null:
 		return
@@ -80,6 +87,17 @@ func _physics_process(dt: float) -> void:
 				samples.clear()
 		if v.length() > 5.0:
 			_hit_props(car)
+
+
+## номера убранных машин больше не придут: без уборки списки росли бы всю игру
+func _forget() -> void:
+	for list: Dictionary in [_pair, _wall_at]:
+		for key: Variant in list.keys():
+			if _clock - list[key] > KEEP:
+				list.erase(key)
+	for id: int in _samples.keys():
+		if not is_instance_id_valid(id):
+			_samples.erase(id)
 
 
 ## куда пришёлся удар о стену, в осях машины (studs): касания физики, нет их: луч, нет и его: край кузова
@@ -180,7 +198,7 @@ func crash(car: Car, other: Object, zone: String, dv: float, at: Vector3) -> voi
 	if not car.only_player or (other is Car and (other as Car).driver == "player"):
 		car.hurt(R.damage(dv * S * 3.6 + car.ram))
 	var traffic := game.sys("traffic")
-	if traffic:
+	if traffic and dv * S * 3.6 > SCARE:
 		traffic.panic_near(car.global_position) # поток пугается удара рядом
 	_feel(car, at, dv)
 
@@ -191,18 +209,21 @@ func _puff(color: Color, amount: int, life: float, size: float, speed: float, gr
 	var p := CPUParticles3D.new()
 	p.amount = amount
 	p.lifetime = life
-	var mesh := SphereMesh.new()
-	mesh.radius = size * S / 2.0
-	mesh.height = size * S
-	mesh.radial_segments = 6
-	mesh.rings = 3
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if color.a < 1.0:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mesh.material = m
-	p.mesh = mesh
+	var key := "%s %s" % [color.to_html(), size]
+	if not _puffs.has(key):
+		var mesh := SphereMesh.new()
+		mesh.radius = size * S / 2.0
+		mesh.height = size * S
+		mesh.radial_segments = 6
+		mesh.rings = 3
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		if color.a < 1.0:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mesh.material = m
+		_puffs[key] = mesh
+	p.mesh = _puffs[key]
 	p.direction = Vector3.UP
 	p.spread = 60.0
 	p.initial_velocity_min = speed * S * 0.5

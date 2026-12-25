@@ -1,5 +1,5 @@
 extends RefCounted
-## Игрок: прыжок 2 м, ходьба 4.48 м/с, бордюр 15 см.
+## Игрок: прыжок 1,1 м, ходьба 4.48 м/с, бордюр 15 см.
 
 const PlayerScript := preload("res://scripts/people/player.gd")
 
@@ -44,17 +44,36 @@ func test_jump_height(t: Object) -> void:
 	for i in 40:
 		await _frames(1)
 		top = maxf(top, p.position.y)
-	t.near(top - ground, 2.0, 0.1, "высота прыжка")
+	t.near(top - ground, 1.1, 0.06, "высота прыжка")
+	w[0].free()
+
+
+func test_one_jump_per_press(t: Object) -> void:
+	var w := await _world()
+	var p: CharacterBody3D = w[1]
+	var jumps := [0]
+	p.jumped.connect(func() -> void: jumps[0] += 1)
+	Input.action_press("jump")
+	await _frames(300)
+	Input.action_release("jump")
+	print("      пробел зажат 5 с: прыжков ", jumps[0])
+	t.near(jumps[0], 1, 0, "прыжков за одно нажатие")
+	await _frames(3)
+	Input.action_press("jump")
+	await _frames(3)
+	Input.action_release("jump")
+	t.near(jumps[0], 2, 0, "нажал снова: прыгнул")
 	w[0].free()
 
 
 func test_walk_second(t: Object) -> void:
 	var w := await _world()
 	var p: CharacterBody3D = w[1]
-	var z := p.position.z
 	Input.action_press("move_forward")
+	await _frames(20) # разгон 0,1 с не считаем
+	var z := p.position.z
 	await _frames(60)
-	t.near(z - p.position.z, 4.48, 0.1, "путь за секунду ходьбы")
+	t.near(z - p.position.z, 4.48, 0.05, "путь за секунду ровной ходьбы")
 	Input.action_release("move_forward")
 	w[0].free()
 

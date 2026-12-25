@@ -18,8 +18,42 @@ func test_auto_quality(t: Object) -> void:
 	t.near(Quality.auto(1, 20.0, 0.0), 1, 0, "ниже первого нет")
 	t.near(Quality.auto(2, 55.0, 30.0), 2, 0, "рано поднимать")
 	t.near(Quality.auto(2, 55.0, 60.0), 3, 0, "через минуту выше")
-	t.near(Quality.auto(2, 40.0, 0.0, false), 1, 0, "ПК: ниже 45 FPS")
-	t.near(Quality.auto(2, 60.0, 90.0, false), 2, 0, "ПК: сама не поднимает")
+
+
+## секунды лага и гладкой игры на ПК: [уровень, толпа] после
+func _play(q: Quality, fps: float, seconds: float) -> Array:
+	for i in roundi(seconds / Quality.WINDOW):
+		q._step_pc(fps, Quality.WINDOW)
+	return [Quality.level, Quality.crowded]
+
+
+func test_auto_pc(t: Object) -> void:
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	var was := Quality.level
+	var q := Quality.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(q)
+	Quality.level = 2
+	t.ok(_play(q, 40, 10) == [1, true] and Quality.value("people") == 30 and Quality.value("grass") == 0.0, "лаг: без травы, люди на месте")
+	t.ok(_play(q, 60, 50) == [1, true], "рано возвращать")
+	t.ok(_play(q, 60, 10) == [2, false], "через минуту гладкой игры вернулась")
+	t.ok(_play(q, 60, 600) == [2, false], "до красивой сама не идёт")
+	t.ok(_play(q, 40, 20) == [1, false] and Quality.value("people") == 12 and Quality.value("traffic") == 8, "долгий лаг: и людей меньше")
+	t.ok(_play(q, 60, 120) == [2, false], "вернулись люди, потом картинка")
+	# слабый ПК: на обычной медленно, на низкой быстро. Не прыгает туда и обратно
+	q.choose(0)
+	Quality.level = 2
+	var changes := 0
+	for i in 360: # час
+		var before := Quality.level
+		q._step_pc(40.0 if Quality.level == 2 else 60.0, Quality.WINDOW)
+		changes += int(before != Quality.level)
+	print("      слабый ПК за час: смен качества ", changes)
+	t.ok(changes <= 14, "качество прыгает: %d смен за час" % changes)
+	q.choose(1)
+	t.ok(not Quality.crowded, "низкую выбрал игрок: людей тоже меньше")
+	q.free()
+	Quality.crowded = false
+	Quality.level = was
 
 
 func test_decor(t: Object) -> void:

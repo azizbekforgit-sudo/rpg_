@@ -5,12 +5,14 @@ extends Node3D
 const S := U.STUD
 const FOOT_DIST := 4.5 ## м
 const FIGHT_DIST := 6.2 ## м: в драке дальше, чтобы были видны герой и враги
-const IDLE := 1.5 ## с без мыши: камера сама встаёт за спину или за машину (тачпад)
+const IDLE := 3.0 ## с без мыши: камера сама встаёт за спину или за машину (тачпад)
 const BEHIND_SPEED := 1.6 ## рад/с: как быстро заходит за спину
 const BEHIND_PITCH := -0.2 ## наклон, к которому возвращается
 const FIGHT_KEEP := 0.6 ## рад: враг дальше от середины кадра, камера доворачивает к нему
 const CLOSE := 1.2 ## м: ближе камера оказалась бы в голове, человека прячем
 const FOOT_HEIGHT := 1.4
+const FOOT_DOWN := -0.6 ## рад: пешком вниз
+const FOOT_UP := 1.05 ## рад, 60°: пешком вверх, чтобы видеть крыши домов
 const FOV := 70.0
 const FOV_FIRST := 78.0
 const BLEND := 0.35 ## переход между видами, с
@@ -20,6 +22,7 @@ const FOV_SPEED := 6.0 ## как быстро меняется угол обзо
 const BUMP_SPEED := 9.0 ## как быстро камера догоняет машину по высоте: меньше, тем мягче на кочках
 const BUMP_MAX := 0.5 ## м: сильнее от машины по высоте не отстаёт
 const SHAKE_TIME := 0.25 ## с
+const FIR_WAIT := 2.0 ## с: поиск ёлки обходит всю игру, чаще не ищем
 const GENTRA_EYE := Vector3(-1.43, 2.36, 0.31) ## studs, CarConfig.EyePoint
 
 var game: Game
@@ -27,6 +30,8 @@ var _snap_left := 0.0
 var mode := "foot" ## "foot" | "car" | "first" | "taken"
 var first_person := false
 var camera: Camera3D
+var fov_add := 0.0 ## град: короткий наезд от сильного удара, ставит feel.gd
+var _angle := FOV ## обзор без наезда. Читать его из camera.fov нельзя: наезд копился бы каждый кадр
 var _yaw := 0.0 ## поворот мышью вокруг машины или головы
 var _pitch := 0.0
 var _foot_yaw := 0.0
@@ -35,8 +40,8 @@ var _idle := 10.0
 var _heading := Vector3.ZERO
 var _faded: Node3D ## кого спрятали из-за близкой камеры
 var _fir: Node3D
+var _fir_at := -INF ## когда искали ёлку
 var _dist := 0.0
-var _reversing := 0.0
 var _last_vel := Vector3.ZERO
 var _shake_left := 0.0
 var _shake_k := 0.0
@@ -117,8 +122,8 @@ static func ease_dist(dist: float, allowed: float, dt: float) -> float:
 
 
 ## сдвиг вида мышью: [yaw, pitch]
-static func turn(yaw: float, pitch: float, delta: Vector2, sens: float) -> Array:
-	return [yaw - delta.x * 0.005 * sens, clampf(pitch - delta.y * 0.004 * sens, deg_to_rad(-35), deg_to_rad(40))]
+static func turn(yaw: float, pitch: float, delta: Vector2, sens: float, low := deg_to_rad(-35), high := deg_to_rad(40)) -> Array:
+	return [yaw - delta.x * 0.005 * sens, clampf(pitch - delta.y * 0.004 * sens, low, high)]
 
 
 ## насколько довернуть камеру пешком к курсу героя. Идёт на камеру: синус около нуля, она не крутится
@@ -148,9 +153,9 @@ func _rotate(delta: Vector2) -> void:
 		_yaw = r[0]
 		_pitch = r[1]
 	else:
-		var r := turn(_foot_yaw, _foot_pitch, delta, _sensitivity())
+		var r := turn(_foot_yaw, _foot_pitch, delta, _sensitivity(), FOOT_DOWN, FOOT_UP)
 		_foot_yaw = r[0]
-		_foot_pitch = clampf(r[1], -0.6, 0.45)
+		_foot_pitch = r[1]
 	_idle = 0.0
 
 
@@ -182,7 +187,8 @@ func _anchor() -> Transform3D:
 
 
 func _fov(want: float, dt: float) -> void:
-	camera.fov = want if _snap_left > 0.0 else lerpf(camera.fov, want, 1.0 - exp(-FOV_SPEED * dt))
+	_angle = want if _snap_left > 0.0 else lerpf(_angle, want, 1.0 - exp(-FOV_SPEED * dt))
+	camera.fov = _angle + fov_add
 
 
 func _process(dt: float) -> void:
@@ -202,7 +208,6 @@ func _process(dt: float) -> void:
 		if car:
 			_fast = 0.0
 			_last_vel = car.linear_velocity
-			_reversing = 0.0
 			_heading = Vector3.ZERO
 			_dist = car.half.z * 2.0
 			_yaw = 0.0
@@ -320,9 +325,10 @@ func _free(target: Vector3, dir: Vector3, want: float, player: Node3D, car: Car)
 		skip.append(car.get_rid())
 	q.exclude = skip
 	var out: float = want * get_world_3d().direct_space_state.cast_motion(q)[0]
-	if not is_instance_valid(_fir):
+	if not is_instance_valid(_fir) and _clock - _fir_at >= FIR_WAIT:
+		_fir_at = _clock
 		_fir = get_tree().root.find_child("Fir", true, false) as Node3D
-	if _fir and _fir.global_position.distance_to(target) < 30.0:
+	if is_instance_valid(_fir) and _fir.global_position.distance_to(target) < 30.0:
 		out = fir_free(target, dir, out, _fir.global_position)
 	return out
 
@@ -337,9 +343,7 @@ func _in_car(player: Node3D, dt: float) -> void:
 		shake(0.4)
 	_last_vel = velocity
 	var forward := -xf.basis.z
-	_reversing = _reversing + dt if velocity.dot(forward) / S < -5.0 else 0.0
-	# задний ход дольше секунды: в 3-м лице смотрим назад, пока не трогают мышь
-	var back := Input.is_action_pressed("look_back") or (not first_person and _reversing > 1.0 and _idle > IDLE)
+	var back := Input.is_action_pressed("look_back") # на заднем ходу сама не разворачивается: при парковке кружило голову
 	# без мыши взгляд сам возвращается вперёд
 	if _idle > IDLE and speed > 5.0:
 		var k := exp(-3.0 * dt)

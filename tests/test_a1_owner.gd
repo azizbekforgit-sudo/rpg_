@@ -34,8 +34,11 @@ func test_damage(t: Object) -> void:
 
 
 func test_calls(t: Object) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if not tree.root.is_inside_tree(): # тесты стартуют до первого кадра: дерева ещё нет, а скорость считается от места машины
+		await tree.process_frame
 	var car := Car.create("sedan")
-	(Engine.get_main_loop() as SceneTree).root.add_child(car)
+	tree.root.add_child(car)
 	car.launch(36.0)
 	t.near(car.speed, 10.0, 0.01, "launch")
 	car.hit(Vector3(0, 0, 4), car.global_position)

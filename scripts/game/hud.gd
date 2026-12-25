@@ -23,6 +23,10 @@ const FAIL_TEXT := {
 	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Вас обогнали",
 }
 const MARKS := [["В", Vector2(1905, 4879)], ["Х", Vector2(-17, 8)]] ## studs
+const NITRO := 1.25 ## во столько раз быстрее на нитро (car_physics.gd)
+const PAUSE_AREA := Rect2(12, 84, 52, 48) ## px: кнопка паузы на телефоне (touch.gd, pause)
+const SAY_SIDES := 250.0 ## px: по бокам от реплик на телефоне кнопки «БЕГ» и «ОРУЖИЕ» (touch.gd)
+const GOAL_LEFT := 16.0 ## px: плашка цели от края
 const VIEW_MIN := 90.0 ## м: радиус карты пешком
 const VIEW_MAX := 150.0
 const CELL := 200.0 ## м: ячейка поиска дорог
@@ -384,6 +388,22 @@ static func map_rect(v: Vector2, phone: bool) -> Rect2:
 	return Rect2(c - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 
 
+## стрелка поворота: сверху посередине, на телефоне под спидометром
+static func guide_rect(v: Vector2, phone: bool) -> Rect2:
+	var size := Vector2(210, 44) if phone else Vector2(330, 66)
+	return Rect2(Vector2((v.x - size.x) / 2, 112.0 if phone else 14.0), size)
+
+
+## ширина текста цели: плашка (поля по 14) кончается, не доходя до стрелки поворота. Длинная цель идёт в две строки
+static func goal_width(v: Vector2, phone: bool) -> float:
+	return minf(228.0 if phone else 420.0, guide_rect(v, phone).position.x - GOAL_LEFT - 28.0 - 10.0)
+
+
+## предел шкалы спидометра: свой у каждой машины, до следующих 20 км/ч
+static func speed_top(fastest: float) -> float:
+	return ceilf(fastest / 20.0) * 20.0
+
+
 func _box(r: Rect2, color: Color = BG, radius: float = 10.0) -> void:
 	var s := StyleBoxFlat.new()
 	s.bg_color = color
@@ -427,7 +447,7 @@ func _paint() -> void:
 	_paint_center(v)
 
 
-func _paint_goal(_v: Vector2, phone: bool) -> void:
+func _paint_goal(v: Vector2, phone: bool) -> void:
 	var text := Words.t(_goal)
 	if text == "" and not _next.is_empty():
 		text = "%s, %s" % [_next.text, Words.far(_guide.left)]
@@ -435,16 +455,19 @@ func _paint_goal(_v: Vector2, phone: bool) -> void:
 	if text == "":
 		return
 	var size := 15 if phone else 19
-	var width := 228.0 if phone else 420.0
+	var width := goal_width(v, phone)
 	var h := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, size).y
 	var w := minf(width, _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
-	var at := Vector2(16, 16)
+	var at := Vector2(GOAL_LEFT, 16)
 	_box(Rect2(at, Vector2(w + 28, h + 18)))
 	_ui.draw_multiline_string(_font, at + Vector2(14, 9 + _font.get_ascent(size)), text, HORIZONTAL_ALIGNMENT_LEFT, width, size)
 	_goal_bottom = at.y + h + 18
 	if _how[1] <= 0.0 or _how[0] == "" or _card[2] > 0.0 or _title[3] > 0.0: # крупная подсказка говорит то же самое
 		return
 	var small := 11 if phone else 14
+	if phone and _goal_bottom < PAUSE_AREA.end.y: # рядом с кнопкой паузы, а не под ней
+		width -= PAUSE_AREA.end.x - at.x
+		at.x = PAUSE_AREA.end.x
 	var box := _font.get_multiline_string_size(_how[0], HORIZONTAL_ALIGNMENT_LEFT, width, small)
 	_box(Rect2(at.x, _goal_bottom + 4, minf(width, box.x) + 28, box.y + 12))
 	_ui.draw_multiline_string(_font, Vector2(at.x + 14, _goal_bottom + 10 + _font.get_ascent(small)), _how[0], HORIZONTAL_ALIGNMENT_LEFT, width, small, -1, DIM)
@@ -473,11 +496,14 @@ func _paint_guide(v: Vector2, phone: bool) -> void:
 		head = Words.t({left = "Налево", right = "Направо", back = "Развернись"}[turn.kind])
 		if turn.dist > 12.0:
 			head += " " + Words.f("через %d м", [int(ceilf(turn.dist / 10.0)) * 10])
-	var size := Vector2(210, 44) if phone else Vector2(330, 66)
-	var at := Vector2((v.x - size.x) / 2, 112.0 if phone else 14.0) # на телефоне под спидометром
-	_box(Rect2(at, size))
+	var box := guide_rect(v, phone)
+	var size := box.size
+	var at := box.position
+	_box(box)
 	_arrow(at + Vector2(size.y / 2 + 4, size.y / 2), size.y * 0.36, angle)
 	var fs := 15 if phone else 22
+	while fs > 10 and _font.get_string_size(Words.t(head), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - size.y - 22: # по-узбекски длиннее
+		fs -= 1
 	_text(at + Vector2(size.y + 12, size.y * (0.46 if sub != "" else 0.62)), Words.t(head), fs)
 	if sub != "":
 		_text(at + Vector2(size.y + 12, size.y * 0.85), sub, 11 if phone else 16, DIM)
@@ -596,7 +622,7 @@ func _paint_level(right: float, y: float, phone: bool) -> float:
 
 
 func _paint_bars(phone: bool) -> void:
-	var y := maxf(112.0 if phone else 76.0, _goal_bottom + 8.0)
+	var y := maxf(PAUSE_AREA.end.y + 10.0 if phone else 76.0, _goal_bottom + 8.0)
 	for bar: Dictionary in _bars:
 		var w := 130.0 if phone else 240.0
 		var name_ := Words.t(bar.name)
@@ -693,7 +719,10 @@ func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 	var r := 48.0 if phone else 92.0
 	var c := Vector2(v.x / 2, 56) if phone else Vector2(v.x - r - 18, v.y - r - 14)
 	_ui.draw_circle(c, r, BG)
-	var lit := int(roundf(clampf(_kmh / 180.0, 0.0, 1.0) * 36))
+	var top := 180.0
+	if car is Car:
+		top = speed_top((car as Car).max_speed * 3.6 * (NITRO if Car.INFO[car.kind].get("boost", false) else 1.0))
+	var lit := int(roundf(clampf(_kmh / top, 0.0, 1.0) * 36))
 	for i in 37:
 		var dir := Vector2.from_angle(deg_to_rad(-210.0 + i * 240.0 / 36.0))
 		_ui.draw_line(c + dir * r * 0.8, c + dir * r * 0.94, ACCENT if i <= lit and _kmh > 1.0 else Color(0.27, 0.29, 0.33), 2.0 if phone else 3.5, true)
@@ -736,7 +765,7 @@ func _paint_hints(v: Vector2, rows: Array) -> void:
 
 
 func _paint_bottom(v: Vector2, phone: bool) -> void:
-	var width := minf(420.0 if phone else 620.0, v.x * (0.5 if phone else 0.46))
+	var width := minf(420.0, v.x - SAY_SIDES * 2.0) if phone else minf(620.0, v.x * 0.46)
 	var bottom := v.y - (16.0 if phone else 24.0)
 	if not _say.is_empty():
 		var size := 15 if phone else 20

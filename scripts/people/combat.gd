@@ -1,6 +1,6 @@
 extends Node3D
 ## Драка: управление и движения игрока (client/Combat.client.luau) и настоящий мир для CombatRules.
-## Клик/R2: удар, удержать 0,3 с: сильный. Правая кнопка/L2: блок. Q/B: уклон.
+## Клик/R2: удар сразу, удержать 0,3 с: за ним сильный. Правая кнопка/L2: блок. Q/B: уклон.
 
 signal npc_down(id: int, by_player: bool)
 signal player_down
@@ -271,10 +271,7 @@ func _physics_process(dt: float) -> void:
 	if not _player:
 		return
 	var t := now()
-	# удержали 0,3 с: сильный
-	if _pressed_at >= 0 and t - _pressed_at >= FightModel.HOLD_HEAVY:
-		_pressed_at = -1.0
-		rules.request("p1", "heavy")
+	_hold()
 	if _blocking and not _on_foot():
 		_set_block(false)
 	_aim_left -= dt
@@ -301,15 +298,33 @@ func _physics_process(dt: float) -> void:
 
 # ---------- кнопки ----------
 
+func _can_hit() -> bool:
+	return _on_foot() and _player.active and not _armed()
+
+
+## рука идёт по нажатию: ждать, пока кнопку отпустят, значит отвечать с опозданием
 func press() -> void:
-	if _on_foot() and _player.active:
+	if _can_hit():
 		_pressed_at = now()
+		rules.request("p1", "light")
+
+
+## держат 0,3 с: за лёгким сильный. Лёгкий с подбегом ещё идёт: ждём, пока правила возьмут следующий удар
+func _hold() -> void:
+	if _pressed_at < 0:
+		return
+	if not _can_hit():
+		_pressed_at = -1.0
+		return
+	var f: Dictionary = rules.rec("p1").f
+	var free_at: float = maxf(f.busy_until, f.open_until)
+	if now() - _pressed_at >= FightModel.HOLD_HEAVY and free_at - now() <= FightModel.BUFFER:
+		_pressed_at = -1.0
+		rules.request("p1", "heavy")
 
 
 func release() -> void:
-	if _pressed_at >= 0:
-		_pressed_at = -1.0
-		rules.request("p1", "light")
+	_pressed_at = -1.0
 
 
 func _set_block(on: bool) -> void:
