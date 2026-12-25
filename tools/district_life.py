@@ -19,21 +19,24 @@ PER_FILE = 3    # не больше предметов на один файл м
 THEMES = [
     ('yer daraxt kocha yollar yolak quvur rels temir_ poyezd vagon kopriq silos', None, ''),
     ('bozor rasta qatori', 'market', 'meva_rastasi qovunlar ziravorlar non_rastasi aravacha karton_quti xarid_savati'),
-    ('dokon market gilam mebel_ savdo gum bank aloqa art_house bellagio darxon texno sotuv xizmat', 'shop', 'reklama_doskasi posilka_shkafi karton_quti skameyka axlat_qutisi gulzor'),
-    ('kafe restoran oshxona shirin choyxona', 'shop', 'soyabon_stul tapchan samovar mangal osh_qozoni axlat_qutisi'),
+    ('dokon market gilam mebel_ savdo gum bank aloqa art_house bellagio darxon texno sotuv xizmat', 'shop', 'reklama_doskasi posilka_shkafi karton_quti skameyka axlat_qutisi gulzor tortmali_stol'),
+    ('kafe restoran oshxona shirin choyxona', 'shop', 'soyabon_stul tapchan samovar mangal osh_qozoni axlat_qutisi xontaxta'),
     ('bogcha quyoshli baxt', 'school', 'belanchak bolalar_aravachasi velosiped varrak skameyka gulzor'),
-    ('maktab litsey kollej institut universitet fakultet texnikum yotoq prezident ilm', 'school', 'skameyka velosiped ryukzak axlat_qutisi gulzor gazeta_javoni'),
+    ('maktab litsey kollej institut universitet fakultet texnikum yotoq prezident ilm', 'school', 'skameyka velosiped ryukzak axlat_qutisi gulzor gazeta_javoni yol_belgisi kichik_darvoza'),
     ('klinika shifo tibbiyot perinatal onko ftizia endokrin teri shoshilinch sanepid bolimlar travmat', 'hospital', 'skameyka nogironlar_aravachasi gulzor axlat_qutisi suv_jomragi'),
-    ('sport boks stadion tribuna suzish olympia strong', 'sport', 'turniklar stol_tennisi basketbol_stendi futbol_tupi skameyka suv_jomragi'),
-    ('kino cherkov markazi majmua maydon bog teatr mumtoz muzey favvora galaba', 'culture', 'skameyka park_chirogi gulzor axlat_qutisi oyoq_kiyim_tozalash kichik_archa'),
+    ('sport boks stadion tribuna suzish olympia strong', 'sport', 'turniklar stol_tennisi basketbol_stendi futbol_tupi skameyka suv_jomragi kichik_darvoza gantella_javoni'),
+    ('kino cherkov markazi majmua maydon bog teatr mumtoz muzey favvora galaba', 'culture', 'skameyka park_chirogi gulzor axlat_qutisi oyoq_kiyim_tozalash kichik_archa ovoz_kolonka foto_shtativ'),
     ('hokim idora adliya sud ofis matbuot televid milliy mehmonxona prokurat', 'gov', 'skameyka gulzor kichik_archa axlat_qutisi park_chirogi'),
-    ('qurilish', 'yard', 'gisht_taxlami sement_qopi zambil_arava konus yol_tosigi kabel_galtak narvon generator'),
-    ('avto garaj ustaxona ehtiyot ombor un_zavodi toqimachilik', 'yard', 'shina_taxlami domkrat kanistra asbob_qutisi ustaxona_stoli ot_ochirgich'),
-    ('dacha_ hovli xovli', 'dacha', 'tandir tovuq_uyasi otin_garami tok_sori tapchan kir_ipi sopol_koza leyka'),
+    ('qurilish', 'yard', 'gisht_taxlami sement_qopi zambil_arava konus yol_tosigi kabel_galtak narvon generator ish_chirogi'),
+    ('avto garaj ustaxona ehtiyot ombor un_zavodi toqimachilik', 'yard', 'shina_taxlami domkrat kanistra asbob_qutisi ustaxona_stoli ot_ochirgich svetofor'),
+    ('dacha_ hovli xovli', 'dacha', 'tandir tovuq_uyasi otin_garami tok_sori tapchan kir_ipi sopol_koza leyka xontaxta beshik chelak togora_taglik panjara ariq'),
     ('', 'yard', 'skameyka axlat_qutisi kir_ipi belanchak velosiped tapchan gulzor gaz_qutisi shaxmat_taxtasi bolalar_aravachasi supurgi'),
 ]
 POI = {'skameyka': ('bench', 2), 'tapchan': ('bench', 3), 'meva_rastasi': ('stall', 2), 'non_rastasi': ('stall', 2),
        'soyabon_stul': ('stall', 2), 'axlat_qutisi': ('bin', 1), 'turniklar': ('sport', 2), 'stol_tennisi': ('sport', 2)}
+# мелочь не лежит на земле, а стоит на мебели: (предмет, на чём, x, высота, z в осях хозяина, сколько раз)
+ON = [('archa_yulduzi', 'kichik_archa', 0.0, .83, 0.0, 6), ('pol_yostiq', 'tapchan', .7, .55, .35, 6), ('qozonlar_garami', 'tapchan', -.7, .55, .4, 4),
+      ('tova', 'xontaxta', -.22, .372, 0.0, 4), ('xamir_taxtasi', 'xontaxta', .24, .372, 0.0, 4), ('xamsa_varagi', 'skameyka', .6, .49, -.05, 2)]
 
 
 # районы, чьё имя само совпадает со словом темы (bank_*, maktab16_*): тему ищем без приставки
@@ -85,7 +88,7 @@ def main():
     def at(px, pz):
         return int((pz - z0) / CELL), int((px - x0) / CELL)
 
-    objects, zones, poi, taken, turn_of = [], [], [], {}, {}
+    objects, zones, poi, taken, used = [], [], [], {}, {}
 
     def crowded(px, pz):
         cx, cz = int(px // GAP), int(pz // GAP)
@@ -108,7 +111,8 @@ def main():
         for attempt in range(want * 60):
             if placed >= want:
                 break
-            prop = props[(turn_of.get(zone, 0)) % len(props)]
+            # сначала то, чего в городе меньше всего; не влезает за 20 попыток - берём следующее
+            prop = sorted(props, key=lambda q: used.get(q, 0) / (4 if q in POI else 1))[(attempt // 20) % len(props)]
             r = radius(prop)
             i = rng.choice(rows)
             px = x[i] + rng.uniform(-1, 1) * (d['size'][i].max() / 2 + 2)
@@ -135,8 +139,14 @@ def main():
                 poi.append({'id': f'd{len(poi)}', 'kind': kind, 'x': round(float(fx) / STUD, 1), 'y': round((y + .02) / STUD, 1), 'z': round(float(fz) / STUD, 1),
                             'yaw': yaw, 'capacity': room, 'zone': zone})
             taken.setdefault((int(px // GAP), int(pz // GAP)), []).append((px, pz))
-            turn_of[zone] = turn_of.get(zone, 0) + 1
+            used[prop] = used.get(prop, 0) + 1
             placed += 1
+    for prop, host, dx, up, dz, times in ON:
+        hosts = [o for o in objects if o['n'] == host]
+        for o in hosts[::max(1, len(hosts) // times)][:times] if prop in have else []:
+            turn = math.radians(o['yaw'])
+            objects.append({'n': prop, 'at': '', 'yaw': o['yaw'], 'p': [round(o['p'][0] + dx * math.cos(turn) + dz * math.sin(turn), 2),
+                            round(o['p'][1] + up, 3), round(o['p'][2] - dx * math.sin(turn) + dz * math.cos(turn), 2)]})
     inside = mask(d['cc'] & ~tree & (high > 1) & (low < 1.6) & (d['size'].max(1) > .3))
 
     def buried(px, pz):
