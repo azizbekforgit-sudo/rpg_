@@ -262,9 +262,8 @@ func _shot(name_: String) -> void:
 
 
 func _frame() -> float:
-	var was := Time.get_ticks_usec()
 	await process_frame
-	var dt := minf((Time.get_ticks_usec() - was) / 1e6, 0.2) * speed_up
+	var dt := root.get_process_delta_time() # время игры, а не компьютера: иначе секунды зависят от его загрузки
 	clock += dt
 	return dt
 
