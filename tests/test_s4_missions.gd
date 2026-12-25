@@ -48,6 +48,8 @@ func test_rules(t: Object) -> void:
 	var band := {ahead = 0.76, behind = 1.16}
 	t.near(Race.band(-500.0, band), 1.16, 0.001, "отстал: быстрее")
 	t.near(Race.band(500.0, band), 0.76, 0.001, "впереди: медленнее")
+	t.ok(Race.crossed(20.0, -20.0, -25.0) and Race.crossed(30.0, 2.0, -5.0), "ворота: рядом с серединой и по краю дороги")
+	t.ok(not Race.crossed(30.0, -4.0, -8.0) and not Race.crossed(30.0, -2.0, 3.0) and not Race.crossed(70.0, 2.0, -5.0), "ворота: не доехал, задом, другая улица")
 	t.ok(Clock.text(61.2) == "1:02" and Clock.text(-5.0) == "0:00", "часы")
 
 

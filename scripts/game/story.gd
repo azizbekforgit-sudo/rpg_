@@ -370,6 +370,7 @@ func _open(chapter: Dictionary, first: String) -> void:
 	if jobs:
 		jobs.drop("Заказ снят: началась глава")
 	_choose(chapter)
+	_build_props(chapter) # из сохранения миссия начинается и тогда, когда рейтинга на неё уже не хватает
 	_retire()
 	_unstand()
 	_sweep(true)

@@ -7,6 +7,7 @@ extends SceneTree
 const Logic := preload("res://scripts/game/drive_logic.gd")
 const Graph := preload("res://scripts/cars/road_graph.gd")
 const Pilot := preload("res://scripts/game/pilot.gd")
+const AIM_FROM := 30.0 ## м: ближе из машины уже льёт воду (пушка достаёт на 34)
 const MOVES := ["move_forward", "move_back", "move_left", "move_right", "handbrake", "block", "sprint"]
 
 var game: Game
@@ -261,9 +262,8 @@ func _shot(name_: String) -> void:
 
 
 func _frame() -> float:
-	var was := Time.get_ticks_usec()
 	await process_frame
-	var dt := minf((Time.get_ticks_usec() - was) / 1e6, 0.2) * speed_up
+	var dt := root.get_process_delta_time() # время игры, а не компьютера: иначе секунды зависят от его загрузки
 	clock += dt
 	return dt
 
@@ -354,7 +354,7 @@ func _step(dt: float) -> void:
 				var near_: bool = lola.global_position.distance_to(game.focus().global_position) < 5.0
 				_drive((lola.global_position + lola.global_basis.z * 5.0) / U.STUD, dt, true, 20.0 if near_ else 95.0)
 			else:
-				_order(module.bot(), dt)
+				_ring(module, dt)
 		"fight":
 			_fight(stage, dt)
 		"pickup":
@@ -377,8 +377,17 @@ func _order(o: Array, dt: float) -> void:
 		"tap":
 			_release()
 			_tap(o[1], o[2])
-		"aim": # встать лицом к точке и держать кнопку
-			_face(o[1])
+		"aim": # встать лицом к точке и держать кнопку; из машины: подъехать, затормозить и держать
+			var car: Object = game.sys("enter").car_of_player()
+			if car and car.global_position.distance_to(o[1]) > AIM_FROM:
+				_press(o[2], 0.0)
+				_drive(o[1] / U.STUD, dt, true, 40.0)
+				return
+			_release()
+			if car == null:
+				_face(o[1])
+			elif car.linear_velocity.length() > 1.0:
+				_press("handbrake", 1.0)
 			_press(o[2], 1.0)
 
 
@@ -390,6 +399,27 @@ func _tour_drive(places: Object, dt: float, top: float) -> void:
 	if car and Vector2(to.x - car.global_position.x / U.STUD, to.z - car.global_position.z / U.STUD).length() < 90.0:
 		_tour += 1
 	_drive(to, dt, false, top)
+
+
+## гонка: едет по кольцу и тормозит перед поворотом, как человек
+func _ring(m: Object, dt: float) -> void:
+	if not m._go:
+		return
+	var car: Object = game.sys("enter").car_of_player()
+	if car == null:
+		_board()
+		return
+	var pos: Vector3 = car.global_position / U.STUD
+	var s: float = m._mine(car)
+	var v: float = maxf(0.0, car.speed) / U.STUD
+	var top := 118.0
+	for k in 24:
+		var d := 10.0 * k
+		var turn: float = absf((m._point(s + d - 25.0)[1] as Vector2).angle_to(m._point(s + d + 25.0)[1]))
+		if turn > 0.4: # поворот впереди: к нему уже 45 studs/с
+			top = minf(top, sqrt(45.0 * 45.0 + 2.0 * 22.0 * maxf(0.0, d - 25.0)))
+	var a: Array = m._point(s + clampf(v * 0.55, 22.0, 60.0))
+	_drive(Vector3(a[0].x, pos.y, a[0].y), dt, false, top, true)
 
 
 ## видно по прямой, без стен и деревьев: тогда просто туда, как человек
@@ -427,12 +457,12 @@ func _drive(to: Vector3, dt: float, stop: bool, top := 95.0, direct := false) ->
 	if not here.is_empty() and Logic.narrow(Graph, here.link): # во дворе не гоняет
 		speed = minf(speed, 45.0)
 	if stop:
-		speed = minf(speed, sqrt(2.0 * (14.0 if car.kind == "fire" else 40.0) * maxf(0.0, away - 14.0)) + 4.0) # грузовик тормозит долго
+		speed = minf(speed, sqrt(2.0 * (9.0 if car.kind == "fire" else 40.0) * maxf(0.0, away - 14.0)) + 4.0) # грузовик тормозит долго
 	var forward: float = car.speed / U.STUD
 	var side_ := 0.0
 	var out: Array = [-1.0 if forward > 3.0 else 0.0, 0.0]
 	if not (stop and away < 22.0):
-		var side: float = Pilot.dodge(car, game.sys("cars").all, target_car, forward, _stuck.jams) if rel.z < -14.0 else 0.0
+		var side: float = Pilot.dodge(car, game.sys("cars").all, target_car if is_instance_valid(target_car) else null, forward, _stuck.jams) if rel.z < -14.0 else 0.0
 		side_ = side
 		if side != 0.0:
 			rel = Vector3(side, 0, -maxf(20.0, absf(forward) * 0.5))
