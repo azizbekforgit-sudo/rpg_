@@ -1,5 +1,5 @@
 {
- "phase": 1,
+ "phase": 6,
  "names": {
   "1": "Ремонт, загрузка по расстоянию, один район mikro5",
   "2": "Архив из 11 районов",
@@ -14,205 +14,215 @@
    "who": "A1",
    "phase": 1,
    "text": "СНАЧАЛА: команда `python tools/godot.py code` (без окна открывает каждый .gd из scripts и tools, печатает файл, строку и ошибку, код выхода 1). Сдай и напиши всем через say",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 12,
    "who": "A1",
    "phase": 1,
    "text": "Загрузка районов по расстоянию из assets/districts (тот же формат кусков, что assets/map): дома и земля 400 м, деревья и мелочь 200 м, выгрузка на 100 м дальше, на телефоне вдвое меньше; в фоне, без рывков. Дальнее упрощать. Прятать простые объекты карты по hide.json",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 13,
    "who": "A1",
    "phase": 1,
    "text": "Счётчик FPS и памяти на экране (scripts/core/perf.gd), клавиша F3, на телефоне виден всегда в углу",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 14,
    "who": "A2",
    "phase": 1,
    "text": "Один общий скрипт tools/port/districts.py (договор в TEAM.md). Читает все inbox/_info_areas_*/placement.json в обоих видах (список и {places}). Сначала только mikro5: `districts.py --only mikro5`. В city_new.places() пропусти папки _info_areas_*: сейчас из-за них сборка карты падает",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 15,
    "who": "A3",
    "phase": 1,
    "text": "Ремонт: pilot.gd строка 432 (var help: bool = ...), story_cars.gd свой _set переименовать в _put везде. Проверь, что ещё не починено",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 16,
    "who": "A3",
    "phase": 1,
    "text": "Ремонт: ниже -15 м вернуть машину и игрока на ближайшую дорогу и такое место не сохранять (края карты и новые районы)",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 17,
    "who": "A3",
    "phase": 1,
    "text": "Столкновения и дорожный граф для mikro5: tools/port/district_roads.py (повторный запуск ничего не дублирует)",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 18,
    "who": "A4",
    "phase": 1,
    "text": "Прочитай docs/plan8/INVENTORY.md, inbox/GUIDE.md, inbox/guns_info, inbox/animations/gun_poses. Начни оружие с одного burgut: модель в руке, поза, выстрел, патроны, кнопки ПК и телефона (scripts/weapons/)",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 21,
    "who": "A1",
    "phase": 2,
    "text": "Память и скорость на 11 районах: что грузится, сколько занимает, очередь по одному файлу, упрощение дальних домов. Числа (куски, МБ) напиши в CHECK",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 22,
    "who": "A2",
    "phase": 2,
    "text": "Поставь все 11 районов тем же скриптом: сначала земля, потом дома и улицы, потом деревья. Высоты y_m. Убрать названные в PLACEMENT.md деревья. Перенос kombinat_idorasi. Стыки с картой",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 23,
    "who": "A3",
    "phase": 2,
    "text": "Дороги, столкновения и машины в 11 районах: граф, трафик, навигатор, большая карта",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 24,
    "who": "A4",
    "phase": 2,
    "text": "Жители и предметы в 11 районах по районам из assets/districts/districts.json: разные люди, предметы по смыслу, без завалов",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 31,
    "who": "A1",
    "phase": 3,
    "text": "Скорость и память после добавления, телефонный режим",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 32,
    "who": "A2",
    "phase": 3,
    "text": "Поставь areas_4 и areas_8 тем же скриптом, уберите названные деревья (в areas_8 номера частей с 1, в areas_11 с 0: проверь в каждой инструкции)",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 33,
    "who": "A3",
    "phase": 3,
    "text": "Дороги, трафик, навигатор и карта в этих районах; вокзал и проспекты должны соединиться со старыми дорогами",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 34,
    "who": "A4",
    "phase": 3,
    "text": "Жители и предметы в этих районах",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 41,
    "who": "A1",
    "phase": 4,
    "text": "Скорость и память на всей карте целиком",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 42,
    "who": "A2",
    "phase": 4,
    "text": "Поставь areas_5. Потом скриптом сравни папки inbox/buildings со всеми placement.json и тем, что уже в игре; непоставленное поставь, если есть координаты, иначе запиши в INVENTORY.md",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 43,
    "who": "A3",
    "phase": 4,
    "text": "Дороги, трафик, навигатор и карта в этих районах",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 44,
    "who": "A4",
    "phase": 4,
    "text": "Жители и предметы в этих районах",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 51,
    "who": "A1",
    "phase": 5,
    "text": "Убери рывки и лишний расход от машин, людей и предметов в новых районах",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 52,
    "who": "A2",
    "phase": 5,
    "text": "Швы и дыры между районами и картой: земля без щелей, простые дома и деревья карты не торчат сквозь новые",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 53,
    "who": "A3",
    "phase": 5,
    "text": "Все машины из inbox/cars: ездят, есть в потоке, доступны игроку (три отсутствуют на стоянках LOTS в cars.gd: xetchbek, yumaloq_sedan, universal; проверь и остальные способы получить)",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 54,
    "who": "A4",
    "phase": 5,
    "text": "Все люди из inbox/people встречаются на улицах; все предметы из inbox/props, кроме оружия, где-то стоят по смыслу",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 61,
    "who": "A1",
    "phase": 6,
    "text": "Итог по скорости на ПК и телефоне, проверка `code` по всему проекту",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 62,
    "who": "A2",
    "phase": 6,
    "text": "Итоговый прогон districts.py с нуля и список docs/plan8/HIDDEN.md (что спрятано и почему)",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 63,
    "who": "A3",
    "phase": 6,
    "text": "Итог: такси, миссии и навигатор работают с точками в новых районах",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 64,
    "who": "A4",
    "phase": 6,
    "text": "Остальные 9 видов оружия, оружейный магазин (buildings/gun_shop), позы и анимации",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 65,
    "who": "A4",
    "phase": 6,
    "text": "Сюжет: миссии, диалоги, голоса, сцены, экономика. Чего нет (8 голосов главы 1, 8 роликов) запиши в INVENTORY.md; без этих файлов игра не ломается",
-   "status": "todo"
+   "status": "done"
   }
  ],
- "seen": {},
- "alive": {}
+ "seen": {
+  "A1": 53,
+  "A2": 52,
+  "A3": 51,
+  "A4": 51
+ },
+ "alive": {
+  "A1": 1798191354.6279488,
+  "A2": 1798191290.5793312,
+  "A3": 1798191274.3433785,
+  "A4": 1798191184.90873
+ }
 }
