@@ -393,6 +393,7 @@ func _paint() -> void:
 	_paint_guide(v, phone)
 	_paint_status(v, phone)
 	_paint_bars(phone)
+	_paint_order(v, phone)
 	_paint_map(v, phone)
 	if driving:
 		_paint_speed(v, phone, car)
@@ -558,13 +559,35 @@ func _paint_bars(phone: bool) -> void:
 		y += 20
 
 
+## предложенный заказ такси: справа, на телефоне посередине. Полоска: сколько осталось подумать
+func _paint_order(v: Vector2, phone: bool) -> void:
+	var taxi := game.sys("taxi")
+	var card_: Dictionary = taxi.card() if taxi else {}
+	if card_.is_empty():
+		return
+	var fs := 12 if phone else 17
+	var width := 240.0 if phone else 330.0
+	var rows: Array = card_.lines.slice(0, 3) if phone else card_.lines # у телефона свои кнопки
+	var h := fs * 2.6 + rows.size() * fs * 1.45 + 14.0
+	var at := Vector2((v.x - width) / 2, 162.0) if phone else Vector2(v.x - width - 20, v.y * 0.3)
+	_box(Rect2(at, Vector2(width, h)))
+	_text(at + Vector2(14, fs * 1.9), card_.head, int(fs * 1.4), GREEN)
+	for i in rows.size():
+		var text: String = rows[i]
+		var size := fs
+		while size > 9 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width - 28:
+			size -= 1
+		_text(at + Vector2(14, fs * 2.2 + (i + 1) * fs * 1.45), text, size, Color.WHITE if i < 3 else ACCENT)
+	_box(Rect2(at + Vector2(14, h - 9), Vector2((width - 28) * clampf(card_.k, 0.0, 1.0), 4)), ACCENT, 2)
+
+
 func _map_marks() -> Array: ## [текст, позиция в метрах (x, z), цвет, радиус]
 	var out := []
 	for m: Array in MARKS:
 		out.append([m[0], m[1] * U.STUD, ACCENT, 9.0])
 	var story := game.sys("story")
 	var busy: bool = story != null and story.has_method("busy") and story.busy()
-	for source: String in (["story", "wanted"] if busy else ["story", "jobs", "wanted"]):
+	for source: String in (["story", "wanted"] if busy else ["story", "jobs", "taxi", "wanted"]):
 		var node := game.sys(source)
 		if node and node.has_method("map_marks"):
 			for m: Dictionary in node.map_marks():

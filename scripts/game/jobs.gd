@@ -88,7 +88,8 @@ func _at() -> Vector3:
 func _free() -> bool:
 	var story := game.sys("story")
 	var player := game.sys("player")
-	return job.is_empty() and player != null and player.hp > 0 and _clock - _rested >= COOLDOWN and not (story and story.busy())
+	var taxi := game.sys("taxi")
+	return job.is_empty() and not (taxi and taxi.working()) and player != null and player.hp > 0 and _clock - _rested >= COOLDOWN and not (story and story.busy())
 
 
 ## договор подсказки E: {dist (м), text, call} или {}

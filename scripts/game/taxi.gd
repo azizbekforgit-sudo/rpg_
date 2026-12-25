@@ -1,0 +1,768 @@
+extends Node
+## Работа такси. Состояния: off → line (на линии) → offer (предложен заказ) → pickup (еду к пассажиру)
+## → board (садится) → drive (везу) → out (высадил) → done (итог) → line или сразу следующий заказ.
+## Этот файл ведёт заказ, оценку и деньги. Человека ведёт passengers.gd: call_at, board, leave, cancel, say;
+## шлёт seated, left, ran_away, lost, upset.
+## drop(): всё убрать и уйти с линии. Зовут смерть, арест и story.gd перед миссией.
+
+const Words := preload("res://scripts/game/words.gd")
+const Logic := preload("res://scripts/game/drive_logic.gd")
+const Graph := preload("res://scripts/cars/road_graph.gd")
+const S := U.STUD
+# ===== деньги =====
+const BASE := 10000 ## сум за посадку
+const PER_METRE := 25 ## сум за метр поездки; 1 км = 35 000
+const TIPS := {5: 0.30, 4: 0.10} ## звёзды -> доля сверху
+const STREAK := [1.0, 1.2, 1.5, 2.0] ## множитель: 0, 1, 2, 3 и больше поездок подряд без ударов
+# ===== поездка =====
+const RIDE_MIN := 600.0 ## м по дороге
+const RIDE_MAX := 1500.0
+const FAR_MIN := 80.0 ## м: ближе пассажир не ждёт
+const FAR_MAX := 350.0
+const DRIVE_MAX := 700.0 ## м по дороге до пассажира
+const ALONE := 200.0 ## м: дальше этого путь из одной точки значит, что дороги нет
+const NAMED := 70.0 ## м: место ближе даёт заказу имя
+const EMPTY := 350.0 ## м: вокруг нет ни домов, ни остановок
+const PACE := 11.0 ## м/с: с такой средней скоростью (40 км/ч) успеваешь
+const SPARE := 25.0 ## с сверху к сроку
+const WAIT := [5.0, 15.0] ## с до предложения заказа
+const ANSWER := 10.0 ## с на ответ
+const NEXT_FROM := 350.0 ## м до конца поездки: предлагаем следующий заказ
+const STOP_NEAR := 9.0 ## м от метки до машины
+const SLOW := 1.5 ## м/с: остановился
+const SEE := 100.0 ## м: ближе пассажир уже стоит на тротуаре
+const PATIENCE := 60.0 ## с сверху к дороге: столько ждёт пассажир
+const BOARD_FOR := 12.0 ## с: не сел за это время, заказ снят
+const BOARD_AWAY := 15.0 ## м: уехал, пока садился
+const OUT_FOR := 4.0 ## с ждём, пока выйдет
+const RESULT_FOR := 3.0 ## с на экране итог
+const LEFT_FOR := 25.0 ## с: вышел из машины и не вернулся
+const SURE := 3.0 ## с: второе нажатие «отменить»
+# ===== оценка =====
+const HIT_FROM := 15.0 / 3.6 ## м/с: удар слабее не считается
+const HIT_GAP := 1.5 ## с: один удар считаем один раз
+const FAST := 110.0 / 3.6 ## м/с: пассажиру страшно
+# ===== виды заказов: с какого рейтинга, плата, срок, как часто, сколько звёзд снимает удар =====
+const KINDS := {
+	simple = {title = "Обычный заказ", level = 1, pay = 1.0, time = 1.0, often = 6, hit = 1},
+	hurry = {title = "Опаздывает", level = 2, pay = 1.3, time = 0.75, often = 3, hit = 1},
+	tourists = {title = "Туристы", level = 3, pay = 1.3, time = 1.2, often = 2, hit = 1},
+	drunk = {title = "Осторожно, укачивает", level = 4, pay = 1.5, time = 1.1, often = 2, hit = 2},
+	follow = {title = "За той машиной", level = 6, pay = 2.0, time = 1.5, often = 1, hit = 1},
+}
+const POINTS := {home = "Жилой дом", door = "Подъезд", stall = "Киоск", stop = "Остановка", taxi = "Стоянка такси",
+	photo = "Памятник", sport = "Спортплощадка"} ## точки, куда ездят, и как их звать без своего имени
+
+var game: Game
+var state := "off"
+var order := {} ## текущий: {kind, from, to, ride, way, title}; from и to: {stop, walk} в метрах
+var offer := {} ## предложенный
+var streak := 0 ## поездок подряд без ударов
+
+var _next := {} ## взятый до конца текущего
+var _id := 0 ## пассажир
+var _car: Object = null ## машина заказа
+var _rode: Object = null ## чей crashed слушаем
+var _pois: Array = [] ## {pos (studs), name}
+var _stops: Array = [] ## curbs(), считается один раз в другом потоке
+var _wait := 0.0 ## с до предложения
+var _left := 0.0 ## с: сколько осталось состоянию (ответ, срок, посадка)
+var _answer := 0.0
+var _away := 0.0 ## с без машины
+var _sure := 0.0
+var _hits := 0
+var _people := 0
+var _late := false
+var _hit_ago := 0.0
+var _said := {} ## что пассажир уже сказал в этой поездке
+var _ran := false
+var _sick := 0 ## сколько раз пьяного укачало
+var _verdict := "" ## «за той машиной»: done или fail, осталось остановиться
+var _call_in := 0.0 ## с до новой попытки позвать пассажира
+var _task := -1
+var _found := {}
+
+
+# ---------- чистые функции ----------
+
+static func fare(metres: float, kind := "simple") -> int:
+	return int(roundf((BASE + PER_METRE * metres) * KINDS[kind].pay / 1000.0)) * 1000
+
+
+static func stars(hits: int, late: bool, people: int, kind := "simple") -> int:
+	return clampi(5 - hits * int(KINDS[kind].hit) - (1 if late else 0) - people * 2, 1, 5)
+
+
+static func bonus(rides: int) -> float:
+	return STREAK[clampi(rides, 0, STREAK.size() - 1)]
+
+
+## вся сумма за поездку
+static func pay(metres: float, kind: String, stars_: int, rides: int) -> int:
+	return int(roundf(fare(metres, kind) * bonus(rides) * (1.0 + TIPS.get(stars_, 0.0)) / 1000.0)) * 1000
+
+
+static func time_for(metres: float, kind := "simple") -> float:
+	return (metres / PACE + SPARE) * KINDS[kind].time
+
+
+## очки рейтинга: хорошая поездка поднимает, плохая чуть опускает
+static func points(stars_: int) -> int:
+	return {5: 5, 4: 3, 3: 1, 2: -1}.get(stars_, -3)
+
+
+## вид заказа по рейтингу; roll 0..1
+static func pick_kind(level: int, roll: float, follow: bool) -> String:
+	var list := []
+	for k: String in KINDS:
+		if level >= KINDS[k].level and (k != "follow" or follow):
+			for i in KINDS[k].often:
+				list.append(k)
+	return list[clampi(int(roll * list.size()), 0, list.size() - 1)]
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## м по дороге; from и to в studs. INF: по дорогам туда не доехать
+static func road(graph: Object, from: Vector3, to: Vector3) -> float:
+	var points_: Array = Logic.route(graph, from, Vector3.ZERO, to)
+	if points_.size() == 1 and _flat(from, to) * S > ALONE:
+		return INF
+	var sum := 0.0
+	var last := from
+	for p: Vector3 in points_:
+		sum += _flat(last, p)
+		last = p
+	return sum * S
+
+
+## все места, где такси может встать: середина каждой улицы на обеих сторонах, дворы не берём.
+## {pos (studs), stop, walk: метры, где машина и где человек, name: место рядом, photo: рядом памятник}. pois: [{pos (studs), name, photo}]
+static func curbs(graph: Object, pois: Array) -> Array:
+	var out := []
+	for id in range(1, graph.links.size()):
+		var l: Dictionary = graph.links[id]
+		if l.len < 60.0 or l.flags & (8 + 16):
+			continue
+		for dir: int in [1, -1]:
+			var count: int = graph.lane_count(id, dir)
+			if count == 0:
+				continue
+			var lane: Array = graph.lane_point(id, count * dir, 0.5)
+			var name_ := ""
+			var best := INF
+			var photo := false
+			for p: Dictionary in pois:
+				var d := _flat(p.pos, lane[0]) * S
+				photo = photo or p.photo and d < NAMED
+				if d < best:
+					best = d
+					name_ = p.name
+			if best > EMPTY: # за городом никто не ждёт
+				continue
+			var right := Vector3(-lane[1].z, 0.0, lane[1].x)
+			out.append({pos = lane[0], stop = (lane[0] + right * (l.w / 2.0 - 6.3)) * S, walk = (lane[0] + right * (l.w / 2.0 + 9.0)) * S,
+				name = name_ if best <= NAMED else "Адрес на карте", photo = photo})
+	return out
+
+
+## заказ рядом с from (studs). Считает дороги, поэтому живёт в другом потоке. avoid: м, кружки миссий
+static func make(stops: Array, avoid: Array, from: Vector3, kind: String, seed_: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var graph := Graph.new()
+	var free := stops.filter(func(p: Dictionary) -> bool:
+		return not avoid.any(func(m: Vector3) -> bool: return _flat(m, p.stop) < 30.0))
+	var near := free.filter(func(p: Dictionary) -> bool:
+		var d := _flat(p.pos, from) * S
+		return d >= FAR_MIN and d <= FAR_MAX)
+	if near.is_empty():
+		return {}
+	for i in 14:
+		var a: Dictionary = near[rng.randi() % near.size()]
+		var way := road(graph, from, a.pos)
+		if way == INF: # игрок во дворе без выезда в данных: меряем по прямой
+			way = _flat(from, a.pos) * S
+		if way > DRIVE_MAX:
+			continue
+		var ends := free.filter(func(p: Dictionary) -> bool:
+			var d := _flat(p.pos, a.pos) * S
+			return d >= RIDE_MIN * 0.7 and d <= RIDE_MAX * 0.85)
+		if kind == "tourists": # им туда, где красиво
+			var sights := ends.filter(func(p: Dictionary) -> bool: return p.photo)
+			if not sights.is_empty():
+				ends = sights
+		for k in mini(5, ends.size()):
+			var b: Dictionary = ends[rng.randi() % ends.size()]
+			var ride := road(graph, a.pos, b.pos)
+			if ride >= RIDE_MIN and ride <= RIDE_MAX:
+				return {kind = kind, from = a, to = b, ride = ride, way = way, title = "Памятник" if kind == "tourists" and b.photo else b.name}
+	return {}
+
+
+# ---------- сборка ----------
+
+func start() -> void:
+	var list: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/npc_poi.json"))
+	if list is Array:
+		for p: Dictionary in list:
+			if POINTS.has(p.kind):
+				_pois.append({pos = Vector3(p.x, p.y, p.z), name = p.name if p.get("name") else POINTS[p.kind], photo = p.kind == "photo"})
+	var player := game.sys("player")
+	if player:
+		player.died.connect(drop)
+	var wanted := game.sys("wanted")
+	if wanted:
+		wanted.busted.connect(func(_n: int) -> void: drop())
+	var people := game.sys("people")
+	if people:
+		people.stimulus.connect(_on_people)
+	var crew := _crew()
+	if crew:
+		crew.seated.connect(_on_seated)
+		crew.left.connect(_on_left)
+		crew.ran_away.connect(_on_ran)
+		crew.lost.connect(_on_lost)
+		crew.upset.connect(_on_upset)
+
+
+func _crew() -> Node:
+	return game.sys("passengers")
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+# ---------- что видно снаружи ----------
+
+func working() -> bool:
+	return state != "off"
+
+
+func map_marks() -> Array:
+	if state in ["pickup", "board"]:
+		return [{text = "Т", pos = order.from.stop, color = Color(1.0, 0.77, 0.18)}]
+	if state == "drive":
+		var at: Variant = order.to.stop
+		if order.kind == "follow":
+			at = _crew().target(_id) if _crew() else null
+		return [{text = "Т", pos = at, color = Color(1.0, 0.77, 0.18)}] if at != null else []
+	return []
+
+
+## карточка заказа для hud.gd: {head, lines, k: сколько осталось 0..1} или {}
+func card() -> Dictionary:
+	if offer.is_empty():
+		return {}
+	var sum := fare(offer.ride, offer.kind)
+	return {head = "%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")], k = _answer / ANSWER, lines = [
+		Words.t(KINDS[offer.kind].title),
+		Words.f("Забрать: %s", [Words.far(offer.way)]),
+		Words.t("Не упусти чужую машину") if offer.kind == "follow" else Words.f("Везти: %s, %s", [Words.far(offer.ride), Words.t(offer.title)]),
+		Words.f("%s взять, %s отказаться", [Keys.label("taxi_yes"), Keys.label("taxi_no")])]}
+
+
+## подписи кнопок телефона: {taxi_yes, taxi_no}; нет подписи: нет кнопки
+func buttons() -> Dictionary:
+	if not offer.is_empty():
+		return {taxi_yes = "ВЗЯТЬ", taxi_no = "НЕТ"}
+	match state:
+		"off":
+			return {taxi_yes = "ТАКСИ"} if _why_not() == "" else {}
+		"line":
+			return {taxi_no = "ХВАТИТ"}
+		"pickup", "board", "drive":
+			return {taxi_no = "ОТМЕНА"}
+	return {}
+
+
+# ---------- кнопки ----------
+
+## машина, на которой можно работать: своя или любое такси; null: игрок не за рулём такой
+func _driven() -> Object:
+	var story := game.sys("story")
+	var car: Object = story.driven() if story else null
+	return car if car and (car == story.own_car() or car.kind == "taxi") else null
+
+
+## почему нельзя выйти на линию; "" можно
+func _why_not() -> String:
+	var story := game.sys("story")
+	var player := game.sys("player")
+	var jobs := game.sys("jobs")
+	var wanted := game.sys("wanted")
+	if story == null or story.busy() or player == null or player.hp <= 0:
+		return "Сейчас нельзя"
+	if jobs and not jobs.job.is_empty():
+		return "Сначала закончи доставку"
+	if _driven() == null:
+		return "Для такси нужна своя машина"
+	if _driven().health <= 0.0:
+		return "Машина разбита"
+	if wanted and wanted.stars > 0:
+		return "Сначала уйди от полиции"
+	return ""
+
+
+func press_yes() -> void:
+	if not offer.is_empty():
+		_take()
+	elif state == "off":
+		var why := _why_not()
+		if why != "":
+			_toast(why)
+			return
+		_to_line()
+		_toast("Ты на линии: жди заказ")
+
+
+func press_no() -> void:
+	if not offer.is_empty():
+		offer = {}
+		_rest()
+	elif state == "line":
+		drop()
+		_toast("Работа такси закончена")
+	elif state in ["pickup", "board", "drive"]:
+		if _sure > 0.0:
+			_cancel("Заказ отменён")
+		else:
+			_sure = SURE
+			_toast("Нажми ещё раз, чтобы отменить заказ")
+
+
+# ---------- переходы ----------
+
+func _rest() -> void:
+	_wait = randf_range(WAIT[0], WAIT[1])
+
+
+func _to_line() -> void:
+	state = "line"
+	order = {}
+	_next = {}
+	_away = 0.0
+	_rest()
+	_screen("", null)
+
+
+func _take() -> void:
+	var got := offer
+	offer = {}
+	if state == "line":
+		_begin(got)
+	else:
+		_next = got
+		_toast("Следующий заказ взят")
+
+
+func _begin(got: Dictionary) -> void:
+	order = got
+	_next = {}
+	_id = 0
+	_call_in = 0.0
+	if _driven():
+		_car = _driven()
+	_away = 0.0
+	_sure = 0.0
+	state = "pickup"
+	_left = order.way / PACE + PATIENCE
+
+
+func _start_ride() -> void:
+	state = "drive"
+	_left = time_for(order.ride, order.kind)
+	_hits = 0
+	_people = 0
+	_sick = 0
+	_verdict = ""
+	_late = false
+	_hit_ago = HIT_GAP
+	_said = {}
+	_wait = 0.0
+	_listen(_car)
+	_say("hello")
+
+
+## удары этой машины идут в оценку; null: больше не слушаем
+func _listen(car: Object) -> void:
+	if _rode != null and is_instance_valid(_rode) and _rode.crashed.is_connected(_on_crash):
+		_rode.crashed.disconnect(_on_crash)
+	_rode = car
+	if car:
+		car.crashed.connect(_on_crash)
+
+
+func _arrived() -> void:
+	state = "out"
+	_left = OUT_FOR
+	_ran = false
+	_listen(null)
+	if _verdict != "fail":
+		_say("thanks" if _stars() >= 4 else "bad")
+	_screen("Пассажир выходит", null)
+	var crew := _crew()
+	if crew and _id > 0:
+		crew.leave(_id, order.to.walk)
+	else:
+		_left = 0.0
+
+
+## пассажир вышел: деньги, оценка и рейтинг
+func _result() -> void:
+	_id = 0
+	state = "done"
+	_left = RESULT_FOR
+	var hud := game.sys("hud")
+	var clean := _hits == 0 and _people == 0
+	if _ran:
+		if hud:
+			hud.title("Пассажир убежал, не заплатив", RESULT_FOR)
+	elif _verdict == "fail":
+		if hud:
+			hud.title("Упустили", RESULT_FOR, Words.t("Без оплаты"))
+	else:
+		var got := _stars()
+		var sum := pay(order.ride, order.kind, got, streak if clean else 0)
+		var economy := game.sys("economy")
+		if economy:
+			economy.add(sum, "taxi")
+			economy.rate(points(got))
+		if hud:
+			var note := Words.f("Оценка %d из 5", [got])
+			if TIPS.has(got):
+				note += ", " + Words.f("чаевые %d %%", [int(roundf(TIPS[got] * 100.0))])
+			if clean and bonus(streak) > 1.0:
+				note += ", " + Words.f("серия x%s", [_times(streak)])
+			hud.title("+%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")], RESULT_FOR, note)
+	if not clean:
+		streak = 0
+	elif not _ran and _verdict != "fail":
+		streak += 1
+	_screen("", null)
+
+
+## заказ сорвался, но игрок ещё на линии
+func _cancel(why: String) -> void:
+	if state == "drive":
+		_say("cancel")
+	_let_go()
+	_to_line()
+	_toast(why)
+
+
+## человека отпускаем, где бы он ни был: ждёт, садится, едет
+func _let_go() -> void:
+	_listen(null)
+	var crew := _crew()
+	var id := _id
+	_id = 0
+	if crew and id > 0:
+		crew.cancel(id)
+	if state == "drive":
+		streak = 0
+
+
+## убрать всё и уйти с линии
+func drop() -> void:
+	if state == "off":
+		return
+	_let_go()
+	offer = {}
+	order = {}
+	_next = {}
+	_car = null
+	state = "off"
+	_screen("", null)
+	var hud := game.sys("hud")
+	if hud:
+		hud.info("")
+
+
+# ---------- что случилось в поездке ----------
+
+func _stars() -> int:
+	return maxi(1, stars(_hits, _late, _people, order.kind) - _sick)
+
+
+func _on_crash(_who: Object, _other: Object, _zone: String, dv: float) -> void:
+	if state != "drive" or dv < HIT_FROM or _hit_ago < HIT_GAP:
+		return
+	_hit_ago = 0.0
+	_hits += 1
+	_say("hit", true)
+
+
+func _on_people(kind: String, _pos: Vector3, data: Dictionary) -> void:
+	if state == "drive" and kind == "carHit" and data.get("source", {}).get("kind") == "player":
+		_people += 1
+		_say("person", true)
+
+
+func _on_seated(id: int) -> void:
+	if state == "board" and id == _id:
+		_start_ride()
+
+
+func _on_left(id: int) -> void:
+	if state == "out" and id == _id:
+		_result()
+
+
+func _on_ran(id: int) -> void:
+	if state == "out" and id == _id:
+		_ran = true
+		_result()
+
+
+## сбили, испугался и убежал или пропал вместе с машиной
+func _on_lost(id: int) -> void:
+	if id == _id and _id > 0:
+		_id = 0
+		_cancel("Пассажир ушёл")
+
+
+func _on_upset(id: int) -> void:
+	if state == "drive" and id == _id:
+		_sick += 1
+
+
+## again: можно повторять в одной поездке
+func _say(reason: String, again := false) -> void:
+	var crew := _crew()
+	if crew and _id > 0 and (again or not _said.has(reason)):
+		_said[reason] = true
+		crew.say(_id, reason)
+
+
+# ---------- экран ----------
+
+func _toast(text: String) -> void:
+	var hud := game.sys("hud")
+	if hud:
+		hud.toast(Words.t(text))
+
+
+## цель и метка; в миссии они уже чужие
+func _screen(text: String, at: Variant) -> void:
+	var hud := game.sys("hud")
+	var story := game.sys("story")
+	if hud and not (story and story.busy()):
+		hud.goal(text)
+		hud.marker(at)
+
+
+func _times(rides: int) -> String:
+	return str(bonus(rides)).trim_suffix(".0").replace(".", ",")
+
+
+func _info() -> String:
+	match state:
+		"line":
+			return Words.t("Такси: жду заказ") if _driven() else Words.t("Такси: сядь в свою машину")
+		"pickup":
+			return Words.f("Пассажир ждёт %s", [_clock_text(_left)])
+		"drive":
+			var text := Words.f("Оценка %d", [_stars()])
+			if order.kind != "follow":
+				text += " · " + (Words.t("опаздываем") if _late else _clock_text(_left))
+			return text + (" · x" + _times(streak) if streak > 0 and _hits + _people == 0 else "")
+	return ""
+
+
+static func _clock_text(sec: float) -> String:
+	var n := maxi(0, int(ceilf(sec)))
+	return "%d:%02d" % [n / 60, n % 60]
+
+
+# ---------- ход ----------
+
+func _physics_process(dt: float) -> void:
+	if game == null or not game.is_ready:
+		return
+	var state_ := game.sys("state")
+	var enter := game.sys("enter")
+	if state_ and state_.playing() and enter and enter.car_of_player():
+		if Input.is_action_just_pressed("taxi_yes"):
+			press_yes()
+		elif Input.is_action_just_pressed("taxi_no"):
+			press_no()
+	if state != "off":
+		step(dt)
+
+
+func step(dt: float) -> void:
+	var story := game.sys("story")
+	if story and story.busy():
+		drop()
+		return
+	_sure = maxf(0.0, _sure - dt)
+	_hit_ago += dt
+	_left -= dt
+	_offer(dt)
+	match state:
+		"pickup": _pickup()
+		"board": _board()
+		"drive": _drive(dt)
+		"out":
+			if _left <= 0.0: # так и не вышел: считаем, что вышел
+				_result()
+		"done":
+			if _left <= 0.0:
+				if _next.is_empty():
+					_to_line()
+				else:
+					_begin(_next)
+	var hud := game.sys("hud")
+	if hud and state != "off":
+		hud.info(_info())
+
+
+## ищем и предлагаем заказ: на линии или под конец поездки
+func _offer(dt: float) -> void:
+	if not offer.is_empty():
+		_answer -= dt
+		if _answer <= 0.0:
+			offer = {}
+			_rest()
+		return
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		if _found.is_empty() or state == "line" and _flat(game.focus().global_position, _found.from.stop) > DRIVE_MAX:
+			_wait = 2.0 # рядом ничего или искали с прежнего места: спросим с другого места
+		elif _can_offer() and _next.is_empty():
+			offer = _found
+			_answer = ANSWER
+			var sounds := game.sys("sounds")
+			if sounds:
+				sounds.play("money", game.focus().global_position, 0.5)
+		return
+	if not _can_offer() or not _next.is_empty():
+		return
+	_wait -= dt
+	if _wait > 0.0:
+		return
+	var from: Vector3 = (order.to.stop if state == "drive" else game.focus().global_position) / S
+	var marks: Array = game.sys("story").map_marks().map(func(m: Dictionary) -> Vector3: return m.pos)
+	var crew := _crew()
+	var economy := game.sys("economy")
+	var kind := pick_kind(economy.level() if economy else 1, randf(), crew != null)
+	var seed_ := randi()
+	_rest()
+	_task = WorkerThreadPool.add_task(func() -> void:
+		if _stops.is_empty():
+			_stops = curbs(Graph.new(), _pois)
+		_found = make(_stops, marks, from, kind, seed_))
+
+
+func _can_offer() -> bool:
+	if _driven() == null:
+		return false
+	if state == "line":
+		var wanted := game.sys("wanted")
+		return wanted == null or wanted.stars == 0
+	# «за той машиной» кончается неизвестно где
+	return state == "drive" and order.kind != "follow" and _flat(game.focus().global_position, order.to.stop) < NEXT_FROM
+
+
+## машина заказа на месте и игрок за рулём
+func _in_car() -> bool:
+	return _car != null and is_instance_valid(_car) and _driven() == _car
+
+
+## вышел или разбил: true, если заказа больше нет или надо ждать игрока
+func _lost(dt: float) -> bool:
+	if _car == null or not is_instance_valid(_car) or _car.health <= 0.0:
+		_cancel("Машина разбита")
+		return true
+	if _in_car():
+		_away = 0.0
+		return false
+	_away += dt
+	if _away > LEFT_FOR:
+		_cancel("Пассажир не дождался")
+	else:
+		_screen(Words.t("Вернись в машину"), _car.global_position)
+	return true
+
+
+func _pickup() -> void:
+	if _driven() and _driven() != _car: # пересел на другую свою
+		_car = _driven()
+	if _left <= 0.0:
+		_cancel("Пассажир не дождался")
+		return
+	if _lost(get_physics_process_delta_time()):
+		return
+	var far := _flat(_car.global_position, order.from.stop)
+	var crew := _crew()
+	_call_in -= get_physics_process_delta_time()
+	if _id == 0 and crew and far < SEE and _call_in <= 0.0:
+		_call_in = 1.0
+		_id = crew.call_at(order.from.walk, order.kind)
+		if _id > 0: # он сам нашёл край дороги: метка там, где стоит
+			order.from = {stop = crew.spot(_id), walk = crew.spot(_id)}
+			far = _flat(_car.global_position, order.from.stop)
+	_screen(Words.t("Забери пассажира и остановись рядом"), order.from.stop)
+	if far > STOP_NEAR or _car.linear_velocity.length() > SLOW:
+		return
+	if crew == null: # человека показать некому, работа идёт
+		_start_ride()
+	elif _id == 0:
+		_cancel("Пассажир ушёл")
+	else:
+		state = "board"
+		_left = BOARD_FOR
+		_screen(Words.t("Подожди, пассажир садится"), order.from.stop)
+		if not crew.board(_id, _car):
+			_cancel("В машине нет места")
+
+
+func _board() -> void:
+	if _lost(get_physics_process_delta_time()):
+		return
+	_screen(Words.t("Подожди, пассажир садится"), order.from.stop)
+	if _left <= 0.0 or _flat(_car.global_position, order.from.stop) > BOARD_AWAY:
+		_cancel("Пассажир не сел")
+
+
+func _drive(dt: float) -> void:
+	if _lost(dt):
+		return
+	var speed: float = _car.linear_velocity.length()
+	if speed > FAST:
+		_say("fast")
+	if order.kind == "follow":
+		_shadow(speed)
+		return
+	if _left <= 0.0 and not _late:
+		_late = true
+		_say("late")
+	var far := _flat(_car.global_position, order.to.stop)
+	_screen(Words.f("Отвези пассажира: %s", [Words.t(order.title)]), order.to.stop)
+	if far < 120.0:
+		_say("near")
+	if far <= STOP_NEAR and speed <= SLOW:
+		_arrived()
+
+
+## «за той машиной»: цель движется, конец поездки объявляет passengers.gd
+func _shadow(speed: float) -> void:
+	var crew := _crew()
+	if _verdict == "":
+		_verdict = crew.verdict(_id) if crew else "done"
+		var at: Variant = crew.target(_id) if crew else null
+		_screen(Words.t("Езжай за той машиной"), at)
+		return
+	_screen(Words.t("Остановись и высади пассажира"), null)
+	if speed <= SLOW:
+		order.to = {stop = _car.global_position, walk = _car.global_position}
+		_arrived()

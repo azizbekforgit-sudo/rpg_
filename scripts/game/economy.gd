@@ -3,6 +3,7 @@ extends Node
 ## Договор: money, add(n, why), spend(n, why), signal changed(n).
 
 signal changed(n: int)
+signal level_up(n: int) ## рейтинг такси вырос до n
 
 const MAX_STEP := 10000000
 const ROUND := 1000
@@ -23,6 +24,8 @@ const ITEMS := [
 	{id = "plov", name = "Плов", price = 35000, heal = 100},
 ]
 const SHOP_NAMES := ["Korzinka", "ЦУМ", "Рынок", "рынок", "Market"]
+const LEVELS := [0, 10, 25, 50, 90, 140, 210, 300, 420, 600] ## очков для рейтинга 1..10; поездка на 5 звёзд даёт 5
+const MISSION_POINTS := 15 ## очков за миссию, пройденную впервые
 const HRP := 3 * U.STUD ## старое расстояние мерили от середины тела
 
 var game: Game
@@ -144,6 +147,20 @@ static func shop_item(id: String) -> Dictionary:
 	return {}
 
 
+## рейтинг 1..10 по очкам
+static func level_of(points: int) -> int:
+	var n := 1
+	for i in LEVELS.size():
+		if points >= LEVELS[i]:
+			n = i + 1
+	return n
+
+
+## очки после прибавки: уже взятый уровень не теряется
+static func add_points(points: int, more: int) -> int:
+	return maxi(points + more, LEVELS[level_of(points) - 1])
+
+
 ## "" если можно, иначе причина отказа
 static func shop_check(id: String, near: bool, cash: int, health: float, max_health: float, fighting: bool) -> String:
 	var item := shop_item(id)
@@ -205,10 +222,38 @@ func spend(n: int, why: String) -> bool:
 	return true
 
 
+## рейтинг такси 1..10: открывает заказы (taxi.gd), машины (автосалон) и миссии (story.gd)
+func level() -> int:
+	return level_of(_points())
+
+
+func _points() -> int:
+	return int(_profile().get("points", 0))
+
+
+## {have, need}: очков набрано на этом уровне и сколько нужно до следующего; need = 0: выше некуда
+func progress() -> Dictionary:
+	var n := level()
+	if n >= LEVELS.size():
+		return {have = 0, need = 0}
+	return {have = _points() - LEVELS[n - 1], need = LEVELS[n] - LEVELS[n - 1]}
+
+
+## прибавить или убавить очки
+func rate(more: int) -> void:
+	var was := level()
+	_profile().points = add_points(_points(), more)
+	if level() > was:
+		level_up.emit(level())
+
+
 ## зовётся story ровно раз за прохождение
 func chapter(id: String, reward: int) -> int:
+	var first := not chapter_done(id)
 	var paid := chapter_to(_profile(), id, reward)
 	if paid > 0:
+		if first:
+			rate(MISSION_POINTS)
 		_tell()
 		var save := game.sys("save")
 		if save:
