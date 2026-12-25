@@ -20,6 +20,8 @@ const WAIT_PERSON := 2.0 ## с: перед стоящим человеком ж�
 const STUCK := 5.0 ## с: столько стоит у закрытого пути, потом другая полоса или разворот
 const HOPELESS := 25.0 ## с: стоит у помехи и не выбралась; вне кадра такую убираем
 const TURN_BACK := 6.0 ## studs: насколько дуга разворота выносит вперёд
+const JOIN_LOOK := 0.85 ## косинус: круче к полосе в поток не возвращается, сначала выровняется
+const JOIN_SIDE := 5.0 ## studs: дальше от середины полосы тоже
 const BACK_UP := 6.0 ## studs/с: сдаёт назад, если встала вплотную
 const TURN_SPEED := 22.0 / 3.6 * M
 const MIN_GAP := 8.0 ## просвет между бамперами: MIN_GAP + скорость × HEADWAY
@@ -348,6 +350,45 @@ func add(link: int, dir: int, s: float, model := "sedan", lane := 1) -> Rec:
 	cars[c.id] = c
 	_register(c)
 	_extend(c)
+	return c
+
+
+## машина с дороги возвращается в поток там, где стоит: на ближнюю полосу своего направления.
+## null: стоит поперёк, далеко от полосы, на перекрёстке или вплотную к другой
+func join(id: int, pos: Vector3, look: Vector3, model: String) -> Rec:
+	var found: Dictionary = G.nearest_link(pos)
+	if found.is_empty() or cars.has(id):
+		return null
+	var best: Lane = null
+	var shift := 0.0
+	for dir: int in [1, -1]:
+		for i in range(1, G.lane_count(found.link, dir) + 1):
+			var l := Lane.new(found.link, dir, i)
+			var p := _lane_pos(l, 0.0)
+			var side: float = (pos - p[0]).dot(_right(p[1]))
+			if (p[1] as Vector3).dot(look) > JOIN_LOOK and absf(side) < JOIN_SIDE and (best == null or absf(side) < absf(shift)):
+				best = l
+				shift = side
+	if best == null:
+		return null
+	var from := _lane_pos(best, 0.0)
+	var s: float = (pos - from[0]).dot(from[1])
+	if s < 0.0 or s > _span(best)[1]:
+		return null
+	for o: Rec in cars.values():
+		if overlaps(pos, look, o.pos, o.look):
+			return null
+	var c := Rec.new()
+	c.id = id
+	c.model = model
+	c.lane = best
+	c.s = s
+	c.shift = shift
+	c.side = shift
+	cars[id] = c
+	_register(c)
+	_extend(c)
+	_place(c)
 	return c
 
 

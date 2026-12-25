@@ -182,3 +182,44 @@ func test_police_arrives(t: Object) -> void:
 				break
 	print("  полиция доехала за 45 с: %d из 15" % ok)
 	t.ok(ok >= 13, "доезжает")
+
+
+func _long_link() -> int:
+	for id in range(1, G.links.size()):
+		var l: Dictionary = G.links[id]
+		if l.fwd == 1 and l.back == 1 and l.len > 300.0 and l.w > T.BODY:
+			return id
+	return 0
+
+
+## проехал впритирку: машина остаётся в потоке. Едет в неё: становится настоящей заранее
+func test_rammed(t: Object) -> void:
+	var traffic: Node = preload("res://scripts/cars/traffic.gd").new()
+	var id := _long_link()
+	var c: T.Rec = traffic.core.add(id, 1, G.links[id].len * 0.5)
+	c.speed = 30.0
+	var side := Vector3(-c.look.z, 0, c.look.x)
+	for gap: float in [7.5, 9.0, 13.0]:
+		t.ok(traffic.rammed(c.pos - c.look * 25.0 + side * gap, c.look, c.look * 100.0).is_empty(), "обгон в %.1f studs не задевает" % gap)
+		t.ok(traffic.rammed(c.pos + c.look * 40.0 + side * gap, -c.look, -c.look * 80.0).is_empty(), "встречный разъезд в %.1f studs" % gap)
+	t.ok(traffic.rammed(c.pos - c.look * 25.0 + side * 2.0, c.look, c.look * 100.0) == [c.id], "сзади в неё")
+	t.ok(traffic.rammed(c.pos + side * 20.0, -side, -side * 60.0) == [c.id], "сбоку в неё")
+	traffic.free()
+
+
+## задетая машина возвращается на полосу под своим номером
+func test_join(t: Object) -> void:
+	var core := T.new()
+	var id := _long_link()
+	var l: Dictionary = G.links[id]
+	var p: Array = G.lane_point(id, 1, 0.4)
+	var side := Vector3(-p[1].z, 0, p[1].x)
+	t.ok(core.join(77, p[0], side, "van") == null, "стоит поперёк: рано")
+	t.ok(core.join(77, p[0] + side * 9.0, p[1], "van") == null, "далеко от полосы: рано")
+	var c: T.Rec = core.join(77, p[0] + side * 3.0, p[1], "van")
+	t.ok(c != null and core.cars[77] == c and c.lane.dir == 1, "вернулась под своим номером")
+	t.ok(c.pos.distance_to(p[0] + side * 3.0) < 0.1, "без скачка с места")
+	t.ok(core.join(78, p[0] + p[1] * 8.0, p[1], "van") == null, "место занято")
+	for n in 60:
+		core.step(0.1, n * 0.1)
+	t.ok(absf(c.shift) < 0.1 and c.speed > 5.0, "встала на середину и едет")

@@ -34,6 +34,16 @@ const MIN_AGE := 8.0
 const FAST := 60.0 / 3.6 * M
 const RAM := 15.0 / 3.6 * M
 const AHEAD := 0.35 ## с: за сколько до удара машина потока становится настоящей
+# ===== задетая машина возвращается в поток: что можно крутить =====
+const CALM_ROLL := 1.0 ## с после удара: ещё катится, потом водитель тормозит
+const CALM_DOWN := 2.0 ## с без ударов: водитель пришёл в себя и едет дальше
+const HOME_SPEED := 15.0 / 3.6 ## м/с: так подъезжает к своей полосе
+const HOME_AHEAD := 9.0 ## м: на столько впереди целится на полосе
+const HOME_STUCK := 1.2 ## с на месте: сдаёт назад
+const HOME_BACK := 1.3 ## с заднего хода
+const HOME_ROOM := 2.5 ## м до бампера впереди: ближе стоит и ждёт
+const HOME_LONG := 10.0 ## с вдали и вне кадра: такую просто убираем
+# ====================================
 const WALK_NEED := 5.0
 const EMPTY_DIST := 60.0 * M
 const EMPTY_TIME := 60.0
@@ -60,6 +70,7 @@ var _born := {}
 var _unseen := {}
 var _service := {} ## id -> {target, since, arrived (время или -1)}
 var _promoted := {} ## Car -> сколько пустует
+var _shaken := {} ## Car -> {id, calm, stuck, back}: задели, водитель ещё не вернулся в поток
 var _quiet: Array = [] ## {pos, r, until}
 var _spots := {} ## Vector2i -> Array связей
 var _clock := 0.0
@@ -254,6 +265,7 @@ func remove(id: int) -> void:
 		_drop_driver(car)
 		car.extras.set_siren(false)
 		remove_child(car)
+		car.repair() # могла вернуться в поток помятой
 		var free: Array = _pool.get_or_add(car.kind, [])
 		if free.size() < POOL:
 			free.append(car)
@@ -404,13 +416,127 @@ func promote(id: int) -> Car:
 	var registry := game.sys("registry")
 	if registry:
 		registry.became(id, car)
-	# водитель-житель сам не тормозит: через полторы секунды ручник
-	var instance := car.get_instance_id()
-	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		var left := instance_from_id(instance) as Car
-		if left and left.driver.is_valid_int():
-			left.handbrake = true)
+	_shaken[car] = {id = id, calm = 0.0, stuck = 0.0, back = 0.0}
+	if not car.crashed.is_connected(_on_crashed):
+		car.crashed.connect(_on_crashed)
 	return car
+
+
+func _on_crashed(car: Car, _other: Object, _zone: String, _dv: float) -> void:
+	if _shaken.has(car):
+		_shaken[car].calm = 0.0
+
+
+## водители задетых машин: сначала тормозят, потом сами возвращаются на полосу и снова едут в потоке
+func _lead_home(dt: float) -> void:
+	var cars := game.sys("cars")
+	var enter := game.sys("enter")
+	for car: Variant in _shaken.keys():
+		if not is_instance_valid(car) or not cars.all.has(car) or not car.driver.is_valid_int():
+			_shaken.erase(car) # убрали, угнали или водителя высадили
+			continue
+		var h: Dictionary = _shaken[car]
+		if car.health <= 0.0 or car.global_basis.y.y < 0.5: # разбита или на боку: стоит, пока игрок рядом
+			car.control(0.0, 0.0, true)
+			continue
+		if enter and enter._car == car: # её угоняют
+			h.calm = 0.0
+		h.calm += dt
+		if h.calm < CALM_DOWN or not enabled:
+			car.control(0.0, 0.0, h.calm > CALM_ROLL)
+		elif not _give_back(car, h.id):
+			_drive_home(car, h, dt)
+
+
+## та же машина с тем же водителем и номером снова копия потока
+func _give_back(car: Car, id: int) -> bool:
+	if not WEIGHTS.has(car.kind) or car.physics.grounded() < 3:
+		return false
+	var look := -car.global_basis.z
+	var c := core.join(id, car.global_position / S, Vector3(look.x, 0, look.z).normalized(), car.kind)
+	if c == null:
+		return false
+	c.speed = maxf(0.0, car.speed / S)
+	var at := car.global_transform
+	car.control(0.0, 0.0, false)
+	car.halt()
+	game.sys("cars").release(car)
+	add_child(car)
+	car.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	car.collision_mask = 0
+	car.global_transform = at
+	car.reset_physics_interpolation()
+	_shaken.erase(car)
+	_promoted.erase(car)
+	_views[id] = car
+	_born[id] = _clock
+	var registry := game.sys("registry")
+	if registry:
+		registry.returned(id)
+	return true
+
+
+## поперёк или в стороне от полосы: доезжает до неё сам, упёрся: сдаёт назад
+func _drive_home(car: Car, h: Dictionary, dt: float) -> void:
+	var goal: Variant = _home_point(car)
+	if goal == null:
+		car.control(0.0, 0.0, true)
+		return
+	var to := car.to_local(goal)
+	var turn := clampf(atan2(to.x, -to.z) * 1.6, -1.0, 1.0)
+	var back: bool = h.back > 0.0
+	h.back = maxf(0.0, h.back - dt)
+	if _home_blocked(car, back):
+		car.control(0.0, 0.0, true)
+		h.stuck += dt * 0.4 # ждёт терпеливее, чем когда упёрся в стену
+	else:
+		var want := -HOME_SPEED * 0.6 if back else HOME_SPEED
+		car.control(clampf((want - car.speed) * 0.4, -0.6, 0.6), -turn if back else turn, false)
+		h.stuck = h.stuck + dt if absf(car.speed) < 0.5 else 0.0
+	if h.stuck > HOME_STUCK:
+		h.stuck = 0.0
+		h.back = 0.0 if back else HOME_BACK
+
+
+## точка впереди на своей полосе; null: дорог рядом нет
+func _home_point(car: Car) -> Variant:
+	var at := car.global_position / S
+	var found: Dictionary = G.nearest_link(at)
+	if found.is_empty():
+		return null
+	var dir := 0
+	var best := -INF
+	for d: int in [1, -1]:
+		if G.lane_count(found.link, d) > 0:
+			var fit: float = (G.lane_point(found.link, d, 0.0)[1] as Vector3).dot(-car.global_basis.z)
+			if fit > best:
+				best = fit
+				dir = d
+	var t: float = found.t if dir > 0 else 1.0 - found.t
+	var lane: Array = G.lane_point(found.link, dir * G.lane_count(found.link, dir), t + HOME_AHEAD / S / G.links[found.link].len)
+	return Vector3(lane[0].x * S, car.global_position.y, lane[0].z * S)
+
+
+## у бампера машина или человек
+func _home_blocked(car: Car, back: bool) -> bool:
+	var way := 1.0 if back else -1.0
+	var registry := game.sys("registry")
+	var things := []
+	if registry:
+		for e: Dictionary in registry.near(car.global_position, 12.0):
+			if e.car != car:
+				things.append([car.to_local(e.pos), minf(e.half.x, e.half.z)])
+	var people := game.sys("people")
+	if people:
+		for n: Variant in people.near(car.global_position, 6.0):
+			if n.ride == null:
+				things.append([car.to_local(n.pos), 0.3])
+	var player := game.sys("player") as Node3D
+	if player and not player.seated():
+		things.append([car.to_local(player.global_position), 0.3])
+	return things.any(func(o: Array) -> bool:
+		var ahead: float = o[0].z * way - car.half.z - o[1]
+		return ahead > -o[1] - 0.5 and ahead < HOME_ROOM and absf(o[0].x) < car.half.x + o[1])
 
 
 func _clean_promoted(dt: float) -> void:
@@ -428,7 +554,7 @@ func _clean_promoted(dt: float) -> void:
 	empty.sort_custom(func(a: Car, b: Car) -> bool: return _promoted[a] > _promoted[b])
 	for i in empty.size():
 		var car: Car = empty[i]
-		if (_promoted[car] > EMPTY_TIME or i < empty.size() - EMPTY_MAX) and not _seen(car.global_position / S):
+		if (_promoted[car] > (HOME_LONG if _shaken.has(car) else EMPTY_TIME) or i < empty.size() - EMPTY_MAX) and not _seen(car.global_position / S):
 			_promoted.erase(car)
 			_drop_driver(car)
 			cars.remove(car)
@@ -650,7 +776,8 @@ func _obstacles() -> Array:
 	return out
 
 
-## кого таранит машина игрока: окажется в прямоугольнике за 0.35 с и сближение быстрее 15 км/ч
+## кого таранит машина игрока: за AHEAD с кузова наложатся, а сближаются быстрее 15 км/ч.
+## Проехал рядом, даже впритирку: машина остаётся в потоке
 func rammed(pos: Vector3, look: Vector3, vel: Vector3) -> Array:
 	var out := []
 	for c: Core.Rec in core.cars.values():
@@ -659,8 +786,8 @@ func rammed(pos: Vector3, look: Vector3, vel: Vector3) -> Array:
 		var v := vel - c.look * c.speed
 		if dist > 0.1 and dist < 120.0 and (v.x * d.x + v.z * d.z) / dist > RAM:
 			for step in 8:
-				var at := d - v * (AHEAD * step / 7.0)
-				if absf(at.x * look.x + at.z * look.z) < 19.0 and absf(at.x * look.z - at.z * look.x) < 13.5:
+				var ahead := AHEAD * step / 7.0
+				if Core.overlaps(pos + vel * ahead, look, c.pos + c.look * c.speed * ahead, c.look):
 					out.append(c.id)
 					break
 	return out
@@ -678,6 +805,8 @@ func _physics_process(dt: float) -> void:
 	if mine:
 		for id: int in rammed(mine.global_position / S, -mine.global_basis.z, mine.linear_velocity / S):
 			promote(id)
+	if not _shaken.is_empty():
+		_lead_home(dt)
 	if _move >= 0.05:
 		core.step(minf(_move, 0.2), _clock, _obstacles())
 		_move = 0.0

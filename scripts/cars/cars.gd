@@ -45,6 +45,13 @@ func remove(car: Car) -> void:
 	car.queue_free()
 
 
+## машину забирает поток: узел тот же, в списке её больше нет
+func release(car: Car) -> void:
+	all.erase(car)
+	_homes.erase(car)
+	remove_child(car)
+
+
 ## подсказка E: крышка, борт, ящик ближайшей машины
 func ask(pos: Vector3) -> Dictionary:
 	var best := {}
