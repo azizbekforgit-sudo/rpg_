@@ -9,6 +9,7 @@ const LOTS := {"Вокзал": ["oila_sedani", "miniven"], "Центральны
 	"Гостиница «Навои»": ["biznes_sedan", "elektro"], "Гостиница у озера": ["kupe_krossover", "sport_sedan"],
 	"Горный университет": ["quticha", "kichik_xetchbek"], "Стадион": ["oila_jipi", "krossover"]}
 const LOT_NEAR := 55.0 ## м: ближе столкновения города уже есть (City.solid)
+const SUNK := -15.0 ## м: ниже этого провалился под карту
 
 var lots := {} ## место -> Vector3, пока машины не поставлены
 var _look := 0.0
@@ -189,7 +190,45 @@ static func idle_step(idle: float, lost: bool, used: bool, distance: float, up_y
 	return [next, lost or next > 300.0]
 
 
+## ближайшее место на дороге у pos (м): {pos, yaw}; {} если дорог нет
+static func road_under(pos: Vector3) -> Dictionary:
+	var at := pos / U.STUD
+	var near := RoadGraph.nearest_link(at)
+	if near.is_empty(): # далеко за краем карты: ближайший узел из всех
+		var best := 0
+		for i in range(1, RoadGraph.nodes.size()):
+			if not RoadGraph.nodes[i].links.is_empty() and (best == 0 or RoadGraph.nodes[i].pos.distance_squared_to(at) < RoadGraph.nodes[best].pos.distance_squared_to(at)):
+				best = i
+		if best == 0:
+			return {}
+		near = RoadGraph.nearest_link(RoadGraph.nodes[best].pos)
+	var dir := 1 if RoadGraph.lane_count(near.link, 1) > 0 else -1
+	var lane: Array = RoadGraph.lane_point(near.link, dir, clampf(near.t if dir > 0 else 1.0 - near.t, 0.05, 0.95))
+	return {pos = lane[0] * U.STUD + Vector3.UP * 0.3, yaw = atan2(-lane[1].x, -lane[1].z)}
+
+
+## провалились под карту (край, ещё не готовый район): машины и пешего игрока на ближайшую дорогу
+func _rescue() -> void:
+	for car in all:
+		if car.global_position.y >= SUNK:
+			continue
+		if _homes.has(car) and car.driver == "":
+			car.halt()
+			car.place(_homes[car].xform)
+			continue
+		var road := road_under(car.global_position)
+		if not road.is_empty():
+			car.place(Transform3D(Basis(Vector3.UP, road.yaw), road.pos + Vector3(0, car.height, 0)))
+	var player := game.sys("player") as Node3D
+	var enter := game.sys("enter")
+	if player == null or player.global_position.y >= SUNK or (enter and enter.car_of_player() != null):
+		return
+	var spot := road_under(player.global_position)
+	player.teleport(spot.pos + Vector3.UP if not spot.is_empty() else game.spawn_point(), spot.get("yaw", 0.0))
+
+
 func _physics_process(dt: float) -> void:
+	_rescue()
 	_tick += dt
 	_look += dt
 	if _look > 1.0 and not lots.is_empty():

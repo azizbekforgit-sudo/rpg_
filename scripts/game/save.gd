@@ -8,6 +8,7 @@ const VERSION := 2
 const START_CASH := 100000 ## = EconomyConfig.Start
 const MAX_MONEY := 1e12
 const EVERY := 60.0 ## с между автосохранениями
+const SUNK := preload("res://scripts/cars/cars.gd").SUNK ## м: такое место не сохраняем
 
 var game: Game
 var path := PATH
@@ -40,6 +41,9 @@ static func sanitize(raw: Variant) -> Dictionary:
 			var n: Variant = old_stats[k]
 			if k is String and (n is int or n is float) and not is_nan(n) and not is_inf(n):
 				stats[k] = n
+	var at: Variant = d.get("pos")
+	if at is Array and at.size() == 3 and (at[1] is int or at[1] is float) and at[1] < SUNK:
+		d.erase("pos") # место под картой из старого сохранения
 	d.v = VERSION
 	d.cash = money(d.get("cash"), START_CASH)
 	d.bank = money(d.get("bank"), 0)
@@ -97,6 +101,8 @@ func load_from(file: String) -> void:
 
 
 func store(key: String, value: Variant) -> void:
+	if key == "checkpoint" and value is Dictionary and value.get("player") is Array and value.player[1] < SUNK:
+		return # провалился: остаётся прошлое место
 	data[key] = value
 
 
@@ -120,7 +126,7 @@ func _remember_player() -> void:
 		return
 	var focus: Node3D = game.focus()
 	var player := game.sys("player")
-	if focus and focus.is_inside_tree():
+	if focus and focus.is_inside_tree() and focus.global_position.y >= SUNK:
 		var p := focus.global_position
 		data.pos = [p.x, p.y, p.z]
 	if player and player.get("hp") != null:
