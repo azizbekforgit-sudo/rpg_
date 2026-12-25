@@ -737,10 +737,10 @@ func _physics_process(_dt: float) -> void:
 		_hint.global_position = target.pos + Vector3.UP * 2.1
 
 
-## на телефоне клавиши T нет: там кнопка «ГОВОРИТЬ»
+## на телефоне клавиши нет: там кнопка «ГОВОРИТЬ»
 static func hint_text(russian: bool, touch: bool) -> String:
 	var word := "поговорить" if russian else "gaplashish"
-	return word.capitalize() if touch else "T — " + word
+	return word.capitalize() if touch else "%s — %s" % [Keys.label("talk"), word]
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -32,7 +32,7 @@ const TAGS := {
 	gas = [["move_forward"], "", "ГАЗ"], brake = [["move_back"], "", "ТОРМ"], turn = [["move_left", "move_right"], " и ", "◄ ►"],
 	hand = [["handbrake"], "", "РУЧНИК"], move = [["move_forward", "move_left", "move_back", "move_right"], " ", "джойстик"],
 	act = [["interact"], "", "E"], exit = [["interact"], "", "ВЫЙТИ"], hit = [["attack"], "", "УДАР"], block = [["block"], "", "БЛОК"],
-	water = [["attack"], "", "ВОДА"], run = [["sprint"], "", "БЕГ"],
+	take = [["interact"], "", "ЗАБРАТЬ"], water = [["attack"], "", "ВОДА"], run = [["sprint"], "", "БЕГ"],
 }
 const NAMES := {"Space": "Пробел", "Escape": "Esc"}
 const MOUSE := {MOUSE_BUTTON_LEFT: "ЛКМ", MOUSE_BUTTON_RIGHT: "ПКМ"}
@@ -54,6 +54,13 @@ static func label(action: String) -> String:
 
 static func labels(actions: Array, between: String) -> String:
 	return between.join(PackedStringArray(actions.map(label)))
+
+
+## подсказка с кнопкой: «E — Сесть: Стул». Кнопку ставим только здесь, системы в ask() пишут одно действие.
+## wait = true в ответе ask(): нажимать пока нечего, объясняем, что мешает
+static func ask(found: Dictionary, action := "interact") -> String:
+	var text: String = found.get("text", "")
+	return text if text == "" or found.get("wait", false) else "%s — %s" % [label(action), text]
 
 
 ## запомнить нажатие. Звать каждый шаг физики, пока идёт игра

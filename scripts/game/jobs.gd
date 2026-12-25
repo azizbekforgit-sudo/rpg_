@@ -99,7 +99,7 @@ func ask(pos: Vector3) -> Dictionary:
 	for door: Dictionary in _doors:
 		var d := flat(at, door.pos)
 		if d <= PROMPT and absf(at.y - door.pos.y) < 8.0:
-			return {dist = d * U.STUD, text = "E — взять заказ (%s)" % door.name, call = accept.bind(door)}
+			return {dist = d * U.STUD, text = "взять заказ (%s)" % door.name, call = accept.bind(door)}
 	return {}
 
 

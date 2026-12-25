@@ -31,3 +31,35 @@ func test_no_conflicts(t: Object) -> void:
 func test_tags(t: Object) -> void:
 	t.ok(Keys.labels(Keys.TAGS.turn[0], Keys.TAGS.turn[1]) == "A и D", "руль")
 	t.ok(Keys.label("handbrake") == "Пробел" and Keys.label("attack") == "ЛКМ", "пробел и мышь")
+
+
+## подсказка всегда говорит, что нажать; кнопка берётся из таблицы, а не пишется в тексте
+func test_prompt_key(t: Object) -> void:
+	t.ok(Keys.ask({text = "Сесть: Стул"}) == Keys.label("interact") + " — Сесть: Стул", "в здании тоже с кнопкой")
+	t.ok(Keys.ask({text = "Сначала потуши огонь рядом", wait = true}) == "Сначала потуши огонь рядом", "нажимать нечего")
+	t.ok(Keys.ask({}) == "", "нечего делать, нет и подсказки")
+	var re := RegEx.create_from_string("\"[^\"#]*\\b[ET] — ")
+	for path: String in _scripts("res://scripts"):
+		if path.ends_with("hud.gd"): # там только картинка для снимков
+			continue
+		var n := 0
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			n += 1
+			t.ok(re.search(line) == null, "%s:%d клавиша написана прямо в тексте" % [path, n])
+	var words := preload("res://scripts/game/words.gd")
+	var was: bool = words.uz
+	words.uz = true
+	for text: String in ["Начать сюжет", "начать сюжет заново", "помочь (%s)", "помочь ещё раз (%s)", "вывести из дома", "взять кота", "Выведи людей: {take} рядом с человеком"]:
+		t.ok(words.t(text) != text, "нет перевода: " + text)
+	words.uz = was
+	t.ok(words.keys("{take}", false) == "E" and words.keys("{take}", true) == "ЗАБРАТЬ", "на телефоне так подписана сама кнопка")
+
+
+func _scripts(dir: String) -> Array:
+	var out := []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir + "/" + f)
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_scripts(dir + "/" + d))
+	return out

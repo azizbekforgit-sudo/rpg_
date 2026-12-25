@@ -109,6 +109,6 @@ func test_video_logic(t: Object) -> void:
 
 func test_replay_prompt(t: Object) -> void:
 	var go_to := load("res://scripts/game/stages/go_to.gd")
-	t.ok(go_to.prompt_text(false) == "E — Начать сюжет", "первый раз")
-	t.ok(go_to.prompt_text(true) == "E — начать сюжет заново", "повтор")
-	t.ok(go_to.prompt_text(false, "Лола") == "E — помочь (Лола)", "миссия")
+	t.ok(go_to.prompt_text(false) == "Начать сюжет", "первый раз")
+	t.ok(go_to.prompt_text(true) == "начать сюжет заново", "повтор")
+	t.ok(go_to.prompt_text(false, "Лола") == "помочь (Лола)", "миссия")
