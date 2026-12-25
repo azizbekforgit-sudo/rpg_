@@ -104,6 +104,7 @@ func step(dt: float) -> void:
 		elif not e.get("last", false):
 			others += 1
 	var left := 0
+	var target: Variant = null ## ближайший из тех, кто дерётся: туда ведёт стрелка
 	for e: Dictionary in _ctx.stage.enemies:
 		if _fallen.has(e.who):
 			continue
@@ -114,6 +115,8 @@ func step(dt: float) -> void:
 		if not e.get("last", false) or others == 0 or npc.hp < _health[e.who]:
 			if brain:
 				brain.attack(id)
+			if player and (target == null or player.global_position.distance_to(npc.pos) < player.global_position.distance_to(target)):
+				target = npc.pos
 		elif player: # ждёт своей очереди и смотрит на игрока
 			people.face(id, player.global_position)
 	if left == 0:
@@ -121,6 +124,8 @@ func step(dt: float) -> void:
 		_ctx.places.set_place("page", {pos = _last, yaw = 0.0})
 		_ctx.done()
 		return
+	if target != null:
+		_ctx.goal(_ctx.text("goal"), target)
 	_calm -= TICK
 	if _calm <= 0 and brain:
 		_calm = 2.0
