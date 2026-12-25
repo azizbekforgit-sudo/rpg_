@@ -46,3 +46,27 @@ func test_release_keeps_keys(t: Object) -> void:
 	t.ok(Input.is_action_pressed("move_forward"), "без пальцев на экране газ остаётся нажатым")
 	Input.action_release("move_forward")
 	touch.free()
+
+
+## палец на газе, пауза, палец снят: после паузы газ не залип
+func test_pause_releases(t: Object) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	var game := Game.new()
+	var touch: Node = T.new()
+	touch.game = game
+	tree.root.add_child(touch)
+	var action: String = T.ITEMS.gas[5]
+	touch._fingers[0] = "gas"
+	touch._send(action, 1.0)
+	Input.flush_buffered_events()
+	t.ok(Input.is_action_pressed(action), "газ нажат")
+	tree.paused = true
+	await tree.process_frame
+	await tree.process_frame
+	Input.flush_buffered_events()
+	t.ok(not Input.is_action_pressed(action), "на паузе газ отпущен")
+	tree.paused = false
+	Input.action_release(action)
+	touch.free()
+	game.free()

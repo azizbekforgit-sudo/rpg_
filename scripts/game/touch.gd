@@ -50,6 +50,7 @@ static func rect(name_: String, size: Vector2) -> Rect2:
 
 func _ready() -> void:
 	layer = 8
+	process_mode = Node.PROCESS_MODE_ALWAYS # на паузе надо отпустить кнопки: палец снимут, когда игра стоит
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.draw.connect(_paint)
 	add_child(_ui)
