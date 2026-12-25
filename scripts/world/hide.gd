@@ -5,6 +5,7 @@ class_name Hide
 const FILE := "res://assets/districts/hide.json"
 const SLAB_THIN := 0.6 ## м: тоньше этого и шире SLAB_WIDE с обеих сторон это земля, под ней дыра
 const SLAB_WIDE := 30.0
+const SLAB_TOP := 1.0 ## м: выше центра это уже не земля, а полоса крыши
 
 const CELL := 32.0 ## м: прямоугольников тысячи (сетка 4 м), поэтому ищем по клеткам
 const STEP := 4.0 ## м: так проверяем площадь длинной детали
@@ -80,7 +81,7 @@ static func cut(rows: PackedFloat32Array, corner: Vector3, solid: bool, whole: b
 		var x := rows[o + 3] + corner.x
 		var z := rows[o + 11] + corner.z
 		var gone := false
-		if not (high < SLAB_THIN and minf(wide, deep) > SLAB_WIDE):
+		if not (high < SLAB_THIN and minf(wide, deep) > SLAB_WIDE and rows[o + 7] < SLAB_TOP):
 			gone = covers(Rect2(x - wide / 2, z - deep / 2, wide, deep)) if whole else point(x, z)
 		if not gone:
 			out.append_array(rows.slice(o, o + 16))
