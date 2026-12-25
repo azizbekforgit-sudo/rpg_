@@ -193,12 +193,13 @@ func board(id: int, car: Car) -> bool:
 	return true
 
 
-## выходит и идёт к pos. Ещё не сел или машина едет: просто отпустить
+## выходит, как только машина встанет, и идёт к pos. Ещё не сел или отменили на ходу: просто отпустить
 func leave(id: int, pos: Vector3) -> void:
 	var r: Ride = _rides.get(id)
 	if r == null:
 		return
-	if r.state in ["wait", "board"] or r.car == null or r.car.linear_velocity.length() > STOPPED * 2.0: # это отмена
+	var moving := is_instance_valid(r.car) and r.car.linear_velocity.length() > STOPPED * 2.0
+	if r.state in ["wait", "board"] or not is_instance_valid(r.car) or (moving and (r.last.has("cancel") or r.state == "out")): # это отмена
 		_let_go(r)
 		return
 	if r.state == "out":
@@ -225,6 +226,9 @@ func say(id: int, reason: String) -> void:
 	if r == null or hud == null or people == null:
 		return
 	if reason == "hello" and r.last.has("hello"):
+		return
+	if reason == "cancel" and r.verdict == "fail": # уже сказал, что упустили
+		r.last[reason] = 0
 		return
 	if reason not in ALWAYS and _clock - r.said_at < SAY_GAP:
 		return
