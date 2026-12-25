@@ -7,7 +7,8 @@ const GAP := 6.0 ## studs: зазор, чтобы открывались две�
 ## стоянки новых машин у мест из new_places.json
 const LOTS := {"Вокзал": ["oila_sedani", "miniven"], "Центральный базар": ["furgoncha", "eski_sedan"],
 	"Гостиница «Навои»": ["biznes_sedan", "elektro"], "Гостиница у озера": ["kupe_krossover", "sport_sedan"],
-	"Горный университет": ["quticha", "kichik_xetchbek"], "Стадион": ["oila_jipi", "krossover"]}
+	"Горный университет": ["quticha", "kichik_xetchbek"], "Стадион": ["oila_jipi", "krossover"],
+	"Детский театр": ["yumaloq_sedan", "universal"], "Управление комбината": ["xetchbek"]}
 const LOT_NEAR := 55.0 ## м: ближе столкновения города уже есть (City.solid)
 const SUNK := -15.0 ## м: ниже этого провалился под карту
 
