@@ -109,6 +109,9 @@
    "car": "taxi",
    "goal": "Подъедь к профессору и остановись",
    "goal_uz": "Professor yoniga borib to'xtang",
+   "waits_x": 14,
+   "waits_z": 0,
+   "arrive_kmh": 25,
    "launch": {
     "place": "taxi",
     "x": 0,
@@ -171,14 +174,21 @@
    "next": "film_ambush",
    "launch": {
     "place": "start",
-    "x": 6.2,
-    "z": -10,
-    "kmh": 40
+    "x": 7.85,
+    "z": -228.3,
+    "kmh": 69
    },
    "passenger": "aziz",
-   "min_studs": 1250,
+   "min_studs": 607,
    "how": "Едь по стрелке и слушай разговор",
-   "how_uz": "Strelka bo'ylab yuring va suhbatni tinglang"
+   "how_uz": "Strelka bo'ylab yuring va suhbatni tinglang",
+   "tail": {
+    "car": "black_1",
+    "who": "scarf_1",
+    "behind": 129,
+    "kmh": 65,
+    "speed": 110
+   }
   },
   {
    "id": "film_ambush",
@@ -207,22 +217,23 @@
    "enemies": [
     {
      "car": "black_1",
-     "behind": 90,
+     "behind": 290,
      "health": 200,
      "speed": 128
     },
     {
      "car": "black_2",
-     "behind": 125,
+     "behind": 335,
      "health": 200,
      "speed": 132
     }
    ],
    "lost_when": {
-    "studs": 429,
-    "seconds": 8,
-    "from_second": 45,
-    "ease_second": 80
+    "studs": 250,
+    "seconds": 4,
+    "from_second": 35,
+    "ease_second": 42,
+    "end_second": 58
    },
    "lines": [
     "Ram_1"
@@ -238,16 +249,16 @@
    "next": "drop",
    "launch": {
     "place": "ambush",
-    "x": 6.2,
+    "x": 5.8,
     "z": 0,
-    "kmh": 60
+    "kmh": 110
    },
    "passenger": "aziz",
-   "goal_late": "Разбей их или оторвись на 120 м",
+   "goal_late": "Разбей их или оторвись на 70 м",
    "how": "Бей чёрные машины бортом или носом. Полоска «Твоя машина»: твоё здоровье. Не можешь разбить: уезжай, {gas} держи до конца",
    "how_uz": "Qora mashinalarni uring. «Mashinangiz» chizig'i: sizning sog'lig'ingiz. Yenga olmasangiz: {gas} bosib qoching",
-   "goal_uz": "Chidang! Qora mashinalarni uring",
-   "goal_late_uz": "Ularni uring yoki 120 m uzoqlashing"
+   "goal_late_uz": "Ularni uring yoki 70 m uzoqlashing",
+   "goal_uz": "Chidang! Qora mashinalarni uring"
   },
   {
    "id": "drop",
@@ -264,7 +275,8 @@
    "next": "film_snatch",
    "passenger": "aziz",
    "how": "Чёрные отстали. Едь по стрелке и остановись в кружке",
-   "how_uz": "Qoralar ortda qoldi. Strelka bo'ylab yurib, doirada to'xtang"
+   "how_uz": "Qoralar ortda qoldi. Strelka bo'ylab yurib, doirada to'xtang",
+   "arrive_kmh": 25
   },
   {
    "id": "film_snatch",
@@ -287,7 +299,11 @@
     11.0,
     19.9
    ],
-   "next": "chase"
+   "next": "chase",
+   "gone": [
+    "black_1",
+    "black_2"
+   ]
   },
   {
    "id": "chase",
@@ -298,9 +314,10 @@
    "target": {
     "car": "red",
     "driver": "soya",
-    "ahead": 89,
+    "ahead": 240,
     "health": 420,
-    "speed": 106
+    "speed": 106,
+    "kmh": 100
    },
    "time": 330,
    "lines": [
@@ -329,9 +346,9 @@
    "next": "film_crash",
    "launch": {
     "place": "drop",
-    "x": 6.2,
+    "x": 6.5,
     "z": 0,
-    "kmh": 45
+    "kmh": 0
    },
    "track": {
     "lead": [
@@ -3847,7 +3864,10 @@
     11.5,
     14.95
    ],
-   "next": "fight"
+   "next": "fight",
+   "gone": [
+    "aziz"
+   ]
   },
   {
    "id": "fight",
@@ -3874,7 +3894,6 @@
      "last": true
     }
    ],
-   "attack_together": 2,
    "lines": [
     "Fight_1"
    ],
@@ -3915,7 +3934,10 @@
     9.1,
     12.5
    ],
-   "next": "police"
+   "next": "police",
+   "gone": [
+    "red"
+   ]
   },
   {
    "id": "police",
@@ -3924,7 +3946,7 @@
    "stars": 3,
    "goal": "Уходи от полиции! Дворы отмечены на карте",
    "goal_uz": "Politsiyadan qochib keting",
-   "hidden_for": 10,
+   "hidden_for": 8,
    "lines": [
     "Police_1"
    ],
@@ -3939,19 +3961,19 @@
    "next": "library",
    "launch": {
     "place": "crash",
-    "x": 6.2,
-    "z": -20,
-    "kmh": 30
+    "x": 5.8,
+    "z": -106.5,
+    "kmh": 62
    },
    "behind": [
-    40,
-    50,
+    27,
+    32,
     60
    ],
-   "first_star_off": 100,
-   "press": 20,
-   "rest": 5,
-   "reinforce_until": 110,
+   "first_star_off": 21,
+   "press": 15,
+   "rest": 6,
+   "reinforce_until": 30,
    "most": 4,
    "health": 140,
    "yards": [
@@ -3961,11 +3983,7 @@
    ],
    "talk": [
     [
-     38,
-     "Police_1"
-    ],
-    [
-     76,
+     14,
      "Page_3"
     ]
    ],
@@ -3990,9 +4008,11 @@
    ],
    "next": "film_ending",
    "waits": "karim",
-   "waits_x": 17,
+   "waits_x": 17.2,
    "how": "Едь по стрелке и остановись у Карима-бобо",
-   "how_uz": "Strelka bo'ylab yurib, Karim bobo yonida to'xtang"
+   "how_uz": "Strelka bo'ylab yurib, Karim bobo yonida to'xtang",
+   "waits_z": 0,
+   "arrive_kmh": 25
   },
   {
    "id": "film_ending",

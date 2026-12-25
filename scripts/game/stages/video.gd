@@ -104,7 +104,17 @@ func run(ctx: RefCounted) -> void:
 	_skip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_layer.add_child(_skip)
 	_state = new_state(stage.from, stage.to, has, 0.0)
+	_send_off(stage.get("gone", []))
 	_quiet(true)
+
+
+## кого нет в последнем кадре ролика, того нет и в игре после него: имена людей и машин главы
+func _send_off(names: Array) -> void:
+	for name_: String in names:
+		if _ctx.crew:
+			_ctx.crew.remove(name_)
+		if _ctx.cars:
+			_ctx.cars.remove(name_)
 
 
 func _label(parent: Control, top: float, bottom: float) -> Label:

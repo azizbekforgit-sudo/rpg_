@@ -115,7 +115,7 @@ func run(ctx: Object) -> void:
 	ctx.done()
 
 
-## после главы 1: такси и Карим у библиотеки, игрок рядом. После миссии всё остаётся, где было
+## после главы 1 всё как в последнем кадре: такси у бордюра, Карим и игрок лицом друг к другу. После миссии всё остаётся, где было
 func finish(game: Game, run_: Dictionary) -> void:
 	var places: Object = run_.get("places")
 	if places == null or run_.get("crew") == null or not run_.crew._cast.has("karim"):
@@ -124,9 +124,9 @@ func finish(game: Game, run_: Dictionary) -> void:
 	if zero.is_empty():
 		return
 	if run_.get("cars"):
-		run_.cars.put("taxi", places.offset(zero, 6, 0))
-	run_.crew.put("karim", places.offset(zero, 17, 0).pos, places.offset(zero, 6, 0).pos)
+		run_.cars.put("taxi", places.offset(zero, 6.5, 0))
+	run_.crew.put("karim", places.offset(zero, 17.2, 0).pos, places.offset(zero, 6.5, 0).pos)
 	var player := game.sys("player")
 	if player:
-		var at: Dictionary = places.offset(zero, 13, 0)
+		var at: Dictionary = places.offset(zero, 13.1, 0, -PI / 2) # лицом к тротуару, к Кариму
 		player.teleport(at.pos * U.STUD + Vector3(0, 3 * U.STUD, 0), at.yaw)
