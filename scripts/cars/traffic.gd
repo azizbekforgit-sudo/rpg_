@@ -691,7 +691,8 @@ func _home_blocked(car: Car, back: bool) -> bool:
 			if n.ride == null:
 				things.append([car.to_local(n.pos), 0.3])
 	var player := game.sys("player") as Node3D
-	if player and not player.seated():
+	var enter := game.sys("enter")
+	if player and (not player.seated() or enter and enter.bike_of_player()):
 		things.append([car.to_local(player.global_position), 0.3])
 	return things.any(func(o: Array) -> bool:
 		var ahead: float = o[0].z * way - car.half.z - o[1]
@@ -921,7 +922,7 @@ func _obstacles() -> Array:
 	var out := []
 	var enter := game.sys("enter")
 	var registry := game.sys("registry")
-	if enter == null or enter.car_of_player() == null:
+	if enter == null or enter.car_of_player() == null and enter.bike_of_player() == null:
 		out.append({pos = _viewer.pos, r = 1.5})
 	if registry:
 		for e: Dictionary in registry.all():
@@ -936,6 +937,10 @@ func _obstacles() -> Array:
 			if n.ride == null:
 				_people.append({pos = n.pos / S, r = 1.2})
 	out.append_array(_people)
+	# велик и скутер с ездоком: объезжаем с запасом в метр. Скутеры потока тоже здесь
+	for b: Bike in get_tree().get_nodes_in_group(Bike.GROUP):
+		if b.rider != null:
+			out.append({pos = b.global_position / S, r = 1.3 / S, vel = -b.global_basis.z * b.speed / S, bike = true})
 	return out
 
 

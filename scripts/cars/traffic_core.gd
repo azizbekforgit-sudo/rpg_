@@ -96,6 +96,8 @@ class Rec:
 	var plan: Array = [] ## Lane: маршрут к вызову
 	var extra := 0.0 ## насколько кузов длиннее LEN спереди: грузовик и фургон встают раньше
 	var zwait := 0.0 ## сколько уже стоит у зебры
+	var cap := INF ## своя наибольшая скорость, studs/с (скутер)
+	var calm := false ## не разворачивается из затора и сам не исчезает (скутер)
 	var pos: Vector3
 	var look: Vector3
 
@@ -795,6 +797,7 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		want *= HURRY if c.rush else 0.45
 		if c.s >= 0.0 and not _turning(c) and c.side == 0.0 and _obstacle_gap(c, obstacles, SIDE_RIGHT) == INF:
 			c.side = SIDE_RIGHT
+	want = minf(want, c.cap)
 	var state := "Panic" if c.panic > 0.0 else "Cruise"
 	var reason := ""
 	if c.hold:
@@ -929,7 +932,7 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	# Хвост такой пробки разворачивается с конца: у последнего сзади свободно
 	var front_car: Rec = lead[2]
 	c.jam = state == "Blocked" and c.blocked > STUCK or state == "Follow" and c.stopped > STUCK and reason != "Light" and front_car != null and front_car.jam
-	if c.jam and not c.hold and c.s >= 0.0 and (not _turning(c) or c.blocked > STUCK * 2.0) and (state == "Follow" or not _change_lane(c, obstacles)):
+	if c.jam and not c.hold and not c.calm and c.s >= 0.0 and (not _turning(c) or c.blocked > STUCK * 2.0) and (state == "Follow" or not _change_lane(c, obstacles)):
 		_turn_back(c, obstacles)
 	if state == "Blocked":
 		c.blocked += dt
@@ -940,7 +943,7 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	c.state = state
 	c.reason = reason
 	# безнадёжный затор: машина уходит (Gone), служба ставит новую в другом месте
-	if c.stopped > (HOPELESS if reason == "Blocked" else 18.0) and reason != "Light" and not c.hold and not c.siren and can_vanish.call(c):
+	if c.stopped > (HOPELESS if reason == "Blocked" else 18.0) and reason != "Light" and not c.hold and not c.calm and not c.siren and can_vanish.call(c):
 		c.state = "Gone"
 		remove(c.id)
 		gone += 1

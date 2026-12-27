@@ -5,6 +5,8 @@ extends Node
 signal entered(car: Car, seat: int)
 signal left(car: Car)
 signal stolen(car: Car, victim: int) ## GameEvents CarStolen
+signal mounted(bike: Bike) ## сел на велик, скутер, самокат, скейт
+signal dismounted(bike: Bike) ## слез или упал
 
 const Words := preload("res://scripts/game/words.gd")
 const S := U.STUD
@@ -25,6 +27,9 @@ const FIND := 5.0 ## м от кузова: E за руль
 const FREE_HOLD := 1.5 ## с: держать R, чтобы вернуться на дорогу
 const JAM := 2.0 ## с: столько жмёт газ и не едет: застрял
 const SEAT_DIST := 10.0 ## studs: F пассажиром
+const BIKE_FIND := 2.5 ## м: E у велика
+const BIKE_TIME := 0.4 ## с: садится без двери
+const BIKE_STEP_OFF := 12.0 ## км/ч: медленнее сходит, быстрее падает
 
 var game: Game
 var locked := false ## во время видео из машины не выйти. Меняет только core/state.gd
@@ -55,6 +60,9 @@ var _free_left := FREE_HOLD ## с: ещё держать R
 var _best := {} ## подсказка этого кадра
 var _fleet := {}
 var _scale := Vector3.ZERO ## рост фигуры до посадки
+var _bike: Bike
+var _bike_left := 0.0 ## >0: садится на велик
+var _bike_from := Vector3.ZERO
 
 
 func start() -> void:
@@ -185,9 +193,14 @@ func car_of_player() -> Car:
 	return _car if _seated else null
 
 
+## на чём едет игрок; null: ни на чём. Во время посадки (0,4 с) ещё null
+func bike_of_player() -> Bike:
+	return _bike if is_instance_valid(_bike) and _bike_left <= 0.0 else null
+
+
 ## идёт посадка или выход
 func busy() -> bool:
-	return _car != null and (not _seated or _exit_left > 0.0)
+	return _car != null and (not _seated or _exit_left > 0.0) or _bike_left > 0.0
 
 
 func title(car: Car) -> String:
@@ -257,7 +270,7 @@ func seat_top(car: Car, seat: int) -> Vector3:
 
 func enter(car: Car, seat := -1) -> void:
 	var p := _player()
-	if _car != null or p == null or car == null or p.hp <= 0 or _fighting() or car.has_meta("story_locked"):
+	if _car != null or _bike != null or p == null or car == null or p.hp <= 0 or _fighting() or car.has_meta("story_locked"):
 		return
 	if seat < 0:
 		seat = car.driver_seat()
@@ -302,6 +315,8 @@ func put(car: Car) -> bool:
 		return false
 	if _car == car and _seated and car.seats[_seat].driver:
 		return true
+	if _bike != null:
+		_bike_end()
 	if _car:
 		_leave()
 	_car = car
@@ -475,6 +490,9 @@ func _leave(at: Variant = null) -> void:
 
 
 func exit() -> void:
+	if _bike != null and not locked and _bike_left <= 0.0:
+		_get_off()
+		return
 	if not _seated or _exit_left > 0.0 or locked or _speed(_car) > CAN_START:
 		return
 	if _car.global_basis.y.y < 0.5: # на боку или на крыше: вылезает сразу, без двери
@@ -511,7 +529,9 @@ func bail() -> void:
 
 ## сразу высадить без двери (глава, полиция)
 func eject() -> void:
-	if _car and _seated:
+	if _bike != null:
+		_bike_end()
+	elif _car and _seated:
 		_leave()
 	elif _car:
 		_apply(machine_step(_state, "fail", _now, "eject"))
@@ -542,6 +562,9 @@ func _physics_process(dt: float) -> void:
 	_prompts(p)
 	if _out_left > 0.0:
 		_step_out(p, dt)
+	if _bike != null or _bike_left > 0.0:
+		_step_bike(p, dt)
+		return
 	if _car == null:
 		return
 	if p.hp <= 0:
@@ -736,6 +759,174 @@ func _leave_keys(dt: float) -> void:
 				bail()
 
 
+# ===== велик, скутер, самокат, скейт (bike.gd) =====
+
+## {dist, at, text, call}: свободный, или чужой велосипед и скутер со взрослым. Самокат и скейт у ребёнка просят (riders.gd)
+func ask_bike(pos: Vector3) -> Dictionary:
+	if not is_inside_tree():
+		return {}
+	var best := {}
+	for b: Bike in get_tree().get_nodes_in_group(Bike.GROUP):
+		var d := b.global_position - pos
+		var far := Vector2(d.x, d.z).length()
+		if far > BIKE_FIND or absf(d.y) > 2.0 or not b.is_visible_in_tree() or (not best.is_empty() and far >= best.dist):
+			continue
+		var taken := b.rider != null
+		if taken and (b.kind not in ["bike", "moped"] or b.has_meta("child") or absf(b.speed) > CAN_JACK * S):
+			continue
+		if not taken and not b.can_ride():
+			continue
+		var what := "Угнать" if taken else "Сесть"
+		best = {dist = far, at = b.global_position, call = ride.bind(b), text = "%s · %s" % [Words.t(what), Words.t(Bike.NAMES[b.kind])]}
+	return best
+
+
+func ride(bike: Bike) -> void:
+	var p := _player()
+	if _car != null or _bike != null or p == null or bike == null or p.hp <= 0 or _fighting():
+		return
+	if bike.rider != null:
+		_drag_off(bike)
+	_bike = bike
+	_bike_left = BIKE_TIME
+	_bike_from = p.global_position
+	bike.speed = 0.0
+	bike.puppet = false
+	bike.lying = false
+	bike.add_collision_exception_with(p)
+	p.add_collision_exception_with(bike)
+	p.show_pose("car_climb")
+	game.sys("state").hold("enter", "PLAY")
+
+
+## чужого стаскиваем: он встаёт рядом, ругается; свидетели видят это как удар, это слабее угона машины
+func _drag_off(bike: Bike) -> void:
+	var at := bike.global_position - bike.global_basis.x * 1.1
+	var who := bike.dismount()
+	bike.set_meta("victim", 0)
+	bike.pulled.emit(who, at)
+	var victim: int = bike.get_meta("victim", 0)
+	var people := game.sys("people")
+	if victim > 0 and people:
+		people.say(victim, "carjack")
+		people.stimulus.emit("hit", at, {source = {kind = "player"}, victim = {kind = "npc", id = victim}})
+
+
+func _step_bike(p: Node, dt: float) -> void:
+	if not is_instance_valid(_bike) or p.hp <= 0:
+		_bike_end()
+		return
+	if _bike_left > 0.0:
+		_bike_left -= dt
+		var k := smoothstep(0.0, 1.0, 1.0 - maxf(_bike_left, 0.0) / BIKE_TIME)
+		var side := _bike.global_position - _bike.global_basis.x * 0.45
+		p.global_position = _bike_from.lerp(side, k)
+		p.yaw = lerp_angle(p.yaw, _bike.global_rotation.y, k)
+		p.rotation = Vector3(0, p.yaw, 0)
+		p.velocity = Vector3.ZERO
+		if _bike_left <= 0.0:
+			game.sys("state").release("enter")
+			_bike.mount(p)
+			p.stop_pose()
+			p.sit(_bike, _bike.seat)
+			_bike_pose(p)
+			mounted.emit(_bike)
+		return
+	if _bike.rider != p: # упал: bike.throw_rider уже поставил игрока на ноги
+		var lost := _bike
+		_bike = null
+		dismounted.emit(lost)
+		return
+	_bike_pose(p)
+	p.velocity = -_bike.global_basis.z * _bike.speed # камере и свидетелям: игрок движется
+	_drive_bike(p)
+	if Keys.take("interact") and not locked:
+		_get_off()
+
+
+## позы даёт player.ride_pose (A2); пока её нет: на сиденье как в машине, на доске стоит
+func _bike_pose(p: Node) -> void:
+	if p.has_method("ride_pose"):
+		p.ride_pose(_bike.kind, _bike.stride)
+	elif _bike.kind in ["bike", "moped"]:
+		p.show_pose("car_drive")
+	else:
+		p.stop_pose()
+
+
+func _drive_bike(p: Node) -> void:
+	if not p.active or locked:
+		_bike.control(0.0, 0.0, true)
+		return
+	var gas := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+	gas += maxf(0.0, Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT)) - maxf(0.0, Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT))
+	var turn := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+	var touch := game.sys("touch")
+	if touch and touch.has_method("drive"):
+		var t: Vector2 = touch.drive()
+		turn += t.x
+		gas += t.y
+	_bike.control(gas, turn, Input.is_action_pressed("handbrake"))
+	_bike.sprint = Input.is_action_pressed("sprint")
+	if Input.is_action_just_pressed("jump"):
+		_bike.jump()
+	if Input.is_action_just_pressed("lights"):
+		_bike.set_lights(not _bike.lights)
+	if InputMap.has_action("horn") and Input.is_action_just_pressed("horn"):
+		_bike.ring()
+
+
+## E: медленно сходит, на ходу падает
+func _get_off() -> void:
+	var kmh := absf(_bike.speed) * 3.6
+	if kmh > BIKE_STEP_OFF:
+		_bike.throw_rider(kmh) # дальше увидит _step_bike
+	else:
+		_bike_end()
+
+
+## слез, прервал посадку, умер или высадили
+func _bike_end() -> void:
+	var bike := _bike
+	var p := _player()
+	var mounting := _bike_left > 0.0
+	_bike = null
+	_bike_left = 0.0
+	if mounting:
+		game.sys("state").release("enter")
+	if p == null:
+		return
+	var seated: bool = is_instance_valid(bike) and bike.rider == p
+	if seated:
+		bike.speed = 0.0
+		bike.dismount()
+	if p.seated():
+		var at: Vector3 = _bike_spot(bike, p) if is_instance_valid(bike) else p.global_position
+		p.stand(at)
+	else:
+		p.stop_pose()
+	if is_instance_valid(bike):
+		var id := bike.get_instance_id()
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			var body := instance_from_id(id) as PhysicsBody3D
+			if body and _bike != body and is_instance_valid(p):
+				p.remove_collision_exception_with(body))
+		if seated:
+			dismounted.emit(bike)
+
+
+## где встать: слева, там стена: справа
+func _bike_spot(bike: Bike, p: Node) -> Vector3:
+	var space := bike.get_world_3d().direct_space_state
+	for side: float in [-0.7, 0.7]:
+		var at := bike.global_position + bike.global_basis.x * side
+		var q := PhysicsRayQueryParameters3D.create(bike.global_position + Vector3.UP * 0.8, at + Vector3.UP * 0.8, Layers.CITY | Layers.CARS)
+		q.exclude = [(p as CollisionObject3D).get_rid(), bike.get_rid()]
+		if space.intersect_ray(q).is_empty():
+			return at + Vector3.UP * 0.1
+	return bike.global_position + Vector3.UP * 0.3
+
+
 # ===== подсказка «нажми E», одна на всех =====
 
 ## {dist, text, call} ближайшей машины из общего списка: поток, стоящие, полиция
@@ -800,12 +991,15 @@ func _ask_seat(pos: Vector3) -> Dictionary:
 
 func _prompts(p: Node) -> void:
 	_best = {}
-	var free: bool = _car == null and p.active and p.hp > 0 and not _fighting()
+	var free: bool = _car == null and _bike == null and p.active and p.hp > 0 and not _fighting()
 	var passenger := {}
 	if free:
 		var pos: Vector3 = p.global_position
 		var look := _look()
 		_best = ask_car(pos)
+		var two := ask_bike(pos)
+		if not two.is_empty() and (_best.is_empty() or Keys.rank(two, pos, look) < Keys.rank(_best, pos, look)):
+			_best = two
 		for n: String in Game.SYSTEMS:
 			var system := game.sys(n)
 			if system == null or system == self or not system.has_method("ask"):

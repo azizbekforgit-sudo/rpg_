@@ -10,9 +10,13 @@ signal thrown(who: Node, power: float) ## ездок упал; power: км/ч у
 signal kicked ## толчок ногой (самокат, скейт), для звука
 signal jumped
 signal bumped(kmh: float) ## стукнулся без падения
+signal rang ## гудок или звонок
+signal pulled(who: Node, at: Vector3) ## игрок стащил ездока: владелец ставит жителя в at и пишет set_meta("victim", id)
 
 const Parts := preload("res://scripts/cars/bike_parts.gd")
 const KINDS := ["bike", "moped", "kick", "skate"]
+const GROUP := "bikes" ## здесь все велики: enter.gd и traffic.gd ищут по группе
+const NAMES := {bike = "Велосипед", moped = "Скутер", kick = "Самокат", skate = "Скейт"}
 ## top и sprint в км/ч, accel м/с², lean градусы
 const CFG := {
 	bike = {top = 24.0, sprint = 32.0, accel = 3.0, lean = 28.0},
@@ -44,6 +48,8 @@ var tired := 0.0 ## с: ещё отдыхает после спринта
 var stride := 0.0 ## рад: угол педалей или толчка, по нему поза ездока
 var steer_now := 0.0 ## -1..1, вправо плюс
 var lying := false ## уронили
+var lights := false
+var puppet := false ## скутер потока: его двигает mopeds.gd, своей езды нет, сбить может только машина игрока
 var seat: Node3D ## сюда player.sit: его корень встаёт на 1.5 * K ниже этой точки
 
 var _gas := 0.0
@@ -74,6 +80,8 @@ static func create(k: String, color: Variant = null) -> Bike:
 func _build(k: String, color: Variant) -> void:
 	kind = k if k in KINDS else "bike"
 	name = "Bike_" + kind
+	add_to_group(GROUP)
+	process_physics_priority = -1 # раньше игрока: сиденье уже на новом месте, когда он садится на него
 	collision_layer = Layers.PEOPLE # игрок упирается, машины проходят и толкают сами (_cars)
 	collision_mask = Layers.CITY | Layers.CARS | Layers.PROPS
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING # высоту ведём сами по лучам под колёсами
@@ -178,9 +186,14 @@ func throw_rider(power: float) -> void:
 	thrown.emit(who, power)
 
 
+func ring() -> void:
+	rang.emit()
+
+
 func set_lights(on: bool) -> void:
 	if kind != "moped":
 		return
+	lights = on
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := mi.mesh as ArrayMesh
 		for i in mesh.get_surface_count():
@@ -216,6 +229,9 @@ func _physics_process(dt: float) -> void:
 		if y != null:
 			global_position.y = y
 	if (_tick % 4 == 0 or rider != null) and _cars():
+		return
+	if puppet:
+		_pose(dt)
 		return
 	if _shove != Vector3.ZERO:
 		velocity = _shove
@@ -360,6 +376,8 @@ func _cars() -> bool:
 		push.y = 0.0
 		if push.length() < 0.5:
 			continue
+		if puppet and not (car is Car and (car as Car).driver == "player"):
+			continue # копии потока разъезжаются сами
 		var closing := (push + global_basis.z * speed).length() * 3.6
 		if rider != null:
 			if closing <= FALL_KMH:

@@ -4,6 +4,7 @@ extends Node3D
 
 const S := U.STUD
 const FOOT_DIST := 4.5 ## м
+const BIKE_DIST := 3.2 ## м: на велике и скутере ближе
 const FIGHT_DIST := 6.2 ## м: в драке дальше, чтобы были видны герой и враги
 const IDLE := 3.0 ## с без мыши: камера сама встаёт за спину или за машину (тачпад)
 const BEHIND_SPEED := 1.6 ## рад/с: как быстро заходит за спину
@@ -231,7 +232,10 @@ func _process(dt: float) -> void:
 func _on_foot(player: Node3D, dt: float) -> void:
 	mode = "foot"
 	_fov(FOV, dt)
-	var target := player.get_global_transform_interpolated().origin + Vector3.UP * FOOT_HEIGHT
+	var enter := game.sys("enter")
+	var bike: Bike = enter.bike_of_player() if enter else null
+	var base: Node3D = bike if bike else player
+	var target := base.get_global_transform_interpolated().origin + Vector3.UP * FOOT_HEIGHT
 	if _look_left > 0.0:
 		var to := _look - target
 		_foot_yaw = lerp_angle(_foot_yaw, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * dt))
@@ -240,7 +244,8 @@ func _on_foot(player: Node3D, dt: float) -> void:
 	if is_instance_valid(_fir):
 		dir = under_fir(target, dir, _fir.global_position)
 		target = under_target(target, _fir.global_position)
-	_dist = ease_dist(_dist, _free(target, dir, FIGHT_DIST if fighting else FOOT_DIST, player, null), dt)
+	var want := BIKE_DIST if bike else (FIGHT_DIST if fighting else FOOT_DIST)
+	_dist = ease_dist(_dist, _free(target, dir, want, player, bike), dt)
 	camera.look_at_from_position(target + dir * maxf(_dist, 0.05), target)
 	_fade(player.get("person") if _dist < CLOSE else null)
 
@@ -312,7 +317,7 @@ static func fir_free(target: Vector3, dir: Vector3, want: float, base: Vector3) 
 
 
 ## сколько можно отъехать от target по dir, не заходя в стены
-func _free(target: Vector3, dir: Vector3, want: float, player: Node3D, car: Car) -> float:
+func _free(target: Vector3, dir: Vector3, want: float, player: Node3D, car: CollisionObject3D) -> float:
 	var shape := SphereShape3D.new()
 	shape.radius = 0.6 * S
 	var q := PhysicsShapeQueryParameters3D.new()
