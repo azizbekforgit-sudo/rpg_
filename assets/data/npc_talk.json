@@ -1,0 +1,525 @@
+{
+"crash_shout": {
+ "m1": [
+  ["[shocked] Voy-bo'! Bamper bilan salomlashdingmi?", "Ого! Бампером поздоровался, что ли?"],
+  ["[sarcastic] Zo'r! Endi mashinam zamonaviy!", "Отлично! Теперь у меня модная машина!"],
+  ["[angry] Pravani bozordan olganmisan?", "Права на базаре купил?"],
+  ["[laughing] Aka, bu attraksion emas!", "Брат, это не аттракцион!"],
+  ["[sarcastic] Rahmat! Eshigim yangicha ochiladi!", "Спасибо! Дверь теперь по-новому открывается!"],
+  ["[shouting] Tormoz degani bor, eshitganmisan?", "Тормоз такой есть, не слыхал?"],
+  ["[annoyed] Mashinam qovun emas, urma!", "Моя машина не дыня, не стучи!"],
+  ["[sarcastic] Quchoqlashmoqchi bo'lsang, o'zim kelardim!", "Хотел обняться, я бы сам подошёл!"],
+  ["[angry] Ko'zoynak sovg'a qilaymi senga?", "Очки тебе подарить?"],
+  ["[shocked] Yuragim bagajga tushib ketdi!", "Сердце аж в багажник упало!"]],
+ "m2": [
+  ["[angry] Ko'zing qayerda, aka?! Kecha olganman!", "Глаза где?! Вчера только купил!"],
+  ["[shouting] Nima qilyapsan?! Aqling joyidami?!", "Ты что творишь?! Ты в своём уме?!"],
+  ["[angry] Tush mashinadan! Gaplashib olamiz!", "Выходи из машины! Поговорим!"],
+  ["[shouting] Yo'l seniki emas, tushundingmi?!", "Дорога не твоя, понял?!"],
+  ["[furious] Kim senga rul bergan?!", "Кто тебе руль доверил?!"],
+  ["[angry] Butun bir krilo ketdi-ku!", "Всё крыло же пропало!"],
+  ["[shouting] Qochmoqchimisan? Raqamingni yozdim!", "Сбежать хочешь? Я номер записал!"],
+  ["[furious] Jinni bo'ldingmi?! Orqangga qara!", "Спятил?! Назад посмотри!"],
+  ["[angry] Puli cho'ntagingdan chiqadi!", "За всё из своего кармана заплатишь!"],
+  ["[shouting] Asabimga tegma! Ko'r haydaysanmi?!", "Не беси! Вслепую водишь?!"]],
+ "m3": [
+  ["[angry] Ey! Tachkani pachoq qilding-ku!", "Эй! Ты же тачку помял!"],
+  ["[shocked] Obbo! Otam meni o'ldiradi!", "Ну всё! Отец меня прибьёт!"],
+  ["[cocky] Haydashni o'yinda o'rgandingmi?", "Водить в игрушках учился?"],
+  ["[shouting] Bro, ko'r bo'lib qoldingmi?!", "Бро, ты ослеп?!"],
+  ["[annoyed] Endi moykaga emas, ustaga boraman!", "Теперь мне не на мойку, а к мастеру!"],
+  ["[angry] Bu tyuningni men so'ramagandim!", "Такой тюнинг я не заказывал!"],
+  ["[cocky] Shunaqa haydab, qizlarga maqtanasanmi?", "И вот так ты перед девчонками хвастаешь?"],
+  ["[shouting] Telefonga qarama, yo'lga qara!", "Не в телефон смотри, а на дорогу!"],
+  ["[shocked] Voy, disklarim! Yangi edi-ya!", "Ой, мои диски! Новые же были!"],
+  ["[angry] Jiddiymisan?! Kuppa-kunduz urding!", "Ты серьёзно?! Средь бела дня въехал!"]],
+ "m4": [
+  ["[upset] Endi xotinimga nima deyman, a?", "Что я теперь жене скажу, а?"],
+  ["[offended] Hurmatli, shunaqa ham bo'ladimi?", "Уважаемый, ну разве так можно?"],
+  ["[upset] Men tinchgina ketayotgan edim-ku!", "Я же ехал себе спокойно!"],
+  ["[offended] Hech bo'lmasa uzr so'rang!", "Хоть бы извинились!"],
+  ["[sighing] Uch yil pul yig'ib olgandim buni!", "Три года копил на неё!"],
+  ["[upset] Iltimos, ko'zingizga qarab haydang!", "Пожалуйста, смотрите, куда едете!"],
+  ["[offended] Men sizga nima yomonlik qildim?", "Что я вам плохого сделал?"],
+  ["[upset] Ishga kechikdim, ustiga-ustak bu!", "На работу опаздываю, а тут ещё это!"],
+  ["[sighing] Endigina bo'yatgan edim-a!", "Только же покрасил!"],
+  ["[offended] Bunaqa muomala yaxshi emas, aka.", "Нехорошо так поступать, брат."]],
+ "m5": [
+  ["[scolding] Bolam, rul bu o'yinchoq emas!", "Сынок, руль это не игрушка!"],
+  ["[angry] Qirq yil haydab, bunaqasini ko'rmadim!", "Сорок лет за рулём, такого не видел!"],
+  ["[scolding] Shoshgan qiz erga yolchimas, bilasanmi?", "Поспешишь, людей насмешишь, знаешь?"],
+  ["[upset] Voy belim! Sekinroq yursang-chi!", "Ой, спина! Ехал бы потише!"],
+  ["[scolding] Oyna nima uchun qo'yilgan, a?", "А зеркала тебе зачем?"],
+  ["[angry] Otang senga shunday o'rgatganmi?", "Так тебя отец учил?"],
+  ["[scolding] Avval qara, keyin bos, bolam!", "Сначала посмотри, потом жми, сынок!"],
+  ["[upset] Bu mashina mendan ham sog' edi!", "Эта машина была здоровее меня!"],
+  ["[scolding] Yo'l keng, sen meni topib urding!", "Дорога широкая, а ты в меня попал!"],
+  ["[angry] Yoshlar! Hammasi shoshilgan!", "Молодёжь! Все куда-то несутся!"]],
+ "f1": [
+  ["[upset] Nima qilib qo'ydingiz? Qarang!", "Что же вы наделали? Посмотрите!"],
+  ["[firm] To'xtang! Buni ko'rmay ketmaysiz!", "Стойте! Не уедете, пока не посмотрите!"],
+  ["[shocked] Voy! Qo'rqib ketdim-ku!", "Ой! Я так испугалась!"],
+  ["[firm] Iltimos, hujjatlaringizni tayyorlang.", "Будьте добры, приготовьте документы."],
+  ["[upset] Mashinada bola bo'lsa-chi, a?", "А если бы в машине был ребёнок?"],
+  ["[firm] Bunday haydash mumkin emas, aka!", "Так водить нельзя!"],
+  ["[upset] Sekinroq haydash shunchalik qiyinmi?", "Неужели так трудно ехать тише?"],
+  ["[shocked] Eshigim ochilmayapti endi!", "У меня теперь дверь не открывается!"],
+  ["[firm] Men sizdan javob kutyapman!", "Я жду от вас объяснений!"],
+  ["[upset] Endigina ta'mirdan chiqqan edi!", "Она только что из ремонта!"]],
+ "f2": [
+  ["[shouting] Voy dod! Mashinamni urdi!", "Караул! Мою машину стукнули!"],
+  ["[angry] Hoy! Ko'zingni uyda qoldirdingmi?!", "Эй! Глаза дома оставил?!"],
+  ["[shouting] Hamma ko'rsin! Mana, qanday haydaydi!", "Все смотрите! Вот как он водит!"],
+  ["[furious] Erim kelsa, o'zi gaplashadi!", "Придёт муж, он с тобой поговорит!"],
+  ["[shouting] Tuxumlarim sindi! Tuxumlarim!", "Мои яйца разбились! Яйца!"],
+  ["[angry] Kim to'laydi buni, a? Kim?!", "Кто за это заплатит, а? Кто?!"],
+  ["[shouting] Qochma! Men seni bozorda topaman!", "Не убегай! Я тебя на базаре найду!"],
+  ["[furious] Rulda uxlayapsanmi, nima balo?!", "Ты за рулём спишь или что?!"],
+  ["[shouting] To'yga ketayotgandim, endi nima?!", "Я на свадьбу ехала, а теперь что?!"],
+  ["[angry] Butun mahalla biladi endi seni!", "Теперь про тебя вся махалля узнает!"]],
+ "f3": [
+  ["[scolding] Voy bolam-ey, o'zing omonmisan?!", "Ой, сынок, сам-то цел?!"],
+  ["[upset] Yuragim yorilay dedi-ya!", "У меня чуть сердце не лопнуло!"],
+  ["[scolding] Onang bilsa, nima deydi, a?", "А мать узнает, что скажет?"],
+  ["[upset] Voy belim-ey, voy boshim!", "Ох спина, ох голова!"],
+  ["[scolding] Och qolib haydayapsanmi, nima?", "Голодный, что ли, за рулём?"],
+  ["[angry] Buvingni ham shunday urasanmi?!", "Ты и бабушку свою так бы стукнул?!"],
+  ["[upset] Qovunlarim dumalab ketdi!", "Дыни мои покатились!"],
+  ["[scolding] Shoshma, umring hali uzun!", "Не гони, жизнь ещё длинная!"],
+  ["[upset] Voy, rangi o'chib ketibdi bechorani!", "Ой, бедняжка, аж побледнел!"],
+  ["[angry] Sumkam bilan bir tushiray seni!", "Вот огрею тебя сумкой!"]]},
+"crash_end": {
+ "m1": [
+  ["[calming down] Mayli, usta ham pul ishlasin.", "Ладно, пусть и мастер заработает."],
+  ["[sighing] Kettim. Yana urishma, xo'pmi?", "Поехал. Больше не стукайся, ладно?"],
+  ["[joking] Tanishganimizdan xursandman. Xayr!", "Приятно было познакомиться. Пока!"],
+  ["[calming down] Bo'pti, hazillashdik. Ehtiyot bo'l.", "Всё, пошутили. Береги себя."]],
+ "m2": [
+  ["[still angry] Yo'qol ko'zimdan! Vaqtim yo'q!", "Сгинь с глаз! Некогда мне!"],
+  ["[muttering] Bugun omading keldi, bilib qo'y.", "Сегодня тебе повезло, учти."],
+  ["[sighing] Uf... Asabim tamom. Kettim.", "Уф... Нервы кончились. Поехал."],
+  ["[still angry] Keyingi safar shunday qutulmaysan!", "В следующий раз так не отделаешься!"]],
+ "m3": [
+  ["[annoyed] Mayli, ketdim. Kechikyapman.", "Ладно, я погнал. Опаздываю."],
+  ["[muttering] Otamga devor urdi deyman...", "Отцу скажу, что стена виновата..."],
+  ["[cocky] Haydashni o'rgan, keyin chiq.", "Водить научись, потом выезжай."],
+  ["[calming down] Bo'ldi, unutdik. Davay.", "Всё, проехали. Давай."]],
+ "m4": [
+  ["[sighing] Mayli, kechirdim. Ehtiyot bo'ling.", "Ладно, прощаю. Будьте осторожны."],
+  ["[upset] Yaxshi qoling. Kayfiyatim buzildi.", "Всего доброго. Настроение испорчено."],
+  ["[calming down] Janjal qilgim yo'q. Men ketdim.", "Ругаться не хочу. Я поехал."],
+  ["[sighing] Xotinimga o'zim tushuntiraman...", "Жене уж сам как-нибудь объясню..."]],
+ "m5": [
+  ["[calming down] Mayli, bolam. Sog' bo'lsak bo'ldi.", "Ладно, сынок. Главное, здоровы."],
+  ["[advising] Esingda tut: sekin yurgan uzoq yuradi.", "Запомни: тише едешь, дальше будешь."],
+  ["[sighing] Boraver. Choy ichib, tinchlanaman.", "Езжай. Попью чаю, успокоюсь."],
+  ["[advising] Keyin tormozingni tekshirtir, xo'pmi?", "Потом тормоза проверь, хорошо?"]],
+ "f1": [
+  ["[calming down] Mayli. Iltimos, ehtiyot bo'ling.", "Ладно. Прошу вас, будьте осторожнее."],
+  ["[firm] Bu oxirgi marta bo'lsin.", "Чтобы это было в последний раз."],
+  ["[sighing] Xayriyat, hech kimga hech narsa qilmadi.", "Хорошо, что никто не пострадал."],
+  ["[calm] Men ketdim. Shoshmasdan haydang.", "Я поехала. Водите не спеша."]],
+ "f2": [
+  ["[still angry] Ketdim! Lekin seni eslab qoldim!", "Уезжаю! Но тебя я запомнила!"],
+  ["[muttering] Bozor yopilib qoladi, voy-voy...", "Базар же закроется, ой-ой..."],
+  ["[loud] Bo'pti! Ko'zingni ochib yur endi!", "Всё! Теперь гляди в оба!"],
+  ["[sighing] Uf, qon bosimim chiqib ketdi.", "Уф, давление подскочило."]],
+ "f3": [
+  ["[calming down] Mayli, tirikmiz-ku. Sekin yur, bolam.", "Ладно, живы же. Езжай тихо, сынок."],
+  ["[kindly] Uyga borib, issiq ovqat ye.", "Домой придёшь, горячего поешь."],
+  ["[sighing] Boraver. Onangni xavotir qilma.", "Езжай. Не заставляй мать волноваться."],
+  ["[kindly] Jahlim tez, lekin tez tarqaydi.", "Я вспыльчивая, да отходчивая."]]},
+"honk_wait": {
+ "m1": [
+  ["[joking] Aka, bu yerda ijaraga turibsizmi?", "Брат, вы тут квартиру снимаете?"],
+  ["[joking] Yashil rang yoqmay qoldimi sizga?", "Зелёный цвет разонравился?"],
+  ["[impatient] Qani, choyxonaga kech qolyapman!", "Ну же, в чайхану опаздываю!"],
+  ["[joking] Mashinangiz uxlab qoldi, uyg'oting!", "Машина ваша уснула, разбудите!"]],
+ "m2": [
+  ["[angry] Haydaysanmi yoki yo'qmi?!", "Ты едешь или нет?!"],
+  ["[shouting] Yo'lni bo'shat! Tezroq!", "Освободи дорогу! Живо!"],
+  ["[angry] Butun kun kutamanmi seni?!", "Мне тебя весь день ждать?!"],
+  ["[shouting] Qimirla endi, qimirla!", "Да шевелись ты, шевелись!"]],
+ "m3": [
+  ["[impatient] Yashil bo'ldi-ku, uxlab qoldingmi?", "Зелёный же, уснул что ли?"],
+  ["[cocky] Bro, parkovka narigi tomonda!", "Бро, парковка на той стороне!"],
+  ["[annoyed] Telefoningni qo'y, haydab ket!", "Убери телефон и езжай!"],
+  ["[impatient] Qani-qani, do'stlar kutyapti!", "Давай-давай, друзья ждут!"]],
+ "m4": [
+  ["[politely] Uzr, biroz yursangiz bo'lardi.", "Простите, не могли бы вы проехать?"],
+  ["[upset] Iltimos, meni ushlab turmang.", "Пожалуйста, не задерживайте меня."],
+  ["[politely] Hurmatli, yo'l ochilib bo'ldi.", "Уважаемый, дорога уже свободна."],
+  ["[sighing] Kutaman, lekin ishim ham bor-da.", "Подожду, но у меня тоже дела."]],
+ "m5": [
+  ["[advising] Bolam, yo'l o'rtasi dam olish joyimas.", "Сынок, посреди дороги не отдыхают."],
+  ["[impatient] Qani, chol kutib qoldi-ku!", "Ну же, старика ждать заставляешь!"],
+  ["[advising] Turmoqchi bo'lsang, chetga o'tib tur.", "Хочешь стоять, так прими в сторону."],
+  ["[muttering] Eshakda ham tezroq yetardim.", "На ишаке и то быстрее добрался бы."]],
+ "f1": [
+  ["[politely] Iltimos, yo'lni bo'shating.", "Пожалуйста, освободите дорогу."],
+  ["[firm] Siz hammani ushlab turibsiz.", "Вы всех задерживаете."],
+  ["[impatient] Men darsga kechikyapman!", "Я на урок опаздываю!"],
+  ["[firm] Bu yerda to'xtash mumkin emas.", "Здесь нельзя останавливаться."]],
+ "f2": [
+  ["[shouting] Hoy! Ildiz otib ketdingmi?!", "Эй! Корни пустил?!"],
+  ["[loud] Qozonim olovda qolgan, yur!", "У меня казан на огне, езжай!"],
+  ["[shouting] Bibip! Eshitmayapsanmi?!", "Бип-бип! Не слышишь?!"],
+  ["[loud] Yo'l otangnikimi, nima balo?!", "Дорога что, отцовская?!"]],
+ "f3": [
+  ["[kindly] Bolam, mashinang buzildimi?", "Сынок, машина сломалась?"],
+  ["[scolding] Qani, yuraqol, nevaralarim kutyapti!", "Ну, поезжай, внуки ждут!"],
+  ["[scolding] Uxlamoqchi bo'lsang, uyingga bor.", "Спать хочешь, так иди домой."],
+  ["[impatient] Somsam sovib qoladi-ku!", "Самса же остынет!"]]},
+"cut_off": {
+ "m1": [
+  ["[shocked] Hoy! Bu poyga emas, aka!", "Эй! Это не гонки, брат!"],
+  ["[joking] Oldimdan o'tding, endi suyunchi ber!", "Подрезал, теперь с тебя подарок!"],
+  ["[sarcastic] Albatta, marhamat, siz shohsiz!", "Конечно, пожалуйста, ваше величество!"]],
+ "m2": [
+  ["[shouting] Qayoqqa suqilyapsan?!", "Куда лезешь?!"],
+  ["[angry] Kesib o'tma! Ko'rmaysanmi?!", "Не подрезай! Не видишь?!"],
+  ["[furious] Yana bir shunday qil-chi!", "А ну сделай так ещё раз!"]],
+ "m3": [
+  ["[shocked] Ooo! Sal bo'lmasa urardim!", "Ооо! Чуть не въехал!"],
+  ["[cocky] Drift qilsang, maydonga bor!", "Дрифтовать езжай на площадку!"],
+  ["[angry] Povorotnik nega yo'q, a?!", "А поворотник где?!"]],
+ "m4": [
+  ["[upset] Voy! Ogohlantirsangiz bo'lardi-ku!", "Ой! Могли бы и предупредить!"],
+  ["[offended] Bu odobdan emas, hurmatli.", "Это невежливо, уважаемый."],
+  ["[upset] Yuragim orqaga tortib ketdi.", "У меня аж сердце ёкнуло."]],
+ "m5": [
+  ["[scolding] Burilishdan oldin chiroq yoq!", "Перед поворотом включай сигнал!"],
+  ["[upset] Voy-voy, bunaqa kesilmaydi, bolam!", "Ай-ай, так не подрезают, сынок!"],
+  ["[advising] Oldinga o'tib, baribir kutasan.", "Вперёд вылезешь, а всё равно ждать."]],
+ "f1": [
+  ["[shocked] Ehtiyot bo'ling! Tormoz bosdim!", "Осторожно! Еле затормозила!"],
+  ["[firm] Navbatsiz o'tish yaxshi emas.", "Лезть без очереди некрасиво."],
+  ["[upset] Sal qoldi-ya urilishimizga!", "Мы чуть не столкнулись!"]],
+ "f2": [
+  ["[shouting] Voy! Ustimga chiqib ketasan-ku!", "Ой! Ты ж на меня наедешь!"],
+  ["[angry] Senga joy torlik qildimi?!", "Тебе что, места мало?!"],
+  ["[shouting] Shoshganingni qara-ya buni!", "Глянь, как он торопится!"]],
+ "f3": [
+  ["[shocked] Voy, o'takam yorildi!", "Ой, душа в пятки ушла!"],
+  ["[scolding] Qayerga shoshasan, bolam?", "Куда спешишь, сынок?"],
+  ["[scolding] Qulog'ingdan cho'zib qo'yaman!", "Вот надеру тебе уши!"]]},
+"red_run": {
+ "m1": [
+  ["[sarcastic] Qizil rang senga bezakmi?", "Красный для тебя просто украшение?"],
+  ["[joking] Daltonikman de, ishonaman!", "Скажи, что дальтоник, поверю!"],
+  ["[shocked] Svetofor xafa bo'lib qoldi!", "Светофор аж обиделся!"]],
+ "m2": [
+  ["[shouting] Qizil edi! Qizil!", "Красный был! Красный!"],
+  ["[angry] Qonun senga yozilmaganmi?!", "Тебе что, закон не писан?!"],
+  ["[furious] GAI qayoqqa qarayapti o'zi?!", "Куда вообще ГАИ смотрит?!"]],
+ "m3": [
+  ["[shocked] Vaaau, qizilda uchib o'tdi!", "Вау, на красный пролетел!"],
+  ["[cocky] Jarima keladi, tabriklayman!", "Штраф придёт, поздравляю!"],
+  ["[shouting] Tentak! Odamlar bor-ku!", "Чокнутый! Тут же люди!"]],
+ "m4": [
+  ["[upset] Axir qizil chiroq yonib turibdi-ku!", "Но ведь горит красный!"],
+  ["[worried] Kimnidir urib yuborsangiz-chi?", "А если бы кого-то сбили?"],
+  ["[offended] Biz kutamiz, siz esa yo'q.", "Мы ждём, а вы нет."]],
+ "m5": [
+  ["[scolding] Qizilda turiladi, bolam!", "На красный стоят, сынок!"],
+  ["[upset] Jon bitta, buni unutma.", "Жизнь одна, не забывай."],
+  ["[scolding] Bir daqiqa kutsang, qarimaysan.", "Подождёшь минуту, не состаришься."]],
+ "f1": [
+  ["[shocked] Qizil chiroqni ko'rmadingizmi?", "Вы красного не видели?"],
+  ["[firm] Piyodalar o'tyapti, to'xtang!", "Пешеходы идут, остановитесь!"],
+  ["[upset] Bu juda xavfli ish!", "Это очень опасно!"]],
+ "f2": [
+  ["[shouting] Qizil! Ko'r bo'ldingmi?!", "Красный! Ослеп?!"],
+  ["[loud] Qarang-a, samolyot uchib o'tdi!", "Глядите, самолёт пролетел!"],
+  ["[angry] Bolalar yuradi bu yerdan!", "Здесь же дети ходят!"]],
+ "f3": [
+  ["[scolding] Voy, qizilda o'tib ketdi-ya!", "Ой, на красный же проехал!"],
+  ["[worried] Ehtiyot bo'l, bolaginam!", "Береги себя, деточка!"],
+  ["[scolding] Onasi yo'qmi buning, to'xtatadigan?", "Некому его, что ли, приструнить?"]]},
+"small_talk": {
+ "m1": [
+  ["Qo'shni mashina yuvyapti, yomg'ir yog'adi.", "Сосед опять моет машину, будет дождь."],
+  ["Kecha oshni shunday yedim, hali to'qman.", "Вчера так плова наелся, до сих пор сыт."],
+  ["Xotinim bozorga yubordi, ro'yxat bir metr.", "Жена на базар послала, список с метр."],
+  ["[laughing] Yo'g'-e, rostdanmi? Qoyil!", "Да ну, правда? Ну даёшь!"],
+  ["Parhezdaman. Somsadan boshqa hamma narsadan.", "Я на диете. От всего, кроме самсы."],
+  ["ЦУМ oldida ko'rdim uni, yangi do'ppida.", "Видел его у ЦУМа, в новой тюбетейке."],
+  ["Divan ta'mirlayman dedim, ustida uxladim.", "Взялся чинить диван, уснул на нём."],
+  ["Sening gaping to'g'ri, lekin kulgili.", "Ты прав, но это смешно."],
+  ["[laughing] Keyin-chi? Keyin nima bo'ldi?", "А потом? Что потом было?"],
+  ["Bo'pti, choyxonada davom ettiramiz.", "Ладно, договорим в чайхане."]],
+ "m2": [
+  ["Kommunalka yana oshibdi, ko'rdingmi?", "Коммуналка опять подорожала, видел?"],
+  ["Kechagi o'yinni ko'rdingmi? Uyat!", "Видел вчерашний матч? Позор!"],
+  ["[annoyed] Avtobusni yarim soat kutdim!", "Полчаса автобуса ждал!"],
+  ["Hovlimizda yana suv o'chdi.", "У нас во дворе опять воду отключили."],
+  ["Men unga aytdim: bunaqasi ketmaydi!", "Я ему сказал: так дело не пойдёт!"],
+  ["[annoyed] Kim o'ylab topgan buni o'zi?", "Кто это вообще придумал?"],
+  ["Usta keladi deydi, uch kun bo'ldi.", "Мастер всё идёт, уже три дня."],
+  ["To'g'ri-da! Men ham shuni aytaman.", "Вот именно! И я о том же."],
+  ["Yo'q, sen meni eshit avval.", "Нет, ты сначала меня послушай."],
+  ["Mayli, asabni buzmaylik.", "Ладно, не будем себе нервы портить."]],
+ "m3": [
+  ["Bro, yangi telefon oldim, qara.", "Бро, гляди, новый телефон взял."],
+  ["Kechqurun Farhod parkiga chiqamizmi?", "Вечером в парк Фарход выйдем?"],
+  ["Imtihonga bir kecha qoldi, tamom.", "До экзамена одна ночь, мне конец."],
+  ["[laughing] Qo'ysang-chi, ishonmayman!", "Да брось, не верю!"],
+  ["Voskhodda yangi fastfud ochilibdi.", "На Восходе новый фастфуд открылся."],
+  ["Internet tortmayapti, asabim buzildi.", "Интернет не тянет, бесит."],
+  ["To'pni olib chiq, maydon bo'sh.", "Выноси мяч, поле свободно."],
+  ["Akam mashina bermadi, piyodaman.", "Брат машину не дал, я пешком."],
+  ["Zo'r-ku! Meni ham qo'shib ol.", "Круто же! Меня тоже возьми."],
+  ["Davay, keyin yozaman.", "Давай, потом напишу."]],
+ "m4": [
+  ["Qizim o'qishga kirdi, xursandmiz.", "Дочка поступила, мы так рады."],
+  ["Kombinatda ish ko'p, charchadim.", "На комбинате работы много, устал."],
+  ["Uyda ta'mir boshlandi, sabr kerak.", "Дома затеяли ремонт, нужно терпение."],
+  ["Rostini aytsam, xafa bo'ldim.", "Честно говоря, я обиделся."],
+  ["Siz nima deb o'ylaysiz bunga?", "А вы что об этом думаете?"],
+  ["To'yga chaqirishdi, nima kiysam ekan?", "На свадьбу позвали, что же надеть?"],
+  ["Dam olish kuni bog'ga boramiz.", "В выходной поедем на дачу."],
+  ["Ha, to'g'ri aytasiz, men ham shunday.", "Да, вы правы, и я так же."],
+  ["Uka, sog'liq yaxshimi o'zi?", "Как здоровье-то, дружище?"],
+  ["Uydagilarga salom ayting.", "Передавайте привет домашним."]],
+ "m5": [
+  ["Bizning paytda qovun boshqacha edi.", "В наше время и дыни были другие."],
+  ["Nevaram menga telefon o'rgatyapti.", "Внук учит меня телефону."],
+  ["Tizzam og'riyapti, havo aynisa kerak.", "Колено ноет, к перемене погоды."],
+  ["Ertalab bozorga erta borgan yutadi.", "Кто утром раньше на базаре, тот в выигрыше."],
+  ["[chuckling] Eh, yoshlik, qayda qolding!", "Эх, молодость, где ты!"],
+  ["Choy sovimasin, gap qochmaydi.", "Пей, пока чай горячий, разговор подождёт."],
+  ["Navoiy shaharga aylanganini ko'rganman.", "Я видел, как Навои стал городом."],
+  ["Sabr qilgan, g'o'radan halvo yeydi.", "Терпение и из кислого сделает сладкое."],
+  ["Shundaymi? Yaxshi bo'libdi.", "Вот как? Это хорошо."],
+  ["Bor, ishingdan qolma, bolam.", "Ступай, не задерживайся, сынок."]],
+ "f1": [
+  ["Bugun darslar juda og'ir o'tdi.", "Уроки сегодня были очень тяжёлые."],
+  ["Opamning to'yiga ko'ylak tikdiryapman.", "Шью платье на свадьбу сестры."],
+  ["ЦУМda chegirma bor ekan, ko'rdingizmi?", "В ЦУМе скидки, видели?"],
+  ["Bolalar kitob o'qimay qo'ydi.", "Дети совсем перестали читать."],
+  ["Rostdanmi? Juda qiziq.", "Правда? Очень интересно."],
+  ["Kechqurun parkda sayr qilamizmi?", "Прогуляемся вечером по парку?"],
+  ["Men unga ochig'ini aytdim.", "Я ей сказала прямо."],
+  ["Yaxshi fikr, shunday qilamiz.", "Хорошая мысль, так и сделаем."],
+  ["Retseptini menga ham yuboring.", "Скиньте и мне рецепт."],
+  ["Mayli, ertaga gaplashamiz.", "Ладно, завтра поговорим."]],
+ "f2": [
+  ["Voy, eshitdingizmi? Aytmasam yorilaman!", "Ой, слыхали? Лопну, если не расскажу!"],
+  ["Bozorda pomidor oltin narxida!", "Помидоры на базаре по цене золота!"],
+  ["Qo'shnining kelini yangi gilam opti.", "Невестка соседки купила новый ковёр."],
+  ["[laughing] Voy o'lmasam! Keyin-chi?", "Ой, не могу! А дальше?"],
+  ["Erim yana kaliti qayerdaligini so'raydi.", "Муж опять спрашивает, где его ключи."],
+  ["To'yda qanday o'ynadik, esingizdami?", "Помните, как мы плясали на свадьбе?"],
+  ["Non yopdim, hidi butun mahallaga ketdi.", "Испекла лепёшки, пахло на всю махаллю."],
+  ["Yo'q-yo'q, avval men gapiray!", "Нет-нет, сначала я скажу!"],
+  ["Arzonini men bilaman, birga boramiz.", "Я знаю, где дешевле, пойдём вместе."],
+  ["Voy, qozonim esimdan chiqibdi!", "Ой, я же про казан забыла!"]],
+ "f3": [
+  ["Nevaram uylanadigan bo'ldi, qizim.", "Внук жениться надумал, милая."],
+  ["Belim og'risa ham, bozorga keldim.", "Спина болит, а на базар пришла."],
+  ["Hozirgi bolalar ovqat yemaydi.", "Нынешние дети ничего не едят."],
+  ["Somsani o'zim yopaman, sotib olmayman.", "Самсу пеку сама, не покупаю."],
+  ["Voy, bechora, o'zi sog' bo'lsin.", "Ох, бедняга, лишь бы здоров был."],
+  ["Qovun tanlashni menga qo'yib ber.", "Дыню выбирать доверь мне."],
+  ["Kelinim yaxshi, faqat tuzni ko'p soladi.", "Невестка хорошая, только пересаливает."],
+  ["Keldingmi, choy damlab qo'yaman.", "Придёшь, я чай заварю."],
+  ["Ha-ya, to'g'ri aytasan.", "Да-да, верно говоришь."],
+  ["O'zingni ehtiyot qil, issiq urmasin.", "Береги себя, чтоб не напекло."]]},
+"phone_talk": {
+ "m1": [
+  ["Allo! Yo'ldaman, ikki daqiqada boraman.", "Алло! Я в пути, буду через две минуты."],
+  ["Qovun olaymi yoki tarvuzmi?", "Дыню брать или арбуз?"],
+  ["[laughing] Voy, yana qulfni yo'qotdingmi?", "Опять замок потерял, что ли?"],
+  ["Eshitmayapman, baland gapir, baland!", "Не слышу, громче говори, громче!"]],
+ "m2": [
+  ["[annoyed] Ayt unga, pulni bugun bersin!", "Скажи ему, пусть деньги отдаст сегодня!"],
+  ["Allo! Qayerdasan? Kutib qoldim!", "Алло! Ты где? Я заждался!"],
+  ["[angry] Yo'q dedimmi, yo'q!", "Сказал нет, значит нет!"],
+  ["Mayli, mayli, o'zim hal qilaman.", "Ладно, ладно, сам решу."]],
+ "m3": [
+  ["Allo, bro, stadion oldidaman.", "Алло, бро, я у стадиона."],
+  ["Oyi, bir soatda uyda bo'laman.", "Мам, через час буду дома."],
+  ["[laughing] Jiddiymi? Videosini tashla!", "Серьёзно? Скинь видео!"],
+  ["Zaryad tugayapti, keyin gaplashamiz.", "Зарядка садится, потом поговорим."]],
+ "m4": [
+  ["Ha, azizim, nonni unutmadim.", "Да, дорогая, про хлеб не забыл."],
+  ["Uzr, hozir gaplasha olmayman.", "Простите, сейчас говорить не могу."],
+  ["Hisobotni ertalab topshiraman.", "Отчёт сдам утром."],
+  ["[sighing] Xo'p, onasi, xo'p, olib boraman.", "Хорошо, мать, хорошо, привезу."]],
+ "m5": [
+  ["Allo? Kim bu? Ko'zoynagim yo'q.", "Алло? Кто это? Я без очков."],
+  ["Nevaram, qachon kelasan bizga?", "Внучек, когда к нам приедешь?"],
+  ["[loud] Eshityapman, baqirma, karmasman!", "Слышу, не кричи, я не глухой!"],
+  ["Dori ichdim, xavotir olma.", "Лекарство выпил, не переживай."]],
+ "f1": [
+  ["Allo, ha, darsdan hozir chiqdim.", "Алло, да, только вышла с урока."],
+  ["Xavotir olmang, yaqin qoldim.", "Не волнуйтесь, я уже рядом."],
+  ["Ertaga soat o'nda uchrashamiz.", "Встречаемся завтра в десять."],
+  ["Uy vazifasini qildingmi? Rostini ayt.", "Уроки сделал? Только честно."]],
+ "f2": [
+  ["[loud] Dugonajon, eshit, gap bor!", "Подружка, слушай, новость есть!"],
+  ["Guruchni ivitib qo'y, kelyapman.", "Замочи рис, я уже иду."],
+  ["[laughing] Voy, rostdanmi? O'sha-ya?", "Ой, правда? Тот самый?"],
+  ["To'yxonani gaplashdim, arzon ekan!", "Договорилась насчёт зала, недорого!"]],
+ "f3": [
+  ["Allo, bolam, ovqat yedingmi?", "Алло, сынок, ты поел?"],
+  ["Issiq kiyin, kechqurun salqin.", "Оденься, вечером прохладно."],
+  ["Tugmasi qaysi buning, o'chmayapti...", "Где тут кнопка, не выключается..."],
+  ["Yakshanba kuni hammang kel, osh qilaman.", "В воскресенье приходите все, будет плов."]]},
+"weather": {
+ "m1": [
+  ["Shu issiqda tuxum asfaltda pishadi.", "В такую жару яйцо на асфальте жарится."],
+  ["Kechki salqin, choyxona vaqti!", "Вечерняя прохлада, пора в чайхану!"],
+  ["Tunda faqat men va chivinlar uyg'oq.", "Ночью не спим только я и комары."],
+  ["Ertalab turdim, ko'zim hali uxlayapti.", "Встал с утра, а глаза ещё спят."]],
+ "m2": [
+  ["[annoyed] Uf, issiq! Miyam qaynab ketdi!", "Уф, жара! Мозги кипят!"],
+  ["Nihoyat kech kirdi, nafas oldim.", "Наконец вечер, хоть вздохнул."],
+  ["Yarim tun, hali ham dim!", "Полночь, а всё равно душно!"],
+  ["Ertalabdan tirbandlik, boshlandi!", "С утра пробка, началось!"]],
+ "m3": [
+  ["Issiqdan krossovkam erib ketyapti!", "От жары кроссовки плавятся!"],
+  ["Kechki payt shahar zo'r bo'ladi.", "Вечером город классный."],
+  ["Tun ham yaxshi, hech kim xalaqit bermaydi.", "Ночью тоже хорошо, никто не мешает."],
+  ["Ertalabki dars, kim o'ylab topgan?", "Утренние пары, кто их придумал?"]],
+ "m4": [
+  ["Bugun rosa isib ketdi, suv ichib turing.", "Сегодня сильно печёт, пейте воду."],
+  ["Oqshom havosi juda yoqimli-da.", "Какой приятный вечерний воздух."],
+  ["Kech bo'ldi, uydagilar kutyapti.", "Поздно уже, дома заждались."],
+  ["Ertalabki salqinda yurish yaxshi.", "По утренней прохладе идти хорошо."]],
+ "m5": [
+  ["Bunday jaziramada ko'k choy davo.", "В такое пекло спасает зелёный чай."],
+  ["Kech tushdi, supada o'tirsak bo'ladi.", "Вечереет, можно посидеть на топчане."],
+  ["Tunda keksalarga uyqu qochadi.", "Ночью старикам не спится."],
+  ["Erta turganning rizqi butun.", "Кто рано встаёт, тот всё успевает."]],
+ "f1": [
+  ["Juda issiq, soyadan yuraylik.", "Очень жарко, пойдёмте по тени."],
+  ["Quyosh botishi naqadar chiroyli.", "Какой красивый закат."],
+  ["Kech bo'lib qoldi, tezroq uyga.", "Уже поздно, скорее домой."],
+  ["Tonggi havo juda musaffo.", "Утром воздух такой чистый."]],
+ "f2": [
+  ["[loud] Voy issiq-ey, erib ketdim!", "Ой жарища, я растаяла!"],
+  ["Kech bo'ldi, hali ovqat qilmadim!", "Уже вечер, а ужин не готов!"],
+  ["Shu mahalda kim yuribdi, mendan boshqa?", "Кто в такой час гуляет, кроме меня?"],
+  ["Saharda turib, hovlini supurdim.", "Встала на заре, двор подмела."]],
+ "f3": [
+  ["Bu jaziramada ro'molim ham qizidi.", "В такую жару и платок раскалился."],
+  ["Kechqurun oyoqqa dam kerak.", "К вечеру ногам нужен отдых."],
+  ["Tunda yurma, bolalar, uxlanglar.", "Не бродите ночью, дети, спите."],
+  ["Ertalab issiq non, undan yaxshisi yo'q.", "Нет ничего лучше горячей лепёшки утром."]]},
+"see_crash": {
+ "m1": [
+  ["[shocked] Ana xolos! Ikkita mashina, bitta quchoq!", "Вот те на! Две машины в обнимку!"],
+  ["Ustalarning kuni tug'di bugun.", "У мастеров сегодня праздник."],
+  ["[worried] Hazil hazil bilan, sog'mi ular?", "Шутки шутками, а они целы?"]],
+ "m2": [
+  ["[angry] Mana, shoshishning oqibati!", "Вот к чему приводит спешка!"],
+  ["[shouting] Ko'rdingmi?! Qanday urdi!", "Видел?! Как врезался!"],
+  ["Bunaqalarga mashina berib bo'lmaydi!", "Таким машину давать нельзя!"]],
+ "m3": [
+  ["[excited] Ooo! Videoga oldingmi?!", "Ооо! Ты снял это?!"],
+  ["[shocked] Kapot garmoshka bo'ldi-ku!", "Капот же в гармошку!"],
+  ["Bu kinodagidan ham zo'r urildi.", "Врезались круче, чем в кино."]],
+ "m4": [
+  ["[worried] Iltimos, hech kim jarohatlanmasin.", "Только бы никто не пострадал."],
+  ["[shocked] Voy, ko'z oldimda bo'ldi-ya.", "Ой, прямо у меня на глазах."],
+  ["Kimdir tez yordam chaqirsin.", "Вызовите кто-нибудь скорую."]],
+ "m5": [
+  ["[upset] Eh, temirga achinma, jon omon bo'lsin.", "Эх, не жаль железа, были бы живы."],
+  ["[scolding] Aytdim-a, sekin yurish kerak!", "Говорил же, ездить надо тихо!"],
+  ["[worried] Bor, qarab kel, yordam kerakmi.", "Сходи глянь, не нужна ли помощь."]],
+ "f1": [
+  ["[shocked] Voy! Haydovchi yaxshimikan?", "Ой! Водитель-то в порядке?"],
+  ["[worried] Tez yordamga qo'ng'iroq qiling!", "Позвоните в скорую!"],
+  ["[firm] Yaqin bormang, xavfli bo'lishi mumkin.", "Не подходите близко, может быть опасно."]],
+ "f2": [
+  ["[shouting] Voy dod, urilishdi! Urilishdi!", "Караул, столкнулись! Столкнулись!"],
+  ["[excited] O'z ko'zim bilan ko'rdim, hammasini!", "Своими глазами всё видела!"],
+  ["[loud] Ana u aybdor, ana u!", "Вон тот виноват, вон тот!"]],
+ "f3": [
+  ["[scared] Voy, yuragim! Tirikmi ular?", "Ох, сердце! Живы они?"],
+  ["[upset] Onalari bechora, eshitsa nima bo'ladi.", "Бедные матери, каково им услышать."],
+  ["[worried] Suv olib boringlar ularga.", "Отнесите им воды."]]},
+"see_fight": {
+ "m1": [
+  ["[joking] Boks bepul ekan, chipta so'rashmaydi.", "Бокс бесплатный, билетов не просят."],
+  ["[worried] Hoy, bo'ldi, osh sovib qoladi!", "Эй, хватит, плов остынет!"]],
+ "m2": [
+  ["[shouting] Hoy! Bas qilinglar!", "Эй! А ну прекратите!"],
+  ["[angry] Ko'chada mushtlashish uyat!", "Драться на улице стыдно!"]],
+ "m3": [
+  ["[excited] Jang! Qara, jang ketyapti!", "Драка! Гляди, дерутся!"],
+  ["[shocked] Voy, zo'r tushirdi-ku!", "Ого, как зарядил!"]],
+ "m4": [
+  ["[worried] Yigitlar, gaplashib hal qiling!", "Ребята, решите всё разговором!"],
+  ["[upset] Militsiya chaqirish kerak shekilli.", "Похоже, надо звать милицию."]],
+ "m5": [
+  ["[scolding] Uyalmaysanlarmi, bolalar!", "Не стыдно вам, дети!"],
+  ["[firm] Qani, qo'l berib yarashinglar.", "А ну, пожмите руки и миритесь."]],
+ "f1": [
+  ["[scared] To'xtating ularni, iltimos!", "Остановите их, пожалуйста!"],
+  ["[firm] Bolalar ko'rib turibdi, uyat!", "Дети же смотрят, стыдно!"]],
+ "f2": [
+  ["[shouting] Voy, urishyapti! Odamlar, keling!", "Ой, дерутся! Люди, сюда!"],
+  ["[loud] Erkak bo'lsang, gapda yut!", "Если мужик, победи словами!"]],
+ "f3": [
+  ["[scolding] Qo'yinglar, aka-ukadek yashanglar!", "Перестаньте, живите как братья!"],
+  ["[angry] Hozir supurgi bilan ajrataman!", "Сейчас веником разниму!"]]},
+"see_pole": {
+ "m1": [
+  ["[joking] Ustun ham yo'lni kesib o'tmoqchi edi.", "Столб, видно, дорогу переходил."],
+  ["[laughing] Endi svetofor dam oladi.", "Ну всё, светофор в отпуске."]],
+ "m2": [
+  ["[angry] Davlat mulkini sindirdi-ya!", "Казённое имущество сломал!"],
+  ["[shouting] Endi buni kim o'rnatadi?!", "И кто теперь это поставит?!"]],
+ "m3": [
+  ["[excited] Strayk! Ustun yiqildi!", "Страйк! Столб упал!"],
+  ["[shocked] Uni tepib uchirdi-ku!", "Ты смотри, снёс как кеглю!"]],
+ "m4": [
+  ["[upset] Bu hammamizniki edi-ku.", "Это же общее добро."],
+  ["[worried] Odam ustiga tushmagani yaxshi.", "Хорошо, что ни на кого не упал."]],
+ "m5": [
+  ["[scolding] Ustun joyida turgan edi, bolam!", "Столб-то стоял на месте, сынок!"],
+  ["[sighing] Kecha o'rnatishgan edi-ya.", "Вчера же только поставили."]],
+ "f1": [
+  ["[shocked] Voy, ustunni yiqitib ketdi!", "Ой, столб повалил и уехал!"],
+  ["[firm] Bu haqda xabar berish kerak.", "Об этом надо сообщить."]],
+ "f2": [
+  ["[shouting] Gursillab tushdi, eshitdingizmi?!", "Как грохнулся, слышали?!"],
+  ["[loud] Endi o'tish ham qiyin bo'ldi!", "Теперь и пройти трудно!"]],
+ "f3": [
+  ["[scared] Voy, sal bo'lmasa boshimga tushardi!", "Ой, чуть мне на голову не упал!"],
+  ["[scolding] Ko'r-ko'rona haydaydi bular!", "Ездят как слепые!"]]},
+"hello_taxi": {
+ "m1": [
+  ["Taksi! Meni kelinimdan olib qocholasizmi?", "Такси! Увезёте меня от невестки?"],
+  ["[joking] Aka, bepulga olib borasizmi? Hazil!", "Брат, довезёте бесплатно? Шучу!"],
+  ["Sariq mashina, sariq qovun, omad!", "Жёлтая машина, жёлтая дыня, удача!"]],
+ "m2": [
+  ["Bo'shmisan? Narxini ayt avval!", "Свободен? Сначала цену скажи!"],
+  ["[annoyed] Taksimisan yoki dam olyapsanmi?", "Ты такси или отдыхаешь тут?"],
+  ["Hisoblagich bormi, yo aldaysanmi?", "Счётчик есть или надуешь?"]],
+ "m3": [
+  ["Bro, Voskhodga qancha?", "Бро, до Восхода сколько?"],
+  ["Musiqang bo'lsa, ketdik!", "Если есть музыка, погнали!"],
+  ["Konditsioner ishlaydimi, aka?", "Кондиционер работает?"]],
+ "m4": [
+  ["Assalomu alaykum, bo'shmisiz?", "Здравствуйте, вы свободны?"],
+  ["Uzr, vokzalga olib borasizmi?", "Простите, до вокзала довезёте?"],
+  ["Shoshilmay haydasangiz, roziman.", "Если поедете не спеша, согласен."]],
+ "m5": [
+  ["Bolam, bozorga olib borib qo'y.", "Сынок, подвези до базара."],
+  ["Sekin haydaysanmi? Unda minaman.", "Тихо ездишь? Тогда сяду."],
+  ["Yaxshi taksi, toza ekan.", "Хорошее такси, чистое."]],
+ "f1": [
+  ["Kechirasiz, bo'sh mashinami?", "Извините, машина свободна?"],
+  ["ЦУМgacha olib borib qo'ying, iltimos.", "До ЦУМа подвезите, пожалуйста."],
+  ["Yaxshi, taksi kutib turgan edim.", "Хорошо, я как раз такси ждала."]],
+ "f2": [
+  ["Hoy taksi! Sumkalarim og'ir, kel!", "Эй, такси! Сумки тяжёлые, подъезжай!"],
+  ["Bozorga arzonroq qilasan-a?", "До базара скинешь же?"],
+  ["Bagajing kattami? Uchta qop bor!", "Багажник большой? У меня три мешка!"]],
+ "f3": [
+  ["Bolam, meni poliklinikaga olib bor.", "Сынок, отвези меня в поликлинику."],
+  ["Voy, yaxshi keldingda, oyog'im og'ridi.", "Ой, вовремя ты, ноги разболелись."],
+  ["Sen kimning o'g'lisan? Ko'zing tanish.", "Ты чей будешь? Глаза знакомые."]]}}
