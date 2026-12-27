@@ -5,6 +5,7 @@ extends Node
 # ===== что можно крутить =====
 const BUS_DB := {Cars = -3.0, People = 0.0, World = -5.0, Voice = 2.0, Screen = -6.0} ## громкость шин, дБ
 const DUCK_DB := -10.0 ## насколько тише всё остальное, пока говорят
+const ECHO := &"Echo" ## шина шагов в подъезде
 const DUCK_TIME := 0.25 ## с: за сколько стихает и возвращается
 ## сколько звучит сразу: фон, петли машин, короткие. Ещё один звук экрана и одна реплика сюжета: 24 на ПК, 12 на телефоне
 const SHARE := {pc = {beds = 4, cars = 9, shots = 9}, phone = {beds = 2, cars = 4, shots = 4}}
@@ -195,6 +196,17 @@ func _ready() -> void:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(n), bus_db(n))
+	if AudioServer.get_bus_index(ECHO) < 0: # эхо подъезда, громкость от шины людей
+		AudioServer.add_bus()
+		var bus := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, ECHO)
+		AudioServer.set_bus_send(bus, &"People")
+		var reverb := AudioEffectReverb.new()
+		reverb.room_size = 0.45
+		reverb.damping = 0.2
+		reverb.wet = 0.35
+		reverb.dry = 0.9
+		AudioServer.add_bus_effect(bus, reverb)
 	for i in int(SHARE.pc.shots):
 		var p := AudioStreamPlayer3D.new()
 		p.attenuation_filter_cutoff_hz = AIR_CUTOFF
@@ -348,9 +360,16 @@ func _once(key: String, sec: float) -> bool:
 func _on_step(speed: float) -> void:
 	var at := game.focus().global_position
 	var run := speed > RUN_FROM
-	play(("run_" if run else "step_") + surface(at), at, STEP_PLAYER * clampf(0.6 + speed * 0.06, 0.6, 1.1), &"People")
+	var stair := _in_house(at) # подъезд: голый бетон с эхом
+	play(("run_" if run else "step_") + ("tile" if stair else surface(at)), at, STEP_PLAYER * clampf(0.6 + speed * 0.06, 0.6, 1.1), ECHO if stair else &"People")
 	if run and _once("cloth", 0.9):
 		play("cloth", at + Vector3.UP, 0.35, &"People")
+
+
+func _in_house(at: Vector3) -> bool:
+	var city := game.sys("city") as Node
+	var blocks := city.get_node_or_null("Blocks") as Blocks if city else null
+	return blocks != null and blocks.inside(at)
 
 
 func _on_people_step(pos: Vector3, speed: float) -> void:
