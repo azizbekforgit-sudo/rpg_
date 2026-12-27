@@ -14,6 +14,8 @@ from friend import houses as friend_parts
 
 SEC = 17.4; STAIR_AT = 6.4; STAIR = 2.6      # секция P5: пролёты 3,2 3,2 | 2,6 лестница | 2,6 3,2 2,6
 DOOR_X = -0.61                               # HouseKit.DOOR_OFF: дверь от середины клетки, в зеркальной секции в другую сторону
+TOWER_W = 5.2; TOWER_D = 5.7             # башня вдоль и поперёк дома
+TOWER_DOOR = 3.17; PORCH_X = 1.25        # дверь башни от торца корпуса (K4: проём с крыльца)
 NEAR = 2.2                                   # деталь старого дома: середина в контуре дома + столько
 STREET_Y = 0.303                             # верх тротуара улиц
 OLD = re.compile(r'/(DetailedBuildings|Buildings|Landmarks)/(Bldg_\d+|s\d+_b\d+)(/|$)')   # дома старой карты
@@ -21,8 +23,8 @@ OLD = re.compile(r'/(DetailedBuildings|Buildings|Landmarks)/(Bldg_\d+|s\d+_b\d+)
 
 def places(path):
     cells = json.load(open(path, encoding='utf-8'))['cells']
-    keys = 'id type x y z yaw length width floors sections yard r g b seed'.split()
-    return [dict(zip(keys, row)) for rows in cells.values() for row in rows]
+    keys = 'id type x y z yaw length width floors sections yard r g b seed tower'.split()
+    return [{'tower': 0, **dict(zip(keys, row))} for rows in cells.values() for row in rows]
 
 
 def axes(h):
@@ -40,8 +42,13 @@ def rect(h, a0, a1, n0, n1):
 
 def doors(h):
     """середины дверей вдоль местной X"""
+    if h['type'] in ('G7', 'K4', 'D8'):       # один вход в башне (GalleryKit.doors)
+        s = -1 if h['tower'] < 0 else 1
+        inside = abs(h['tower']) == 2
+        end = (-s * TOWER_W / 2 if inside else 0) + s * (h['length'] - (TOWER_W if inside else 0)) / 2
+        return [end + s * (PORCH_X if h['type'] == 'K4' else TOWER_DOOR)]
     if h['type'] != 'P5':
-        return []                             # у других типов вход стоит не по секциям: добавить вместе с их моделями
+        return []                             # у школ вход свой
     n = max(1, int(h['sections'])); s = h['length'] / n; k = (s - STAIR) / (SEC - STAIR)
     at = STAIR_AT * k + STAIR / 2 - s / 2
     return [-h['length'] / 2 + s * (i + .5) + (-1 if i % 2 else 1) * (at + DOOR_X) for i in range(n)]
@@ -148,6 +155,16 @@ def main():
         a = rect(h, -half, half, -w, w).intersection(road).area
         if a > .5:
             bad['дом на дороге'].append(f'{hid}: {a:.1f} м²')
+
+        if abs(h['tower']) == 1:              # башня снаружи торца
+            s = h['tower']
+            box = rect(h, s * (half + .1), s * (half + TOWER_W), w - TOWER_D, w)
+            a = box.intersection(road).area
+            if a > .5:
+                bad['башня на дороге'].append(f'{hid}: {a:.1f} м²')
+            hit = [j for j in tree.query(box, 'intersects') if nc.top[solid[j]] > h['y'] + .6 and solid_poly[j].intersection(box).area > .05]
+            if hit:
+                (near_by if neighbour(h, hit) else bad)['в башне занято'].append(f'{hid}: деталей {len(hit)}')
 
     print(f'домов проверено: {len(H)}; витрин и вывесок оставлено деталей: {shops}')
     if not H:

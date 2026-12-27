@@ -39,6 +39,9 @@ func _initialize() -> void:
 		world.free()
 	for floors: int in [4, 5]:
 		bad += await _house("P5", floors)
+	for v: Array in [["G7", 10], ["K4", 4], ["D8", 9]]:
+		for tower: int in [1, -1, 2, -2]:
+			bad += await _towered(v[0], v[1], tower)
 	print("LESTNICA_OK" if bad == 0 else "LESTNICA_BAD %d" % bad)
 	quit(bad)
 
@@ -71,6 +74,24 @@ func _house(type: String, floors: int) -> int:
 		print("дом ", type, " этажей ", floors, " подъезд ", n + 1, ": ", r[0] if r[0] else "дошёл")
 	world.free()
 	return bad
+
+
+## дом с башней: те же коробки, что в blocks.gd; путь по галерее или коридору до двери на верхнем этаже
+func _towered(type: String, floors: int, tower: int) -> int:
+	var length := 48.0
+	var width := HouseKit.WIDTH
+	world = Node3D.new()
+	root.add_child(world)
+	_box(Vector3(0, -0.1, 0), Vector3(length + 30, 0.2, width + 30)) # земля
+	for s: Array in HouseKit.solids(type, floors, length, width, 1, tower):
+		_box(s[0], s[1], s[2])
+	var at: Vector3 = HouseKit.stair_origins(type, length, width, 1, tower)[0]
+	for s: Array in HouseStairs.solids(floors):
+		_box(at + s[0] * Vector3(-1 if tower < 0 else 1, 1, 1), s[1], s[2])
+	var r := await _walk(HouseKit.walk_path(type, floors, length, width, 1, tower), 4.48)
+	print("дом ", type, " этажей ", floors, " башня ", tower, ": ", r[0] if r[0] else "дошёл")
+	world.free()
+	return int(r[0] != "")
 
 
 func _walk(way: Array, speed: float) -> Array:
