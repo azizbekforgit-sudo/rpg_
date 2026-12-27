@@ -26,6 +26,12 @@ const OWN_NEAR := 70.0 ## м: ближе дорога уже твёрдая, т�
 const HOW_FOR := 25.0 ## с: сколько под целью видно, как её сделать; при повторе весь этап
 const SEAT_TIME := 1.5 ## с от начала этапа: игрока ещё сажают в машину
 const GROUND_WAIT := 8.0 ## с: дольше не ждём землю после загрузки
+const INVITE_NEAR := 100.0 ## м до кружка: предлагаем начать миссию
+const INVITE_AGAIN := 130.0 ## м: отъехал дальше, предложим снова
+const INVITE_FOR := 10.0 ## с: столько висит предложение, потом E снова просто «выйти»
+const INVITE_CLOSE := 25.0 ## м: ближе висит всё время
+const DARK_IN := 0.35 ## с: экран темнеет перед миссией
+const DARK_OUT := 0.6 ## с: и светлеет после смены места
 const LEFT_FAR := 120.0 ## м: отсюда не видно, как убирают пожарную машину
 
 
@@ -103,6 +109,9 @@ var own: Object = null: ## машина игрока из гаража: на н�
 var _left_car: Object = null ## пожарная после миссии: уберём, когда игрок уедет
 var _ended := {} ## прошлая миссия: её люди и чужие машины ещё в городе
 var _look := 0.0 ## с до проверки своей машины
+var _invite := {} ## {id, text, left}: предложение начать миссию
+var _starting := false ## экран темнеет, миссия вот-вот начнётся
+var _dark: ColorRect ## чёрный экран между миссией, сценкой и ездой
 var _stood_at := 1 ## при каком рейтинге расставлены миссии
 
 
@@ -254,7 +263,83 @@ func ask(pos: Vector3) -> Dictionary:
 			var a: Dictionary = s.ask(pos) if s.has_method("ask") else {}
 			if not a.is_empty() and (best.is_empty() or a.dist < best.dist):
 				best = a
+		if best.is_empty() and invite() != "": # издалека: всё, что рядом под рукой, важнее
+			best = {dist = INVITE_NEAR, text = invite(), call = accept}
 	return best
+
+
+## текст предложения начать миссию за 100 м до кружка; "" если предлагать нечего
+func invite() -> String:
+	return _invite.text if not _invite.is_empty() and _invite.left > 0.0 and not _starting else ""
+
+
+## E на предложение: экран темнеет, миссия начинается, доезжать до кружка не надо
+func accept() -> void:
+	if invite() == "":
+		return
+	var id: String = _invite.id
+	_invite.left = 0.0
+	_starting = true
+	_shade(1.0, DARK_IN)
+	_after(DARK_IN, func() -> void:
+		_starting = false
+		if not begin(id):
+			_shade(0.0, DARK_OUT))
+
+
+func _look_invite(dt: float) -> void:
+	var next := next_chapter()
+	if next.is_empty() or not next.has("after") or _starting:
+		_invite = {} if not _starting else _invite
+		return
+	for s: Object in _stands:
+		if s._data.id != next.id or not s.has_method("spot"):
+			continue
+		var far: float = s.spot().distance_to(game.focus().global_position)
+		if far > INVITE_AGAIN:
+			_invite = {}
+			return
+		if _invite.get("id", "") != next.id:
+			if far > INVITE_NEAR:
+				return
+			_invite = {id = next.id, left = INVITE_FOR, text = Words.f("начать миссию «%s»", [title_of(next)])}
+		var wanted := game.sys("wanted")
+		var taxi := game.sys("taxi")
+		if wanted and wanted.stars > 0 or taxi and not taxi.order.is_empty(): # не до миссии: предложим, когда освободится
+			_invite = {}
+			return
+		_invite.left = INVITE_FOR if far < INVITE_CLOSE else _invite.left - dt
+		return
+
+
+## чёрный экран: to 1 темнеет, 0 светлеет; sec 0 сразу
+func _shade(to: float, sec: float) -> void:
+	if not is_inside_tree():
+		return
+	if _dark == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 32 # выше сценки и ролика
+		layer.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(layer)
+		_dark = ColorRect.new()
+		_dark.color = Color(0, 0, 0, 0)
+		_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_dark)
+	if _dark.has_meta("tween") and _dark.get_meta("tween").is_valid():
+		_dark.get_meta("tween").kill()
+	if sec <= 0.0:
+		_dark.color.a = to
+		return
+	var tween := _dark.create_tween().set_ignore_time_scale(true)
+	tween.tween_property(_dark, "color:a", to, sec)
+	_dark.set_meta("tween", tween)
+
+
+## сменилось место или вид: прячем скачок под чёрным и плавно открываем
+func _open_eyes() -> void:
+	_shade(1.0, 0.0)
+	_shade(0.0, DARK_OUT)
 
 
 ## метки на мини-карте: где начинается сюжет и миссии
@@ -509,6 +594,7 @@ func abort() -> void:
 	_take_car(run)
 	_clear_world(run)
 	_screen_clear()
+	_shade(0.0, DARK_OUT)
 	_stand_up()
 
 
@@ -600,6 +686,9 @@ func _play() -> void:
 	if stage.type in SHOWS: # у ролика и сценки свои голоса
 		_hush()
 	module.run(_attempt.ctx)
+	if stage.type in SHOWS or _run.try > 1 or _run.get("after_show", false):
+		_open_eyes()
+	_run.after_show = stage.type in SHOWS
 	var hud := game.sys("hud")
 	if hud and stage.has("how") and not mine.closed:
 		hud.how(Words.of(stage, "how"), HOW_FOR if _run.try == 1 else INF)
@@ -681,6 +770,8 @@ func _advance(attempt: Dictionary) -> void:
 	var reason: String = attempt.reason
 	_close()
 	if result == "done":
+		if _by_id[stage_id].type in SHOWS: # до следующего этапа кадр не мелькает
+			_shade(1.0, 0.0)
 		_run.errors = 0
 		_run.try = 1
 		var next: String = attempt.get("next", _by_id[stage_id].next)
@@ -729,6 +820,7 @@ func _complete() -> void:
 	if economy:
 		paid = economy.chapter(data.id, sum)
 	_screen_clear()
+	_open_eyes()
 	var hud := game.sys("hud")
 	if hud:
 		hud.done(title_of(data), paid if paid > 0 else sum)
@@ -889,6 +981,8 @@ func step(dt: float) -> void:
 	for s: Object in _stands.duplicate(): # въезд в кружок начинает миссию и убирает список
 		if s in _stands and s.has_method("step"): # первый кружок мог начать миссию и убрать остальные
 			s.step(dt)
+	if game and game.is_ready and not busy() and game.focus():
+		_look_invite(dt)
 	var module: Object = _attempt.get("module")
 	if module and not _attempt.closed:
 		_attempt.time += dt

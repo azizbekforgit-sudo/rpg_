@@ -651,6 +651,10 @@ func _drive(p: Node) -> void:
 func _leave_keys(dt: float) -> void:
 	if _car == null or locked:
 		return
+	var story := game.sys("story")
+	if story and story.has_method("invite") and story.invite() != "" and Keys.take("interact"): # за 100 м до миссии E начинает её
+		story.accept()
+		return
 	if Keys.take("interact"):
 		if _speed(_car) <= CAN_START:
 			exit()
@@ -738,7 +742,11 @@ func _prompts(p: Node) -> void:
 		passenger = _ask_seat(pos)
 	var hud := game.sys("hud")
 	if hud:
-		hud.prompt(Keys.ask(_best))
+		var story := game.sys("story")
+		if _car and story and story.has_method("invite") and story.invite() != "":
+			hud.prompt(Keys.ask({text = story.invite()}))
+		else:
+			hud.prompt(Keys.ask(_best))
 	if not _best.is_empty() and Keys.take("interact"):
 		_best.call.call()
 	elif not passenger.is_empty() and Keys.take("passenger"):

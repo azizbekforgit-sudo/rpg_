@@ -19,6 +19,9 @@ var game: Game
 var _todo: Array = [] ## дома, которые ещё не построены
 var _mat: StandardMaterial3D
 var _wait := 0.0
+var _lamp_list: Array = [] ## [x, z, поворот]; их сбивает машина, как все фонари города
+var _lamp_mm: MultiMesh
+var _lamp_shapes: Array = []
 
 
 class Draw:
@@ -165,14 +168,48 @@ func _lamps(list: Array) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.PROPS
 	add_child(body)
+	_lamp_list = list
+	_lamp_mm = mm
 	for i in list.size():
 		var at := Vector3(list[i][0], 0.15, list[i][1])
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, list[i][2]), at)) # плечо смотрит на дорогу
 		_solid(body, Vector3(0.3, 7.0, 0.3), at + Vector3(0, 3.5, 0))
+		_lamp_shapes.append(body.get_child(-1))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = _mat
 	add_child(node)
+
+
+## стоящие фонари рядом как записи props.gd (at в studs)
+func records(at: Vector2, radius: float) -> Array:
+	var out: Array = []
+	for i in _lamp_shapes.size():
+		var pos := Vector3(_lamp_list[i][0], 0.15, _lamp_list[i][1])
+		var flat := Vector2(pos.x, pos.z) / U.STUD
+		if not _lamp_shapes[i].disabled and at.distance_to(flat) <= radius:
+			out.append({id = "film%d" % i, kind = "lamp_post", at = flat, y = pos.y, yaw = float(_lamp_list[i][2]), trunk = 0.0, source = "Film", key = i, pos = pos, fall = "fall", from = 14.0, kg = 110.0, half = Vector2(0.6, 0.6)})
+	return out
+
+
+## фонарь снят с места: его вид с началом в основании
+func take(i: int) -> Node3D:
+	_show_lamp(i, false)
+	var node := MeshInstance3D.new()
+	node.mesh = _lamp_mm.mesh
+	node.material_override = _mat
+	node.rotation.y = _lamp_list[i][2]
+	return node
+
+
+func give_back(i: int) -> void:
+	_show_lamp(i, true)
+
+
+func _show_lamp(i: int, on: bool) -> void:
+	_lamp_shapes[i].set_deferred("disabled", not on)
+	var turn := Basis(Vector3.UP, _lamp_list[i][2]) if on else Basis.from_scale(Vector3.ONE * 0.0001)
+	_lamp_mm.set_instance_transform(i, Transform3D(turn, Vector3(_lamp_list[i][0], 0.15, _lamp_list[i][1])))
 
 
 # ---------- библиотека ----------

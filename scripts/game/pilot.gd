@@ -4,6 +4,12 @@ extends Node
 const Logic := preload("res://scripts/game/drive_logic.gd")
 # числа, которые можно крутить
 const PATIENCE := 1.0 ## с: столько упирается, потом сдаёт назад
+const PATIENCE_WALL := 0.35 ## с: то же, если перед носом стена или столб
+const LOOK_EVERY := 0.08 ## с: как часто водитель «смотрит» по сторонам
+const LOOK_TIME := 0.9 ## с: на столько вперёд видит препятствие
+const LOOK_SIDES := [0.0, 0.14, -0.14, 0.3, -0.3, 0.52, -0.52, 0.85, -0.85, 1.25, -1.25] ## рад: куда пробует свернуть
+const STOPS := 9.0 ## м/с²: как тормозит перед препятствием, которое не объехать
+const LEAD := 0.8 ## с: преследователь целится туда, где такси будет через столько
 const GRIP := 30.0 ## повороты маршрута: больше - быстрее в повороте
 const BRAKE := 28.0 ## studs/с²: насколько рано тормозит перед поворотом (сама машина может около 31)
 const SLOWEST := 34.0 ## studs/с в самом крутом повороте
@@ -11,7 +17,7 @@ const FLANK := 11.0 ## studs: чёрные заходят на столько с
 const CUT := 26.0 ## studs перед носом: туда подрезают
 const CROWD := 34.0 ## studs: ближе вторая машина к стоящему такси не лезет
 const VACANT := 6.0 ## м: ближе к другой машине на дорогу не ставим
-const MOVED := 25.0 ## studs: уехала на столько - значит, не застряла
+const MOVED := 45.0 ## studs: уехала на столько - значит, не застряла
 const IDLE_HIDDEN := 4.0 ## с на одном месте: переставить, если игрок не видит
 const IDLE_SEEN := 10.0 ## с: переставить и на виду, но только далеко
 const IDLE_FAR := 160.0 ## studs: это далеко
@@ -94,7 +100,7 @@ func clear() -> void:
 func _add(name_: String, mode: String, speed: float) -> void:
 	drivers[name_] = {mode = mode, speed = speed, points = [], routed = 0.0, stuck = Logic.new_state(),
 		flipped = 0.0, burst = 0.0, ring = [], at = 0, lead = 0, edges = Vector2(-INF, INF), keep = 0.0, catch = true, spot = Vector3.ZERO, sees = false,
-		idle = 0.0, idle_at = Vector3.INF, retry = 0.0}
+		idle = 0.0, idle_at = Vector3.INF, retry = 0.0, look = 0.0, turn = 0.0, free = INF, wall = INF, escape = 0.0, exit_to = Vector3.ZERO}
 
 
 ## где сейчас игрок: [позиция (studs), взгляд]
@@ -235,6 +241,137 @@ static func room_of(d: Dictionary, pos: Vector3) -> Vector2:
 	return Vector2(minf(d.edges.x - off, 0.0), maxf(d.edges.y - off, 0.0))
 
 
+## точка на маршруте не ближе reach (studs): едет плавной дугой, а не от угла к углу
+static func along(pos: Vector3, points: Array, reach: float) -> Vector3:
+	var from := pos
+	var left := reach
+	for p: Vector3 in points:
+		var way := Vector2(p.x - from.x, p.z - from.z).length()
+		if way >= left:
+			return from.lerp(p, left / way)
+		left -= way
+		from = p
+	return points[-1]
+
+
+## сколько метров свободно в сторону angle (рад, плюс вправо), если ехать всей шириной машины. Город и предметы, не машины
+static func room_ahead(car: Node3D, angle: float, reach: float, skip: Variant = null) -> float:
+	var dir := (-car.global_basis.z).rotated(Vector3.UP, -angle)
+	dir.y = 0.0
+	dir = dir.normalized()
+	var right := dir.cross(Vector3.UP)
+	var from: Vector3 = car.global_position + Vector3.UP * (0.55 - car.height)
+	var space := car.get_world_3d().direct_space_state
+	var out := reach
+	for side: float in [-1.0, 0.0, 1.0]:
+		var a: Vector3 = from + right * side * (car.half.x + 0.15)
+		var q := PhysicsRayQueryParameters3D.create(a, a + dir * (reach + car.half.z), Layers.CITY | Layers.PROPS)
+		if skip != null: # упёрся: теперь и машины считаются, кроме своей и цели
+			q.collision_mask |= Layers.CARS
+			q.exclude = skip
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty() and hit.normal.y < 0.6: # подъём дороги не стена
+			out = minf(out, maxf(0.0, a.distance_to(hit.position) - car.half.z))
+	return minf(out, _rail_ahead(car, dir, right, reach, skip))
+
+
+## перила: прутья тонкие, луч проходит между ними. Плоский ящик шириной с машину их не пропустит
+static func _rail_ahead(car: Node3D, dir: Vector3, right: Vector3, reach: float, skip: Variant) -> float:
+	var space := car.get_world_3d().direct_space_state
+	var box := BoxShape3D.new()
+	box.size = Vector3((car.half.x + 0.1) * 2.0, 0.7, 0.1)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = box
+	q.transform = Transform3D(Basis(right, Vector3.UP, -dir), car.global_position + Vector3.UP * (1.0 - car.height))
+	q.motion = dir * (reach + car.half.z)
+	q.collision_mask = Layers.CITY | Layers.PROPS
+	if skip != null:
+		q.collision_mask |= Layers.CARS
+		q.exclude = skip
+	else:
+		q.exclude = [car.get_rid()]
+	var got := space.cast_motion(q)
+	if got.is_empty() or got[1] >= 1.0:
+		return INF
+	q.transform.origin += q.motion * got[1]
+	q.margin = 0.05
+	var rest := space.get_rest_info(q)
+	if not rest.is_empty() and rest.normal.y > 0.6: # подъём дороги не стена
+		return INF
+	return maxf(0.0, q.motion.length() * got[1] - car.half.z)
+
+
+## водитель смотрит вперёд и выбирает, куда рулить: ближе всего к want (рад), но туда, где свободно.
+## Пишет в d: turn (куда), free (м свободно там), wall (м до стены прямо по носу)
+func _watch(d: Dictionary, car: Object, want: float, goal_far: float, dt: float) -> void:
+	d.look -= dt
+	if d.look > 0.0:
+		return
+	d.look = LOOK_EVERY
+	var v: Vector3 = car.linear_velocity
+	var pace := Vector2(v.x, v.z).length()
+	var reach := clampf(pace * pace / (2.0 * STOPS) + 6.0, 6.0, 45.0) # весь тормозной путь
+	var skip: Variant = null
+	if car.linear_velocity.length() < 3.0 or d.stuck.jams > 0:
+		var taxi: Object = cars.get_car("taxi")
+		skip = [car.get_rid()] if taxi == null or not d.mode in ["hunt", "police"] else [car.get_rid(), taxi.get_rid()]
+	d.wall = room_ahead(car, 0.0, 6.0, skip)
+	d.slide = INF
+	if pace > 8.0: # куда несёт на самом деле, а не куда смотрит нос
+		var drift: float = (-car.global_basis.z).signed_angle_to(v, Vector3.DOWN)
+		var room := room_ahead(car, drift, reach, skip)
+		d.slide = room if room < reach else INF
+	want = clampf(want, -1.25, 1.25)
+	var need := minf(reach, maxf(3.0, goal_far))
+	var best := INF
+	for side: float in LOOK_SIDES:
+		var angle := clampf(want + side, -1.4, 1.4)
+		var free := room_ahead(car, angle, need, skip)
+		var cost := absf(side) + (1.0 - free / need) * 4.0
+		if cost < best:
+			best = cost
+			d.turn = angle
+			d.free = free if free < need else INF
+		if side == 0.0 and free >= need: # куда надо, туда и свободно
+			return
+
+
+## крутится на пятачке дольше 2,5 с: бросает цель и 1,8 с едет туда, где просторнее всего
+func _escape(d: Dictionary, car: Object, pos: Vector3, goal: Vector3, dt: float) -> Vector3:
+	d.escape -= dt
+	if d.escape <= 0.0 and d.idle > 2.5 and car.linear_velocity.length() < 4.0:
+		var best := -1.0
+		for i in 12:
+			var angle := TAU * i / 12.0
+			var free := room_ahead(car, angle, 22.0, [car.get_rid()])
+			free *= 1.15 if absf(angle_difference(angle, 0.0)) < 1.0 else 1.0 # вперёд охотнее
+			if free > best:
+				best = free
+				d.exit_to = pos + (-car.global_basis.z).rotated(Vector3.UP, -angle) * maxf(8.0, free * 0.8) / U.STUD
+		d.escape = 1.8
+		d.points = []
+	return d.exit_to if d.escape > 0.0 else goal
+
+
+## сдаёт назад умно: сразу видит, куда потом ехать, и не упирается задом. true: сейчас назад
+func _unstick(d: Dictionary, car: Object, want: float, dt: float) -> bool:
+	var st: Dictionary = d.stuck
+	if st.back <= 0.0:
+		if absf(want) > 1.25 and d.wall < 2.0 and car.speed < 3.0: # цель сзади, а перед носом стена: сразу назад с рулём
+			st.back = 1.4
+			st.turn = 0.0
+			st.since = 0.0
+			st.side = -signf(want)
+			st.jams = mini(st.jams + 1, 4)
+		return false
+	var back := room_ahead(car, PI, 6.0)
+	if back < 1.0 or st.get("since", 0.0) > 0.45 and d.wall > 5.5 and absf(want) < 0.9: # сзади стена или впереди уже свободно
+		st.back = 0.0
+		return false
+	st.since = st.get("since", 0.0) + dt
+	return true
+
+
 ## съехала с дороги и до цели не проехать по прямой: сначала обратно на дорогу. null - прямо можно
 static func detour(car: Node3D, roads: Variant, goal: Vector3) -> Variant:
 	var pos := car.global_position / U.STUD
@@ -289,6 +426,8 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 	var hunting: bool = d.mode in ["hunt", "police"]
 	if d.mode == "police" and not d.sees:
 		at = d.spot
+	elif hunting: # целится с упреждением: срезает угол, а не едет хвостом
+		at += _lead(away)
 	var hidden := not seen(pos)
 	# перевернулась: на колёса; отстала или застряла: тихо на дорогу, пока игрок не видит
 	d.flipped = d.flipped + dt if car.global_basis.y.y < 0.3 else 0.0
@@ -319,7 +458,7 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 				d.points = Logic.route(graph, pos, look, at)
 			while d.points.size() > 1 and Logic.passed(pos, look, d.points[0]):
 				d.points.pop_front()
-			goal = d.points[0] if not d.points.is_empty() else at
+			goal = along(pos, d.points, clampf(car.linear_velocity.length() / U.STUD * 0.45, 16.0, 48.0)) if not d.points.is_empty() else at
 		if near < Logic.NEAR * 1.5 and (d.mode == "hunt" or d.sees):
 			goal = _flank(name_, pos, at) if d.keep <= 0.0 else _wait_spot(name_, pos, at)
 	elif d.mode == "track":
@@ -329,7 +468,8 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 		for i in 3:
 			d.points.append(d.ring[wrap_on(d.at + ahead + i, d.ring.size(), d.lead)])
 		goal = d.points[0]
-	var out_of: Variant = detour(car, graph, goal)
+	goal = _escape(d, car, pos, goal, dt)
+	var out_of: Variant = detour(car, graph, goal) if d.escape <= 0.0 else null
 	if out_of != null:
 		goal = out_of
 	var speed: float = track_speed(d.ring, d.at, d.lead, d.speed) if d.mode == "track" else corner(pos, d.points, d.speed)
@@ -353,13 +493,36 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 		if side != 0.0:
 			rel = Vector3(side, 0, -maxf(20.0, absf(car.speed / U.STUD) * 0.5))
 	var was: int = d.stuck.jams
-	var out := Logic.maneuver(d.stuck, rel.x, rel.z, car.speed / U.STUD, speed, car.linear_velocity.length() / U.STUD, dt, PATIENCE)
-	if d.stuck.jams > was: # после заднего хода маршрут заново
+	var want := atan2(rel.x, -rel.z)
+	_watch(d, car, want, Vector2(rel.x, rel.z).length() * U.STUD - 3.0, dt)
+	if absf(want) < 1.9 and (d.free < INF or absf(angle_difference(want, d.turn)) > 0.05): # прямо нельзя: объезжает и сбавляет
+		var far := maxf(14.0, Vector2(rel.x, rel.z).length())
+		rel = Vector3(sin(d.turn) * far, 0, -cos(d.turn) * far)
+		if d.free < INF:
+			speed = minf(speed, maxf(9.0, sqrt(2.0 * STOPS * maxf(0.0, d.free - 1.5)) / U.STUD))
+	if d.get("slide", INF) < INF:
+		speed = minf(speed, maxf(9.0, sqrt(2.0 * STOPS * maxf(0.0, d.slide - 1.5)) / U.STUD))
+	_unstick(d, car, want, dt)
+	var out := Logic.maneuver(d.stuck, rel.x, rel.z, car.speed / U.STUD, speed, car.linear_velocity.length() / U.STUD, dt, PATIENCE_WALL if d.wall < 1.2 else PATIENCE)
+	if d.stuck.jams > was: # после заднего хода маршрут заново; назад с рулём так, чтобы нос смотрел туда, где свободно
 		d.points = []
+		d.stuck.since = 0.0
+		d.look = 0.0
+		_watch(d, car, want, 12.0, 0.0)
+		d.stuck.side = -signf(d.turn) if absf(d.turn) > 0.05 else d.stuck.side
 	car.control(out[0], out[1], false)
 	if d.stuck.back <= 0.0 and car.global_basis.y.y > 0.8:
 		_assist(car, rel, speed, 16.0 if d.burst > 0.0 else 5.0)
 	d.burst -= dt
+
+
+## на сколько (studs) вперёд такси целиться
+func _lead(away: float) -> Vector3:
+	var taxi: Object = cars.get_car("taxi")
+	if taxi == null or away < 25.0:
+		return Vector3.ZERO
+	var v: Vector3 = taxi.linear_velocity / U.STUD
+	return Vector3(v.x, 0, v.z) * LEAD * clampf(away / 90.0, 0.2, 1.0)
 
 
 ## место на маршруте чуть впереди: сюда машину ставят, только когда игрок не видит

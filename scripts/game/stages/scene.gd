@@ -9,7 +9,7 @@ extends RefCounted
 const Props := preload("res://scripts/game/mission_props.gd")
 const Video := preload("res://scripts/game/stages/video.gd")
 const HEAD := 1.62 ## м, взрослый
-const LIMIT := 10.0 ## с: вся сценка с посадкой
+const LIMIT := 45.0 ## с: вся сценка с посадкой: все реплики звучат в кадре, ничего не обрывается
 const OPEN := 2.8 ## общий план, если реплик нет
 const CLOSE := 2.4 ## посадка в машину
 const LAST := 1.6 ## последний общий план

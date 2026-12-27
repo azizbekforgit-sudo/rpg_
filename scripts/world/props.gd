@@ -143,6 +143,9 @@ func hit(car: RigidBody3D, velocity: Vector3, mass: float) -> float:
 	var objects: Node = game.sys("objects")
 	if objects:
 		around.append_array(objects.records(at, half.y + start * AHEAD + 6.0))
+	var film: Node = game.sys("film") # фонари улицы из ролика
+	if film:
+		around.append_array(film.records(at, half.y + start * AHEAD + 6.0))
 	var road: float = car.global_position.y - (car.height if car is Car else 0.0)
 	for record: Dictionary in around:
 		var known: bool = PropStrength.KINDS.has(record.kind)
@@ -218,6 +221,8 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 			return {}
 		node.add_child(piece)
 		lamps.set_hidden(record.key, record.id, true)
+	elif record.source == "Film":
+		node.add_child(game.sys("film").take(record.key))
 	elif record.source == "Objects":
 		var piece: Node3D = game.sys("objects").take(record.id)
 		if piece == null:
@@ -275,6 +280,8 @@ func _put_back(lifted: Dictionary) -> void:
 		(city.get_children().filter(func(c: Node) -> bool: return c is Trees)[0] as Trees).set_hidden(record.key, record.id, false)
 	elif record.source == "Lamps":
 		(city.get_node("Lamps") as Lamps).set_hidden(record.key, record.id, false)
+	elif record.source == "Film":
+		game.sys("film").give_back(record.key)
 	elif record.source == "Objects":
 		game.sys("objects").give_back(record.id)
 	else:
