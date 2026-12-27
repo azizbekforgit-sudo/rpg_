@@ -61,7 +61,7 @@ func read(data: Dictionary) -> void:
 			_cells[cell].append(houses.size())
 			houses.append({id = str(r[0]), type = str(r[1]), pos = pos, length = float(r[6]), width = float(r[7]),
 				floors = int(r[8]), sections = maxi(1, int(r[9])), color = Color8(int(r[11]), int(r[12]), int(r[13])),
-				seed = int(r[14]), xf = Transform3D(turn, pos), cell = cell, lod = -1, body = null, leaves = []})
+				seed = int(r[14]), xf = Transform3D(turn, pos), cell = cell, lod = -1, body = null, leaves = [], occluder = null})
 
 
 # ===== что снаружи =====
@@ -180,6 +180,7 @@ func _plan(p: Vector3) -> void:
 					if lod >= 0:
 						_need(h, lod)
 					_leaves(h, lod == 0)
+					_occluder(h, lod == 0 or lod == 1) # ближе MIDDLE
 				if lod >= 0:
 					seen[i] = true
 				if d < city.solid and h.body == null and not _bodies.has(i):
@@ -191,6 +192,7 @@ func _plan(p: Vector3) -> void:
 		if not seen.has(i):
 			var h: Dictionary = houses[i]
 			_leaves(h, false)
+			_occluder(h, false)
 			if h.lod >= 0:
 				h.lod = -1
 				changed[h.cell] = true
@@ -225,6 +227,50 @@ func _leaves(h: Dictionary, on: bool) -> void:
 		leaf.transform = h.xf * hinge
 		add_child(leaf)
 		h.leaves.append(leaf)
+
+
+## стены дома закрывают то, что за ними: видеокарта это не рисует (выключатель Quality.OCCLUSION)
+func _occluder(h: Dictionary, on: bool) -> void:
+	if not on:
+		if h.occluder != null:
+			h.occluder.queue_free()
+			h.occluder = null
+		return
+	if h.occluder != null or h.type != "P5": # у других типов проёмы и галереи свои
+		return
+	var shape := ArrayOccluder3D.new()
+	var arrays := occluder_arrays(h)
+	shape.set_arrays(arrays[0], arrays[1])
+	var node := OccluderInstance3D.new()
+	node.occluder = shape
+	node.transform = h.xf
+	add_child(node)
+	h.occluder = node
+
+
+## [вершины, индексы] в осях дома: коробки квартир чуть внутри стен. Лестничные клетки свободны: в них стоит камера
+static func occluder_arrays(h: Dictionary) -> Array:
+	var half := HouseStairs.W / 2.0 + 0.05
+	var edge: float = h.length / 2.0 - 0.2
+	var z: float = h.width / 2.0 - 0.2 # окна утоплены на 0,12
+	var top: float = HouseKit.LOW + HouseKit.H * h.floors - 0.1
+	var spans: Array = []
+	var from := -edge
+	for s: Vector3 in HouseKit.stair_origins(h.type, h.length, h.width, h.sections):
+		spans.append([from, s.x - half])
+		from = s.x + half
+	spans.append([from, edge])
+	var points := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for span: Array in spans:
+		if span[1] - span[0] < 0.5:
+			continue
+		var first := points.size()
+		for n in 8: # биты номера: x, y, z
+			points.append(Vector3(span[n & 1], top if n & 2 else 0.0, z if n & 4 else -z))
+		for i: int in [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3]:
+			indices.append(first + i)
+	return [points, indices]
 
 
 static func _key(type: String, floors: int, lod: int, part: String) -> String:

@@ -566,6 +566,8 @@ func _accept(n: String, data: Dictionary) -> void:
 	var reach_near := dnear if n.begins_with(D) else near
 	var kept: Array = []
 	for g: Array in data.groups:
+		if g[3] == 0: # всё из группы сняли новые дома: пустую не рисуем
+			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true

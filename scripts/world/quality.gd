@@ -14,6 +14,7 @@ const LEVELS := [
 const HEAVY := ["fine", "grass", "cones", "rays"] ## на телефоне выключено на любом уровне
 const SHADOW_FAR := [0.0, 100.0, 160.0] ## м, тени от солнца на ПК по уровням
 const SHADOW_FAR_PHONE := [0.0, 36.0, 60.0]
+const OCCLUSION := true ## не рисовать то, что за домами (коробки ставит blocks.gd). false: выключить
 const SUN_SIZE := 0.7 ## градусы: больше = тень мягче вдали от предмета. Только на «красивой»
 const LOW_SCALE := 0.75 ## на «низкой» мир рисуется в этой доле разрешения, надписи остаются чёткими
 const SLOW_PC := 45.0 ## FPS: медленнее этого в среднем за WINDOW авто на ПК снижает уровень
@@ -109,6 +110,7 @@ func apply(to: int) -> void:
 	level = to
 	var full := level == 3 and not phone
 	var view := get_viewport()
+	view.use_occlusion_culling = OCCLUSION
 	view.scaling_3d_scale = LOW_SCALE if level == 1 else 1.0
 	view.msaa_3d = Viewport.MSAA_DISABLED if phone or level == 1 else Viewport.MSAA_2X
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if full else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
