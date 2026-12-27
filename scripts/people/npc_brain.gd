@@ -453,8 +453,9 @@ func talk(a: Variant, b: Variant) -> bool:
 		_rec(n)
 		if _held.has(n.id) or n.state not in CALM or n.afraid_until > now():
 			return false
-	change(a, "Talk", {partner = {kind = "npc", id = b.id}, turn = 0})
-	change(b, "Talk", {partner = {kind = "npc", id = a.id}, turn = 1})
+	var each := randi_range(1, 2) # вдвоём 2 или 4 фразы
+	change(a, "Talk", {partner = {kind = "npc", id = b.id}, turn = 0, lines = each})
+	change(b, "Talk", {partner = {kind = "npc", id = a.id}, turn = 1, lines = each})
 	return true
 
 
@@ -518,6 +519,14 @@ func face(n: Variant, pos: Vector3) -> void:
 
 func say(n: Variant, reason: String) -> void:
 	people.say(n.id, reason, randi_range(1, 100))
+
+
+## реплика беседы
+func small_talk(n: Variant) -> void:
+	if people.has_method("speak"):
+		people.speak(n.id, "small_talk")
+	else:
+		say(n, "talk")
 
 
 func play(n: Variant, anim: String) -> void:

@@ -4,10 +4,19 @@ extends Node3D
 ## Без мозга (set_brain) жители просто гуляют.
 
 signal said(id: int, reason: String, n: int) ## фраза над головой
+signal spoke(id: int, line: Dictionary) ## новая реплика: {uz, ru, file, n, reason, voice, sec}
 signal stimulus(kind: String, pos: Vector3, data: Dictionary) ## hit, down, carHit, carRush, bump: для мозга
 signal despawned(id: int)
 
 const NpcViewScript := preload("res://scripts/people/npc_view.gd")
+const Talk := preload("res://scripts/people/npc_talk.gd")
+const Chatter := preload("res://scripts/people/npc_chatter.gd")
+const DRIVERS := ["crash_shout", "crash_end", "honk_wait", "cut_off", "red_run"] ## водителей слышно поверх болтовни
+## нет новых фраз: старый повод из npc_lines.json
+const OLD := {small_talk = "talk", crash_shout = "argue", crash_end = "bump", honk_wait = "argue", cut_off = "argue"}
+const EARSHOT := 45.0 ## м от игрока: тут говорят не больше двух сразу
+const SPOT := 12.0 ## м: одно место
+const PAUSE := 2.0 ## с между репликами в одном месте
 const S := U.STUD
 const WALK := 5.0 * S
 const RUN := 15.0 * S
@@ -139,6 +148,7 @@ var _brain := Callable()
 var _can_cross := Callable() ## (phase) -> bool; пусто: берём у traffic
 var _talking: Array = [] ## [{at, pos}]
 var _said_at := {}
+var _lines: Array = [] ## новые реплики [{id, pos, until}]
 var _car_last := {}
 var _car_vel := {}
 var _car_mark := {}
@@ -160,6 +170,7 @@ func _ready() -> void:
 
 func start() -> void:
 	add_child(RoomPeople.new(game, self))
+	add_child(Chatter.new(game, self))
 	var city: Node = game.sys("city")
 	if city and not game.is_ready:
 		PersonMesh.data(1)
@@ -363,6 +374,44 @@ func say(id: int, reason: String, index := 1) -> bool:
 			said.emit(id, reason, v)
 			return true
 	return false
+
+
+## новая реплика из npc_talk.json голосом этого человека; n > 0: именно эта
+func speak(id: int, reason: String, n := 0) -> bool:
+	var npc := get_npc(id)
+	if not npc or npc.hp <= 0 or npc.state == "Down":
+		return false
+	var voice := Talk.voice_of(npc.model, npc.stat, npc.role)
+	if Talk.lines(reason, voice).is_empty():
+		var old: String = OLD.get(reason, reason)
+		return NpcLines.has(old, npc.role) and say(id, old, randi_range(1, 100))
+	_lines = _lines.filter(func(l: Dictionary) -> bool: return _clock < l.until + PAUSE)
+	if reason not in DRIVERS and not _may_speak(id, npc.pos):
+		return false
+	var line := Talk.pick(reason, voice, n)
+	_lines.append({id = id, pos = npc.pos, until = _clock + line.sec})
+	spoke.emit(id, line)
+	return true
+
+
+func _may_speak(id: int, pos: Vector3) -> bool:
+	var focus: Node3D = game.focus() if game else null
+	var ear := focus.global_position if focus else pos
+	var talking := 0
+	for l: Dictionary in _lines:
+		if l.id == id or l.pos.distance_to(pos) < SPOT:
+			return false
+		if _clock < l.until and l.pos.distance_to(ear) < EARSHOT:
+			talking += 1
+	return talking < 2 or pos.distance_to(ear) >= EARSHOT
+
+
+## с: сколько ещё звучит его реплика
+func talking_left(id: int) -> float:
+	for l: Dictionary in _lines:
+		if l.id == id and l.until > _clock:
+			return l.until - _clock
+	return 0.0
 
 
 ## урон умножается на weakness характера; from: {kind: "player"|"npc", id}

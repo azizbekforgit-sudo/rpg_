@@ -10,6 +10,7 @@ const WINDUP := 0.45 ## с: замах видно, можно успеть за�
 const WINDUP_QUICK := 0.4
 const SLOT_DIST := 4.0 ## м: ближе встаёт в очередь на удар
 const TURN_REST := 1.5 ## с: ударил, уступает очередь другому
+const TURN := 6.5 ## с на одну реплику разговора: фраза и пауза
 const QUICK := ["cop", "guard", "criminal"] ## замах WINDUP_QUICK
 
 
@@ -161,10 +162,10 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 				return "done"
 			b.face(n, pos)
 			d.t += dt
-			if d.t >= d.said * 5 + d.turn * 2.5 and d.said < d.lines:
+			if d.t >= d.said * TURN * 2 + d.turn * TURN and d.said < d.lines:
 				d.said += 1
-				b.say(n, "talk")
-			return "done" if d.t >= d.lines * 5 else ""
+				b.small_talk(n)
+			return "done" if d.t >= d.lines * TURN * 2 else ""
 		"Watch":
 			if d.get("pos") != null:
 				b.face(n, d.pos)
