@@ -133,6 +133,7 @@ func _make(i: int) -> void:
 	var color := BikeColors.of(s.kind, s.color)
 	var bike := Bike.create(s.kind, color)
 	bike.set_meta("color", color) # переживает сохранение
+	bike.set_meta("deco", i) # узор скейта тоже
 	BikeColors.decorate(bike, i)
 	bike.position = Vector3(s.x, ROAD, s.z)
 	bike.rotation.y = s.yaw
