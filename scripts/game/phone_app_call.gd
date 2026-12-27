@@ -76,6 +76,9 @@ func tick(phone: Node, dt: float) -> void:
 	if _who == "":
 		return
 	_left -= dt
+	var radio: Node = phone.game.sys("radio")
+	if radio and _state != "none": # гудки и разговор: радио тише
+		radio.quiet(0.2)
 	if _state == "ring":
 		if _left <= 0.0:
 			_answer(phone)
