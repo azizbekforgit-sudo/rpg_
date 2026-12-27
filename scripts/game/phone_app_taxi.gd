@@ -15,6 +15,7 @@ const MAP_HALF := 250.0 ## м: столько видно от себя, пока
 var _tab := 0
 var _seen := "" ## по чему понятно, что страницу пора перерисовать
 var _bar: ProgressBar
+var _way: Label ## сколько сейчас до пассажира
 var _map: Control
 var _redraw := 0.0
 
@@ -34,6 +35,7 @@ func badge(phone: Node) -> int:
 
 func closed(_phone: Node) -> void:
 	_bar = null
+	_way = null
 	_map = null
 
 
@@ -62,6 +64,8 @@ func tick(phone: Node, dt: float) -> void:
 			phone.refresh()
 	if is_instance_valid(_bar):
 		_bar.value = taxi._answer / taxi.ANSWER
+	if is_instance_valid(_way) and not taxi.offer.is_empty():
+		_way.text = _way_text(taxi)
 	_redraw -= dt
 	if is_instance_valid(_map) and _redraw <= 0.0:
 		_redraw = 0.2
@@ -70,6 +74,7 @@ func tick(phone: Node, dt: float) -> void:
 
 func build(phone: Node, box: VBoxContainer) -> void:
 	_bar = null
+	_way = null
 	_map = null
 	phone.unread = 0
 	var taxi := _taxi(phone)
@@ -112,12 +117,17 @@ func _orders(phone: Node, box: VBoxContainer, taxi: Node) -> void:
 		phone.label(phone.card(box), phone.messages[i], 18)
 
 
+func _way_text(taxi: Node) -> String:
+	return Words.f("Забрать: %s", [Words.far(taxi.offer.get("now", taxi.offer.way))])
+
+
 func _offer_card(phone: Node, box: VBoxContainer, taxi: Node) -> void:
 	var got: Dictionary = taxi.offer
 	var column: VBoxContainer = phone.card(box)
 	phone.label(column, taxi.name_of(got), 26)
 	phone.label(column, Words.t(taxi.KINDS[got.kind].title), 18, phone.ACCENT)
 	phone.label(column, Words.f("Откуда: %s", [Words.t(got.from.name)]), 20)
+	_way = phone.label(column, _way_text(taxi), 20)
 	if got.kind != "follow":
 		phone.label(column, Words.f("Куда: %s", [Words.t(got.title)]), 20)
 		phone.label(column, "%s · %s" % [Words.far(got.ride), taxi._clock_text(taxi.time_for(got.ride, got.kind))], 20, GREY)

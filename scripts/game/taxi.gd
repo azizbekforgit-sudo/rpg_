@@ -30,6 +30,7 @@ const WAIT := [30.0, 60.0] ## с до предложения заказа
 const ANSWER := 120.0 ## с на ответ
 const OFF_WAIT := 600.0 ## с: не на линии телефон сам звенит с заказом
 const RATED := 50 ## поездок в средней оценке
+const GONE := 1000.0 ## м до пассажира: уехал дальше, заказ взял другой
 const TALKS := "res://assets/data/ride_talks.json"
 const NEXT_FROM := 350.0 ## м до конца поездки: предлагаем следующий заказ
 const STOP_NEAR := 9.0 ## м от метки до машины
@@ -74,6 +75,7 @@ var _stops: Array = [] ## curbs(), считается один раз в дру�
 var _wait := 0.0 ## с до предложения
 var _left := 0.0 ## с: сколько осталось состоянию (ответ, срок, посадка)
 var _answer := 0.0
+var _fresh := 0.0 ## с до пересчёта расстояния предложенного заказа
 var _away := 0.0 ## с без машины
 var _sure := 0.0
 var _hits := 0
@@ -229,7 +231,7 @@ static func make(stops: Array, avoid: Array, from: Vector3, kind: String, seed_:
 			var b: Dictionary = ends[rng.randi() % ends.size()]
 			var ride := road(graph, a.pos, b.pos)
 			if ride >= RIDE_MIN and ride <= RIDE_MAX:
-				return {kind = kind, from = a, to = b, ride = ride, way = way, title = "Памятник" if kind == "tourists" and b.photo else b.name}
+				return {kind = kind, from = a, to = b, ride = ride, way = way, bend = clampf(way / maxf(_flat(from, a.pos) * S, 1.0), 1.0, 2.5), title = "Памятник" if kind == "tourists" and b.photo else b.name}
 	return {}
 
 
@@ -295,6 +297,12 @@ func price(got: Dictionary) -> int:
 	return int(roundf(fare(got.ride, got.kind) * price_k(profile().avg) / 1000.0)) * 1000
 
 
+func way_now(got: Dictionary) -> float:
+	# в поездке следующий заказ меряем от конца этой: оттуда за ним и поедут
+	var at: Vector3 = order.to.stop if state == "drive" else game.focus().global_position
+	return _flat(at, got.from.stop) * float(got.get("bend", 1.0))
+
+
 func name_of(got: Dictionary) -> String:
 	var n: Variant = got.get("name")
 	if n is Dictionary:
@@ -320,7 +328,7 @@ func card() -> Dictionary:
 	var sum := price(offer)
 	return {head = "%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")], k = _answer / ANSWER, lines = [
 		Words.t(KINDS[offer.kind].title),
-		Words.f("Забрать: %s", [Words.far(offer.way)]),
+		Words.f("Забрать: %s", [Words.far(offer.get("now", offer.way))]),
 		Words.t("Не упусти чужую машину") if offer.kind == "follow" else Words.f("Везти: %s, %s", [Words.far(offer.ride), Words.t(offer.title)]),
 		Words.f("%s взять, %s отказаться", [Keys.label("taxi_yes"), Keys.label("taxi_no")])]}
 
@@ -434,7 +442,7 @@ func _begin(got: Dictionary) -> void:
 	_away = 0.0
 	_sure = 0.0
 	state = "pickup"
-	_left = order.way / PACE + PATIENCE
+	_left = way_now(order) / PACE + PATIENCE
 
 
 func _start_ride() -> void:
@@ -472,7 +480,7 @@ func _arrived() -> void:
 	_ran = false
 	_listen(null)
 	if _verdict != "fail":
-		_say("thanks" if _stars() >= 4 else "bad")
+		_say("thanks" if int(_talked().get("stars", _stars())) >= 4 else "bad") # как оценит, так и прощается
 	_screen("Пассажир выходит", null)
 	var crew := _crew()
 	if crew and _id > 0:
@@ -495,9 +503,7 @@ func _result() -> void:
 		if hud:
 			hud.title("Упустили", RESULT_FOR, Words.t("Без оплаты"))
 	else:
-		var talk := game.sys("ride_talk")
-		var said: Variant = talk.result() if talk and talk.has_method("result") else null
-		var verdict_: Dictionary = said if said is Dictionary else {}
+		var verdict_ := _talked()
 		var got := clampi(int(verdict_.get("stars", _stars())), 1, 5)
 		var sum := int(roundf(pay(order.ride, order.kind, got, streak if clean else 0) * price_k(profile().avg) / 1000.0)) * 1000
 		_record(got, sum, verdict_)
@@ -520,6 +526,13 @@ func _result() -> void:
 	elif not _ran and _verdict != "fail":
 		streak += 1
 	_screen("", null)
+
+
+## оценка и отзыв из разговора с пассажиром; {}: разговора не было
+func _talked() -> Dictionary:
+	var talk := game.sys("ride_talk")
+	var said: Variant = talk.result() if talk and talk.has_method("result") else null
+	return said if said is Dictionary else {}
 
 
 ## в профиль и сообщением в телефон
@@ -741,6 +754,15 @@ func _offer(dt: float) -> void:
 		if _answer <= 0.0:
 			offer = {}
 			_rest()
+			return
+		_fresh -= dt
+		if _fresh <= 0.0:
+			_fresh = 1.0
+			offer.now = way_now(offer)
+			if offer.now > GONE:
+				offer = {}
+				_rest()
+				_toast("Заказ взял другой водитель")
 		return
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
@@ -752,6 +774,8 @@ func _offer(dt: float) -> void:
 		elif _can_offer() and _next.is_empty():
 			offer = _found
 			_dress(offer)
+			offer.now = way_now(offer)
+			_fresh = 1.0
 			_answer = ANSWER
 			_off_in = OFF_WAIT
 			_ring()
