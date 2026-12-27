@@ -48,7 +48,7 @@ func _victim_for(pos: Vector3) -> Variant:
 	var bd := VICTIM_DIST
 	for n: Variant in brain.people.list():
 		var d: float = n.pos.distance_to(pos)
-		if d <= bd and n.stat not in ["criminal", "cop", "guard", "medic"] and n.state in ["Walk", "Job"] and _allowed(n.pos):
+		if d <= bd and n.stat not in ["criminal", "cop", "guard", "medic"] and n.state in ["Walk", "Job"] and not brain.is_directed(n) and _allowed(n.pos):
 			best = n
 			bd = d
 	return best

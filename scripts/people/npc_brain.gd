@@ -221,6 +221,9 @@ func react(n: Variant, s: Dictionary) -> void:
 	# пока событие ждало в очереди, жителя могли убрать
 	if people.get_npc(n.id) != n or _held.has(n.id) or n.get("ride") != null:
 		return
+	# кто ждёт по делу (пассажир такси): чужие драки и кражи его не уводят, только своё и игрок
+	if n.get("keep") == true and is_directed(n) and not s.get("is_victim", false) and s.source.get("kind") != "player":
+		return
 	_rec(n)
 	if n.state in ["Down", "Fall"]: # лежит: встанет и убежит сам
 		return
