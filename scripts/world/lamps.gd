@@ -5,11 +5,14 @@ extends Streamed
 
 const CHUNK := 64.0
 const FAR_CELL := 128.0
+const Roads := preload("res://scripts/cars/road_graph.gd")
+const AVENUE_REACH := 16.0 ## м от края проспекта: двойной фонарь здесь кованый
 
 var far_from := 120.0
 var chunks := {} ## ключ куска -> Array записей [id, вид, x, y, z, yaw]
 var material: ShaderMaterial
 var hidden := {} ## id сбитых
+var forged := {} ## id двойных фонарей на проспектах: другая модель, свет и физика те же
 var _bodies := {}
 var _full: Array[ArrayMesh] = []
 var _simple: Array[ArrayMesh] = []
@@ -25,7 +28,7 @@ func _ready() -> void:
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/lamp.gdshader")
-	for kind in 4:
+	for kind in LampMesh.HEADS.size():
 		_full.append(LampMesh.build(kind, 0))
 		_simple.append(LampMesh.build(kind, 1))
 	for key: String in raw:
@@ -33,8 +36,26 @@ func _ready() -> void:
 		if rows.is_empty():
 			continue
 		chunks[key] = Trees.pack(rows)
+		for r: Array in rows:
+			if int(r[1]) == LampMesh.DOUBLE and _on_avenue(float(r[2]), float(r[4])):
+				forged[int(r[0])] = true
 		var p := key.split("_")
 		Trees._push(_cells, Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / FAR_CELL).floor()), key)
+
+
+## ближайшая дорога это проспект (speed = 2 в графе); x, z в метрах, граф в studs
+static func _on_avenue(x: float, z: float) -> bool:
+	var found := Roads.nearest_link(Vector3(x, 0, z) / U.STUD)
+	if found.is_empty():
+		return false
+	var road: Dictionary = Roads.links[found.link]
+	var half: float = ((road.fwd + road.back) * road.w + road.median) / 2.0
+	return road.speed == 2 and found.dist <= half + AVENUE_REACH / U.STUD
+
+
+## вид модели записи фонаря
+func _model(l: Variant) -> int:
+	return LampMesh.FORGED if forged.has(int(l[0])) else int(l[1])
 
 
 ## в фоне: [вид -> буфер MultiMesh всей клетки, [[вид, угол куска, буфер]] по кускам, если близко]
@@ -45,7 +66,7 @@ func prepare(big: Vector2i, detailed: bool) -> Variant:
 		var kinds := {}
 		for l: PackedFloat64Array in chunks[key]:
 			if not hidden.has(int(l[0])):
-				Trees._push(kinds, int(l[1]), Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4])))
+				Trees._push(kinds, _model(l), Transform3D(Basis(Vector3.UP, float(l[5])), Vector3(l[2], l[3], l[4])))
 		var p := key.split("_")
 		for kind: int in kinds:
 			var rows := PackedFloat32Array()
@@ -59,7 +80,7 @@ func prepare(big: Vector2i, detailed: bool) -> Variant:
 	return [all, close]
 
 
-## дальние фонари клетки по видам (до 4 вызовов), ближние по кускам
+## дальние фонари клетки по видам (до 5 вызовов), ближние по кускам
 func place(big: Vector2i, detailed: bool, data: Variant) -> Array:
 	var close: Array = []
 	for one: Array in data[1]:
@@ -113,7 +134,7 @@ func piece(key: String, id: int) -> MeshInstance3D:
 	for l: Array in chunks.get(key, []):
 		if int(l[0]) == id:
 			var mi := MeshInstance3D.new()
-			mi.mesh = _full[int(l[1])]
+			mi.mesh = _full[_model(l)]
 			var dead := material.duplicate() as ShaderMaterial
 			dead.set_shader_parameter("glow", 0.0)
 			mi.material_override = dead

@@ -2,13 +2,15 @@ class_name LampMesh
 ## Фонари Навои (S1_GREEN, задача 8). +X смотрит на дорогу. UV.x = 1 у светящегося стекла.
 ## Высоты и вынос плафонов те же, что в tools/port/green.py (HEADS): туда ставится свет.
 
-enum { DOUBLE, PALM, POST, TALL }
-const HEIGHT := [8.3, 10.3, 4.9, 11.4]
-const HEADS := [[Vector3(1.25, 8.1, 0), Vector3(-1.25, 8.1, 0)], [Vector3(0, 10.15, 0)], [Vector3(0, 4.5, 0)], [Vector3(0, 11.1, 0)]]
+enum { DOUBLE, PALM, POST, TALL, FORGED } ## FORGED: кованый на проспектах, вместо DOUBLE (ставит Lamps)
+const HEIGHT := [8.3, 10.3, 4.9, 11.4, 8.6]
+const HEADS := [[Vector3(1.25, 8.1, 0), Vector3(-1.25, 8.1, 0)], [Vector3(0, 10.15, 0)], [Vector3(0, 4.5, 0)], [Vector3(0, 11.1, 0)], [Vector3(1.25, 8.1, 0), Vector3(-1.25, 8.1, 0)]]
 
 const STEEL := Color8(205, 205, 200)
 const DARK := Color8(48, 50, 54)
 const GLASS := Color8(255, 240, 205)
+const IRON := Color8(38, 40, 44)
+const GOLD := Color8(196, 158, 72)
 
 
 static func build(kind: int, lod: int) -> ArrayMesh:
@@ -63,7 +65,47 @@ static func build(kind: int, lod: int) -> ArrayMesh:
 				if full:
 					_box(st, STEEL.darkened(0.15), tip + out * 0.15 + Vector3.UP * 0.05, Vector3(0.3, 0.08, 0.3), 0.0)
 				_leaf(st, GLASS, tip - out * 0.05, tip + out * 0.42, 0.15)
+		FORGED:
+			_forged(st, full)
 	return st.commit()
+
+
+## кованый фонарь Навои: тёмный столб с утолщением внизу, два золотистых завитка, два матовых плафона
+static func _forged(st: SurfaceTool, full: bool) -> void:
+	if full:
+		TreeMesh._tube(st, IRON, Vector3.ZERO, Vector3(0, 0.14, 0), 0.27, 0.25, 8) # фланец
+		TreeMesh._tube(st, IRON, Vector3(0, 0.14, 0), Vector3(0, 1.1, 0), 0.19, 0.15, 8) # утолщение
+		TreeMesh._tube(st, GOLD, Vector3(0, 1.1, 0), Vector3(0, 1.2, 0), 0.17, 0.17, 8) # пояс
+		TreeMesh._tube(st, IRON, Vector3(0, 1.2, 0), Vector3(0, 1.45, 0), 0.15, 0.085, 8)
+		TreeMesh._tube(st, IRON, Vector3(0, 1.45, 0), Vector3(0, 8.3, 0), 0.085, 0.05, 8)
+		TreeMesh._tube(st, GOLD, Vector3(0, 8.3, 0), Vector3(0, 8.6, 0), 0.08, 0.01, 8) # навершие
+	else:
+		TreeMesh._tube(st, IRON, Vector3.ZERO, Vector3(0, 8.4, 0), 0.13, 0.05, 3)
+	for side: float in [-1.0, 1.0]:
+		var bend := Vector3(side * 0.65, 8.55, 0)
+		var tip := Vector3(side * 1.25, 8.45, 0)
+		if full:
+			TreeMesh._tube(st, IRON, Vector3(0, 7.75, 0), bend, 0.04, 0.035, 6)
+			TreeMesh._tube(st, IRON, bend, tip, 0.035, 0.03, 6)
+			TreeMesh._tube(st, IRON, tip, Vector3(side * 1.25, 8.34, 0), 0.02, 0.02, 4)
+			TreeMesh._tube(st, IRON, Vector3(side * 1.25, 8.28, 0), Vector3(side * 1.25, 8.36, 0), 0.13, 0.03, 8) # крышка
+			var last := Vector3(side * 0.05, 7.62, 0) # завиток: спираль под консолью
+			for i in 14:
+				var k := (i + 1) / 14.0
+				var a := PI * 1.25 - k * TAU * 1.6
+				var r := lerpf(0.36, 0.07, k)
+				var next := Vector3(side * (0.42 + cos(a) * r), 7.95 + sin(a) * r, 0)
+				TreeMesh._tube(st, GOLD, last, next, 0.022, 0.022, 4)
+				last = next
+			var x := side * 1.25
+			_glow_tube(st, Vector3(x, 7.9, 0), Vector3(x, 8.0, 0), 0.07, 0.2, 8)
+			_glow_tube(st, Vector3(x, 8.0, 0), Vector3(x, 8.18, 0), 0.2, 0.2, 8)
+			_glow_tube(st, Vector3(x, 8.18, 0), Vector3(x, 8.29, 0), 0.2, 0.1, 8)
+		else:
+			TreeMesh._tube(st, IRON, Vector3(0, 7.75, 0), tip, 0.05, 0.04, 3)
+			TreeMesh._tube(st, GOLD, Vector3(side * 0.1, 7.75, 0), Vector3(side * 0.6, 8.15, 0), 0.04, 0.03, 3)
+			_glow_tube(st, Vector3(side * 1.25, 7.9, 0), Vector3(side * 1.25, 8.1, 0), 0.08, 0.22, 3)
+			_glow_tube(st, Vector3(side * 1.25, 8.1, 0), Vector3(side * 1.25, 8.4, 0), 0.22, 0.04, 3)
 
 
 static func _box(st: SurfaceTool, color: Color, at: Vector3, size: Vector3, glow: float) -> void:
