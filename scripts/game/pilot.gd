@@ -254,8 +254,9 @@ static func along(pos: Vector3, points: Array, reach: float) -> Vector3:
 	return points[-1]
 
 
-## сколько метров свободно в сторону angle (рад, плюс вправо), если ехать всей шириной машины. Город и предметы, не машины
-static func room_ahead(car: Node3D, angle: float, reach: float, skip: Variant = null) -> float:
+## сколько метров свободно в сторону angle (рад, плюс вправо), если ехать всей шириной машины. Город и предметы,
+## с skip ещё и машины (кроме перечисленных). moving: едущая машина не стена, смотрим, где она будет
+static func room_ahead(car: Node3D, angle: float, reach: float, skip: Variant = null, moving := false) -> float:
 	var dir := (-car.global_basis.z).rotated(Vector3.UP, -angle)
 	dir.y = 0.0
 	dir = dir.normalized()
@@ -266,17 +267,33 @@ static func room_ahead(car: Node3D, angle: float, reach: float, skip: Variant = 
 	for side: float in [-1.0, 0.0, 1.0]:
 		var a: Vector3 = from + right * side * (car.half.x + 0.15)
 		var q := PhysicsRayQueryParameters3D.create(a, a + dir * (reach + car.half.z), Layers.CITY | Layers.PROPS)
-		if skip != null: # упёрся: теперь и машины считаются, кроме своей и цели
-			q.collision_mask |= Layers.CARS
+		if skip != null: # машины тоже считаются, кроме своей и цели
 			q.exclude = skip
+			if not moving:
+				q.collision_mask |= Layers.CARS
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty() and hit.normal.y < 0.6: # подъём дороги не стена
 			out = minf(out, maxf(0.0, a.distance_to(hit.position) - car.half.z))
-	return minf(out, _rail_ahead(car, dir, right, reach, skip))
+		if skip != null and moving: # машины отдельным лучом: за уехавшей может стоять стена
+			q.collision_mask = Layers.CARS
+			hit = space.intersect_ray(q)
+			if not hit.is_empty():
+				out = minf(out, _later(a.distance_to(hit.position) - car.half.z, hit.collider.get("linear_velocity"), dir))
+	out = minf(out, _rail_ahead(car, dir, right, reach, null if moving else skip, skip))
+	if skip != null and moving:
+		out = minf(out, _rail_ahead(car, dir, right, reach, skip, skip, Layers.CARS))
+	return out
+
+
+## сколько свободно до машины, которая едет: где она окажется через 1,2 с
+static func _later(far: float, velocity: Variant, dir: Vector3) -> float:
+	var along: float = velocity.dot(dir) if velocity is Vector3 else 0.0
+	return maxf(0.0, far + along * 1.2)
 
 
 ## перила: прутья тонкие, луч проходит между ними. Плоский ящик шириной с машину их не пропустит
-static func _rail_ahead(car: Node3D, dir: Vector3, right: Vector3, reach: float, skip: Variant) -> float:
+## cars_too: не null - считать и машины; only: мерить только этот слой (едущие машины)
+static func _rail_ahead(car: Node3D, dir: Vector3, right: Vector3, reach: float, cars_too: Variant, skip: Variant, only := 0) -> float:
 	var space := car.get_world_3d().direct_space_state
 	var box := BoxShape3D.new()
 	box.size = Vector3((car.half.x + 0.1) * 2.0, 0.7, 0.1)
@@ -285,8 +302,11 @@ static func _rail_ahead(car: Node3D, dir: Vector3, right: Vector3, reach: float,
 	q.transform = Transform3D(Basis(right, Vector3.UP, -dir), car.global_position + Vector3.UP * (1.0 - car.height))
 	q.motion = dir * (reach + car.half.z)
 	q.collision_mask = Layers.CITY | Layers.PROPS
-	if skip != null:
+	if cars_too != null:
 		q.collision_mask |= Layers.CARS
+	if only:
+		q.collision_mask = only
+	if skip != null:
 		q.exclude = skip
 	else:
 		q.exclude = [car.get_rid()]
@@ -298,7 +318,8 @@ static func _rail_ahead(car: Node3D, dir: Vector3, right: Vector3, reach: float,
 	var rest := space.get_rest_info(q)
 	if not rest.is_empty() and rest.normal.y > 0.6: # подъём дороги не стена
 		return INF
-	return maxf(0.0, q.motion.length() * got[1] - car.half.z)
+	var far := maxf(0.0, q.motion.length() * got[1] - car.half.z)
+	return _later(far, rest.get("linear_velocity"), dir) if only else far
 
 
 ## водитель смотрит вперёд и выбирает, куда рулить: ближе всего к want (рад), но туда, где свободно.
@@ -311,22 +332,26 @@ func _watch(d: Dictionary, car: Object, want: float, goal_far: float, dt: float)
 	var v: Vector3 = car.linear_velocity
 	var pace := Vector2(v.x, v.z).length()
 	var reach := clampf(pace * pace / (2.0 * STOPS) + 6.0, 6.0, 45.0) # весь тормозной путь
+	# погоня видит машины всегда (такси таранить не боится), остальные только когда упёрлись
+	var hunting: bool = d.mode in ["hunt", "police"]
 	var skip: Variant = null
-	if car.linear_velocity.length() < 3.0 or d.stuck.jams > 0:
+	if hunting:
 		var taxi: Object = cars.get_car("taxi")
-		skip = [car.get_rid()] if taxi == null or not d.mode in ["hunt", "police"] else [car.get_rid(), taxi.get_rid()]
-	d.wall = room_ahead(car, 0.0, 6.0, skip)
+		skip = [car.get_rid()] if taxi == null else [car.get_rid(), taxi.get_rid()]
+	elif car.linear_velocity.length() < 3.0 or d.stuck.jams > 0:
+		skip = [car.get_rid()]
+	d.wall = room_ahead(car, 0.0, 6.0, skip, hunting)
 	d.slide = INF
 	if pace > 8.0: # куда несёт на самом деле, а не куда смотрит нос
 		var drift: float = (-car.global_basis.z).signed_angle_to(v, Vector3.DOWN)
-		var room := room_ahead(car, drift, reach, skip)
+		var room := room_ahead(car, drift, reach, skip, hunting)
 		d.slide = room if room < reach else INF
 	want = clampf(want, -1.25, 1.25)
 	var need := minf(reach, maxf(3.0, goal_far))
 	var best := INF
 	for side: float in LOOK_SIDES:
 		var angle := clampf(want + side, -1.4, 1.4)
-		var free := room_ahead(car, angle, need, skip)
+		var free := room_ahead(car, angle, need, skip, hunting)
 		var cost := absf(side) + (1.0 - free / need) * 4.0
 		if cost < best:
 			best = cost
