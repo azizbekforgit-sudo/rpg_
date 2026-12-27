@@ -362,7 +362,11 @@ func _open_entrance(i: int, s: int) -> Dictionary:
 	root.transform = h.xf
 	add_child(root)
 	var stair: Vector3 = kit.stair_origins(h.type, h.length, h.width, h.sections)[s]
-	var body := _body(HouseStairs.solids(h.floors), Transform3D.IDENTITY, stair)
+	var boxes := HouseStairs.solids(h.floors)
+	if _side(s) < 0.0:
+		for b: Array in boxes:
+			b[0].x = -b[0].x
+	var body := _body(boxes, Transform3D.IDENTITY, stair)
 	remove_child(body)
 	root.add_child(body)
 	var hinge: Transform3D = kit.doors(h.type, h.length, h.width, h.sections)[s]
@@ -393,7 +397,12 @@ func _close_entrance(e: Dictionary) -> void:
 	e.root.queue_free()
 
 
-## лестница внутри: вход, этажи и верх (без масштаба, как у HouseStairs)
+## -1 у зеркальной секции: там дверь и лестница отражены по X
+static func _side(s: int) -> float:
+	return -1.0 if s % 2 == 1 else 1.0
+
+
+## лестница внутри: вход с нуля земли, этажи и верх с нуля своего пола
 func _show_stairs(e: Dictionary, on: bool) -> void:
 	if on == (e.view != null):
 		return
@@ -404,15 +413,16 @@ func _show_stairs(e: Dictionary, on: bool) -> void:
 	var h: Dictionary = houses[e.house]
 	var kit := _kit_of(h.type)
 	var floor_mesh: Mesh = kit.stairs(h.type)
-	var list := [[kit.stairs(h.type, "lobby"), 0.0], [kit.stairs(h.type, "top"), HouseKit.H * (h.floors - 1)]]
+	var list := [[kit.stairs(h.type, "lobby"), 0.0], [kit.stairs(h.type, "top"), HouseKit.LOW + HouseKit.H * (h.floors - 1)]]
 	for f in h.floors - 1:
-		list.append([floor_mesh, HouseKit.H * f])
+		list.append([floor_mesh, HouseKit.LOW + HouseKit.H * f])
 	var view := Node3D.new()
 	for part: Array in list:
 		var mi := MeshInstance3D.new()
 		mi.mesh = part[0]
 		mi.material_override = kit.material()
 		mi.position = e.stair + Vector3(0, part[1], 0)
+		mi.scale.x = _side(e.section)
 		if _phone:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view.add_child(mi)
