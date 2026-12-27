@@ -5,6 +5,7 @@ extends Node3D
 const S := U.STUD
 const FOOT_DIST := 4.5 ## м
 const INSIDE_DIST := 2.2 ## м: в подъезде (blocks.gd)
+const GALLERY_DIST := 3.0 ## м: на открытой галерее дома
 const BIKE_DIST := 3.2 ## м: на велике и скутере ближе
 const FIGHT_DIST := 6.2 ## м: в драке дальше, чтобы были видны герой и враги
 const IDLE := 3.0 ## с без мыши: камера сама встаёт за спину или за машину (тачпад)
@@ -283,6 +284,8 @@ func _on_foot(player: Node3D, dt: float) -> void:
 	var blocks := city.get_node_or_null("Blocks") as Blocks if city else null
 	if blocks and blocks.inside(player.global_position):
 		want = INSIDE_DIST
+	elif blocks and blocks.on_gallery(player.global_position):
+		want = GALLERY_DIST
 	_dist = ease_dist(_dist, _free(target, dir, want, player, bike), dt)
 	camera.look_at_from_position(target + dir * maxf(_dist, 0.05), target)
 	_fade(player.get("person") if _dist < CLOSE else null)

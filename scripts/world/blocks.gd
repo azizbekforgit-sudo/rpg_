@@ -3,6 +3,7 @@ extends Node3D
 ## Типовые дома из assets/blocks/places.json (пишет tools/port/blocks.py). План 16, задачи 4 и 5.
 ## Дом рисуется секциями через MultiMesh, по клетке 192 м. Модели и расстановку даёт HouseKit (school_kit.gd для школ),
 ## столкновения снаружи тоже он, внутри HouseStairs. Вблизи: двери подъездов, лестница, лампа с датчиком.
+## У G7, K4, D8 один подъезд в башне на торце (GalleryKit), tower это 16-е поле строки. Их столкновения целиком даёт HouseKit.
 ## Местные оси дома: ноль на земле в середине, X вдоль дома, +Z во двор.
 
 const FILE := "res://assets/blocks/places.json"
@@ -61,7 +62,8 @@ func read(data: Dictionary) -> void:
 			_cells[cell].append(houses.size())
 			houses.append({id = str(r[0]), type = str(r[1]), pos = pos, length = float(r[6]), width = float(r[7]),
 				floors = int(r[8]), sections = maxi(1, int(r[9])), color = Color8(int(r[11]), int(r[12]), int(r[13])),
-				seed = int(r[14]), xf = Transform3D(turn, pos), cell = cell, lod = -1, body = null, leaves = [], occluder = null})
+				seed = int(r[14]), tower = int(r[15]) if r.size() > 15 else 0, xf = Transform3D(turn, pos), cell = cell, lod = -1, body = null,
+				leaves = [], occluder = null})
 
 
 # ===== что снаружи =====
@@ -74,9 +76,36 @@ func idle() -> bool:
 	return _at.distance_to(Vector2(p.x, p.z)) <= STEP and _dirty.is_empty() and _want_mesh.is_empty() and _bodies.is_empty()
 
 
-## точка внутри дома (там только подъезд: квартиры сплошные)
+## точка внутри дома (там только подъезд: квартиры сплошные). Открытая галерея это улица
 func inside(pos: Vector3) -> bool:
-	return house_at(pos) >= 0
+	var i := house_at(pos)
+	return i >= 0 and not _open_gallery(houses[i], pos)
+
+
+## точка на открытой галерее G7 или K4 (у D8 это закрытый коридор)
+func on_gallery(pos: Vector3) -> bool:
+	var i := house_at(pos)
+	return i >= 0 and _open_gallery(houses[i], pos)
+
+
+static func _open_gallery(h: Dictionary, pos: Vector3) -> bool:
+	if h.type != "G7" and h.type != "K4":
+		return false
+	var at: Vector3 = h.xf.affine_inverse() * pos
+	var body := GalleryKit.frame(h.length, h.tower) # [сторона башни, середина корпуса, половина длины]
+	var first := HouseKit.LOW + (HouseKit.H if h.type == "K4" else 0.0)
+	return absf(at.x - body[1]) < body[2] and at.z > h.width / 2.0 - GalleryKit.depth(h.type) and at.y > first - 0.3
+
+
+## [x0, x1] дома по местной X вместе с башней снаружи торца
+static func span(h: Dictionary) -> Vector2:
+	var out := Vector2(-h.length / 2.0, h.length / 2.0)
+	if h.type in GalleryKit.TYPES and absi(h.tower) != 2:
+		if h.tower < 0:
+			out.x -= GalleryKit.TOWER_W
+		else:
+			out.y += GalleryKit.TOWER_W
+	return out
 
 
 ## номер дома, в контуре которого точка, или -1
@@ -87,7 +116,9 @@ func house_at(pos: Vector3) -> int:
 			for i: int in _cells.get(Vector2i(x, y), []):
 				var h: Dictionary = houses[i]
 				var at: Vector3 = h.xf.affine_inverse() * pos
-				if absf(at.x) < h.length / 2.0 and absf(at.z) < h.width / 2.0 and at.y > -0.5 and at.y < height(h.floors):
+				var x2 := span(h) # за торцом только башня: она от дворовой стены на 5,7 м
+				if at.x > x2.x and at.x < x2.y and absf(at.z) < h.width / 2.0 and at.y > -0.5 and at.y < height(h.floors) \
+						and (absf(at.x) < h.length / 2.0 or at.z > h.width / 2.0 - GalleryKit.HALF + GalleryKit.TOWER_BACK):
 					return i
 	return -1
 
@@ -117,14 +148,15 @@ func door_near(pos: Vector3) -> Dictionary:
 
 ## двери подъезда в мире: середина проёма
 func door_pos(h: Dictionary, s: int) -> Vector3:
-	var hinges: Array = _kit_of(h.type).doors(h.type, h.length, h.width, h.sections)
+	var hinges := _doors(h)
 	return h.xf * ((hinges[s] as Transform3D).origin + Vector3(HouseKit.DOOR_W / 2.0, 0, 0))
 
 
 ## расстояние на плоскости от точки до контура дома
 static func gap(h: Dictionary, pos: Vector3) -> float:
 	var at: Vector3 = h.xf.affine_inverse() * pos
-	return Vector2(maxf(0.0, absf(at.x) - h.length / 2.0), maxf(0.0, absf(at.z) - h.width / 2.0)).length()
+	var x := span(h)
+	return Vector2(maxf(0.0, maxf(x.x - at.x, at.x - x.y)), maxf(0.0, absf(at.z) - h.width / 2.0)).length()
 
 
 ## какой вид нужен на расстоянии d, если сейчас вид now (-1: не нарисован)
@@ -209,6 +241,31 @@ func _kit_of(type: String) -> GDScript:
 	return _school if type == "S" else HouseKit
 
 
+# у HouseKit последний аргумент tower, у SchoolKit его нет
+func _parts(h: Dictionary) -> Array:
+	if h.type == "S":
+		return _school.parts(h.type, h.length, h.width, h.sections)
+	return HouseKit.parts(h.type, h.length, h.width, h.sections, h.tower)
+
+
+func _stair_origins(h: Dictionary) -> Array:
+	if h.type == "S":
+		return _school.stair_origins(h.type, h.length, h.width, h.sections)
+	return HouseKit.stair_origins(h.type, h.length, h.width, h.sections, h.tower)
+
+
+func _doors(h: Dictionary) -> Array:
+	if h.type == "S":
+		return _school.doors(h.type, h.length, h.width, h.sections)
+	return HouseKit.doors(h.type, h.length, h.width, h.sections, h.tower)
+
+
+func _solids(h: Dictionary) -> Array:
+	if h.type == "S":
+		return _school.solids(h.type, h.floors, h.length, h.width, h.sections)
+	return HouseKit.solids(h.type, h.floors, h.length, h.width, h.sections, h.tower)
+
+
 ## створки дверей подъездов: в ближней модели проём пустой. Подъезд рядом их открывает
 func _leaves(h: Dictionary, on: bool) -> void:
 	var kit := _kit_of(h.type)
@@ -220,7 +277,7 @@ func _leaves(h: Dictionary, on: bool) -> void:
 		h.leaves = []
 		return
 	var mesh: Mesh = kit.door(h.type)
-	for hinge: Transform3D in kit.doors(h.type, h.length, h.width, h.sections):
+	for hinge: Transform3D in _doors(h):
 		var leaf := MeshInstance3D.new()
 		leaf.mesh = mesh
 		leaf.material_override = kit.material()
@@ -279,7 +336,10 @@ static func _key(type: String, floors: int, lod: int, part: String) -> String:
 
 ## поставить в очередь модели, которых ещё нет
 func _need(h: Dictionary, lod: int) -> void:
-	for part: String in ["mid", "mirror", "end"]:
+	if _kit_of(h.type) == null:
+		return
+	for place: Array in _parts(h): # у галерейных есть ещё end_r, tower, tower_l
+		var part: String = place[0]
 		var key := _key(h.type, h.floors, lod, part)
 		if not _meshes.has(key):
 			_want_mesh[key] = [h.type, h.floors, lod, part]
@@ -307,10 +367,9 @@ func _build(cell: Vector2i) -> void:
 		if h.lod < 0:
 			continue
 		var data := Color(h.color.r, h.color.g, h.color.b, fposmod(h.seed * 0.618034, 1.0))
-		var kit := _kit_of(h.type)
-		if kit == null:
+		if _kit_of(h.type) == null:
 			continue
-		for part: Array in kit.parts(h.type, h.length, h.width, h.sections):
+		for part: Array in _parts(h):
 			var key := _key(h.type, h.floors, h.lod, part[0])
 			if _meshes.get(key) == null:
 				continue
@@ -360,10 +419,9 @@ func _body(boxes: Array, xf: Transform3D, shift := Vector3.ZERO) -> StaticBody3D
 
 func _solid(i: int) -> void:
 	var h: Dictionary = houses[i]
-	var kit := _kit_of(h.type)
-	if h.body != null or kit == null:
+	if h.body != null or _kit_of(h.type) == null:
 		return
-	h.body = _body(kit.solids(h.type, h.floors, h.length, h.width, h.sections), h.xf)
+	h.body = _body(_solids(h), h.xf)
 	_active[i] = true
 
 
@@ -403,19 +461,18 @@ func _entrances(p: Vector3, dt: float) -> void:
 
 func _open_entrance(i: int, s: int) -> Dictionary:
 	var h: Dictionary = houses[i]
-	var kit := _kit_of(h.type)
 	var root := Node3D.new()
 	root.transform = h.xf
 	add_child(root)
-	var stair: Vector3 = kit.stair_origins(h.type, h.length, h.width, h.sections)[s]
+	var stair: Vector3 = _stair_origins(h)[s]
 	var boxes := HouseStairs.solids(h.floors)
-	if _side(s) < 0.0:
+	if _side(h, s) < 0.0:
 		for b: Array in boxes:
 			b[0].x = -b[0].x
 	var body := _body(boxes, Transform3D.IDENTITY, stair)
 	remove_child(body)
 	root.add_child(body)
-	var hinge: Transform3D = kit.doors(h.type, h.length, h.width, h.sections)[s]
+	var hinge: Transform3D = _doors(h)[s]
 	var size := Vector3(HouseKit.DOOR_W, HouseKit.DOOR_H, 0.06)
 	var wall := StaticBody3D.new()
 	wall.collision_layer = Layers.CITY
@@ -427,6 +484,8 @@ func _open_entrance(i: int, s: int) -> Dictionary:
 	wall.add_child(shape)
 	wall.position = hinge.origin + Vector3(size.x / 2.0, size.y / 2.0, 0)
 	root.add_child(wall)
+	if h.type == "K4": # вход с крыльца без двери
+		shape.disabled = true
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.86, 0.62)
 	lamp.light_energy = 1.2
@@ -443,8 +502,10 @@ func _close_entrance(e: Dictionary) -> void:
 	e.root.queue_free()
 
 
-## -1 у зеркальной секции: там дверь и лестница отражены по X
-static func _side(s: int) -> float:
+## -1: дверь и лестница отражены по X (зеркальная секция, у галерейных башня на торце -X)
+static func _side(h: Dictionary, s: int) -> float:
+	if h.type in GalleryKit.TYPES:
+		return GalleryKit.side_of(h.tower)
 	return -1.0 if s % 2 == 1 else 1.0
 
 
@@ -468,7 +529,7 @@ func _show_stairs(e: Dictionary, on: bool) -> void:
 		mi.mesh = part[0]
 		mi.material_override = kit.material()
 		mi.position = e.stair + Vector3(0, part[1], 0)
-		mi.scale.x = _side(e.section)
+		mi.scale.x = _side(h, e.section)
 		if _phone:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view.add_child(mi)
@@ -486,10 +547,10 @@ func _door(e: Dictionary, p: Vector3, dt: float) -> void:
 ## 0 закрыта, 1 открыта наружу, во двор
 func _swing(e: Dictionary, k: float) -> void:
 	e.open = k
-	e.shape.disabled = k > 0.3
 	var h: Dictionary = houses[e.house]
+	e.shape.disabled = k > 0.3 or h.type == "K4"
 	if e.section < h.leaves.size():
-		var hinge: Transform3D = _kit_of(h.type).doors(h.type, h.length, h.width, h.sections)[e.section]
+		var hinge: Transform3D = _doors(h)[e.section]
 		h.leaves[e.section].transform = h.xf * hinge * Transform3D(Basis(Vector3.UP, -smoothstep(0.0, 1.0, k) * PI / 2.0), Vector3.ZERO)
 
 
