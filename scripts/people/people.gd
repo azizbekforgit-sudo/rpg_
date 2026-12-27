@@ -11,9 +11,19 @@ const NpcViewScript := preload("res://scripts/people/npc_view.gd")
 const S := U.STUD
 const WALK := 5.0 * S
 const RUN := 15.0 * S
-const CENTER := 25 ## прохожих вокруг игрока днём: проспект, базар, площадь
-const YARD := 12 ## во дворах
-const CAP := 60 ## записей всего, вместе с водителями потока и людьми в заведениях
+const Road := preload("res://scripts/cars/road_graph.gd")
+const Core := preload("res://scripts/cars/traffic_core.gd")
+# прохожих вокруг игрока днём по ближайшей дороге
+const ON_AVENUE := 40
+const ON_ROAD := 24
+const IN_PUBLIC := 28 ## базар, магазины, площадь: не меньше
+const ON_STREET := 7 ## жилая улица
+const ON_YARD := 3 ## двор, проезд, переулок
+const STREET_LANE := 2.1 ## м: полоса у́же этой уже проезд
+const ROAD_FAR := 25.0 ## м: дальше от дороги это двор
+const HOLD := 3.0 ## с: новое число включается не сразу, чтобы на углу не скакало
+const BY_ROAD := 20.0 ## м: на большой дороге сначала ищем место у неё
+const CAP := 90 ##записей всего, вместе с водителями потока и людьми в заведениях
 const SPAWN_MIN := 45.0
 const SPAWN_MAX := 95.0
 const SPAWN_SEEN := 75.0 ## м: дальше можно появиться и в кадре, человек там ростом с точку
@@ -121,6 +131,9 @@ var _car_vel := {}
 var _car_mark := {}
 var _spawn_at := 0.0
 var _share := 1.0 ## доля прохожих по кадрам в секунду
+var _held := -1 ## принятое число по улицам; -1 ещё не считали
+var _pending := -1
+var _pending_at := 0.0
 var _fps_time := 0.0 ## с: сколько подряд кадров мало (меньше нуля: много)
 
 
@@ -606,12 +619,45 @@ func hour() -> float:
 	return NpcZones.hour_at(_clock)
 
 
+## сколько людей подходит месту, без часа суток и кадров
+static func street_count(pos: Vector3) -> int:
+	var most := ON_YARD
+	var got := Road.nearest_link(pos / S)
+	if not got.is_empty() and got.dist * S <= ROAD_FAR:
+		if Core.avenue(got.link):
+			most = ON_AVENUE
+		elif not Core.narrow(got.link):
+			most = ON_ROAD
+		elif Road.links[got.link].w * S >= STREET_LANE - 0.01:
+			most = ON_STREET
+	if NpcZones.zone_at(pos) not in ["yard", "dacha"]:
+		most = maxi(most, IN_PUBLIC)
+	return most
+
+
+func _base_count(viewers: Array) -> int:
+	return viewers.reduce(func(sum: int, v: Dictionary) -> int: return sum + street_count(v.pos), 0)
+
+
+## новое число держим HOLD секунд, прежде чем принять
+func _hold_count(viewers: Array) -> void:
+	var want := _base_count(viewers)
+	if want != _pending:
+		_pending = want
+		_pending_at = _clock
+	if _held < 0 or _clock - _pending_at >= HOLD:
+		_held = want
+
+
 func target_count(viewers: Array) -> int:
-	var total := 0.0
-	for v: Dictionary in viewers:
-		var most := YARD if NpcZones.zone_at(v.pos) in ["yard", "dacha"] else CENTER
-		total += most * NpcZones.crowd(hour()) * _share
-	return mini(int(Quality.value("people")), roundi(total))
+	var base := _held if _held >= 0 else _base_count(viewers)
+	return mini(int(Quality.value("people")), roundi(base * NpcZones.crowd(hour()) * _share))
+
+
+## у проспекта и обычной дороги: узел не дальше BY_ROAD от большой дороги
+static func _by_road(pos: Vector3) -> bool:
+	var got := Road.nearest_link(pos / S)
+	return not got.is_empty() and got.dist * S < BY_ROAD and not Core.narrow(got.link)
 
 
 ## кадров не хватает: людей меньше; хватает: прибавляем обратно
@@ -636,6 +682,7 @@ func _spawn_around(viewers: Array) -> void:
 		return
 	_spawn_at = _clock + SPAWN_GAP
 	var v: Dictionary = viewers.pick_random()
+	var big := street_count(v.pos) >= ON_ROAD and _by_road(v.pos)
 	for attempt in 12:
 		var angle := randf() * TAU
 		var r := randf_range(SPAWN_MIN, SPAWN_MAX)
@@ -648,7 +695,7 @@ func _spawn_around(viewers: Array) -> void:
 			var d: float = o.pos.distance_to(pos)
 			if d < SPAWN_MIN or d > FAR - 5.0 or (d < SPAWN_SEEN and sees(o, pos)):
 				ok = false
-		if not ok:
+		if not ok or (big and attempt < 8 and not _by_road(pos)):
 			continue
 		var model := NpcZones.pick_model(pos, hour())
 		if not model:
@@ -719,6 +766,7 @@ func step(dt: float, viewers: Array, cars := []) -> void:
 			_advance(n, dt)
 			_avoid(n, dt)
 	_traffic(dt, viewers, cars)
+	_hold_count(viewers)
 	_cull(viewers, dt)
 	_spawn_around(viewers)
 
