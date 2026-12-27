@@ -106,9 +106,13 @@ func _current() -> Dictionary:
 	var wanted_: Dictionary = story.buttons() if story and story.has_method("buttons") else {}
 	var fight_ := game.sys("combat")
 	var armed: bool = car == null and fight_ != null and fight_.weapons != null and fight_.weapons.armed
+	var talk := game.sys("ride_talk")
+	var choosing: bool = talk != null and talk.has_method("choice_rect") and talk.choice_rect().has_area()
 	for name_: String in ITEMS:
 		var i: Array = ITEMS[name_]
 		if i[7] != "any" and i[7] != ("car" if car or bike else "foot"):
+			continue
+		if choosing and name_ in ["radio", "exit", "hand", "hop"]: # там строки ответа и цифра
 			continue
 		var label: String = i[6]
 		if bike:

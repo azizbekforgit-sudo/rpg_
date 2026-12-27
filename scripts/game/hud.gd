@@ -76,6 +76,7 @@ var _info := ""
 var _toast_left := 0.0
 var _bars: Array = [] ## [{name, k, own}]
 var _money := -1
+var status_bottom := 0.0 ## низ денег, звёзд, рейтинга и полосок (dp): под ним встаёт выбор ответа пассажиру
 var _gain := 0
 var _gain_left := 0.0
 var _rating: Array = [] ## [уровень, очки] в прошлый кадр; пусто: игра только началась
@@ -770,6 +771,7 @@ func _paint_status(v: Vector2, phone: bool) -> void:
 		if k > 0.02:
 			_box(Rect2(right - w, y, w * k, 9), row[1], 4)
 		y += 15
+	status_bottom = y
 
 
 ## рейтинг изменился: показать на RATING_TIME. В миссии время не идёт, чтобы награду было видно после неё
@@ -841,6 +843,11 @@ func _paint_order(v: Vector2, phone: bool) -> void:
 	var rows: Array = card_.lines.slice(0, 3) if phone else card_.lines # у телефона свои кнопки
 	var h := fs * 2.6 + rows.size() * fs * 1.45 + 14.0
 	var at := Vector2((v.x - width) / 2, 212.0 if _toast_left > 0.0 and _driving() else 170.0) if phone else Vector2(v.x - width - 20, v.y * 0.3)
+	var talk := game.sys("ride_talk")
+	if talk and talk.has_method("choice_rect"):
+		var choice: Rect2 = talk.choice_rect()
+		if choice.has_area(): # карточка под выбором ответа
+			at.y = maxf(at.y, choice.end.y + 8.0)
 	_box(Rect2(at, Vector2(width, h)))
 	_text(at + Vector2(14, fs * 1.9), card_.head, int(fs * 1.4), GREEN)
 	for i in rows.size():
