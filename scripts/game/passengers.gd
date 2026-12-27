@@ -229,8 +229,8 @@ func board(id: int, car: Car) -> bool:
 	return true
 
 
-## выходит, как только машина встанет, и идёт к pos. Ещё не сел или отменили на ходу: просто отпустить
-func leave(id: int, pos: Vector3) -> void:
+## выходит, как только машина встанет, и идёт к pos (honest: не убежит). Ещё не сел или отменили на ходу: просто отпустить
+func leave(id: int, pos: Vector3, honest := false) -> void:
 	var r: Ride = _rides.get(id)
 	if r == null:
 		return
@@ -245,7 +245,7 @@ func leave(id: int, pos: Vector3) -> void:
 	r.goal = pos
 	r.time = 0.0
 	_served += 1
-	r.runs = not r.friend and _served > HONEST and not r.last.has("cancel") and randf() < RUN_CHANCE[r.kind]
+	r.runs = not honest and not r.friend and _served > HONEST and not r.last.has("cancel") and randf() < RUN_CHANCE[r.kind]
 
 
 ## отмена из любого состояния, без сигналов

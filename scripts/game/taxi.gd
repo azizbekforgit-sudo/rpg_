@@ -1,6 +1,7 @@
 extends Node
 ## Работа такси. Состояния: off → line (на линии) → offer (предложен заказ) → pickup (еду к пассажиру)
 ## → board (садится) → drive (везу) → bye (стоим у места, прощаемся) → out (высадил) → done (итог) → line или сразу следующий заказ.
+## sorry: с пассажиром начинается миссия, сначала извиниться и высадить (excuse).
 ## Этот файл ведёт заказ, оценку и деньги. Человека ведёт passengers.gd: call_at, board, leave, cancel, say;
 ## шлёт seated, left, ran_away, lost, upset.
 ## drop(): всё убрать и уйти с линии. Зовут смерть, арест и story.gd перед миссией.
@@ -44,6 +45,9 @@ const STUCK_FOR := 6.0 ## с стоит ближе STOP_NEAR и не на мес
 const BYE_FOR := 14.0 ## с: дольше не прощаемся
 const BYE_AWAY := 6.0 ## м: отъехал, пока прощались
 const HERE := 20.0 ## м: «вот здесь, остановите»
+const EXCUSE_AWAY := 40.0 ## м: уехал, не извинившись: миссия отменяется, поездка продолжается
+const EXCUSE_MOST := 20.0 ## с после остановки: дальше миссия начинается в любом случае
+const CALL_OFF := 2.0 ## с после звонка с отказом
 const SLOW := 1.5 ## м/с: остановился
 const SEE := 100.0 ## м: ближе пассажир уже стоит на тротуаре
 const PATIENCE := 150.0 ## с сверху к дороге: столько ждёт пассажир
@@ -109,6 +113,14 @@ var _short := 0.0 ## с стоит, не доехав до метки
 var _bye_left := 0.0 ## с на прощание
 var _bye_at := Vector3.ZERO ## где встали прощаться
 var _parted := false ## прощание было: второе «спасибо» не нужно
+var _trip := 0.0 ## м по прямой до цели в начале поездки
+var _driven_m := 0.0 ## м проехано с пассажиром
+var _pending := Callable() ## миссия, которая ждёт, пока высадим
+var _mission := ""
+var _excuse := "" ## шаг в sorry: call, stop, reply, leave, out, bye
+var _pause := 0.0 ## с до следующего шага
+var _cap := 0.0 ## с до конца ожидания
+var _excuse_at := Vector3.ZERO ## где попросили миссию
 var _ran := false
 var _sick := 0 ## сколько раз пьяного укачало
 var _verdict := "" ## «за той машиной»: done или fail, осталось остановиться
@@ -507,6 +519,129 @@ func press_no() -> void:
 			_toast("Нажми ещё раз, чтобы отменить заказ")
 
 
+# ---------- миссия, пока везёшь ----------
+
+## миссия ждёт, пока высадим пассажира
+func excusing() -> bool:
+	return _pending.is_valid()
+
+
+## зовёт story.gd. true: сначала прощаемся, миссию начнёт after; false: прощаться не с кем
+func excuse(mission: String, after: Callable) -> bool:
+	if game.testing:
+		return false
+	if excusing():
+		return true
+	if state not in ["pickup", "board", "drive", "bye", "out"]:
+		return false
+	_pending = after
+	_mission = mission
+	_clear_offer()
+	_next = {}
+	if state == "out": # уже выходит: деньги и оценку не теряем
+		return true
+	var talk := game.sys("ride_talk")
+	if state in ["pickup", "board"]: # ещё не везём: звоним, заказ снят без штрафа
+		if talk:
+			talk.sorry_say("call", "player", false)
+		_let_go()
+		_excuse = "call"
+		_pause = CALL_OFF
+		_screen("", null)
+	else:
+		if talk:
+			talk.hush()
+		_excuse = "stop"
+		_excuse_at = _car.global_position
+	state = "sorry"
+	return true
+
+
+func _sorry(dt: float) -> void:
+	_pause -= dt
+	var talk := game.sys("ride_talk")
+	var crew := _crew()
+	if _excuse == "stop":
+		if _lost(dt):
+			return
+		if _flat(_car.global_position, _excuse_at) > EXCUSE_AWAY:
+			_pending = Callable()
+			state = "drive"
+			if talk:
+				talk.stay()
+			return
+		if _car.linear_velocity.length() > SLOW:
+			_screen(Words.t("Остановись и высади пассажира"), null)
+			return
+		_screen("", null)
+		_cap = EXCUSE_MOST
+		var part: String = _mission if talk and talk.has_sorry(_mission) else "any"
+		_pause = (talk.sorry_say(part, "player", true) if talk else 0.0) + 0.4
+		_excuse = "reply"
+		return
+	if _excuse != "call":
+		_cap -= dt
+		if _cap <= 0.0:
+			_excuse_done()
+			return
+	if _pause > 0.0:
+		return
+	match _excuse:
+		"call":
+			_excuse_done()
+		"reply":
+			var who := str(order.get("who", ""))
+			var name_ := first_name(order)
+			if talk and talk.talking():
+				who = talk.rider_id()
+				name_ = talk.rider_name()
+			_pause = (talk.sorry_say(who if talk.has_reply(who) else "other", name_, false) if talk else 0.0) + 0.4
+			_excuse = "leave"
+		"leave":
+			_pay_part()
+			if crew and _id > 0:
+				crew.leave(_id, Crew.roadside(_car.global_position).pos, true)
+			else:
+				_id = 0
+			_excuse = "out"
+		"out":
+			if _id == 0:
+				_protect(null)
+				_pause = (talk.sorry_say("bye", "player", false) if talk else 0.0) + 0.4
+				_excuse = "bye"
+		"bye":
+			_excuse_done()
+
+
+## плата за пройденную часть пути: без оценки, чаевых и серии
+func _pay_part() -> void:
+	var share := 0.0
+	if order.kind == "follow":
+		share = _driven_m / maxf(order.ride, 1.0)
+	elif _trip > 0.0:
+		share = 1.0 - _flat(_car.global_position, order.to.stop) / _trip
+	var sum := int(roundf(price(order) * clampf(share, 0.0, 1.0) / 1000.0)) * 1000
+	var economy := game.sys("economy")
+	if sum <= 0 or economy == null:
+		return
+	economy.add(sum, "taxi")
+	var save := game.sys("save")
+	if save:
+		save.flush()
+	var hud := game.sys("hud")
+	if hud:
+		hud.title("+%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")], RESULT_FOR)
+
+
+## всё убрать и начать миссию
+func _excuse_done() -> void:
+	if not _pending.is_valid():
+		return
+	var go := _pending
+	drop()
+	go.call()
+
+
 # ---------- переходы ----------
 
 func _rest() -> void:
@@ -518,6 +653,7 @@ func _to_line() -> void:
 		state = "line"
 		drop()
 		return
+	_pending = Callable()
 	state = "line"
 	order = {}
 	_next = {}
@@ -575,6 +711,8 @@ func _start_ride() -> void:
 	_hit_ago = HIT_GAP
 	_said = {}
 	_short = 0.0
+	_driven_m = 0.0
+	_trip = _flat(_car.global_position, order.to.stop) if _car != null and is_instance_valid(_car) else 0.0
 	_parted = false
 	_wait = 0.0
 	_listen(_car)
@@ -626,6 +764,8 @@ func _result() -> void:
 	_id = 0
 	state = "done"
 	_left = RESULT_FOR
+	if _pending.is_valid(): # ждёт миссия: деньги и оценка ниже уже посчитаны
+		_excuse_done.call_deferred()
 	var hud := game.sys("hud")
 	var clean := _hits == 0 and _people == 0
 	if _ran:
@@ -744,6 +884,7 @@ func _let_go() -> void:
 ## убрать всё и уйти с линии
 func drop() -> void:
 	_solo = false
+	_pending = Callable()
 	if state == "off":
 		_clear_offer()
 		return
@@ -787,19 +928,26 @@ func _on_seated(id: int) -> void:
 func _on_left(id: int) -> void:
 	if state == "out" and id == _id:
 		_result()
+	elif state == "sorry" and id == _id:
+		_id = 0
 
 
 func _on_ran(id: int) -> void:
 	if state == "out" and id == _id:
 		_ran = true
 		_result()
+	elif state == "sorry" and id == _id:
+		_id = 0
 
 
 ## сбили, испугался и убежал или пропал вместе с машиной
 func _on_lost(id: int) -> void:
 	if id == _id and _id > 0:
 		_id = 0
-		_cancel("Пассажир ушёл")
+		if _pending.is_valid():
+			_excuse_done()
+		else:
+			_cancel("Пассажир ушёл")
 
 
 func _on_upset(id: int) -> void:
@@ -994,6 +1142,7 @@ func step(dt: float) -> void:
 		"board": _board()
 		"drive": _drive(dt)
 		"bye": _bye(dt)
+		"sorry": _sorry(dt)
 		"out":
 			if _left <= 0.0: # так и не вышел: считаем, что вышел
 				_result()
@@ -1222,6 +1371,7 @@ func _drive(dt: float) -> void:
 	if _lost(dt):
 		return
 	var speed: float = _car.linear_velocity.length()
+	_driven_m += speed * dt
 	if speed > FAST:
 		_say("fast")
 	if order.kind == "follow":

@@ -274,7 +274,7 @@ func stage_type() -> String:
 
 ## текст предложения начать миссию у кружка; "" если предлагать нечего
 func invite() -> String:
-	return _invite.text if not _invite.is_empty() and not _starting else ""
+	return _invite.text if not _invite.is_empty() and not _starting and not excusing() else ""
 
 
 ## E на предложение: экран темнеет, миссия начинается, доезжать до кружка не надо
@@ -283,6 +283,12 @@ func accept() -> void:
 		return
 	var id: String = _invite.id
 	_invite = {}
+	var taxi := game.sys("taxi") # с пассажиром сначала прощание при светлом экране, темнота потом
+	if not (taxi and taxi.excuse(id, _accept.bind(id))):
+		_accept(id)
+
+
+func _accept(id: String) -> void:
 	_starting = true
 	_shade(1.0, DARK_IN)
 	_after(DARK_IN, func() -> void:
@@ -445,9 +451,15 @@ func after_scene() -> void:
 		_run.fresh = true
 
 
+## миссия ждёт, пока такси высадит пассажира
+func excusing() -> bool:
+	var taxi := game.sys("taxi") if game else null
+	return taxi != null and taxi.has_method("excusing") and taxi.excusing()
+
+
 ## E «Начать сюжет» у такси или разговор с тем, кто даёт миссию: первый этап пройден, дальше по next
 func begin(id := "", from := "") -> bool:
-	if busy() or data.is_empty():
+	if busy() or data.is_empty() or excusing():
 		return false
 	var wanted := game.sys("wanted") if game else null
 	var screen := game.sys("hud") if game else null
@@ -458,6 +470,9 @@ func begin(id := "", from := "") -> bool:
 	var chapter: Dictionary = chapters.get(id, chapters.values()[0])
 	if not chapter.stages.any(func(stage: Dictionary) -> bool: return stage.id == chapter.stages[0].next):
 		return false
+	var taxi := game.sys("taxi") if game else null
+	if taxi and taxi.has_method("excuse") and taxi.excuse(str(chapter.get("id", id)), begin.bind(id, from)):
+		return true # миссия уже ждёт
 	_open(chapter, from if from != "" else str(chapter.stages[0].next))
 	_after(0.0, _play) # после ответа на E
 	return true

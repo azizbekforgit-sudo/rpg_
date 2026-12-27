@@ -81,7 +81,7 @@ func ask(pos: Vector3) -> Dictionary:
 	for at: Vector3 in [_at, _ring]:
 		if absf(pos.y - at.y) < 3.0:
 			d = minf(d, Vector2(pos.x - at.x, pos.z - at.z).length())
-	if d > NEAR:
+	if d > NEAR or story.excusing():
 		return {}
 	var who: Dictionary = _data.get("cast", {}).get(_who, {})
 	# кнопка сюжета важнее соседних: сесть в стоящую рядом машину, поговорить с прохожим

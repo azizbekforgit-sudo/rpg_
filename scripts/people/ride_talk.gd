@@ -167,6 +167,48 @@ func stay() -> void:
 	_r.stage = _r.before
 
 
+## миссия посреди поездки: разговор прервать
+func hush() -> void:
+	if _voice:
+		_voice.stop()
+	_busy_until = _clock
+	if not talking():
+		return
+	_close()
+	_queue.clear()
+	_r.ask = false
+	if _r.stage not in ["bye", "done"]:
+		_r.before = _r.stage
+	_r.stage = "done"
+
+
+## кто сидит; звать, только пока talking()
+func rider_id() -> String:
+	return str(_r.p.id)
+
+
+func rider_name() -> String:
+	return _name(_r.p)
+
+
+func has_sorry(mission: String) -> bool:
+	return extra.get("sorry", {}).get("player", {}).has(mission)
+
+
+func has_reply(who: String) -> bool:
+	return extra.get("sorry", {}).has(who)
+
+
+## случайная реплика извинения; mine: из sorry.player (по миссии), иначе раздел sorry. Секунды, 0 если нет
+func sorry_say(part: String, speaker: String, mine: bool) -> float:
+	var all: Dictionary = extra.get("sorry", {})
+	var lines: Array = all.get("player", {}).get(part, []) if mine else all.get(part, [])
+	if lines.is_empty() or _voice == null:
+		return 0.0
+	var n := randi() % lines.size()
+	return _say_ready(speaker, lines[n], "sorry_%s_%d" % [part, n + 1])
+
+
 ## {passenger, name, stars, reason, comment: [ru, uz]}; {} если разговора не было
 func result() -> Dictionary:
 	if _r.is_empty():
