@@ -43,7 +43,7 @@ def main():
     git("fetch", "origin", show=True)
     base = git("rev-parse", "-q", "--verify", "refs/remotes/origin/main", ok=True)
     if base and git("merge-base", "--is-ancestor", base, "HEAD", show=True, ok=True):
-        sys.exit("СТОП: на GitHub есть коммиты, которых нет здесь. Ничего не затираю, напиши Claude.")
+        sys.exit("СТОП: на GitHub есть коммиты, которых нет здесь. Сначала запусти обновить.bat, потом снова залить.bat.")
     span = base + "..HEAD" if base else "HEAD"
     todo = git("rev-list", "--reverse", "--first-parent", span).split()
     if not todo:

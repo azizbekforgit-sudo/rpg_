@@ -11,3 +11,6 @@ archive/
 .agents/godot.lock
 .agents/team1/.lock
 assets/districts/
+/music/*/*
+# OHANG.UZ: файлы нельзя выкладывать на другие площадки (их оферта, п. 5.2)
+assets/music/estrada/OHANG*
