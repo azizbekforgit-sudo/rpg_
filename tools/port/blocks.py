@@ -34,6 +34,7 @@ def main():
     sys.path.insert(0,str(ROOT/'tools/port/streets_lib'))
     from raster import City,load,srgb
     from friend import houses as friend_parts
+    import load as assets
     args=[a for a in sys.argv[1:] if a!='--dry'];dry='--dry' in sys.argv;DST=pathlib.Path(args[0]) if args else ROOT
     P,cl=load();own=np.load(ROOT/'tools/port/streets_lib/cache/own.npy',allow_pickle=True)
     all_,new=houses(),replaced();ids={h['id'] for h in new}
@@ -84,12 +85,16 @@ def main():
             idx=idx[~shop]
         gone[idx]=True;mine[h['id']]=idx;shops[h['id']]=zones
     # земля у входа: по оставшемуся полу в 1,5 м перед дворовой стеной
-    ct=City(P[~old],cl)                         # земля без самих домов, как в blocks_check.py
+    assets.A=DST/'assets';now=assets.visible()[0]
+    key=lambda a:[tuple(k) for k in np.round(a[:,[3,7,11]]*20).astype(int).tolist()]
+    present=set(key(now));present=np.array([k in present for k in key(P)])
+    # земля без домов, без снятого выше и без старых тротуаров, которые уже убрали улицы: иначе дом встаёт на то, чего нет
+    ct=City(P[present&~(old|gone)],cl)
     town=pickle.load(open(ROOT/'tools/port/streets_lib/cache/street.pkl','rb'));walk,road=town['street'],town['road'];shapely.prepare(walk);shapely.prepare(road)
     cells=collections.defaultdict(list);empty=[]
     for h in new:
         u=np.array([math.cos(h['yaw']),-math.sin(h['yaw'])]);v=np.array([math.sin(h['yaw']),math.cos(h['yaw'])])*h['yard']
-        q=np.array([h['x'],h['z']])+u*np.array(doors(h))[:,None]+v*(h['width']/2+.4)     # перед каждой дверью
+        q=np.array([h['x'],h['z']])+u*h['yard']*np.array(doors(h))[:,None]+v*(h['width']/2+.4)     # перед каждой дверью
         H=np.maximum(ct.at(q[:,0],q[:,1])[3],0.)
         H=np.where(shapely.contains_xy(walk,q[:,0],q[:,1])&~shapely.contains_xy(road,q[:,0],q[:,1]),np.maximum(H,.303),H)
         y=float(max(sorted(set(H.tolist())),key=lambda v:(np.abs(H-v-.08)<=.19).sum())+.08)  # высота одна на дом: та, что подходит большинству дверей
