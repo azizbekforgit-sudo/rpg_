@@ -6,8 +6,8 @@ extends Node
 const NAMES := ["авто", "низкая", "обычная", "красивая"]
 const LEVELS := [
 	{anim = 30, lamps = 4, decor = 0.0, people = 12, traffic = 8, fine = 0.0, grass = 0.0, detail = 0.0, cones = 0.0, rays = 0.0},
-	{anim = 60, lamps = 8, decor = 0.5, people = 30, traffic = 14, fine = 0.5, grass = 0.5, detail = 0.5, cones = 1.0, rays = 0.0},
-	{anim = 120, lamps = 16, decor = 1.0, people = 30, traffic = 14, fine = 1.0, grass = 1.0, detail = 1.0, cones = 1.0, rays = 1.0},
+	{anim = 60, lamps = 8, decor = 0.5, people = 40, traffic = 24, fine = 0.5, grass = 0.5, detail = 0.5, cones = 1.0, rays = 0.0},
+	{anim = 120, lamps = 16, decor = 1.0, people = 40, traffic = 24, fine = 1.0, grass = 1.0, detail = 1.0, cones = 1.0, rays = 1.0},
 ]
 ## fine: рисунок материалов, grass: трава и рельеф, detail: детали домов и дорог, cones: конусы света у фонарей,
 ## rays: туман с лучами, SSAO и мягкие края теней

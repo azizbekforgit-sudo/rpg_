@@ -33,7 +33,7 @@ func test_auto_pc(t: Object) -> void:
 	var q := Quality.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(q)
 	Quality.level = 2
-	t.ok(_play(q, 40, 10) == [1, true] and Quality.value("people") == 30 and Quality.value("grass") == 0.0, "лаг: без травы, люди на месте")
+	t.ok(_play(q, 40, 10) == [1, true] and Quality.value("people") == 40 and Quality.value("grass") == 0.0, "лаг: без травы, люди на месте")
 	t.ok(_play(q, 60, 50) == [1, true], "рано возвращать")
 	t.ok(_play(q, 60, 10) == [2, false], "через минуту гладкой игры вернулась")
 	t.ok(_play(q, 60, 600) == [2, false], "до красивой сама не идёт")
