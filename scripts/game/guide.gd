@@ -11,11 +11,12 @@ const AGAIN := 1.5 ## с между пересчётами
 const MOVED := 30.0 ## м: цель уехала
 const SPAN := 16.0 ## м: по стольку до и после смотрим на изгиб
 const TURN := 0.65 ## рад
+const SLIGHT := 0.35 ## рад: «левее» и «правее»
 
 var target: Variant = null ## м
 var path := PackedVector2Array() ## (x, z) м, начинается у игрока
 var left := 0.0 ## м до цели по пути
-var turn := {} ## {kind: left right back, dist, at}; пусто: прямо
+var turn := {} ## {kind: left right slight_left slight_right back, dist, at}; пусто: прямо
 var direct := true ## пути нет или цель рядом: смотреть прямо на неё
 
 var _graph: Object = Graph.new()
@@ -120,7 +121,7 @@ static func next_turn(p: PackedVector2Array) -> Dictionary:
 			a = point_at(p, s) - p[0]
 		var b := point_at(p, s + SPAN) - point_at(p, s)
 		var angle := a.angle_to(b) if a.length() > 0.5 and b.length() > 0.5 else 0.0
-		if absf(angle) > TURN:
+		if absf(angle) > SLIGHT:
 			var most := angle
 			var at := s
 			for k in 6: # вершина поворота чуть дальше
@@ -129,7 +130,9 @@ static func next_turn(p: PackedVector2Array) -> Dictionary:
 				if absf(next) > absf(most) and signf(next) == signf(most):
 					most = next
 					at = c
-			return {kind = "back" if absf(most) > 2.4 else ("right" if most > 0.0 else "left"), dist = at, at = point_at(p, at)}
+			var side := "right" if most > 0.0 else "left"
+			var kind := "back" if absf(most) > 2.4 else (side if absf(most) > TURN else "slight_" + side)
+			return {kind = kind, dist = at, at = point_at(p, at)}
 		s += 5.0
 	return {}
 

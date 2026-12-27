@@ -4,6 +4,10 @@ extends CanvasLayer
 ## Esc закрывает через menu.gd (группа windows).
 
 const Words := preload("res://scripts/game/words.gd")
+const Graph := preload("res://scripts/cars/road_graph.gd")
+const SNAP := 40.0 ## м: ближе этого точка встаёт на дорогу
+const TAP_MOVE := 6.0 ## пикселей на высоте 720: дальше это уже перетаскивание
+const TAP_TIME := 300 ## мс
 const NEAR := 0.45 ## пикселей на метр при открытии (на экране высотой 720)
 const FAR := 0.11 ## самый общий вид: весь город
 const CLOSE := 2.0 ## самый крупный вид
@@ -38,6 +42,11 @@ var _areas: Array = [] ## [название, середина м] новых р�
 var _at := Vector2.ZERO ## м: что в середине экрана
 var _k := NEAR ## пикселей на метр
 var _drawn := 0.0 ## при каком _k нарисованы дороги
+var _press := Vector2.INF ## где нажали; INF: это уже не щелчок
+var _pressed_at := 0
+var _remove: Button
+var _list_box := Rect2()
+var _card_box := Rect2()
 
 
 func _ready() -> void:
@@ -65,6 +74,11 @@ func _ready() -> void:
 			_top = c
 			c.set_anchors_preset(Control.PRESET_FULL_RECT)
 			c.draw.connect(_paint_top)
+	_remove = Button.new()
+	_remove.focus_mode = Control.FOCUS_NONE
+	_remove.visible = false
+	_remove.pressed.connect(_drop_way)
+	_root.add_child(_remove)
 
 
 # ---------- открыть и закрыть ----------
@@ -93,10 +107,14 @@ func open() -> void:
 	var goal: Variant = hud._where()
 	_at = me
 	_k = NEAR * _unit()
-	if goal != null: # видно и себя, и цель
-		var to := Vector2(goal.x, goal.z)
-		_at = (me + to) / 2.0
-		_k = fit(me.distance_to(to), _size(), _unit())
+	if goal != null: # видно и себя, и цель, и весь остаток пути
+		var seen := Rect2(me, Vector2.ZERO).expand(Vector2(goal.x, goal.z))
+		if not hud._guide.direct:
+			for p: Vector2 in hud._guide.path:
+				seen = seen.expand(p)
+		_at = seen.get_center()
+		_k = fit(maxf(seen.size.x, seen.size.y), _size(), _unit())
+	_press = Vector2.INF
 	visible = true
 	state.hold("map", "MENU", true)
 	_buttons()
@@ -198,6 +216,10 @@ func _process(dt: float) -> void:
 		toggle()
 	if not visible:
 		return
+	var hud := game.sys("hud")
+	if get_tree().paused: # hud стоит вместе с миром, а путь к новой точке нужен сразу
+		hud._lead(dt)
+	_top.queue_redraw()
 	var way := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if way != Vector2.ZERO:
 		_at += way * MOVE * dt / _k
@@ -219,14 +241,71 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_press = event.position
+			_pressed_at = Time.get_ticks_msec()
+		elif _press != Vector2.INF and Time.get_ticks_msec() - _pressed_at < TAP_TIME:
+			_tap(event.position)
+			_press = Vector2.INF
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		_drop_way()
+	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom(ZOOM, event.position)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom(1.0 / ZOOM, event.position)
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if _press != Vector2.INF and event.position.distance_to(_press) >= TAP_MOVE * _unit():
+			_press = Vector2.INF
 		_at -= event.relative / _k
 		_place()
+
+
+## щелчок или короткое касание: поставить или убрать свою точку
+func _tap(at: Vector2) -> void:
+	if _list_box.has_point(at) or _card_box.has_point(at):
+		return
+	var hud := game.sys("hud")
+	var u := _unit()
+	if hud.way != null:
+		var tip := _screen(Vector2(hud.way.x, hud.way.z))
+		if at.distance_to(tip) < 14.0 * u or at.distance_to(tip + Vector2(0, -16) * u) < 16.0 * u:
+			_drop_way()
+			return
+	var best := INF
+	var spot := Vector2.ZERO
+	var key := ""
+	for m: Array in _marks:
+		var d := at.distance_to(_screen(m[1]))
+		if d < (m[3] + 8.0) * u and d < best:
+			best = d
+			spot = m[1]
+			key = "1" if (m[0] as String).is_valid_int() else m[0]
+	if best == INF:
+		spot = snap(_at + (at - _size() / 2.0) / _k)
+	hud.set_way(Vector3(spot.x, Graph.y * U.STUD, spot.y), key)
+	_marks = _collect(hud)
+	_top.queue_redraw()
+
+
+## м: ближайшее место на дороге, если она не дальше SNAP
+static func snap(p: Vector2) -> Vector2:
+	var near := Graph.nearest_link(Vector3(p.x, 0, p.y) / U.STUD)
+	if near.is_empty() or near.dist * U.STUD > SNAP:
+		return p
+	var l: Dictionary = Graph.links[near.link]
+	var on: Vector3 = (Graph.nodes[l.a].pos as Vector3).lerp(Graph.nodes[l.b].pos, near.t) * U.STUD
+	return Vector2(on.x, on.z)
+
+
+func _drop_way() -> void:
+	var hud := game.sys("hud")
+	if hud.way == null:
+		return
+	hud.clear_way()
+	_marks = _collect(hud)
+	_top.queue_redraw()
 
 
 ## point: пиксель, который остаётся на месте
@@ -313,7 +392,7 @@ func _paint_top() -> void:
 		var line := PackedVector2Array()
 		for p: Vector2 in path:
 			line.append(_screen(p))
-		_top.draw_polyline(line, hud.LINE, 5.0 * u, true)
+		_top.draw_polyline(line, hud.OWN if hud.own_goal() else hud.LINE, 5.0 * u, true)
 	var frame := Rect2(Vector2.ZERO, _size()).grow(20.0)
 	var close_up := _k >= NEAR * u * 0.9
 	for a: Array in _areas:
@@ -324,6 +403,8 @@ func _paint_top() -> void:
 		var at := _screen(m[1])
 		if frame.has_point(at):
 			_dot(at, m[0], m[2], (m[3] + (3.0 if close_up and m[3] < 8.0 else 0.0)) * u)
+	if hud.way != null:
+		hud.pin(_top, _screen(Vector2(hud.way.x, hud.way.z)), 10.0 * u)
 	var cam := get_viewport().get_camera_3d()
 	var look := -cam.global_basis.z if cam else Vector3.FORWARD
 	var turn := atan2(look.x, -look.z)
@@ -334,6 +415,39 @@ func _paint_top() -> void:
 	arrow.append(arrow[0])
 	_top.draw_polyline(arrow, Color.BLACK, 1.5 * u, true)
 	_paint_list(u)
+	_paint_card(u, hud)
+
+
+## внизу: сколько до своей точки и кнопка «Убрать точку»
+func _paint_card(u: float, hud: Node) -> void:
+	_remove.visible = hud.way != null
+	_card_box = Rect2()
+	if hud.way == null:
+		return
+	var metres: float = hud._guide.left if hud.own_goal() else _me().distance_to(Vector2(hud.way.x, hud.way.z))
+	var enter := game.sys("enter")
+	var speed := 10.0 if enter and enter.car_of_player() else 3.0 # м/с: в машине и бегом
+	var text := Words.f("%s, около %d мин", [hud._far(metres), maxi(1, int(ceil(metres / speed / 60.0)))])
+	var name_: String = NAMES[hud.way_name][1 if Words.uz else 0] if NAMES.has(hud.way_name) else ""
+	_remove.text = Words.t("Убрать точку")
+	_remove.add_theme_font_size_override("font_size", int(16 * u))
+	_remove.size = Vector2.ZERO
+	var button := _remove.get_combined_minimum_size().max(Vector2(160, 40) * u)
+	var wide := maxf(280.0 * u, button.x + 32.0 * u)
+	var tall := (70.0 if name_ == "" else 92.0) * u + button.y
+	_card_box = Rect2((_size().x - wide) / 2.0, _size().y - tall - 40.0 * u, wide, tall)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.055, 0.063, 0.078, 0.92)
+	box.set_corner_radius_all(int(12 * u))
+	_top.draw_style_box(box, _card_box)
+	var x := _card_box.get_center().x
+	var y := _card_box.position.y + 32.0 * u
+	if name_ != "":
+		_text(_top, Vector2(x, y - 4.0 * u), name_, int(15 * u), Color(0.66, 0.70, 0.78), true)
+		y += 22.0 * u
+	_text(_top, Vector2(x, y), text, int(22 * u), Color.WHITE, true)
+	_remove.size = button
+	_remove.position = Vector2(x - button.x / 2.0, _card_box.end.y - button.y - 14.0 * u)
 
 
 ## список слева: только то, что сейчас есть на карте
@@ -346,15 +460,16 @@ func _paint_list(u: float) -> void:
 	var step := 27.0 * u
 	var fs := int(16 * u)
 	var lang := 1 if Words.uz else 0
-	var help: String = ["Колесо: ближе и дальше. Тяни мышью. Закрыть: %s", "G'ildirak: yaqin va uzoq. Sichqoncha bilan torting. Yopish: %s"][lang] % Keys.label("map")
+	var help: String = ["Щелчок: своя точка. Колесо: ближе и дальше. Тяни мышью. Закрыть: %s", "Bosish: o'z nuqtangiz. G'ildirak: yaqin va uzoq. Sichqoncha bilan torting. Yopish: %s"][lang] % Keys.label("map")
 	if game.sys("touch") and game.sys("touch").on:
-		help = ["Тяни пальцем", "Barmoq bilan torting"][lang]
+		help = ["Коснись: своя точка. Тяни пальцем", "Teging: o'z nuqtangiz. Barmoq bilan torting"][lang]
 	var at := Vector2(16, 16) * u
 	var tall := (rows.size() + 1) * step + 14.0 * u
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.055, 0.063, 0.078, 0.88)
 	box.set_corner_radius_all(int(10 * u))
-	_top.draw_style_box(box, Rect2(at, Vector2(250 * u, tall)))
+	_list_box = Rect2(at, Vector2(250 * u, tall))
+	_top.draw_style_box(box, _list_box)
 	_text(_top, at + Vector2(14, 25) * u, ["Карта", "Xarita"][lang], int(20 * u), YELLOW)
 	var y := at.y + step * 1.5 + 6.0 * u
 	for key: String in NAMES: # всегда в одном порядке

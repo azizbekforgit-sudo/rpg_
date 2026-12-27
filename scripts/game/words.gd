@@ -15,6 +15,7 @@ const UZ := {
 	"Прямо": "To'g'ri", "Налево": "Chapga", "Направо": "O'ngga", "Развернись": "Orqaga buriling", "Цель рядом": "Manzil yaqin",
 	"через %d м": "%d m dan keyin", "до цели %s": "manzilgacha %s", "%d м": "%d m", "%.1f км": "%.1f km",
 	"Продолжение следует": "Davomi bor",
+	"Левее": "Chaproq", "Правее": "O'ngroq", "Вы на месте": "Yetib keldingiz", "Убрать точку": "Nuqtani olib tashlash", "%s, около %d мин": "%s, taxminan %d daqiqa",
 	"Обычный заказ": "Oddiy buyurtma", "Опаздывает": "Kechikyapti", "Туристы": "Sayyohlar", "Осторожно, укачивает": "Ehtiyot, ko'ngli aynib turibdi", "За той машиной": "Anavi mashina ortidan",
 	"Забрать: %s": "Olib ketish: %s", "Везти: %s, %s": "Yetkazish: %s, %s", "%s взять, %s отказаться": "%s olish, %s rad etish",
 	"Не упусти чужую машину": "Anavi mashinani yo'qotmang", "Остановись и высади пассажира": "To'xtang va yo'lovchini tushiring", "Без оплаты": "To'lovsiz", "В машине нет места": "Mashinada joy yo'q", "Дослушай радио": "Radioni oxirigacha tinglang",
