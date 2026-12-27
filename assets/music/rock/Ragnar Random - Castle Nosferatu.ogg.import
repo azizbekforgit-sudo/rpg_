@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b725jsqgb5t72"
+path="res://.godot/imported/Ragnar Random - Castle Nosferatu.ogg-003b145dfd4060d4c84a1ba3b26f6285.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/rock/Ragnar Random - Castle Nosferatu.ogg"
+dest_files=["res://.godot/imported/Ragnar Random - Castle Nosferatu.ogg-003b145dfd4060d4c84a1ba3b26f6285.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

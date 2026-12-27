@@ -51,7 +51,12 @@ def norm(t): return re.sub(r'[^a-zа-я0-9]', '', re.sub(r'\[[^\]]*\]', '', t).l
 def bounds(words, texts):
     """words: [{text,start,end}] из записи; texts: фразы по порядку -> [(начало, конец)] каждой в секундах.
     Распознавание ошибается в буквах, поэтому границы ищем по общему тексту, а не по счёту слов."""
-    words = [w for w in words if norm(w['text'])]
+    spoken = []; tag = False
+    for w in words: # пометки "[long pause]" приходят по словам
+        tag = tag or w['text'].startswith('[')
+        if not tag and norm(w['text']): spoken.append(w)
+        if w['text'].endswith(']'): tag = False
+    words = spoken
     heard = ''.join(norm(w['text']) for w in words); want = ''.join(map(norm, texts))
     at = np.cumsum([0] + [len(norm(w['text'])) for w in words]) # где в heard начинается каждое слово
     blocks = difflib.SequenceMatcher(None, want, heard, autojunk=False).get_matching_blocks()

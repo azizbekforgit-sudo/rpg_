@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://lne5nl07rwtm"
+path="res://.godot/imported/TAD - Cat Caffe.ogg-a66b9f711c0d6acc31602ed1634c2661.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/yangi/TAD - Cat Caffe.ogg"
+dest_files=["res://.godot/imported/TAD - Cat Caffe.ogg-a66b9f711c0d6acc31602ed1634c2661.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

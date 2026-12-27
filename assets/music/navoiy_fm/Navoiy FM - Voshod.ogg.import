@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b7oxmqcjsgy8n"
+path="res://.godot/imported/Navoiy FM - Voshod.ogg-6ee33b3eec7d95a40154f377d972bcdf.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/navoiy_fm/Navoiy FM - Voshod.ogg"
+dest_files=["res://.godot/imported/Navoiy FM - Voshod.ogg-6ee33b3eec7d95a40154f377d972bcdf.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

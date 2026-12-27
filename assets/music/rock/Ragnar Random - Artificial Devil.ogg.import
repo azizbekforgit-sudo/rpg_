@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://duob0hipm0taf"
+path="res://.godot/imported/Ragnar Random - Artificial Devil.ogg-c2cfeae6b32218eb4ef022f850d8ef60.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/rock/Ragnar Random - Artificial Devil.ogg"
+dest_files=["res://.godot/imported/Ragnar Random - Artificial Devil.ogg-c2cfeae6b32218eb4ef022f850d8ef60.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

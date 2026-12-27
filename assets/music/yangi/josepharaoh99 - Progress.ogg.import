@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://fdssfw8kj4iu"
+path="res://.godot/imported/josepharaoh99 - Progress.ogg-e377accf6b3e2c4880a3d383d5f7389e.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/yangi/josepharaoh99 - Progress.ogg"
+dest_files=["res://.godot/imported/josepharaoh99 - Progress.ogg-e377accf6b3e2c4880a3d383d5f7389e.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

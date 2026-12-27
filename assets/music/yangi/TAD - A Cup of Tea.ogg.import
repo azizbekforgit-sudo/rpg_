@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cuqog0drgp5np"
+path="res://.godot/imported/TAD - A Cup of Tea.ogg-06e11e48f5f5dee1e1d0f9f6e4e4c2f3.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/yangi/TAD - A Cup of Tea.ogg"
+dest_files=["res://.godot/imported/TAD - A Cup of Tea.ogg-06e11e48f5f5dee1e1d0f9f6e4e4c2f3.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://0jxfa48k018e"
+path="res://.godot/imported/Ragnar Random - Last Spike.ogg-0771e3bf4c7fcf51f7681dee25cfd139.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/rock/Ragnar Random - Last Spike.ogg"
+dest_files=["res://.godot/imported/Ragnar Random - Last Spike.ogg-0771e3bf4c7fcf51f7681dee25cfd139.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

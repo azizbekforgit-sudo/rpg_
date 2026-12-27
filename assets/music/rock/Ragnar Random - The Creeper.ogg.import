@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://id1crhjgkoan"
+path="res://.godot/imported/Ragnar Random - The Creeper.ogg-95256bed3f6ae760faf777e3428c4341.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/rock/Ragnar Random - The Creeper.ogg"
+dest_files=["res://.godot/imported/Ragnar Random - The Creeper.ogg-95256bed3f6ae760faf777e3428c4341.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

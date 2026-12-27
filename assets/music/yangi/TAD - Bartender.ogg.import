@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cot4yct76pegn"
+path="res://.godot/imported/TAD - Bartender.ogg-4529ad81632a2edab35c29a5daec1f2f.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/yangi/TAD - Bartender.ogg"
+dest_files=["res://.godot/imported/TAD - Bartender.ogg-4529ad81632a2edab35c29a5daec1f2f.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

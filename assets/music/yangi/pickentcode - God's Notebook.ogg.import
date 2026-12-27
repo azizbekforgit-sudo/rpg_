@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b2fsw18j0a18h"
+path="res://.godot/imported/pickentcode - God's Notebook.ogg-037a61682c466eef83fb2e9621165f8f.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/yangi/pickentcode - God's Notebook.ogg"
+dest_files=["res://.godot/imported/pickentcode - God's Notebook.ogg-037a61682c466eef83fb2e9621165f8f.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

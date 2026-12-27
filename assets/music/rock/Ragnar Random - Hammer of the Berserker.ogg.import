@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cjoqx6gjlg732"
+path="res://.godot/imported/Ragnar Random - Hammer of the Berserker.ogg-c21010e26bea029e2928dcf481b6f80f.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/rock/Ragnar Random - Hammer of the Berserker.ogg"
+dest_files=["res://.godot/imported/Ragnar Random - Hammer of the Berserker.ogg-c21010e26bea029e2928dcf481b6f80f.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

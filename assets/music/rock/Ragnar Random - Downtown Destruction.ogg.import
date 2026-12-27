@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bxewlflv6s6pj"
+path="res://.godot/imported/Ragnar Random - Downtown Destruction.ogg-23e278c0a12db1a8779e5692f161dec0.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/rock/Ragnar Random - Downtown Destruction.ogg"
+dest_files=["res://.godot/imported/Ragnar Random - Downtown Destruction.ogg-23e278c0a12db1a8779e5692f161dec0.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

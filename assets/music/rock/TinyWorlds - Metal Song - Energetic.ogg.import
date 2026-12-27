@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cdkivkuksfdo8"
+path="res://.godot/imported/TinyWorlds - Metal Song - Energetic.ogg-151d4daec67b61477c3fb93b503fd084.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/rock/TinyWorlds - Metal Song - Energetic.ogg"
+dest_files=["res://.godot/imported/TinyWorlds - Metal Song - Energetic.ogg-151d4daec67b61477c3fb93b503fd084.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bt54fn2o41r88"
+path="res://.godot/imported/Kistol - Untitled Metal Track.ogg-bff8415ba8dd5950151e37d7c704c90c.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/rock/Kistol - Untitled Metal Track.ogg"
+dest_files=["res://.godot/imported/Kistol - Untitled Metal Track.ogg-bff8415ba8dd5950151e37d7c704c90c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

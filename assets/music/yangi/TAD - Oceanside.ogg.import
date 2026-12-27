@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dhllen8j04adc"
+path="res://.godot/imported/TAD - Oceanside.ogg-f6bf49887baa1e7c18c13c3c1a89ab37.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/yangi/TAD - Oceanside.ogg"
+dest_files=["res://.godot/imported/TAD - Oceanside.ogg-f6bf49887baa1e7c18c13c3c1a89ab37.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

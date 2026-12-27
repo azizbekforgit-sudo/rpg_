@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cq54lsqqbabvt"
+path="res://.godot/imported/omfgdude - Chill Lofi Inspired.ogg-f1df47be7213c60d169b066b1e2b9a94.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/yangi/omfgdude - Chill Lofi Inspired.ogg"
+dest_files=["res://.godot/imported/omfgdude - Chill Lofi Inspired.ogg-f1df47be7213c60d169b066b1e2b9a94.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bq8eacasovljb"
+path="res://.godot/imported/nene - Fight for Better Future.ogg-769ec06581a8b5092540385869e4f133.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/rock/nene - Fight for Better Future.ogg"
+dest_files=["res://.godot/imported/nene - Fight for Better Future.ogg-769ec06581a8b5092540385869e4f133.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
