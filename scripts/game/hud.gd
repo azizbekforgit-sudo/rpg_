@@ -62,6 +62,7 @@ var _flash := 0.0
 var _flashed := false
 var _how := ["", 0.0] ## как сделать, строкой под целью; осталось секунд
 var _goal_bottom := 0.0 ## px: полоски машин рисуются ниже цели
+var _bars_bottom := 0.0 ## px: список клавиш не выше этого
 var _card := ["", "", 0.0] ## что сделать, как, осталось секунд
 var _beam: MeshInstance3D
 var _queue: Array = [] ## [имя, цвет, текст, секунды]
@@ -522,6 +523,11 @@ static func goal_width(v: Vector2, phone: bool) -> float:
 	return minf(228.0 if phone else 420.0, guide_rect(v, phone).position.x - GOAL_LEFT - 28.0 - 8.0)
 
 
+## шаг строк списка клавиш: не влезает под цель, строки плотнее
+static func hint_step(room: float, rows: int) -> float:
+	return clampf(room / maxi(1, rows), 17.0, 24.0)
+
+
 ## предел шкалы спидометра: свой у каждой машины, до следующих 20 км/ч
 static func speed_top(fastest: float) -> float:
 	return ceilf(fastest / 20.0) * 20.0
@@ -820,6 +826,7 @@ func _paint_bars(phone: bool) -> void:
 		if bar.k > 0.02:
 			_box(Rect2(x, y + 3, w * 0.64 * clampf(bar.k, 0.0, 1.0), 10), ACCENT if bar.own else RED, 4)
 		y += 20
+	_bars_bottom = y if not _bars.is_empty() else 0.0
 
 
 ## предложенный заказ такси: справа, на телефоне посередине. Полоска: сколько осталось подумать
@@ -827,13 +834,13 @@ func _paint_order(v: Vector2, phone: bool) -> void:
 	var taxi := game.sys("taxi")
 	var held := game.sys("phone")
 	var card_: Dictionary = taxi.card() if taxi and not (held and held.opened()) else {}
-	if card_.is_empty():
+	if card_.is_empty() or phone and _choosing(): # выбор ответа 5 с, заказ ждёт две минуты
 		return
 	var fs := 12 if phone else 17
 	var width := 240.0 if phone else 330.0
 	var rows: Array = card_.lines.slice(0, 3) if phone else card_.lines # у телефона свои кнопки
 	var h := fs * 2.6 + rows.size() * fs * 1.45 + 14.0
-	var at := Vector2((v.x - width) / 2, 170.0) if phone else Vector2(v.x - width - 20, v.y * 0.3)
+	var at := Vector2((v.x - width) / 2, 212.0 if _toast_left > 0.0 and _driving() else 170.0) if phone else Vector2(v.x - width - 20, v.y * 0.3)
 	_box(Rect2(at, Vector2(width, h)))
 	_text(at + Vector2(14, fs * 1.9), card_.head, int(fs * 1.4), GREEN)
 	for i in rows.size():
@@ -922,6 +929,9 @@ static func pin(on: Control, at: Vector2, r: float) -> void:
 func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 	var r := 48.0 if phone else 92.0
 	var c := Vector2(v.x / 2, 56) if phone else Vector2(v.x - r - 18, v.y - r - 14)
+	var held := game.sys("phone")
+	if not phone and held and held.opened():
+		c.x = minf(c.x, held.rect().position.x - r - 10.0)
 	_ui.draw_circle(c, r, BG)
 	var top := 180.0
 	if car is Bike:
@@ -952,6 +962,16 @@ func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 	_text(c + Vector2(0, -r * 0.4), status, 10 if phone else 14, Color.WHITE, 0)
 
 
+func _driving() -> bool:
+	return _car() != null or MyRide.of(game) != null
+
+
+## на экране выбор ответа пассажиру (ride_talk.gd)
+func _choosing() -> bool:
+	var talk := game.sys("ride_talk")
+	return talk != null and talk.has_method("_shown") and talk._shown()
+
+
 func _fighting() -> bool:
 	var combat := game.sys("combat")
 	return combat != null and combat.fighting()
@@ -968,12 +988,14 @@ func _car_hints(car: Node3D) -> Array:
 
 func _paint_hints(v: Vector2, rows: Array) -> void:
 	var alpha := 0.45 if _hint_time > 12.0 else 1.0
-	var y := v.y - 236.0 - rows.size() * 24.0 - (50.0 if _radio[2] > 0.0 else 0.0) # снизу карточка радио
+	var bottom := v.y - 236.0 - (50.0 if _radio[2] > 0.0 else 0.0) # снизу карточка радио
+	var step := hint_step(bottom - maxf(_goal_bottom, _bars_bottom) - 8.0, rows.size())
+	var y := bottom - rows.size() * step
 	for row: Array in rows:
-		_box(Rect2(18, y, 66, 21), Color(BG, 0.7 * alpha), 6)
-		_text(Vector2(51, y + 15), Words.t(Keys.labels(row[0], " / ")), 12, Color(ACCENT, alpha), 0)
-		_text(Vector2(92, y + 15), Words.t(row[1]), 13, Color(1, 1, 1, alpha), -1, alpha > 0.9)
-		y += 24
+		_box(Rect2(18, y, 66, step - 3.0), Color(BG, 0.7 * alpha), 6)
+		_text(Vector2(51, y + step / 2.0 + 3.0), Words.t(Keys.labels(row[0], " / ")), 12, Color(ACCENT, alpha), 0)
+		_text(Vector2(92, y + step / 2.0 + 3.0), Words.t(row[1]), 13, Color(1, 1, 1, alpha), -1, alpha > 0.9)
+		y += step
 
 
 ## слева снизу над мини-картой; на телефоне внизу слева кнопки, поэтому рядом с паузой, не доходя до стрелки
@@ -981,7 +1003,7 @@ func _paint_radio(v: Vector2, phone: bool) -> void:
 	if _radio[2] <= 0.0:
 		return
 	var fs := 12 if phone else 15
-	var at := Vector2(PAUSE_AREA.end.x + 8.0, PAUSE_AREA.position.y + 2.0) if phone else Vector2(18, v.y - 262.0)
+	var at := Vector2(PAUSE_AREA.end.x + 8.0, maxf(PAUSE_AREA.position.y + 2.0, _goal_bottom + 4.0)) if phone else Vector2(18, v.y - 262.0)
 	var room := guide_rect(v, phone).position.x - at.x - 8.0 if phone else 420.0
 	var sub := str(_radio[1])
 	while sub.length() > 4 and _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2).x > room - 24.0:
@@ -1060,7 +1082,9 @@ func _paint_invite(v: Vector2, phone: bool, text: String, bottom: float, yes: bo
 func _paint_center(v: Vector2) -> void:
 	if _toast_left > 0.0:
 		var w := _font.get_string_size(_toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		var top := v.y * 0.12 if _phone() else maxf(v.y * 0.12, guide_rect(v, false).end.y + 8.0)
+		var top := maxf(v.y * 0.12, guide_rect(v, false).end.y + 8.0)
+		if _phone(): # за рулём сверху спидометр и стрелка, посередине может быть выбор ответа
+			top = v.y * 0.12 if not _driving() else (v.y - 90.0 if _choosing() else guide_rect(v, true).end.y + 8.0)
 		_box(Rect2((v.x - w) / 2 - 16, top, w + 32, 34))
 		_text(Vector2(v.x / 2, top + 23), _toast, 18, Color.WHITE, 0)
 	if _busted > 0.0:
