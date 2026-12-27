@@ -10,7 +10,7 @@ const WIRE := Color8(34, 34, 38)
 
 
 static func add(b: HouseKit.Build, roof: float, sc: float, dc: float) -> void:
-	_bench(b, dc + GAP)
+	_bench(b, dc - GAP - LEN if b.mirrored else dc + GAP) # дверь зеркалится, скамейка тоже
 	_wires(b, roof, sc)
 
 
