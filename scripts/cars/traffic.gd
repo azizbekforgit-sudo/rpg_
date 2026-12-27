@@ -944,7 +944,9 @@ func _obstacles() -> Array:
 	out.append_array(_people)
 	# велик и скутер с ездоком: объезжаем с запасом в метр. Скутеры потока тоже здесь
 	for b: Bike in get_tree().get_nodes_in_group(Bike.GROUP):
-		if b.rider != null:
+		if b.has_meta("child"): # перед ребёнком ждут, как перед пешеходом
+			out.append({pos = b.global_position / S, r = 1.6 / S, bike = true})
+		elif b.rider != null:
 			out.append({pos = b.global_position / S, r = 1.3 / S, vel = -b.global_basis.z * b.speed / S, bike = true})
 	return out
 

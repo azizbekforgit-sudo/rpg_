@@ -362,6 +362,8 @@ func _crash(kmh: float) -> void:
 
 ## машина рядом: стоящий велик отлетает от неё, ездока на ходу сбивает. true: сбила
 func _cars() -> bool:
+	if has_meta("child"):
+		return false # ребёнка не сбить и не оттолкнуть
 	var shape := SphereShape3D.new()
 	shape.radius = Parts.SIZE[kind].half + 0.15
 	var q := PhysicsShapeQueryParameters3D.new()
