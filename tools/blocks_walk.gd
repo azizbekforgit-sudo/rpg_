@@ -37,8 +37,40 @@ func _initialize() -> void:
 			bad += int(r[0] != "")
 			print("этажей ", v[0], " ", q[0], ": ", r[0] if r[0] else "дошёл", ", в воздухе кадров ", r[1])
 		world.free()
+	for floors: int in [4, 5]:
+		bad += await _house("P5", floors)
 	print("LESTNICA_OK" if bad == 0 else "LESTNICA_BAD %d" % bad)
 	quit(bad)
+
+
+## дом целиком: коробки снаружи и лестницы те же, что в blocks.gd; от земли во дворе до двери квартиры наверху.
+## Две секции: обычная и зеркальная
+func _house(type: String, floors: int) -> int:
+	var length := HouseKit.SEC * 2
+	var width := HouseKit.WIDTH
+	var bad := 0
+	world = Node3D.new()
+	root.add_child(world)
+	_box(Vector3(0, -0.1, 0), Vector3(length + 10, 0.2, width + 10)) # земля
+	for s: Array in HouseKit.solids(type, floors, length, width):
+		_box(s[0], s[1], s[2])
+	var at := HouseKit.stair_origins(type, length, width)
+	for n in at.size():
+		var side := -1.0 if n % 2 == 1 else 1.0
+		for s: Array in HouseStairs.solids(floors):
+			_box(at[n] + s[0] * Vector3(side, 1, 1), s[1], s[2])
+	for n in at.size():
+		var side := -1.0 if n % 2 == 1 else 1.0
+		var way := HouseStairs.path(floors)
+		way.push_front(Vector3(way[0].x, 0, HouseStairs.D / 2 + 1.5)) # во дворе перед дверью
+		way.append(Vector3(-0.56, way[-1].y, -HouseStairs.D / 2 + 0.45)) # дверь квартиры
+		for k in way.size():
+			way[k] = at[n] + way[k] * Vector3(side, 1, 1)
+		var r := await _walk(way, 4.48)
+		bad += int(r[0] != "")
+		print("дом ", type, " этажей ", floors, " подъезд ", n + 1, ": ", r[0] if r[0] else "дошёл")
+	world.free()
+	return bad
 
 
 func _walk(way: Array, speed: float) -> Array:
