@@ -9,9 +9,14 @@ varying flat float slot;
 varying flat float side;   // растяжение: 0 нет, 1 mid, -1 mirror
 varying flat vec4 house;
 varying flat float level;  // высота экземпляра: этажи внутри подъезда разные
+varying flat float rnd;    // своё число у секции: балконы, рамы, решётки
+varying flat vec3 paint;   // цвет стен этого дома (sRGB)
 
 const float SEC = 17.4;
 const float BOUNDS[7] = float[7](-8.7, -5.5, -2.3, 0.3, 2.9, 6.1, 8.7);
+// песочный, сливочный, розоватый, серый, голубоватый, жёлтый
+const vec3 TINTS[6] = vec3[6](vec3(0.84, 0.76, 0.62), vec3(0.89, 0.86, 0.76), vec3(0.82, 0.66, 0.58),
+		vec3(0.72, 0.73, 0.72), vec3(0.65, 0.74, 0.78), vec3(0.88, 0.77, 0.49));
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -20,17 +25,29 @@ float hash(vec2 p) {
 }
 
 float pick(float n, float salt) {
-	return hash(vec2(n * 1.37 + salt, house.a * 917.0 + salt));
+	return hash(vec2(n * 1.37 + salt, rnd * 917.0 + salt));
 }
 
 vec3 lin(vec3 c) {
 	return pow(c, vec3(2.2));
 }
 
+// оконная рама: белый пластик, коричневое дерево, голубая краска
+vec3 frame_tone(float n) {
+	float c = pick(n, 29.0);
+	return lin(c < 0.6 ? vec3(0.9, 0.9, 0.88) : (c < 0.85 ? vec3(0.42, 0.27, 0.17) : vec3(0.36, 0.56, 0.66)));
+}
+
 void vertex() {
 	mat = floor(UV2.x + 0.5);
+	bool tinted = mat >= 32.0; // стена P5 (HouseKit.TINTED)
+	if (tinted) {
+		mat -= 32.0;
+	}
 	slot = floor(UV2.y + 0.5);
 	house = INSTANCE_CUSTOM;
+	rnd = fract(house.a + hash(floor(MODEL_MATRIX[3].xz)));
+	paint = tinted ? mix(house.rgb, TINTS[int(fract(house.a * 13.7 + 0.31) * 6.0)], 0.55) : house.rgb;
 	level = MODEL_MATRIX[3].y;
 	side = COLOR.a > 0.75 ? -1.0 : (COLOR.a > 0.25 ? 1.0 : 0.0);
 	// балконы: 60 % белое стекло, 25 % открыты, 15 % старое дерево
@@ -40,6 +57,7 @@ void vertex() {
 			|| (mat == 6.0 && pick(slot, 11.0) > 0.25) || (mat == 7.0 && pick(slot, 23.0) > 0.1)
 			|| (mat == 14.0 && pick(floor(MODEL_MATRIX[3].x) + floor(MODEL_MATRIX[3].z), 5.0) > 0.34)
 			|| (mat == 15.0 && pick(1.0, 41.0) > 0.34)
+			|| (mat == 18.0 && pick(slot, 37.0) < 0.25) // у четверти окон решётки сняли
 			// ближе 20 м дверь рисует и открывает blocks.gd
 			|| (mat == 16.0 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) < 20.0);
 	if (hide) {
@@ -63,7 +81,7 @@ float rect(vec2 p, vec2 half_size, vec2 w) {
 }
 
 void fragment() {
-	vec3 wall = lin(house.rgb);
+	vec3 wall = lin(paint);
 	vec3 base = COLOR.rgb;
 	float rough = 0.85;
 	float metal = 0.0;
@@ -91,7 +109,7 @@ void fragment() {
 	} else if (mat == 2.0) {
 		glass = 1.0;
 	} else if (mat == 3.0) {
-		base = pick(slot, 3.0) >= 0.85 ? lin(vec3(0.45, 0.3, 0.19)) : lin(vec3(0.9, 0.9, 0.88));
+		base = pick(slot, 3.0) >= 0.85 ? lin(vec3(0.45, 0.3, 0.19)) : frame_tone(slot);
 		rough = 0.6;
 	} else if (mat == 5.0) {
 		glass = 1.0;
@@ -125,7 +143,7 @@ void fragment() {
 			float there = stair && f > floors - 1.5 ? 0.0 : 1.0;
 			float frame = rect(p, half_size + 0.06, w) * there;
 			float pane = rect(p, half_size - 0.05, w) * (1.0 - rect(p, vec2(0.035, 2.0), w)) * there;
-			base = mix(base, lin(vec3(0.9, 0.9, 0.88)), frame);
+			base = mix(base, frame_tone(f * 16.0 + float(bay) + (back ? 8.0 : 0.0)), frame);
 			glass = pane;
 			glass_slot = f * 16.0 + float(bay) + (back ? 8.0 : 0.0);
 		}
@@ -154,6 +172,12 @@ void fragment() {
 		glow = base * 0.1;
 	} else if (mat == 14.0) {
 		glow = base * 0.1;
+	} else if (mat == 17.0) {
+		base = frame_tone(slot);
+		rough = 0.6;
+	} else if (mat == 18.0) { // решётки: чёрные, белые, ржавые, голубые
+		float c = pick(slot, 43.0);
+		base = lin(c < 0.5 ? vec3(0.18, 0.18, 0.2) : (c < 0.7 ? vec3(0.84, 0.84, 0.82) : (c < 0.88 ? vec3(0.45, 0.24, 0.16) : vec3(0.2, 0.42, 0.62))));
 	}
 	if (glass > 0.0) {
 		vec3 tone = lin(vec3(0.19, 0.29, 0.41)) * (0.75 + 0.5 * pick(glass_slot, 13.0));

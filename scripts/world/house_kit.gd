@@ -19,7 +19,8 @@ const DOOR_W := 1.1
 const DOOR_H := 2.1
 
 # номера материалов (UV2.x), те же в shaders/house.gdshader
-enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER, FARDOOR }
+enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER, FARDOOR, WFRAME, BARS }
+const TINTED := 32 ## прибавка к номеру стены P5: шейдер подмешивает один из 6 цветов (задача 9)
 
 const WHITE := Color8(232, 232, 228)
 const PLINTH := Color8(138, 130, 120)
@@ -138,8 +139,9 @@ static func solids(type: String, floors: int, length: float, width: float, secti
 # ---------------------------------------------------------------- модели
 
 ## lod: 0 всё, 1 стены и балконы, 2 коробка. part: mid, mirror, end, tower (у P5 башни нет)
-static func section(_type: String, floors: int, lod: int, part: String) -> ArrayMesh:
+static func section(type: String, floors: int, lod: int, part: String) -> ArrayMesh:
 	var b := Build.new()
+	b.tinted = type == "P5"
 	match part:
 		"mid", "mirror":
 			b.mirrored = part == "mirror"
@@ -228,19 +230,19 @@ static func _window(b: Build, side: int, a: float, z: float, y: float, c: float,
 	b.reveal(side, u0, u1, v0, v1, 0.12, WHITE)
 	b.face(side, u0, u1, v0, v1, -0.12, Color.WHITE, GLASS, slot)
 	var d := -0.1
-	b.face(side, u0, u0 + 0.06, v0, v1, d, WHITE, FIXED)
-	b.face(side, u1 - 0.06, u1, v0, v1, d, WHITE, FIXED)
-	b.face(side, u0 + 0.06, u1 - 0.06, v0, v0 + 0.06, d, WHITE, FIXED)
-	b.face(side, u0 + 0.06, u1 - 0.06, v1 - 0.06, v1, d, WHITE, FIXED)
-	b.face(side, c - 0.03, c + 0.03, v0 + 0.06, v1 - 0.06, d, WHITE, FIXED) # перекладина
+	b.face(side, u0, u0 + 0.06, v0, v1, d, WHITE, WFRAME, slot)
+	b.face(side, u1 - 0.06, u1, v0, v1, d, WHITE, WFRAME, slot)
+	b.face(side, u0 + 0.06, u1 - 0.06, v0, v0 + 0.06, d, WHITE, WFRAME, slot)
+	b.face(side, u0 + 0.06, u1 - 0.06, v1 - 0.06, v1, d, WHITE, WFRAME, slot)
+	b.face(side, c - 0.03, c + 0.03, v0 + 0.06, v1 - 0.06, d, WHITE, WFRAME, slot) # перекладина
 	b.ledge(side, u0 - 0.04, u1 + 0.04, v0, -0.12, 0.07, METAL, FIXED) # отлив
 	b.face(side, u0 - 0.04, u1 + 0.04, v0 - 0.04, v0, 0.07, METAL, FIXED)
 	if bars:
 		for i in 6:
 			var u := u0 + 0.12 + i * 0.252
-			b.face(side, u, u + 0.025, v0, v1, 0.03, DARK, FIXED)
+			b.face(side, u, u + 0.025, v0, v1, 0.03, DARK, BARS, slot)
 		for v: float in [v0 + 0.3, v1 - 0.3]:
-			b.face(side, u0, u1, v, v + 0.03, 0.035, DARK, FIXED)
+			b.face(side, u0, u1, v, v + 0.03, 0.035, DARK, BARS, slot)
 	if extras:
 		b.outbox(side, c + 0.55, v0 - 0.32, 0.13, Vector3(0.72, 0.46, 0.26), WHITE, AC, slot)
 		b.face(side, c + 0.36, c + 0.74, v0 - 0.45, v0 - 0.19, 0.265, DARK, AC, slot)
@@ -518,6 +520,7 @@ class Build:
 	var mirrored := false
 	var stretch := 0.0 ## COLOR.a: 0 не тянуть, 0.5 секция mid, 1 секция mirror
 	var used := false
+	var tinted := false
 
 	func _init() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -535,6 +538,8 @@ class Build:
 			order = [0, 2, 1]
 			n = -n
 		n = n.normalized()
+		if tinted and (mat == HouseKit.WALL or mat == HouseKit.PAINT or mat == HouseKit.PARA):
+			mat += HouseKit.TINTED
 		var c := color.srgb_to_linear()
 		c.a = stretch
 		for i: int in order:
