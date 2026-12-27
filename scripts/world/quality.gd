@@ -22,6 +22,8 @@ const FAST_PC := 58.0 ## FPS: быстрее этого подряд WAIT сек
 const WAIT := 60.0 ## с
 const WAIT_MAX := 960.0 ## с: вернули и снова медленно, значит рано: каждый раз ждём вдвое дольше
 const TOP_PC := 2 ## выше обычной авто на ПК не поднимает, «красивую» выбирает игрок
+const TREE_CUT_PHONE := 25.0 ## м: телефон, ближе целое дерево, дальше четыре карточки (trees.gd)
+const TREE_CUT_LOW := 45.0 ## м: то же на «низкой» у ПК
 const CROWD := ["people", "traffic"] ## людей и машины авто на ПК убирает последними
 const WINDOW := 10.0 ## с
 
@@ -51,6 +53,18 @@ static func value(key: String) -> float:
 	if key in HEAVY and Game.quality == "phone":
 		return 0.0
 	return out
+
+
+## телефон или «низкая» у ПК: бережём видеокарту (деревья, улицы, дома)
+static func weak() -> bool:
+	return Game.quality == "phone" or level == 1
+
+
+## м, до которых дерево целое; 0: обычный вид, переключаются куски целиком
+static func tree_cut() -> float:
+	if Game.quality == "phone":
+		return TREE_CUT_PHONE
+	return TREE_CUT_LOW if level == 1 else 0.0
 
 
 ## частицы по доле decor: 1 все, 0.5 через одну, 0 никаких (из decor в client/Quality)

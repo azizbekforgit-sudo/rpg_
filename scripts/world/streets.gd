@@ -15,6 +15,7 @@ var _lock := Mutex.new()
 var _mat := ShaderMaterial.new()
 var _at := Vector2.INF
 var _want: Array = []
+var _fine := 1.0 ## рельеф асфальта и плитки; на телефоне и «низкой» выключен
 
 
 func _ready() -> void:
@@ -40,6 +41,10 @@ func idle() -> bool:
 
 
 func _process(_dt: float) -> void:
+	var fine := 0.0 if Quality.weak() else 1.0
+	if fine != _fine:
+		_fine = fine
+		_mat.set_shader_parameter("fine", fine)
 	if city.target == null:
 		return
 	var p := city.target.global_position

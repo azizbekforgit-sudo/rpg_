@@ -11,7 +11,7 @@ const FILE := "res://assets/blocks/places.json"
 const SCHOOL := "res://scripts/world/school_kit.gd"
 const FURNITURE := "res://scripts/world/school_furniture.gd"
 # ===== что можно крутить =====
-const NEAR := 60.0 ## м: подробный вид (телефон: NEAR_PHONE)
+const NEAR := 60.0 ## м: подробный вид (телефон и «низкая»: NEAR_PHONE)
 const NEAR_PHONE := 30.0
 const MIDDLE := 180.0 ## м: дальше фасад только в шейдере
 const KEEP := 8.0 ## м: запас, чтобы вид не дёргался на границе
@@ -41,6 +41,7 @@ var _school: GDScript
 var _furniture: GDScript
 var _inner := {} ## номер школы -> {view: Node3D, floors: {этаж -> Node3D}}
 var _phone := false
+var _weak := false ## телефон или «низкая» (Quality.weak): бюджет телефона
 
 
 func _ready() -> void:
@@ -203,6 +204,9 @@ func _process(dt: float) -> void:
 		return
 	var p := city.target.global_position
 	var at := Vector2(p.x, p.z)
+	if _weak != Quality.weak(): # сменили уровень графики: решаем заново
+		_weak = Quality.weak()
+		_at = Vector2.INF
 	if at.distance_to(_at) > STEP:
 		_at = at
 		_plan(p)
@@ -221,7 +225,7 @@ func _process(dt: float) -> void:
 
 ## вид каждого дома по расстоянию и какие тела нужны
 func _plan(p: Vector3) -> void:
-	var near := NEAR_PHONE if _phone else NEAR
+	var near := NEAR_PHONE if _weak else NEAR
 	var far := city.far
 	var r := ceili((far + KEEP) / _cell) + 1
 	var middle := Vector2i((Vector2(p.x, p.z) / _cell).floor())
@@ -479,12 +483,12 @@ func _entrances(p: Vector3, dt: float) -> void:
 		if not keep.has(key):
 			_close_entrance(_near[key])
 			_near.erase(key)
-	var lit := false # на телефоне горит только одна лампа
+	var lit := false # на телефоне и «низкой» горит только одна лампа
 	for c: Array in close:
 		var e: Dictionary = _near[c[1]]
 		_door(e, p, dt)
 		if houses[e.house].type != "S":
-			_lamp(e, p, dt, _phone and lit)
+			_lamp(e, p, dt, _weak and lit)
 			lit = lit or e.lamp.visible
 	_schools(p)
 

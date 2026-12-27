@@ -32,7 +32,7 @@ void fragment() {
 	float near = 1.0 - smoothstep(25.0, 90.0, length(VERTEX));
 	vec2 w = fwidth(UV) + vec2(0.0001);
 	float r = 0.95;
-	vec2 bump = (texture(bump_tex, q / 0.45).xy * 2.0 - 1.0) * 0.3 * near * fine;
+	vec2 bump = fine > 0.0 ? (texture(bump_tex, q / 0.45).xy * 2.0 - 1.0) * 0.3 * near * fine : vec2(0.0); // без рельефа не читаем картинку
 	if (kind == 0) { // асфальт: зерно, выцветшие и свежие места, тонкие трещины
 		base *= 1.0 + n * 0.22 + (wide - 0.5) * 0.5 + (mid - 0.5) * 0.22;
 		float crack = (1.0 - smoothstep(0.002, 0.012, abs(mid - 0.5))) * smoothstep(0.5, 0.62, wide);

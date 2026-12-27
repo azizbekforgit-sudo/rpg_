@@ -1,6 +1,7 @@
 class_name Trees
 extends Streamed
 ## Все деревья из assets/map/green.json. Ближе near модель целиком, дальше проще, совсем далеко одна на 192 м.
+## Телефон и «низкая» (Quality.tree_cut): каждое дерево само, ближе cut целое, дальше карточки; решает шейдер.
 ## Твёрдое только у ствола и только рядом с city.target.
 
 const FILE := "res://assets/map/green.json"
@@ -16,6 +17,9 @@ var chunks := {} ## ключ куска -> Array записей [id, x, y, z, ya
 var _bodies := {} ## ключ -> {body: RID, shapes: Array, ids: PackedInt32Array}
 var _meshes := {}
 var _material: ShaderMaterial
+var _close_material: ShaderMaterial ## копии с cut: целые деревья вблизи и карточки дальше
+var _card_material: ShaderMaterial
+var _cut := 0.0 ## м, Quality.tree_cut(), под который построены клетки
 var _blob: Mesh
 var hidden := {} ## id сбитого -> true. Фоновый расчёт сюда не смотрит: прячет place()
 var _phone := false
@@ -24,7 +28,6 @@ var _phone := false
 func _ready() -> void:
 	_phone = Game.quality == "phone"
 	if _phone:
-		near = 45.0
 		far_from = 150.0
 	cell = FAR_CELL
 	detail = far_from
@@ -39,6 +42,12 @@ func _ready() -> void:
 		picture.decompress()
 	picture.generate_mipmaps()
 	_material.set_shader_parameter("leaves", ImageTexture.create_from_image(picture))
+	var limit := Quality.TREE_CUT_PHONE if _phone else Quality.TREE_CUT_LOW
+	_close_material = _material.duplicate()
+	_close_material.set_shader_parameter("cut", limit)
+	_card_material = _material.duplicate()
+	_card_material.set_shader_parameter("cut", -limit)
+	_cut = Quality.tree_cut()
 	_blob = TreeModel.build_far()
 	for key: String in raw:
 		var rows: Array = (raw[key].t as Array).filter(func(r: Array) -> bool: return true or Hide.point(r[1], r[3]))
@@ -68,14 +77,15 @@ func prepare(big: Vector2i, detailed: bool) -> Variant:
 			var id := int(t[0])
 			var kind := TreeModel.species(id, int(t[6]), street)
 			var color := tint(id, kind)
-			if detailed:
-				for g: Array in [[kind, id % 3, 0], [kind, 0, 1]]:
-					if not groups.has(g):
-						groups[g] = [PackedFloat32Array(), PackedInt32Array()]
-					_row(groups[g], _place(t, kind, false), color, id)
 			var distant := color * (Color(0.45, 0.6, 0.7) if kind == TreeModel.SPRUCE else Color.WHITE)
 			distant.a = TreeModel.CELL[kind]
 			_row(far, _place(t, kind, true), distant, id)
+			if detailed: # [порода, вариант, даль]: даль 2 это карточки вместо средней модели
+				for g: Array in [[kind, id % 3, 0], [-1, 0, 2] if _cut > 0.0 else [kind, 0, 1]]:
+					if not groups.has(g):
+						groups[g] = [PackedFloat32Array(), PackedInt32Array()]
+					var card: bool = g[2] == 2
+					_row(groups[g], _place(t, kind, card), distant if card else color, id)
 		for g: Array in groups:
 			close.append([g[0], g[1], g[2], corner, groups[g]])
 	return [far, close]
@@ -97,12 +107,20 @@ func place(big: Vector2i, detailed: bool, data: Variant) -> Array:
 	var close: Array = []
 	for g: Array in data[1]:
 		var box := AABB(Vector3(g[3].x, 0, g[3].y), Vector3(CHUNK, 14, CHUNK))
-		var mi := _spawn(_mesh(g[0], g[1], g[2]), g[4], box, g[2] == 0)
-		if g[2] == 0:
-			mi.visibility_range_end = near
+		var card: bool = g[2] == 2
+		var mi := _spawn(_blob if card else _mesh(g[0], g[1], g[2]), g[4], box, g[2] == 0 and not _phone) # на телефоне листья без теней
+		if card:
+			mi.material_override = _card_material
+			mi.set_meta("card", true)
+		elif _cut > 0.0:
+			mi.material_override = _close_material
+			mi.visibility_range_end = _cut + CHUNK * 0.75 # дальше в куске не осталось целых деревьев
 		else:
-			mi.visibility_range_begin = near
-		_fade(mi, _phone)
+			if g[2] == 0:
+				mi.visibility_range_end = near
+			else:
+				mi.visibility_range_begin = near
+			_fade(mi, _phone)
 		close.append(mi)
 	var origin := Vector2(big) * FAR_CELL
 	var distant := _spawn(_blob, data[0], AABB(Vector3(origin.x, 0, origin.y), Vector3(FAR_CELL, 14, FAR_CELL)), false)
@@ -139,6 +157,11 @@ func _exit_tree() -> void:
 
 
 func _process(dt: float) -> void:
+	if _cut != Quality.tree_cut(): # сменили уровень графики: клетки по очереди пересобираются, старые пока стоят
+		_settle()
+		_cut = Quality.tree_cut()
+		for big: Vector2i in _built:
+			remake(big)
 	super(dt)
 	if city == null or city.target == null:
 		return
@@ -193,7 +216,7 @@ func set_hidden(key: String, id: int, on: bool) -> void:
 			if int(t[0]) == id:
 				var kind := TreeModel.species(id, int(t[6]), street)
 				for mi: MultiMeshInstance3D in _built[big].near:
-					_show(mi, id, NONE if on else _place(t, kind, false).basis)
+					_show(mi, id, NONE if on else _place(t, kind, mi.has_meta("card")).basis)
 				for mi: MultiMeshInstance3D in _built[big].far:
 					_show(mi, id, NONE if on else _place(t, kind, true).basis)
 				break

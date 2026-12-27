@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D leaves : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float wind = 0.04; // м, верх качается
+uniform float cut = 0.0; // м по земле от камеры: > 0 прячем деревья дальше, < 0 ближе; 0 все (trees.gd)
 varying vec3 tint;
 varying flat float sort;
 void vertex() {
@@ -17,6 +18,10 @@ void vertex() {
 	float high = clamp(VERTEX.y / 8.0, 0.0, 1.0) * step(0.5, sort) * step(sort, 1.5);
 	VERTEX.x += (sin(phase + VERTEX.y) + 0.35 * sin(phase * 4.3 + VERTEX.x * 3.0)) * wind * high;
 	VERTEX.z += cos(phase * 0.8 + VERTEX.x) * wind * high;
+	if (cut != 0.0) {
+		float away = distance(at.xz, CAMERA_POSITION_WORLD.xz);
+		if (cut > 0.0 ? away > cut : away <= -cut) { VERTEX = vec3(0.0); } // все вершины в одной точке: не рисуется
+	}
 }
 void fragment() {
 	vec3 base = COLOR.rgb;
