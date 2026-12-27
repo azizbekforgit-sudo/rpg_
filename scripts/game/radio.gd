@@ -23,7 +23,13 @@ var station := "navoiy_fm"
 
 var _clock := 0.0 ## часы эфира: идут, пока идёт игра
 var _files := {} ## станция -> [пути]; пусто, пока не смотрели папки
-var _songs := {} ## станция -> [{path, len, title, host}]
+var _songs := {} ## станция -> [{path, len, title, host}], только уже измеренные; "host": фразы ведущей
+var _lock := Mutex.new() ## на _songs и _quit
+var _measuring := -1 ## задача пула: меряет длины после старта игры
+var _quit := false
+var _pending := "" ## песня, что грузится не в главном потоке
+var _load_task := -1 ## свои файлы: задача пула; -1: грузит ResourceLoader
+var _loaded: AudioStream
 var _air := {} ## станция -> {queue, start, songs, last, hosts}
 var _player := AudioStreamPlayer.new()
 var _hiss := AudioStreamPlayer.new()
@@ -138,23 +144,102 @@ func _item(path: String, host := false) -> Dictionary:
 	return {path = path, len = s.get_length(), title = path.get_file().get_basename(), host = host}
 
 
-## длины песен станции; битые пропущены
+# Длины меряются заранее одной задачей пула, по одной песне: станция играет из уже измеренных,
+# остальные войдут в следующий круг
+
+func _start_measure() -> void:
+	_scan()
+	var todo := []
+	var dir := "res://assets/sounds/radio"
+	for f: String in ResourceLoader.list_directory(dir):
+		if f.begins_with("host_") and _audio(f):
+			todo.append(["host", dir.path_join(f)])
+	var order := STATIONS.keys()
+	if station in order: # включённая станция раньше всех
+		order.erase(station)
+		for path: String in _files[station]:
+			todo.append([station, path])
+	var left := order.map(func(st: String) -> Array: return _files[st].map(func(path: String) -> Array: return [st, path]))
+	while left.any(func(l: Array) -> bool: return not l.is_empty()): # по очереди: у Mix сразу все жанры
+		for l: Array in left:
+			if not l.is_empty():
+				todo.append(l.pop_front())
+	for st: String in STATIONS.keys() + ["host"]:
+		_songs[st] = []
+	_measuring = WorkerThreadPool.add_task(_measure.bind(todo))
+
+
+## в другом потоке
+func _measure(todo: Array) -> void:
+	for one: Array in todo:
+		_lock.lock()
+		var stop := _quit
+		_lock.unlock()
+		if stop:
+			return
+		var item := _item(one[1], one[0] == "host")
+		if not item.is_empty():
+			_lock.lock()
+			_songs[one[0]].append(item)
+			_lock.unlock()
+
+
+## измеренные песни станции; битые пропущены
 func _list(st: String) -> Array:
-	if not _songs.has(st):
-		_songs[st] = _files.get(st, []).map(_item).filter(func(i: Dictionary) -> bool: return not i.is_empty())
-	return _songs[st]
+	_lock.lock()
+	var out: Array = _songs.get(st, []).duplicate()
+	_lock.unlock()
+	return out
 
 
 func _hosts() -> Array:
-	var dir := "res://assets/sounds/radio"
-	var out := []
-	for f: String in ResourceLoader.list_directory(dir):
-		if f.begins_with("host_") and _audio(f):
-			var item := _item(dir.path_join(f), true)
-			if not item.is_empty():
-				out.append(item)
+	var out := _list("host")
 	out.shuffle()
 	return out
+
+
+## песню грузим не в главном потоке. []: ещё грузится; [поток или null]: готово
+func _fetch(path: String) -> Array:
+	if _pending == "":
+		_pending = path
+		if path.begins_with("res://") and ResourceLoader.exists(path):
+			ResourceLoader.load_threaded_request(path)
+		else:
+			_load_task = WorkerThreadPool.add_task(func() -> void: _loaded = _load(path))
+	if _load_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_load_task):
+			return []
+	elif ResourceLoader.load_threaded_get_status(_pending) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return []
+	var was := _pending
+	var stream := _collect()
+	return [stream] if was == path else [] # пока грузили, переключили: в следующий раз ту
+
+
+## забрать загруженное (ждёт, если не готово)
+func _collect() -> AudioStream:
+	var stream: AudioStream = null
+	if _load_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_load_task)
+		_load_task = -1
+		stream = _loaded
+		_loaded = null
+	elif _pending != "":
+		stream = ResourceLoader.load_threaded_get(_pending) as AudioStream
+		if stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
+			stream.set("loop", false)
+	_pending = ""
+	return stream
+
+
+func _exit_tree() -> void:
+	_lock.lock()
+	_quit = true
+	_lock.unlock()
+	if _measuring >= 0:
+		WorkerThreadPool.wait_for_task_completion(_measuring)
+		_measuring = -1
+	_collect()
 
 
 ## следующий круг эфира: каждая песня по разу в новом порядке
@@ -252,6 +337,8 @@ func _process(dt: float) -> void:
 	if game == null or not game.is_ready:
 		return
 	_clock += dt
+	if _songs.is_empty():
+		_start_measure()
 	var enter := game.sys("enter")
 	var car: Car = enter.car_of_player() if enter else null
 	if car and (not _inside or car != _car):
@@ -263,15 +350,15 @@ func _process(dt: float) -> void:
 		_show = station != OFF
 	_inside = car != null or moped
 	var state := game.sys("state")
-	var quiet: bool = state != null and state.mode() in SILENT
-	if _inside and not quiet:
+	var mute: bool = state != null and state.mode() in SILENT
+	if _inside and not mute:
 		if Input.is_action_just_pressed("radio_next"):
 			turn(1)
 		elif Input.is_action_just_pressed("radio_prev"):
 			turn(-1)
 	var gain := 1.0 if _inside else _outside()
 	_volume(dt)
-	if quiet or gain <= 0.0 or station == OFF:
+	if mute or gain <= 0.0 or station == OFF:
 		_stop()
 		return
 	var list := stations()
@@ -284,17 +371,24 @@ func _process(dt: float) -> void:
 	if _wait > 0.0:
 		return
 	var now := _now(station)
-	if now.is_empty():
+	if now.is_empty(): # ни одна песня ещё не измерена
+		if _measuring >= 0 and not WorkerThreadPool.is_task_completed(_measuring):
+			_static()
 		return
 	var item: Dictionary = now[0]
 	var key := "%s|%s|%f" % [station, item.path, _air[station].start]
 	if key != _key:
 		var stream: AudioStream = news() if item.host else null
 		if stream == null:
-			stream = _load(item.path)
+			var got := _fetch(item.path)
+			if got.is_empty():
+				_player.stop()
+				_static()
+				return
+			stream = got[0]
+		_key = key
 		if stream == null:
 			return
-		_key = key
 		_player.stream = stream
 		_player.play(minf(now[1], maxf(0.0, stream.get_length() - 0.1)))
 		if _inside and not item.host:
@@ -302,6 +396,17 @@ func _process(dt: float) -> void:
 	if _show:
 		_show = false
 		_card(title(station), "" if item.host else item.title)
+
+
+## шипит, пока песня грузится
+func _static() -> void:
+	if not _hiss.playing:
+		_hiss.play()
+
+
+## тише на sec секунд: говорят или звонят
+func quiet(sec: float) -> void:
+	_talk = maxf(_talk, sec)
 
 
 ## громкость из своей машины после выхода: пока она цела и в ней никого
