@@ -18,13 +18,11 @@ static var adj_link: Array = []
 static var flags: PackedInt32Array = []
 static var crossed := {} ## переход -> {w: ширина дороги под ним, м, hits: [[м от узла a, полуширина м]]}
 static var dear := {} ## переходы широкой дороги далеко от зебры: в DEAR раз дороже
-static var light_of := {} ## переход -> номер перекрёстка, чей светофор он слушает
+static var light_of := {} ## переход -> [номер перекрёстка, "A"|"B" какую дорогу пересекает]
 static var _grid := {}
 const SIGNALS := "res://assets/data/signals.json"
 const ZEBRA_NEAR := 12.0 ## м
 const DEAR := 5.0
-const LIGHT_ZEBRA := 8.0 ## м: зебра этого перекрёстка не дальше от перехода
-const LIGHT_NEAR := 25.0 ## м: иначе середина перекрёстка не дальше от середины перехода
 
 
 static func ensure() -> void:
@@ -37,74 +35,92 @@ static func ensure() -> void:
 		_close(data.links, blocks.get("foot", []))
 		_add_walks(blocks.get("walks", []))
 	var signals: Variant = JSON.parse_string(FileAccess.get_file_as_string(SIGNALS)) if FileAccess.file_exists(SIGNALS) else null
-	_mark_crossings(data.links, signals.get("zebras", []) if signals is Dictionary else [])
-	if signals is Dictionary:
-		_mark_lights(data.links, signals.get("zebras", []), signals.get("junctions", []))
+	var zebras: Array = signals.get("zebras", []) if signals is Dictionary else []
+	var added: Array = _add_crossings(data.links, signals.get("foot", {})) if signals is Dictionary else []
+	_mark_crossings(data.links, zebras)
+	for c: Array in added:
+		_mark_crossing(c[0], c[1], c[2], zebras)
 
 
-static func _mark_lights(links: Array, zebras: Array, junctions: Array) -> void:
-	for i in links.size():
-		var li := i + 1
-		if not is_crossing(li):
-			continue
-		var a := Vector2(pos[int(links[i][0])].x, pos[int(links[i][0])].z)
-		var b := Vector2(pos[int(links[i][1])].x, pos[int(links[i][1])].z)
-		var best := 0
-		var bd := LIGHT_ZEBRA
-		for z: Array in zebras:
-			if z.size() < 5 or int(z[4]) == 0:
-				continue
-			var c := Vector2(z[0], z[1])
-			var d := Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c)
-			if d <= bd:
-				best = int(z[4])
-				bd = d
-		if best == 0:
-			var mid := (a + b) / 2.0
-			bd = LIGHT_NEAR
-			for j: Dictionary in junctions:
-				var d := mid.distance_to(Vector2(j.x, j.z))
-				if d <= bd:
-					best = int(j.id)
-					bd = d
-		if best:
-			light_of[li] = best
+## переходы по зебрам из signals.json: мешающие связи закрыть, свои узлы и связи добавить.
+## foot: {close: [связи], nodes: [[x, z]], links: [[a, b, 1, перекрёсток, "A"|"B"] | [a, b, 0]]}; a, b < 0: новый узел.
+## Возвращает новые переходы [[связь, узел a, узел b]]
+static func _add_crossings(links: Array, foot: Dictionary) -> Array:
+	_close(links, foot.get("close", []))
+	var first := pos.size()
+	for q: Array in foot.get("nodes", []):
+		_add_node(Vector3(q[0], WALK_Y, q[1]))
+	var added: Array = []
+	for l: Array in foot.get("links", []):
+		var a := int(l[0]) if int(l[0]) > 0 else first - int(l[0]) - 1
+		var b := int(l[1]) if int(l[1]) > 0 else first - int(l[1]) - 1
+		_in_grid(a) # у старого узла могли закрыть все связи
+		_in_grid(b)
+		var li := link_between(a, b)
+		if not li:
+			_join(a, b)
+			li = flags.size() - 1
+		if int(l[2]) == 1:
+			flags[li] = 1
+			light_of[li] = [int(l[3]), String(l[4])]
+			added.append([li, a, b])
+	return added
+
+
+static func _add_node(p: Vector3) -> void:
+	pos.append(p)
+	width.append(WALK_WIDE)
+	yard.append(0)
+	adj.append([])
+	adj_link.append([])
+	_in_grid(pos.size() - 1)
+
+
+static func _in_grid(id: int) -> void:
+	var k := Vector2i(floori(pos[id].x / CELL), floori(pos[id].z / CELL))
+	if not _grid.has(k):
+		_grid[k] = []
+	if not _grid[k].has(id):
+		_grid[k].append(id)
 
 
 ## какую дорогу пересекает каждый переход и есть ли рядом зебра
 static func _mark_crossings(links: Array, zebras: Array) -> void:
 	for i in links.size():
 		var li := i + 1
-		if not is_crossing(li):
-			continue
-		var a := Vector2(pos[int(links[i][0])].x, pos[int(links[i][0])].z)
-		var b := Vector2(pos[int(links[i][1])].x, pos[int(links[i][1])].z)
-		var from := Vector2i((a.min(b) / U.STUD / Roads.CELL).floor())
-		var to := Vector2i((a.max(b) / U.STUD / Roads.CELL).floor())
-		var hits := []
-		var big := false
-		for x in range(from.x, to.x + 1):
-			for z in range(from.y, to.y + 1):
-				for id: int in Roads._grid.get(Vector2i(x, z), []):
-					var road: Dictionary = Roads.links[id]
-					var p: Vector3 = Roads.nodes[road.a].pos * U.STUD
-					var q: Vector3 = Roads.nodes[road.b].pos * U.STUD
-					var at: Variant = Geometry2D.segment_intersects_segment(a, b, Vector2(p.x, p.z), Vector2(q.x, q.z))
-					if at == null:
-						continue
-					var t: float = a.distance_to(at)
-					if hits.any(func(h: Array) -> bool: return absf(h[0] - t) < 1.0):
-						continue # та же дорога: соседняя клетка или стык связей
-					hits.append([t, ((road.fwd + road.back) * road.w + road.median) * 0.5 * U.STUD])
-					big = big or road.speed >= 1
-		if hits.is_empty():
-			continue
-		var wide: float = hits.reduce(func(sum: float, h: Array) -> float: return sum + h[1] * 2.0, 0.0)
-		crossed[li] = {a = int(links[i][0]), w = minf(wide, a.distance_to(b)), hits = hits}
-		if big and not zebras.is_empty() and not zebras.any(func(z: Array) -> bool:
-				var c := Vector2(z[0], z[1])
-				return Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) <= ZEBRA_NEAR):
-			dear[li] = true
+		if is_crossing(li):
+			_mark_crossing(li, int(links[i][0]), int(links[i][1]), zebras)
+
+
+static func _mark_crossing(li: int, na: int, nb: int, zebras: Array) -> void:
+	var a := Vector2(pos[na].x, pos[na].z)
+	var b := Vector2(pos[nb].x, pos[nb].z)
+	var from := Vector2i((a.min(b) / U.STUD / Roads.CELL).floor())
+	var to := Vector2i((a.max(b) / U.STUD / Roads.CELL).floor())
+	var hits := []
+	var big := false
+	for x in range(from.x, to.x + 1):
+		for z in range(from.y, to.y + 1):
+			for id: int in Roads._grid.get(Vector2i(x, z), []):
+				var road: Dictionary = Roads.links[id]
+				var p: Vector3 = Roads.nodes[road.a].pos * U.STUD
+				var q: Vector3 = Roads.nodes[road.b].pos * U.STUD
+				var at: Variant = Geometry2D.segment_intersects_segment(a, b, Vector2(p.x, p.z), Vector2(q.x, q.z))
+				if at == null:
+					continue
+				var t: float = a.distance_to(at)
+				if hits.any(func(h: Array) -> bool: return absf(h[0] - t) < 1.0):
+					continue # та же дорога: соседняя клетка или стык связей
+				hits.append([t, ((road.fwd + road.back) * road.w + road.median) * 0.5 * U.STUD])
+				big = big or road.speed >= 1
+	if hits.is_empty():
+		return
+	var wide: float = hits.reduce(func(sum: float, h: Array) -> float: return sum + h[1] * 2.0, 0.0)
+	crossed[li] = {a = na, w = minf(wide, a.distance_to(b)), hits = hits}
+	if big and not zebras.is_empty() and not zebras.any(func(z: Array) -> bool:
+			var c := Vector2(z[0], z[1])
+			return Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) <= ZEBRA_NEAR):
+		dear[li] = true
 
 
 ## ширина проезжей части под переходом, м
@@ -146,16 +162,7 @@ static func _add_walks(walks: Array) -> void:
 	for run: Array in walks:
 		var first := pos.size()
 		for q: Array in run:
-			var p := Vector3(q[0], WALK_Y, q[1])
-			var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
-			if not _grid.has(k):
-				_grid[k] = []
-			_grid[k].append(pos.size())
-			pos.append(p)
-			width.append(WALK_WIDE)
-			yard.append(0)
-			adj.append([])
-			adj_link.append([])
+			_add_node(Vector3(q[0], WALK_Y, q[1]))
 			if pos.size() - 1 > first:
 				_join(pos.size() - 2, pos.size() - 1)
 		var last := pos.size() - 1
