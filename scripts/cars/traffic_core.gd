@@ -14,7 +14,7 @@ const COMFORT := 24.0 ## обычное торможение: начинают �
 const JERK := 70.0 ## studs/с³: как быстро нарастает разгон и торможение
 const WALL_COST := 600.0 ## studs к цене пути по связи со стеной
 const NARROW_CHANCE := 0.02 ## во сколько раз реже сворачивают с дороги в узкую улицу
-const BODY := 7.4 ## studs: ширина кузова с зазором, на полосе у́же прижимаемся к краю
+const BODY := 7.0 ## studs: ширина кузова с зазором, на полосе у́же прижимаемся к краю
 const SIDE_RIGHT := 2.5 ## насколько можно прижаться вправо, объезжая помеху
 const SIDE_SLOPE := 0.35 ## сдвиг вбок на 1 studs пути
 const SIDE_SPEED := 18.0 / 3.6 * M ## скорость объезда
@@ -22,6 +22,7 @@ const WAIT_PERSON := 2.0 ## с: перед стоящим человеком ж�
 const STUCK := 5.0 ## с: столько стоит у закрытого пути, потом другая полоса или разворот
 const HOPELESS := 25.0 ## с: стоит у помехи и не выбралась; вне кадра такую убираем
 const TURN_BACK := 6.0 ## studs: насколько дуга разворота выносит вперёд
+const END_ROOM := 11.0 ## studs: в тупике полоса кончается раньше, чтобы разворот не уходил за асфальт
 const JOIN_LOOK := 0.85 ## косинус: круче к полосе в поток не возвращается, сначала выровняется
 const JOIN_SIDE := 5.0 ## studs: дальше от середины полосы тоже
 const GIVE := 3.0 ## с: столько после гудка едет прижавшись
@@ -218,6 +219,8 @@ static func blind_end(link: int, dir: int) -> bool:
 ## отступ стоп-линии от узла
 static func _setback(node: int, link: int) -> float:
 	var n: Dictionary = G.nodes[node]
+	if G.open_exits(node, link).is_empty(): # тупик: здесь только разворот
+		return minf(END_ROOM, G.links[link].len * 0.45)
 	if n.links.size() < 3:
 		return 0.0
 	var half := 0.0

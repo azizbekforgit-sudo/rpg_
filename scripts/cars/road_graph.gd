@@ -89,7 +89,8 @@ static func lane_offset(link: int, lane: int) -> float:
 		return (i - 0.5 - l.fwd / 2.0) * l.w
 	if l.fwd == 0:
 		return (i - 0.5 - l.back / 2.0) * l.w
-	return l.median / 2.0 + (i - 0.5) * l.w
+	# асфальт лежит поровну по обе стороны оси: на дороге 3+1 полосы сдвигаются к той стороне, где их меньше
+	return l.median / 2.0 + (i - 0.5) * l.w - signi(lane) * (l.fwd - l.back) * l.w / 2.0
 
 
 static func lane_count(link: int, dir: int) -> int:
