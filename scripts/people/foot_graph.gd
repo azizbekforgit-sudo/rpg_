@@ -1,6 +1,11 @@
 class_name FootGraph
 ## Перенос shared/Npc/FootGraph.luau. Позиции в метрах. Номера узлов и связей с 1, как в данных.
 
+const Roads := preload("res://scripts/cars/road_graph.gd")
+const BLOCKS := "res://assets/data/road_blocks.json" ## tools/road_audit.py; здесь нужны foot и walks
+const WALK_WIDE := 2.0 ## м
+const WALK_Y := 0.17 ## м
+const WALK_JOIN := 12.0 ## м: конец тротуара связываем с узлом ближе этого
 const CELL := 40.0 * U.STUD
 const NEAR := 60.0 * U.STUD
 const CAP := 400
@@ -15,8 +20,101 @@ static var _grid := {}
 
 
 static func ensure() -> void:
-	if pos.is_empty():
-		load_data(JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/foot_graph.json")))
+	if not pos.is_empty():
+		return
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/foot_graph.json"))
+	load_data(data)
+	var blocks: Variant = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS)) if FileAccess.file_exists(BLOCKS) else null
+	if blocks is Dictionary:
+		_close(data.links, blocks.get("foot", []))
+		_add_walks(blocks.get("walks", []))
+
+
+## тропинки сквозь стены: убираем из соседей, номера остальных связей не сдвигаются
+static func _close(links: Array, closed: Array) -> void:
+	for raw: Variant in closed:
+		var li := int(raw)
+		for end in 2:
+			var id := int(links[li - 1][end])
+			var i: int = adj_link[id].find(li)
+			if i < 0:
+				continue
+			adj[id].remove_at(i)
+			adj_link[id].remove_at(i)
+			if adj[id].is_empty():
+				var k := Vector2i(floori(pos[id].x / CELL), floori(pos[id].z / CELL))
+				_grid[k].erase(id)
+
+
+## walks: [[[x, z], ...]] в метрах: свободные тротуары у больших дорог
+static func _add_walks(walks: Array) -> void:
+	var ends: Array = [] ## [узел, первый узел тротуара, последний]
+	for run: Array in walks:
+		var first := pos.size()
+		for q: Array in run:
+			var p := Vector3(q[0], WALK_Y, q[1])
+			var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+			if not _grid.has(k):
+				_grid[k] = []
+			_grid[k].append(pos.size())
+			pos.append(p)
+			width.append(WALK_WIDE)
+			yard.append(0)
+			adj.append([])
+			adj_link.append([])
+			if pos.size() - 1 > first:
+				_join(pos.size() - 2, pos.size() - 1)
+		var last := pos.size() - 1
+		ends.append([first, first, last])
+		ends.append([last, first, last])
+	for e: Array in ends:
+		var to := _near_end(e[0], e[1], e[2])
+		if to and not adj[e[0]].has(to):
+			_join(e[0], to)
+
+
+static func _join(a: int, b: int) -> void:
+	var li := flags.size()
+	flags.append(0)
+	adj[a].append(b)
+	adj_link[a].append(li)
+	adj[b].append(a)
+	adj_link[b].append(li)
+
+
+## ближайший к концу тротуара чужой узел ближе WALK_JOIN по эту сторону дороги; 0: нет
+static func _near_end(id: int, first: int, last: int) -> int:
+	var at := pos[id]
+	var best := 0
+	var bd := WALK_JOIN
+	var from := Vector2i(floori((at.x - WALK_JOIN) / CELL), floori((at.z - WALK_JOIN) / CELL))
+	var to := Vector2i(floori((at.x + WALK_JOIN) / CELL), floori((at.z + WALK_JOIN) / CELL))
+	for x in range(from.x, to.x + 1):
+		for z in range(from.y, to.y + 1):
+			for other: int in _grid.get(Vector2i(x, z), []):
+				if other >= first and other <= last:
+					continue
+				var d := Vector2(at.x, at.z).distance_to(Vector2(pos[other].x, pos[other].z))
+				if d < bd and not _over_road(at, pos[other]):
+					best = other
+					bd = d
+	return best
+
+
+## отрезок (метры) пересекает ось какой-нибудь дороги
+static func _over_road(a: Vector3, b: Vector3) -> bool:
+	var s := Vector2(a.x, a.z) / U.STUD
+	var e := Vector2(b.x, b.z) / U.STUD
+	var from := Vector2i((s.min(e) / Roads.CELL).floor())
+	var to := Vector2i((s.max(e) / Roads.CELL).floor())
+	for x in range(from.x, to.x + 1):
+		for z in range(from.y, to.y + 1):
+			for li: int in Roads._grid.get(Vector2i(x, z), []):
+				var p: Vector3 = Roads.nodes[Roads.links[li].a].pos
+				var q: Vector3 = Roads.nodes[Roads.links[li].b].pos
+				if Geometry2D.segment_intersects_segment(s, e, Vector2(p.x, p.z), Vector2(q.x, q.z)) != null:
+					return true
+	return false
 
 
 ## {nodes: [[x,y,z,width,yard]] в studs, links: [[a,b,flags]]}
