@@ -47,8 +47,10 @@ def doors(h):
         inside = abs(h['tower']) == 2
         end = (-s * TOWER_W / 2 if inside else 0) + s * (h['length'] - (TOWER_W if inside else 0)) / 2
         return [end + s * (PORCH_X if h['type'] == 'K4' else TOWER_DOOR)]
+    if h['type'] == 'S':
+        return [0.0]                          # SchoolKit.doors: вход посередине двора
     if h['type'] != 'P5':
-        return []                             # у школ вход свой
+        return []
     n = max(1, int(h['sections'])); s = h['length'] / n; k = (s - STAIR) / (SEC - STAIR)
     at = STAIR_AT * k + STAIR / 2 - s / 2
     return [-h['length'] / 2 + s * (i + .5) + (-1 if i % 2 else 1) * (at + DOOR_X) for i in range(n)]
@@ -146,7 +148,7 @@ def main():
                 y = max(y, STREET_Y)
             if h['y'] - y > .2 or y - h['y'] > .2:
                 bad['дверь не на уровне земли'].append(f'{hid} подъезд {n}: дверь {h["y"]:.2f}, земля {y:.2f}')
-            front = rect(h, x - .7, x + .7, w + .05, w + 1.5)
+            front = rect(h, x - .7, x + .7, w + .05, w + (2.4 if h['type'] == 'S' else 1.5))   # у школы крыльцо со спуском
             hit = [j for j in tree.query(front, 'intersects') if nc.top[solid[j]] > h['y'] + .35 and nc.low[solid[j]] < h['y'] + 2.0
                    and solid_poly[j].intersection(front).area > .02]
             if hit:

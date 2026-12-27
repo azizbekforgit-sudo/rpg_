@@ -1,0 +1,446 @@
+class_name SchoolKit
+## Школы (тип S) кодом, план 16, задачи 18 и 19. Материал и сборщик те же, что у домов (HouseKit).
+## Оси дома: ноль на земле в середине, +X вдоль дома, +Z во двор (там вход, посередине).
+## Внутри: коридор вдоль двора, за ним два кабинета 9 x 6 м на этаже, у каждого торца лестница HouseStairs
+## (развёрнута на PI, чтобы этажная площадка выходила в коридор). Мебель ставит SchoolFurniture по rooms() и lobby_spot().
+
+const H := 3.3
+const LOW := HouseStairs.LOW
+const PARAPET := 0.75
+const CEIL := 3.1 ## потолок над полом этажа
+const OUT := 0.25 ## толщина наружной стены
+const T := 0.15 ## толщина перегородки
+const ROOM_X := 9.0
+const ROOM_Z := 6.0
+const ROOM_DOOR := -3.4 ## середина двери кабинета по X кабинета (стена +Z, ширина 1,0)
+const BAY := 3.0 ## шаг окон
+const PORCH := 0.8 ## площадка крыльца
+const RAMP := 1.6 ## спуск с крыльца
+
+const FLOOR := Color8(128, 124, 116)
+const CLASS_FLOOR := Color8(150, 112, 76)
+const SKY := Color8(170, 205, 235)
+const SCHOOL_DOOR := Color8(112, 72, 46)
+
+
+static func material() -> ShaderMaterial:
+	return HouseKit.material()
+
+
+static func floor_y(f: int) -> float:
+	return LOW + H * f
+
+
+## размеры внутри: общие для моделей, столкновений, пути и мебели
+static func layout(length: float, width: float) -> Dictionary:
+	var x_in := length / 2 - OUT
+	var zf := width / 2 - OUT # внутренняя грань дворовой стены
+	var zc := zf - clampf(width - 2 * OUT - T - ROOM_Z, 2.0, 3.0) # грань задней стены коридора
+	var side := x_in - HouseStairs.W # стена лестничной клетки со стороны клетки
+	var xa := -side + 0.2
+	var cls: Array[float] = [] ## левый край каждого кабинета
+	if -2.0 * xa >= ROOM_X * 2 + 0.2:
+		cls = [xa, -xa - ROOM_X]
+	elif -2.0 * xa >= ROOM_X:
+		cls = [xa]
+	return {x_in = x_in, zf = zf, zc = zc, side = side, xa = xa, xb = -xa, rooms = cls,
+		cell_z = zf - HouseStairs.D / 2, back = -width / 2 + OUT}
+
+
+## кабинеты одного этажа (y = 0, этаж даёт floor_y): ноль в середине пола, +X от доски, +Z к коридору
+static func rooms(_type: String, length: float, width: float, _sections := 0) -> Array:
+	var l := layout(length, width)
+	var out := []
+	for x0: float in l.rooms:
+		out.append(Transform3D(Basis.IDENTITY, Vector3(x0 + ROOM_X / 2, 0, l.zc - T - ROOM_Z / 2)))
+	return out
+
+
+## гардероб и стенд на 1-м этаже: ноль на полу (y = 0, этаж даёт floor_y(0)) у задней стены коридора, +Z в коридор, 6 м по X
+static func lobby_spot(_type: String, length: float, width: float, _sections := 0) -> Transform3D:
+	var l := layout(length, width)
+	var x := 0.0
+	var doors_at: Array[float] = []
+	for x0: float in l.rooms:
+		doors_at.append(x0 + ROOM_X / 2 + ROOM_DOOR)
+	if doors_at.size() == 2:
+		x = clampf(0.0, doors_at[0] + 3.5, maxf(doors_at[0] + 3.5, doors_at[1] - 3.5))
+	elif doors_at.size() == 1:
+		x = clampf(0.0, doors_at[0] + 3.5, maxf(doors_at[0] + 3.5, l.xb - 3.0))
+	return Transform3D(Basis.IDENTITY, Vector3(x, 0, l.zc))
+
+
+# ---------------------------------------------------------------- расстановка (как у HouseKit)
+
+static func parts(_type: String, length: float, width: float, _sections := 0) -> Array:
+	return [["s_%.2f_%.2f" % [length, width], Transform3D.IDENTITY]] # у каждой школы своя модель
+
+
+## середины лестничных клеток на земле
+static func stair_origins(_type: String, length: float, width: float, _sections := 0) -> Array:
+	var l := layout(length, width)
+	var x: float = l.x_in - HouseStairs.W / 2
+	return [Vector3(-x, 0, l.cell_z), Vector3(x, 0, l.cell_z)]
+
+
+## петля входной двери (одна, посередине двора); размеры проёма как у HouseKit, порог на floor_y(0)
+static func doors(_type: String, _length: float, width: float, _sections := 0) -> Array:
+	return [Transform3D(Basis.IDENTITY, Vector3(-HouseKit.DOOR_W / 2, LOW, width / 2 - 0.1))]
+
+
+static func door(_type: String) -> ArrayMesh:
+	var b := HouseKit.Build.new()
+	var w := HouseKit.DOOR_W
+	var h := HouseKit.DOOR_H
+	b.box(Vector3(w / 2, h / 2, 0), Vector3(w - 0.02, h - 0.02, 0.06), SCHOOL_DOOR, HouseKit.FIXED)
+	for turn: int in [1, -1]:
+		b.face(turn, w - 0.2, w - 0.14, 1.0, 1.18, 0, HouseKit.METAL, HouseKit.FIXED, 0, 0.035)
+		b.face(turn, 0.15, w - 0.25, 1.25, 1.85, 0, SKY, HouseKit.FIXED, 0, 0.032)
+	return b.commit()
+
+
+# ---------------------------------------------------------------- столкновения
+
+static func _box(out: Array, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> void:
+	if x1 - x0 > 0.01 and y1 - y0 > 0.01 and z1 - z0 > 0.01:
+		out.append([Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Vector3(x1 - x0, y1 - y0, z1 - z0), 0.0])
+
+
+## все столкновения: стены, крыша, крыльцо, перегородки, перекрытия и лестницы. Проёмы входов свободны
+static func solids(_type: String, floors: int, length: float, width: float, _sections := 0) -> Array:
+	var roof := floor_y(floors)
+	var top := roof + PARAPET
+	var x := length / 2
+	var z := width / 2
+	var d := HouseKit.DOOR_W / 2
+	var out := []
+	_box(out, -x, x, 0, top, -z, -z + OUT)
+	_box(out, -x, -x + OUT, 0, top, -z + OUT, z - OUT)
+	_box(out, x - OUT, x, 0, top, -z + OUT, z - OUT)
+	_box(out, -x, -d, 0, top, z - OUT, z)
+	_box(out, d, x, 0, top, z - OUT, z)
+	_box(out, -d, d, LOW + HouseKit.DOOR_H, top, z - OUT, z)
+	_box(out, -x + OUT, x - OUT, 0, LOW, -z + OUT, z - OUT) # пол 1-го этажа
+	_box(out, -d, d, 0, LOW, z - OUT, z) # порог
+	_box(out, -x + OUT, x - OUT, roof - 0.2, roof, -z + OUT, z - OUT)
+	_box(out, -1.3, 1.3, 0, LOW, z, z + PORCH)
+	out.append(HouseStairs._ramp(Vector3(0, LOW, z + PORCH), Vector3(0, 0, z + PORCH + RAMP), 2.6))
+	out.append_array(_inner(floors, length, width))
+	return out
+
+
+## внутри: перегородки, перекрытия, лестницы
+static func _inner(floors: int, length: float, width: float) -> Array:
+	var l := layout(length, width)
+	var side: float = l.side
+	var zf: float = l.zf
+	var zc: float = l.zc
+	var open := zf - HouseStairs.LAND # проём из клетки в коридор
+	var cell_back := zf - HouseStairs.D
+	var out := []
+	for sx: float in [-1.0, 1.0]:
+		var a := minf(sx * side, sx * (side - 0.2))
+		var c := maxf(sx * side, sx * (side - 0.2))
+		_box(out, a, c, LOW, floor_y(floors), l.back, open)
+		for f in floors:
+			_box(out, a, c, floor_y(f) + 2.2, floor_y(f) + H, open, zf)
+		_box(out, minf(sx * side, sx * l.x_in), maxf(sx * side, sx * l.x_in), LOW, floor_y(floors), l.back, cell_back)
+		var at := Vector3(sx * (l.x_in - HouseStairs.W / 2), 0, l.cell_z)
+		for s: Array in HouseStairs.solids(floors, H, false):
+			var p: Vector3 = s[0]
+			out.append([at + Vector3(-p.x, p.y, -p.z), s[1], -s[2]])
+	for f in floors:
+		var y := floor_y(f)
+		if f > 0:
+			_box(out, -side, side, y - 0.2, y, zc - T, zf)
+			for x0: float in l.rooms:
+				_box(out, x0, x0 + ROOM_X, y - 0.2, y, zc - T - ROOM_Z, zc - T)
+		var from: float = l.xa
+		for x0: float in l.rooms:
+			var mid := x0 + ROOM_X / 2 + ROOM_DOOR
+			_box(out, from, mid - 0.5, y, y + CEIL, zc - T, zc)
+			_box(out, mid - 0.5, mid + 0.5, y + 2.1, y + CEIL, zc - T, zc)
+			from = mid + 0.5
+			_box(out, x0 - T, x0, y, y + CEIL, zc - T - ROOM_Z, zc - T)
+			_box(out, x0 + ROOM_X, x0 + ROOM_X + T, y, y + CEIL, zc - T - ROOM_Z, zc - T)
+			_box(out, x0, x0 + ROOM_X, y, y + CEIL, zc - T - ROOM_Z - T, zc - T - ROOM_Z)
+		_box(out, from, l.xb, y, y + CEIL, zc - T, zc)
+	return out
+
+
+## путь капсулы: со двора по крыльцу, по левой лестнице на верхний этаж, в кабинет
+static func walk_path(_type: String, floors: int, length: float, width: float, _sections := 0) -> Array:
+	var l := layout(length, width)
+	var z := width / 2
+	var sx: float = -(l.x_in - HouseStairs.W / 2)
+	var row: float = l.zf - 0.72
+	var out := [Vector3(0, 0, z + PORCH + RAMP + 0.6), Vector3(0, LOW, z + PORCH / 2), Vector3(0, LOW, row),
+		Vector3(l.xa + 0.5, LOW, row), Vector3(sx, LOW, row)]
+	for p: Vector3 in HouseStairs.path(floors, H).slice(2):
+		out.append(Vector3(sx - p.x, p.y, l.cell_z - p.z))
+	var top := floor_y(floors - 1)
+	out.append(Vector3(l.xa + 0.5, top, row))
+	if not l.rooms.is_empty():
+		var door_x: float = l.rooms[0] + ROOM_X / 2 + ROOM_DOOR
+		out += [Vector3(door_x, top, l.zc + 0.5), Vector3(door_x, top, l.zc - T - 0.8)]
+	return out
+
+
+# ---------------------------------------------------------------- модели снаружи
+
+## lod: 0 окна с рамами, 1 окна плоские, 2 полосы окон
+static func section(_type: String, floors: int, lod: int, part: String) -> ArrayMesh:
+	var p := part.split("_")
+	if p.size() < 3:
+		return ArrayMesh.new()
+	var length := p[1].to_float()
+	var width := p[2].to_float()
+	var b := HouseKit.Build.new()
+	var roof := floor_y(floors)
+	var top := roof + PARAPET
+	var x := length / 2
+	var z := width / 2
+	var n := maxi(1, roundi(length / BAY))
+	if n % 2 == 0: # нечётное число: середина пролёта там, где вход
+		n += 1 if length / n > BAY else -1
+	n = maxi(1, n)
+	var bay := length / n
+	var half := minf(0.9, bay / 2 - 0.3)
+	var d := HouseKit.DOOR_W / 2
+	var sill := LOW + HouseKit.DOOR_H
+	for s: int in [1, -1]:
+		if lod == 0:
+			_front(b, s, -x, x, 0, LOW, z, 0, HouseKit.PLINTH, HouseKit.FIXED)
+			for i in n:
+				var a := -x + bay * i
+				var c := a + bay / 2
+				for f in floors:
+					var y := floor_y(f)
+					if s == 1 and f == 0 and i == n / 2:
+						_wall(b, s, a, -d, y, y + H, z)
+						_wall(b, s, d, a + bay, y, y + H, z)
+						_wall(b, s, -d, d, sill, y + H, z)
+					else:
+						_window(b, s, a, a + bay, y, c, half, z, f * 64 + i + (32 if s < 0 else 0))
+			_wall(b, s, -x, x, roof, top, z)
+		else:
+			_front(b, s, -x, x, 0, LOW, z, 0, HouseKit.PLINTH, HouseKit.FIXED)
+			if s == 1:
+				_wall(b, s, -x, -d, LOW, sill, z)
+				_wall(b, s, d, x, LOW, sill, z)
+				_wall(b, s, -x, x, sill, top, z)
+				_front(b, s, -d, d, 0, sill, z, -0.12, HouseKit.DARK, HouseKit.FARDOOR)
+			else:
+				_wall(b, s, -x, x, LOW, top, z)
+			for f in floors:
+				var y := floor_y(f)
+				if lod == 2:
+					_front(b, s, -x + 0.6, x - 0.6, y + 1.0, y + 2.6, z, 0.02, Color.WHITE, HouseKit.GLASS, f + (8 if s < 0 else 0))
+					continue
+				for i in n:
+					if s == 1 and f == 0 and i == n / 2:
+						continue
+					var c := -x + bay * (i + 0.5)
+					_front(b, s, c - half, c + half, y + 0.9, y + 2.7, z, 0.02, Color.WHITE, HouseKit.GLASS, f * 64 + i + (32 if s < 0 else 0))
+		# бортик изнутри
+		_front(b, -s, -x, x, roof, top, z, -(2 * z - 0.25), HouseKit.CONCRETE, HouseKit.FIXED)
+		b.flat(-x, x, s * (z - 0.25), s * (z + 0.04), top, HouseKit.METAL, HouseKit.FIXED)
+	for s: float in [1.0, -1.0]:
+		_end_wall(b, s * x, z, 0, LOW, s, HouseKit.PLINTH, HouseKit.FIXED)
+		_end_wall(b, s * x, z, LOW, top, s, Color.WHITE, HouseKit.WALL)
+		_end_wall(b, s * (x - 0.25), z, roof, top, -s, HouseKit.CONCRETE, HouseKit.FIXED)
+		b.flat(s * (x - 0.25), s * (x + 0.04), -z, z, top + 0.005, HouseKit.METAL, HouseKit.FIXED)
+	b.flat(-x, x, -z, z, roof, Color.WHITE, HouseKit.ROOF)
+	# козырёк и крыльцо
+	b.box(Vector3(0, sill + 0.35, z + 0.8), Vector3(3.0, 0.14, 1.6), HouseKit.CONCRETE, HouseKit.FIXED)
+	if lod < 2:
+		b.box(Vector3(0, LOW / 2, z + PORCH / 2), Vector3(2.6, LOW, PORCH), HouseKit.CONCRETE, HouseKit.FIXED)
+		for i in 5:
+			var h := LOW * (5 - i) / 6.0
+			b.box(Vector3(0, h / 2, z + PORCH + RAMP * (i + 0.5) / 5), Vector3(2.6, h, RAMP / 5), HouseKit.CONCRETE, HouseKit.FIXED)
+		for s: float in [1.0, -1.0]: # выходы на крышу над лестницами и трубы
+			b.box(Vector3(s * (x - 1.5), roof + 0.7, z - 3.0), Vector3(1.6, 1.4, 1.35), Color8(206, 196, 172), HouseKit.FIXED)
+			b.box(Vector3(s * x * 0.4, roof + 0.55, -z + 2.0), Vector3(0.5, 1.1, 0.5), HouseKit.BRICK, HouseKit.FIXED)
+	return b.commit()
+
+
+## кусок фасада шириной дома width (z = половина ширины), d наружу от стены
+static func _front(b: HouseKit.Build, s: int, x0: float, x1: float, y0: float, y1: float, z: float, d: float, color: Color, mat: int, slot := 0) -> void:
+	b.face(s, x0, x1, y0, y1, d, color, mat, slot, z)
+
+
+## крашеная стена цвета дома без панельных швов: UV в точке, где шейдер швов не рисует
+static func _wall(b: HouseKit.Build, s: int, x0: float, x1: float, y0: float, y1: float, z: float) -> void:
+	if x1 - x0 < 0.001 or y1 - y0 < 0.001:
+		return
+	var at := s * z
+	var uv := [Vector2(0, 2.3), Vector2(0, 2.3), Vector2(0, 2.3), Vector2(0, 2.3)]
+	b.quad(Vector3(x0, y0, at), Vector3(x1, y0, at), Vector3(x1, y1, at), Vector3(x0, y1, at), Vector3(0, 0, s), Color.WHITE, HouseKit.WALL, 0, uv)
+
+
+static func _end_wall(b: HouseKit.Build, x: float, z: float, y0: float, y1: float, n: float, color: Color, mat: int) -> void:
+	var uv := [Vector2(0, 2.3), Vector2(0, 2.3), Vector2(0, 2.3), Vector2(0, 2.3)]
+	b.quad(Vector3(x, y0, -z), Vector3(x, y0, z), Vector3(x, y1, z), Vector3(x, y1, -z), Vector3(n, 0, 0), color, mat, 0, uv)
+
+
+## пролёт этажа с окном, утопленным на 0,12 м: рама, две перекладины, отлив
+static func _window(b: HouseKit.Build, s: int, a: float, e: float, y: float, c: float, half: float, z: float, slot: int) -> void:
+	var u0 := c - half
+	var u1 := c + half
+	var v0 := y + 0.9
+	var v1 := y + 2.7
+	_wall(b, s, a, u0, y, y + H, z)
+	_wall(b, s, u1, e, y, y + H, z)
+	_wall(b, s, u0, u1, y, v0, z)
+	_wall(b, s, u0, u1, v1, y + H, z)
+	var out := s * z
+	var inn := s * (z - 0.12)
+	for u: float in [u0, u1]:
+		b.quad(Vector3(u, v0, out), Vector3(u, v0, inn), Vector3(u, v1, inn), Vector3(u, v1, out),
+				Vector3(1 if u == u0 else -1, 0, 0), HouseKit.WHITE, HouseKit.FIXED)
+	for v: float in [v0, v1]:
+		b.quad(Vector3(u0, v, out), Vector3(u1, v, out), Vector3(u1, v, inn), Vector3(u0, v, inn),
+				Vector3(0, 1 if v == v0 else -1, 0), HouseKit.WHITE, HouseKit.FIXED)
+	_front(b, s, u0, u1, v0, v1, z, -0.12, Color.WHITE, HouseKit.GLASS, slot)
+	for u: float in [u0, c - 0.03, u1 - 0.06]:
+		_front(b, s, u, u + 0.06, v0, v1, z, -0.1, HouseKit.WHITE, HouseKit.FIXED)
+	for v: float in [v0, v0 + 1.25, v1 - 0.06]:
+		_front(b, s, u0 + 0.06, u1 - 0.06, v, v + 0.06, z, -0.095, HouseKit.WHITE, HouseKit.FIXED)
+	_front(b, s, u0 - 0.05, u1 + 0.05, v0 - 0.05, v0, z, 0.06, HouseKit.METAL, HouseKit.FIXED)
+
+
+# ---------------------------------------------------------------- модели внутри
+
+## лестничная клетка одного этажа, ноль на полу этажа, не развёрнута (как HouseStairs): floor или top
+static func stairs(_type: String, part := "floor") -> ArrayMesh:
+	var b := HouseKit.Build.new()
+	var w := HouseStairs.W / 2
+	var d := HouseStairs.D / 2
+	var r := HouseStairs.RUN / 2
+	var fw := (HouseStairs.W - HouseStairs.RAIL) / 2.0
+	var side := fw / 2.0 + HouseStairs.RAIL / 2.0
+	b.slab(-w, w, -d, -r, 0.0, HouseKit.CONCRETE)
+	if part == "top":
+		HouseKit._rail(b, Vector3(side - fw / 2, 0, -r), Vector3(side + fw / 2, 0, -r))
+		return b.commit()
+	b.slab(-w, w, r, d, H / 2, HouseKit.CONCRETE)
+	HouseKit._flight(b, side, fw, 0.0, H / 2, -r, r, 10)
+	HouseKit._flight(b, -side, fw, H, H / 2, -r, r, 10)
+	HouseKit._rail(b, Vector3(0.03, 0, -r), Vector3(0.03, H / 2, r))
+	HouseKit._rail(b, Vector3(-0.03, H / 2, r), Vector3(-0.03, H, -r))
+	return b.commit()
+
+
+## всё внутри одного этажа f в осях дома (высота уже в меше): коридор, стены, кабинеты, марши от этого этажа вверх
+static func interior(type: String, f: int, floors: int, length: float, width: float, _sections := 0) -> ArrayMesh:
+	var mesh := _storey(type, f, floors, length, width)
+	var up := HouseKit.Build.new()
+	up.st.append_from(mesh, 0, Transform3D(Basis.IDENTITY, Vector3(0, floor_y(f), 0)))
+	up.used = true
+	return up.commit()
+
+
+# этаж с полом в y = 0
+static func _storey(type: String, f: int, floors: int, length: float, width: float) -> ArrayMesh:
+	var l := layout(length, width)
+	var b := HouseKit.Build.new()
+	var side: float = l.side
+	var zf: float = l.zf
+	var zc: float = l.zc
+	var x_in: float = l.x_in
+	var last := f == floors - 1
+	var up := CEIL if last else H
+	var open := zf - HouseStairs.LAND
+	var cell_back := zf - HouseStairs.D
+	# коридор: пол, потолок, дворовая стена с окнами
+	b.flat(-side, side, zc, zf, 0.005, FLOOR, HouseKit.INSIDE)
+	b.under(l.xa, l.xb, zc, zf, CEIL, HouseKit.WHITE, HouseKit.INSIDE)
+	var d := HouseKit.DOOR_W / 2
+	if f == 0:
+		_paint(b, Vector2(l.xa, zf), Vector2(-d, zf), 0, CEIL, Vector3(0, 0, -1))
+		_paint(b, Vector2(d, zf), Vector2(l.xb, zf), 0, CEIL, Vector3(0, 0, -1))
+		_paint(b, Vector2(-d, zf), Vector2(d, zf), HouseKit.DOOR_H, CEIL, Vector3(0, 0, -1))
+	else:
+		_paint(b, Vector2(l.xa, zf), Vector2(l.xb, zf), 0, CEIL, Vector3(0, 0, -1))
+	var x: float = l.xa + 1.6
+	while x < l.xb - 1.4:
+		if f > 0 or absf(x) > 1.8:
+			_pane(b, x, zf - 0.01, -1.0)
+		x += BAY
+	# задняя стена коридора: проёмы кабинетов и закрытые двери
+	var from: float = l.xa
+	var taken: Array = []
+	for x0: float in l.rooms:
+		var mid := x0 + ROOM_X / 2 + ROOM_DOOR
+		taken.append(Vector2(x0, x0 + ROOM_X))
+		for z: Array in [[zc, 1.0], [zc - T, -1.0]]:
+			_paint(b, Vector2(from, z[0]), Vector2(mid - 0.5, z[0]), 0, CEIL, Vector3(0, 0, z[1]))
+			_paint(b, Vector2(mid - 0.5, z[0]), Vector2(mid + 0.5, z[0]), 2.1, CEIL, Vector3(0, 0, z[1]))
+		for jamb: float in [mid - 0.5, mid + 0.5]:
+			b.side(jamb, zc - T, zc, 0, 2.1, 1.0 if jamb < mid else -1.0, HouseKit.WHITE, HouseKit.INSIDE)
+		from = mid + 0.5
+	_paint(b, Vector2(from, zc), Vector2(l.xb, zc), 0, CEIL, Vector3(0, 0, 1))
+	if f == 0:
+		var spot := lobby_spot(type, length, width).origin
+		taken.append(Vector2(spot.x - 3.0, spot.x + 3.0))
+	x = l.xa + 4.0
+	while x < l.xb - 1.0:
+		var free := true
+		for t: Vector2 in taken:
+			free = free and (x < t.x - 0.6 or x > t.y + 0.6)
+		if free:
+			b.face(1, x - 0.5, x + 0.5, 0, 2.15, 0.012, SCHOOL_DOOR, HouseKit.INSIDE, 0, zc)
+		x += 4.5
+	# кабинеты
+	for x0: float in l.rooms:
+		var z1 := zc - T
+		var z0 := z1 - ROOM_Z
+		b.flat(x0, x0 + ROOM_X, z0, z1, 0.005, CLASS_FLOOR, HouseKit.INSIDE)
+		b.under(x0, x0 + ROOM_X, z0, z1, CEIL, HouseKit.WHITE, HouseKit.INSIDE)
+		_paint(b, Vector2(x0, z0), Vector2(x0 + ROOM_X, z0), 0, CEIL, Vector3(0, 0, 1))
+		_paint(b, Vector2(x0, z0), Vector2(x0, z1), 0, CEIL, Vector3(1, 0, 0))
+		_paint(b, Vector2(x0 + ROOM_X, z0), Vector2(x0 + ROOM_X, z1), 0, CEIL, Vector3(-1, 0, 0))
+		for i in 3:
+			_pane(b, x0 + 1.8 + i * 2.7, z0 + 0.01, 1.0)
+	# лестничные клетки
+	var cell := stairs(type, "top" if last else "floor")
+	for sx: float in [-1.0, 1.0]:
+		var inward := Vector3(-sx, 0, 0)
+		_paint(b, Vector2(sx * x_in, cell_back), Vector2(sx * x_in, zf), 0, up, inward)
+		_paint(b, Vector2(sx * side, zf), Vector2(sx * x_in, zf), 0, up, Vector3(0, 0, -1))
+		_paint(b, Vector2(sx * side, cell_back), Vector2(sx * x_in, cell_back), 0, up, Vector3(0, 0, 1))
+		# стена между клеткой и коридором с проёмом, обе грани
+		for face: Array in [[sx * side, Vector3(sx, 0, 0)], [sx * (side - 0.2), inward]]:
+			_paint(b, Vector2(face[0], cell_back), Vector2(face[0], open), 0, up, face[1])
+			_paint(b, Vector2(face[0], open), Vector2(face[0], zf), 2.2, up, face[1])
+		var at := Vector3(sx * (x_in - HouseStairs.W / 2), 0, l.cell_z)
+		if cell.get_surface_count() > 0:
+			b.st.append_from(cell, 0, Transform3D(Basis(Vector3.UP, PI), at))
+			b.used = true
+		if last:
+			b.under(at.x - HouseStairs.W / 2, at.x + HouseStairs.W / 2, cell_back, zf, CEIL, HouseKit.WHITE, HouseKit.INSIDE)
+	return b.commit()
+
+
+## крашеная внутренняя стена от p до q (x, z): низ голубой до 1,45 м, верх белый (шейдер смотрит на UV.y)
+static func _paint(b: HouseKit.Build, p: Vector2, q: Vector2, y0: float, y1: float, n: Vector3) -> void:
+	if p.distance_to(q) < 0.01:
+		return
+	for band: Array in [[y0, minf(y1, 1.45), 0.5], [maxf(y0, 1.45), y1, 2.0]]:
+		if band[1] - band[0] < 0.01:
+			continue
+		var a := p.x + p.y
+		var c := q.x + q.y
+		var uv := [Vector2(a, band[2]), Vector2(c, band[2]), Vector2(c, band[2]), Vector2(a, band[2])]
+		b.quad(Vector3(p.x, band[0], p.y), Vector3(q.x, band[0], q.y), Vector3(q.x, band[1], q.y), Vector3(p.x, band[1], p.y),
+				n, Color.WHITE, HouseKit.IWALL, 0, uv)
+
+
+## окно изнутри: светлое небо и белая рама на стене z, смотрит в сторону n
+static func _pane(b: HouseKit.Build, x: float, z: float, n: float) -> void:
+	var s := int(n)
+	b.face(s, x - 0.8, x + 0.8, 0.9, 2.7, 0, SKY, HouseKit.INSIDE, 0, z * n)
+	for u: float in [x - 0.8, x - 0.03, x + 0.74]:
+		b.face(s, u, u + 0.06, 0.9, 2.7, 0.005, HouseKit.WHITE, HouseKit.INSIDE, 0, z * n)
+	for v: float in [0.9, 2.15, 2.64]:
+		b.face(s, x - 0.8, x + 0.8, v, v + 0.06, 0.006, HouseKit.WHITE, HouseKit.INSIDE, 0, z * n)

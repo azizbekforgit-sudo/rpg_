@@ -42,6 +42,8 @@ func _initialize() -> void:
 	for v: Array in [["G7", 10], ["K4", 4], ["D8", 9]]:
 		for tower: int in [1, -1, 2, -2]:
 			bad += await _towered(v[0], v[1], tower)
+	for v: Array in [[2, 36.0, 12.5], [4, 70.0, 12.0], [3, 15.0, 8.6], [4, 46.0, 22.3], [5, 72.0, 12.0]]:
+		bad += await _school(v[0], v[1], v[2])
 	print("LESTNICA_OK" if bad == 0 else "LESTNICA_BAD %d" % bad)
 	quit(bad)
 
@@ -90,6 +92,19 @@ func _towered(type: String, floors: int, tower: int) -> int:
 		_box(at + s[0] * Vector3(-1 if tower < 0 else 1, 1, 1), s[1], s[2])
 	var r := await _walk(HouseKit.walk_path(type, floors, length, width, 1, tower), 4.48)
 	print("дом ", type, " этажей ", floors, " башня ", tower, ": ", r[0] if r[0] else "дошёл")
+	world.free()
+	return int(r[0] != "")
+
+
+## школа: те же коробки, что снаружи и внутри в игре; со двора по крыльцу и лестнице в кабинет наверху
+func _school(floors: int, length: float, width: float) -> int:
+	world = Node3D.new()
+	root.add_child(world)
+	_box(Vector3(0, -0.1, 0), Vector3(length + 10, 0.2, width + 20)) # земля
+	for s: Array in SchoolKit.solids("S", floors, length, width):
+		_box(s[0], s[1], s[2])
+	var r := await _walk(SchoolKit.walk_path("S", floors, length, width), 4.48)
+	print("школа этажей ", floors, " ", length, " x ", width, ": ", r[0] if r[0] else "дошёл")
 	world.free()
 	return int(r[0] != "")
 
