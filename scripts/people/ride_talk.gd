@@ -24,7 +24,18 @@ const PROP_GAP := 3.0 ## с: сбитые предметы, не больше з
 const PROP_NEAR := 8.0 ## м от машины: значит, сбил игрок
 const FAST := 110.0 / 3.6
 const FAST_GAP := 20.0
-const ROW := 46.0 ## высота строки выбора
+const ROW := 38.0 ## высота строки выбора
+const ROW_TOUCH := 44.0
+const WIDE := 320.0
+const EDGE := 20.0
+const SIDE := 0.3 ## середина экрана между этой долей и 1 - она всегда свободна
+const UNDER := 150.0 ## низ денег и звёзд, если hud его не говорит
+const SLIDE := 0.25 ## с: блок выезжает и уезжает
+const FLASH := 0.15 ## с: выбранная строка горит жёлтым
+const DIGIT := 56 ## цифра отсчёта
+const DIGIT_H := 64.0
+const Touch := preload("res://scripts/game/touch.gd")
+const YELLOW := Color(1.0, 0.77, 0.18)
 # ==============================
 
 ## выбор: [подпись, слова героя (""= молчит), ответ пассажира]
@@ -50,6 +61,9 @@ var _clock := 0.0
 var _busy_until := 0.0 ## пока звучит реплика
 var _pick := "" ## какой выбор на экране
 var _left := 0.0
+var _age := 0.0 ## с как открыт выбор
+var _out := {} ## уезжающий блок: {list, hit, t}
+var _hit := -1 ## что нажали
 var _voice: AudioStreamPlayer
 var _ui: Control
 var _car: Object = null
@@ -248,6 +262,12 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	if _ui == null or not game.is_ready:
 		return
+	_age += dt
+	if not _out.is_empty():
+		_out.t += dt
+		if _out.t >= FLASH + SLIDE:
+			_out = {}
+		_ui.queue_redraw()
 	if _bothered > 0: # заказ сорвался до посадки: на следующего не переносим
 		var taxi := game.sys("taxi")
 		if taxi == null or taxi.state in ["off", "line", "done"]:
@@ -310,12 +330,16 @@ func _ride(dt: float) -> void:
 func _open(what: String) -> void:
 	_pick = what
 	_left = THINK
+	_age = 0.0
+	_out = {}
 	_ui.queue_redraw()
 
 
 func _close() -> void:
 	if _pick == "":
 		return
+	_out = {list = CHOICES[_pick], hit = _hit, t = 0.0}
+	_hit = -1
 	_pick = ""
 	_ui.queue_redraw()
 
@@ -329,6 +353,7 @@ func choose(i: int) -> void:
 	var c: Array = list[i if i >= 0 else list.size() - 1]
 	var hero: String = c[1] if i >= 0 else ""
 	var reply: String = c[2]
+	_hit = i
 	_close()
 	_r.talk += int(LIKES.get(_r.p.mood, {}).get(reply, 0))
 	_r.rude = _r.rude or reply == "rude"
@@ -382,41 +407,117 @@ func _shown() -> bool:
 	return _pick != "" and (state == null or state.playing())
 
 
-func _rects() -> Array:
-	var v := _ui.size
-	var n: int = CHOICES[_pick].size()
-	var width := minf(400.0, v.x - 32.0)
-	var top := maxf(96.0, v.y * 0.66 - n * (ROW + 6.0))
-	return range(n).map(func(i: int) -> Rect2: return Rect2((v.x - width) / 2.0, top + i * (ROW + 6.0), width, ROW))
+func _phone_layout() -> bool:
+	var touch := game.sys("touch")
+	return Hud.phone_layout(game.quality, touch != null and touch.on)
+
+
+## на телефоне рисуем в тех же dp, что и hud
+func _scale() -> float:
+	return Touch.dp_scale(_ui.size) if _phone_layout() else 1.0
+
+
+## где стоят строки n вариантов (dp). На телефоне в две колонки: ниже кнопки езды
+func _rects(n: int) -> Array:
+	var s := _scale()
+	var v := _ui.size / s
+	var phone := _phone_layout()
+	var row := ROW_TOUCH if phone else ROW
+	var cols := 2 if phone else 1
+	var width := minf(WIDE, v.x * SIDE - EDGE)
+	var right := v.x - EDGE
+	var held := game.sys("phone")
+	if held and held.opened(): # левее телефона, а не влезает: по левую сторону от середины
+		right = minf(right, held.rect().position.x / s - 10.0)
+		if right - width < v.x * (1.0 - SIDE):
+			right = v.x * SIDE
+	var hud := game.sys("hud")
+	var under: Variant = hud.get("status_bottom") if hud else null
+	var top: float = (under if under is float else (0.0 if phone else UNDER)) + 6.0
+	if phone:
+		top = maxf(top, Hud.map_rect(v, true).end.y + 8.0)
+	var cell := (width - (cols - 1) * 4.0) / cols
+	return range(n).map(func(i: int) -> Rect2:
+		return Rect2(right - width + (i % cols) * (cell + 4.0), top + floorf(i / float(cols)) * (row + 4.0), cell, row))
+
+
+## весь блок с цифрой (в координатах hud): под ним ставить карточку заказа. Пустой: выбора нет
+func choice_rect() -> Rect2:
+	if not _shown():
+		return Rect2()
+	var rects := _rects(CHOICES[_pick].size())
+	var box: Rect2 = rects[0]
+	for r: Rect2 in rects:
+		box = box.merge(r)
+	return box.grow_individual(0, 0, 0, 10.0 + DIGIT_H)
 
 
 func _paint() -> void:
-	if not _shown():
+	var state := game.sys("state")
+	if state and not state.playing() or _pick == "" and _out.is_empty():
 		return
+	var s := _scale()
+	var list: Array = CHOICES[_pick] if _pick != "" else _out.list
+	var rects := _rects(list.size())
+	var k := clampf(_age / SLIDE, 0.0, 1.0) if _pick != "" else 1.0 - clampf((_out.t - FLASH) / SLIDE, 0.0, 1.0)
+	var away: float = (1.0 - ease(k, 0.4)) * (_ui.size.x / s - rects[0].position.x)
+	_ui.draw_set_transform(Vector2(away * s, 0), 0.0, Vector2(s, s))
 	var font := ThemeDB.fallback_font
-	var list: Array = CHOICES[_pick]
-	var rects := _rects()
+	var bottom := 0.0
 	for i in list.size():
 		var box: Rect2 = rects[i]
-		_ui.draw_rect(box, Color(0.055, 0.067, 0.086, 0.88))
-		var at := box.position + Vector2(16, box.size.y / 2.0 + 6.0)
-		_ui.draw_string(font, at, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.77, 0.18))
-		_ui.draw_string(font, at + Vector2(28, 0), Words.t(list[i][0]), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 52.0, 18, Color.WHITE)
-	var last: Rect2 = rects[-1]
-	_ui.draw_rect(Rect2(last.position.x, last.end.y + 6.0, last.size.x * clampf(_left / THINK, 0.0, 1.0), 4.0), Color(1.0, 0.77, 0.18))
+		bottom = maxf(bottom, box.end.y)
+		var lit: bool = _pick == "" and _out.hit == i
+		_ui.draw_rect(box, YELLOW if lit else Color(0.055, 0.067, 0.086, 0.88))
+		var at := box.position + Vector2(10, box.size.y / 2.0 + 6.0)
+		var text := Words.t(list[i][0])
+		var fs := 17
+		while fs > 9 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > box.size.x - 36.0:
+			fs -= 1
+		_ui.draw_string(font, at, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.BLACK if lit else YELLOW)
+		_ui.draw_string(font, at + Vector2(18, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.BLACK if lit else Color.WHITE)
+	if _pick == "":
+		return
+	var right: float = rects[1].end.x if _phone_layout() else rects[0].end.x
+	var left: float = rects[0].position.x
+	_ui.draw_rect(Rect2(left, bottom + 4.0, (right - left) * clampf(_left / THINK, 0.0, 1.0), 4.0), YELLOW)
+	var middle := Vector2(right - 40.0 + away, bottom + 10.0 + DIGIT_H / 2.0)
+	var n := ceili(_left)
+	var since := n - _left # с как появилась эта цифра
+	if n < int(THINK) and since < 0.4: # прошлая улетает вверх и тает
+		var q := since / 0.4
+		_digit(n + 1, middle - Vector2(0, 40.0 * q), 1.0 - 0.6 * q, 1.0 - q, s)
+	if n >= 1:
+		var q := clampf(since / 0.3, 0.0, 1.0)
+		var grow := 1.0 + 2.7 * pow(q - 1.0, 3) + 1.7 * pow(q - 1.0, 2) # с отскоком
+		_digit(n, middle, grow, 1.0, s)
+	_ui.draw_set_transform(Vector2.ZERO)
 
 
-## цифры и палец раньше всех: оружие и камера их не получат
+func _digit(n: int, middle: Vector2, grow: float, alpha: float, s: float) -> void:
+	if grow <= 0.01:
+		return
+	var font := ThemeDB.fallback_font
+	var text := str(n)
+	var at := Vector2(-font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, DIGIT).x / 2.0, DIGIT * 0.36)
+	_ui.draw_set_transform(middle * s, 0.0, Vector2(s, s) * grow)
+	_ui.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, DIGIT, 8, Color(0, 0, 0, 0.7 * alpha))
+	_ui.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, DIGIT, Color(Color(1.0, 0.25, 0.2) if n <= 2 else Color.WHITE, alpha))
+
+
+## цифры и палец раньше всех: оружие и камера их не получат. Мышь только когда виден курсор
 func _input(event: InputEvent) -> void:
 	if _ui == null or not _shown():
 		return
 	var i := -1
+	var held := game.sys("phone")
+	var cursor: bool = held != null and held.opened() or Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
 	if event is InputEventKey and event.pressed and not event.echo:
 		i = event.physical_keycode - KEY_1
-	elif event is InputEventScreenTouch and event.pressed or event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
-		var rects := _rects()
+	elif event is InputEventScreenTouch and event.pressed or cursor and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+		var rects := _rects(CHOICES[_pick].size())
 		for k in rects.size():
-			if rects[k].has_point(event.position):
+			if rects[k].has_point(event.position / _scale()):
 				i = k
 	if i >= 0 and i < CHOICES[_pick].size():
 		get_viewport().set_input_as_handled()
