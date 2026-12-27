@@ -95,6 +95,24 @@ def main():
         d = q - (o['x'], o['z'])
         return np.maximum(np.abs(d @ (math.cos(o['yaw']), -math.sin(o['yaw']))) - o['length'] / 2,
                           np.abs(d @ (math.sin(o['yaw']), math.cos(o['yaw']))) - o['width'] / 2)
+    signs = []                                   # вывески: под школьными остаются щиты друга
+    for d in ('map', 'districts'):
+        extra = (load.A if len(sys.argv) > 2 else ROOT / 'assets') / d / 'extra.json'
+        if extra.exists():
+            signs += [s for c in json.load(open(extra, encoding='utf-8')).values() for s in c.get('signs', [])]
+
+    def school_keeps(h, same):
+        """как в blocks.py: переходы между корпусами одной школы и щиты под вывесками оставлены нарочно"""
+        school = h['id'].split(':')[0]
+        O = np.array([outside(o, mid[same]) for o in H if o['type'] == 'S' and o['id'].split(':')[0] == school])
+        keep = (O.min(0) > .3) & ((O < 6).sum(0) >= 2)
+        at = P0[same][:, [3, 7, 11]]; tall = clean.top[same] - clean.low[same]; long = size[same].max(1)
+        for s in signs:
+            n, up = np.array(s['normal'], float), np.array(s['up'], float); d = at - s['pos']
+            keep |= ((np.abs(d @ np.cross(up, n)) <= s['w'] / 2 + .4) & (np.abs(d @ up) <= s['h'] / 2 + .4) & (d @ n >= -.8) & (d @ n <= .2)
+                     & (tall <= s['h'] + 1.2) & (long >= .7 * s['w']) & (long <= 1.6 * s['w'] + 2))
+        return {i for i, k in zip(same, keep) if k}
+
     def neighbour(h, hit):
         """все мешающие детали чужие: середина за контуром этого дома или в контуре другого"""
         q = solid_mid[hit]; foreign = outside(h, q) > .05
@@ -117,13 +135,15 @@ def main():
         for o in all_houses:                                                                         # чужой дом вплотную
             if o['id'] not in replaced and same and math.dist((o['x'], o['z']), (h['x'], h['z'])) < (math.hypot(o['length'], o['width']) + math.hypot(h['length'], h['width'])) / 2 + NEAR:
                 keep |= {i for i, m, q in zip(same, out, outside(o, mid[same])) if m > 0 and q <= 0}
+        if h['type'] == 'S' and same:
+            keep |= school_keeps(h, same)
         left = 0
         for i in same:
             if i in keep:
                 continue
             if tuple(np.round(P0[i, [3, 7, 11]] * 20).astype(int).tolist()) not in now_keys:
                 continue
-            if clean.top[i] < 4.6 and side[i] < -h['width'] / 2 + .6:
+            if h['type'] != 'S' and clean.top[i] < 4.6 and side[i] < -h['width'] / 2 + .6:
                 shops += 1                    # витрины и вывески со стороны дороги остаются
             else:
                 left += 1
