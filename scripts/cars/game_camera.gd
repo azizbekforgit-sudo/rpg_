@@ -23,6 +23,8 @@ const FOV_SPEED := 6.0 ## как быстро меняется угол обзо
 const BUMP_SPEED := 9.0 ## как быстро камера догоняет машину по высоте: меньше, тем мягче на кочках
 const BUMP_MAX := 0.5 ## м: сильнее от машины по высоте не отстаёт
 const SHAKE_TIME := 0.25 ## с
+const PHONE_BACK := 0.4 ## с: за рулём с телефоном вид встаёт за машину
+const PHONE_MUTE := 0.1 ## с после телефона: накопленное движение мыши пропускаем
 const FIR_WAIT := 2.0 ## с: поиск ёлки обходит всю игру, чаще не ищем
 const GENTRA_EYE := Vector3(-1.43, 2.36, 0.31) ## studs, CarConfig.EyePoint
 
@@ -58,6 +60,9 @@ var _taker: Node
 var _look := Vector3.ZERO
 var _look_left := 0.0
 var _hidden: Skeleton3D
+var _phone_t := -1.0 ## -1 за рулём телефон не открыт; 0..1 ход возврата вида за машину
+var _phone_from := Vector2.ZERO ## откуда возвращаемся: yaw, pitch
+var _mute := 0.0
 
 
 func start() -> void:
@@ -150,7 +155,18 @@ func _sensitivity() -> float:
 	return 1.0
 
 
+## игрок в машине, на велике или скутере с открытым телефоном
+func _phone_drive() -> bool:
+	var phone := game.sys("phone")
+	if phone == null or not phone.opened():
+		return false
+	var enter := game.sys("enter")
+	return _car != null or enter != null and enter.bike_of_player() != null
+
+
 func _rotate(delta: Vector2) -> void:
+	if _phone_drive(): # мышь, палец и стик заняты телефоном и вид не крутят
+		return
 	if _car:
 		var r := turn(_yaw, _pitch, delta, _sensitivity())
 		_yaw = r[0]
@@ -166,7 +182,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if mode == "taken" or not game.sys("state").mode() in ["PLAY", "ARREST", "DEAD"]:
 		return
 	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
-		_rotate(e.relative * MOUSE)
+		if _mute <= 0.0:
+			_rotate(e.relative * MOUSE)
 	elif e is InputEventScreenDrag and e.position.x > get_viewport().get_visible_rect().size.x * 0.5:
 		_rotate(e.relative)
 	elif e.is_action_pressed("camera"):
@@ -205,6 +222,7 @@ func _process(dt: float) -> void:
 	if car != _car:
 		_fade(null) # прячем только пешком, в машине этим занят enter
 		_car = car
+		_phone_t = -1.0
 		_high = INF
 		_back = 0.0
 		_start_blend(BLEND_ENTER) # сел или вышел: переход без скачка
@@ -218,6 +236,15 @@ func _process(dt: float) -> void:
 		else:
 			_show_head()
 			_foot_yaw = atan2(camera.global_basis.z.x, camera.global_basis.z.z)
+	_mute = maxf(0.0, _mute - dt)
+	if _phone_drive():
+		if _phone_t < 0.0:
+			_phone_t = 0.0
+			_phone_from = Vector2(wrapf(_yaw, -PI, PI), _pitch) if _car else Vector2(_foot_yaw, _foot_pitch)
+		_phone_t = minf(1.0, _phone_t + dt / PHONE_BACK)
+	elif _phone_t >= 0.0:
+		_phone_t = -1.0
+		_mute = PHONE_MUTE
 	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if stick.length() > 0.2:
 		_rotate(stick * 600.0 * dt)
@@ -240,6 +267,12 @@ func _on_foot(player: Node3D, dt: float) -> void:
 		var to := _look - target
 		_foot_yaw = lerp_angle(_foot_yaw, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * dt))
 	var fighting := _follow(player, dt)
+	if bike and _phone_t >= 0.0 and _look_left <= 0.0: # с телефоном вид сам держится за великом
+		var ahead := -bike.get_global_transform_interpolated().basis.z
+		var behind_yaw := atan2(-ahead.x, -ahead.z)
+		var k := smoothstep(0.0, 1.0, _phone_t)
+		_foot_yaw = lerp_angle(_phone_from.x, behind_yaw, k) if _phone_t < 1.0 else lerp_angle(_foot_yaw, behind_yaw, 1.0 - exp(-6.0 * dt))
+		_foot_pitch = lerpf(_phone_from.y, BEHIND_PITCH, k)
 	var dir := Basis.from_euler(Vector3(_foot_pitch, _foot_yaw, 0)) * Vector3.BACK
 	if is_instance_valid(_fir):
 		dir = under_fir(target, dir, _fir.global_position)
@@ -356,6 +389,10 @@ func _in_car(player: Node3D, dt: float) -> void:
 		var k := exp(-3.0 * dt)
 		_yaw *= k
 		_pitch *= k
+	if _phone_t >= 0.0: # с телефоном вперёд сразу и на любой скорости, в обоих видах
+		var left := 1.0 - smoothstep(0.0, 1.0, _phone_t)
+		_yaw = _phone_from.x * left
+		_pitch = _phone_from.y * left
 	var flat := Vector3(forward.x, 0, forward.z)
 	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
 	_back = lerpf(_back, 1.0 if back else 0.0, 1.0 - exp(-BACK_SPEED * dt))
