@@ -11,6 +11,7 @@ from shapely.ops import unary_union
 sys.path.insert(0,str(pathlib.Path(__file__).parent))
 from streets import *
 from raster import City,load,srgb
+from blocks import replaced
 from scipy.spatial import cKDTree
 DST=pathlib.Path(sys.argv[1]) if len(sys.argv)>1 else ROOT;t0=time.time()
 P,cl=load();ct=City(P,cl);own=np.load(ROOT/'tools/port/streets_lib/cache/own.npy',allow_pickle=True);CI={n:i for i,n in enumerate(cl)}
@@ -133,7 +134,9 @@ def main():
     sz=np.sqrt(np.stack([(P[:,[i,i+4,i+8]]**2).sum(1) for i in range(3)],1));N,L,S_=graph();TT=cKDTree(np.concatenate([np.linspace(N[l[0]-1],N[l[1]-1],8) for l in L]));gone=[];cnt=collections.Counter();recol={};spots=[];doubles=[]
     fr=np.flatnonzero(np.array([(':' in o or P[i,19]>0) and 'daraxt' not in o and '_yer' not in o for i,o in enumerate(own)])&(ct.top>3)&(ct.low<1.5)&(ct.area>3)&(P[:,16]==0))
     F=[Polygon(p) for p in ct.poly[fr]];FT=shapely.STRtree(F)                    # тела домов друга
+    skip={h['id'] for h in replaced()}                 # эти дома строит blocks.py
     for name,v in by.items():
+        if name in skip:continue
         v=np.array(v);s=sz[v];big_=[Polygon(ct.poly[i]) for i in v if ct.top[i]>2.2 and s[np.where(v==i)[0][0]].max()>3]
         if big_:
             hullv=unary_union(big_).convex_hull;near=[F[j] for j in FT.query(hullv,'intersects')]
