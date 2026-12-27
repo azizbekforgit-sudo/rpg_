@@ -206,6 +206,8 @@ static func _section(b: Build, floors: int, lod: int) -> void:
 	# козырёк над входом
 	b.box(Vector3(dc, DOOR_H + 0.3, w + 0.5), Vector3(1.8, 0.12, 1.0), CONCRETE, FIXED)
 	_roof_things(b, roof, sc, lod)
+	if lod == 0:
+		YardKit.add(b, roof, sc, dc) # скамейка и провода (A4)
 
 
 static func _pipe(b: Build, side: int, u0: float, u1: float, y: float) -> void:
