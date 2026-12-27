@@ -18,6 +18,7 @@ const RAISED := 1.5 ## с после выстрела руки ещё подня
 const PERSON_R := 0.35
 const HEAD_FROM := 1.35 ## м от ступней: выше голова
 const PARTS_MAX := 60
+const SCARE_EVERY := 0.5 ## с: как часто прицел пугает
 
 var game: Game
 var combat: Node
@@ -51,6 +52,7 @@ var _muzzle: Node3D
 var _held := false
 var _clock := 0.0
 var _shot_at := -INF
+var _scare_at := -INF
 var _reload_at := -INF
 var _reloading := false
 var _hit_at := -INF
@@ -627,6 +629,15 @@ func _face_camera() -> void:
 	_player.rotation.y = _player.yaw
 
 
+## житель под прицелом: руки вверх (npc_decide, событие aim); людей сюжета не трогаем
+func _scare() -> void:
+	_scare_at = _clock
+	var n: Variant = _look(0.0).npc
+	if n == null or n.story or _people == null:
+		return
+	_people.stimulus.emit("aim", _player.global_position, {source = {kind = "player", id = 1}, victim = {kind = "npc", id = n.id}})
+
+
 # ---------- вспышка, след, пыль ----------
 
 ## мелочь на время; capped: входит в предел PARTS_MAX, старые убираются первыми
@@ -720,6 +731,8 @@ func _physics_process(dt: float) -> void:
 		_spin = move_toward(_spin, full if on else 0.0, full * dt / (float(data.spin_up_seconds) if on else 0.8))
 	if armed and _held and data.automatic:
 		_fire()
+	if armed and aiming and _clock - _scare_at >= SCARE_EVERY:
+		_scare()
 	if _clock >= _eject_at and _nodes.has("Eject"):
 		_eject_at = INF
 		var port: Node3D = _nodes.Eject[0]
