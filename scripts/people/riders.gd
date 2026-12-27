@@ -23,6 +23,13 @@ const KID_HOURS := [8.0, 21.0]
 const KID_ZONES := ["culture", "school", "yard", "gov"] ## парк, школа, дворы, площадь
 const KID_SIZE := [0.75, 0.85]
 const PITCH := [1.15, 1.25]
+## ноги на педалях, в осях велосипеда: (y вверх, z назад), м
+const FIGURE := 6.0 / PersonMesh.BASE_HEIGHT * U.STUD ## м в единице фигуры, по нему её сажают на сиденье
+const CRANK := Vector2(0.293, 0.09) ## узел Crank модели
+const PEDAL := Vector2(-0.15, 0.07) ## правая педаль от него при угле 0; левая напротив
+const THIGH := 0.95 ## единицы PersonMesh.RIG: бедро, голень, высота стопы
+const SHIN := 0.73
+const SOLE := 0.32
 const STOP_NEAR := 4.0 ## м: ребёнок тормозит перед игроком
 const ASK_NEAR := 3.0
 const WATCH := 60.0 ## с: отдал и ждёт
@@ -66,14 +73,19 @@ func start() -> void:
 	data = got if got is Dictionary else {}
 
 
-## поза ездока: углы суставов в градусах. t = bike.stride (педали, толчок ногой)
-static func rider_pose(kind: String, t: float) -> Dictionary:
+## поза ездока: углы суставов в градусах. t = bike.stride (педали, толчок ногой), size: м в единице фигуры (её рост)
+static func rider_pose(kind: String, t: float, size := FIGURE) -> Dictionary:
 	var s := sin(t)
 	match kind:
 		"bike":
-			return {Waist = Vector3(-30, 0, 0), Neck = Vector3(22, 0, 0), LeftHip = Vector3(66 + s * 22, 0, 0), RightHip = Vector3(66 - s * 22, 0, 0),
-				LeftKnee = Vector3(-68 - s * 30, 0, 0), RightKnee = Vector3(-68 + s * 30, 0, 0), LeftShoulder = Vector3(68, 0, 6), RightShoulder = Vector3(68, 0, -6),
+			var pose := {Waist = Vector3(-30, 0, 0), Neck = Vector3(22, 0, 0), LeftShoulder = Vector3(68, 0, 6), RightShoulder = Vector3(68, 0, -6),
 				LeftElbow = Vector3(16, 0, 0), RightElbow = Vector3(16, 0, 0)}
+			for side: Array in [["Right", 1.0], ["Left", -1.0]]:
+				var leg := _leg(t, side[1], size)
+				pose[side[0] + "Hip"] = Vector3(leg.x, 0, 0)
+				pose[side[0] + "Knee"] = Vector3(leg.y, 0, 0)
+				pose[side[0] + "Ankle"] = Vector3(-leg.x - leg.y, 0, 0) # стопа горизонтальна
+			return pose
 		"moped":
 			return {Waist = Vector3(-8, 0, 0), Neck = Vector3(6, 0, 0), LeftHip = Vector3(80, 0, -6), RightHip = Vector3(80, 0, 6),
 				LeftKnee = Vector3(-76, 0, 0), RightKnee = Vector3(-76, 0, 0), LeftShoulder = Vector3(52, 0, 10), RightShoulder = Vector3(52, 0, -10),
@@ -87,6 +99,27 @@ static func rider_pose(kind: String, t: float) -> Dictionary:
 			LeftShoulder = Vector3(50, 0, 10), RightShoulder = Vector3(50, 0, -10), LeftElbow = Vector3(24, 0, 0), RightElbow = Vector3(24, 0, 0)}
 	return {Waist = Vector3(-8, 0, 0), LeftHip = Vector3(18, 0, -6), LeftKnee = Vector3(-30, 0, 0), RightHip = push if push.x != 0.0 else Vector3(-4, 0, 6),
 		RightKnee = bend, LeftShoulder = Vector3(10, 0, -45), RightShoulder = Vector3(10, 0, 45), LeftElbow = Vector3(20, 0, 0), RightElbow = Vector3(20, 0, 0)}
+
+
+## (бедро, колено) в градусах, чтобы стопа стояла на педали. side 1 правая, -1 левая. Колено всегда вперёд
+static func _leg(t: float, side: float, size: float) -> Vector2:
+	var pedal := CRANK + (PEDAL * side).rotated(-t) # та же мат. ось X, что у Crank: rotation.x = -stride
+	# таз: фигура стоит на 1.5 FIGURE ниже точки сиденья (как player.sit)
+	var seat: Array = Bike.SEAT.bike
+	var hip := Vector2(seat[0] - 2.2 * FIGURE + 2.0 * size, seat[1])
+	var down := hip.x - (pedal.x + SOLE * size)
+	var ahead := hip.y - pedal.y
+	var a := THIGH * size
+	var b := SHIN * size
+	var d := Vector2(down, ahead).length()
+	var soft := (a + b) * 0.92
+	var far := (a + b) * 0.998
+	if d > soft: # не достаёт: нога почти прямая, без рывка
+		d = soft + (far - soft) * (1.0 - exp(-(d - soft) / (far - soft)))
+	d = maxf(d, absf(a - b) + 0.01)
+	var bend := acos(clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0))
+	var knee := PI - acos(clampf((a * a + b * b - d * d) / (2.0 * a * b), -1.0, 1.0))
+	return Vector2(rad_to_deg(atan2(ahead, down) + bend), -rad_to_deg(knee))
 
 
 # ---------- кадр ----------
@@ -122,8 +155,8 @@ func _process(_dt: float) -> void:
 		r.root.visible = cam == null or cam.global_position.distance_to(at.origin) <= GONE
 		if not r.root.visible:
 			continue
-		var frame := rider_pose(r.bike.kind, r.bike.stride)
 		var sk := r.skeleton
+		var frame := rider_pose(r.bike.kind, r.bike.stride, sk.scale.y)
 		for b in sk.get_bone_count():
 			var a: Vector3 = frame.get(sk.get_bone_name(b), Vector3.ZERO)
 			sk.set_bone_pose_rotation(b, Quaternion(Basis.from_euler(a * PI / 180.0, EULER_ORDER_XYZ)))

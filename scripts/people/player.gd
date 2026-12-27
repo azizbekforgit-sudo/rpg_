@@ -345,7 +345,7 @@ func _animate(dt: float) -> void:
 	elif _car and Engine.get_physics_frames() - _ride_at <= 2 and _show in ["", "car_drive"]:
 		kind = "ride_" + _ride_kind
 		speed = 0
-		custom = Riders.rider_pose(_ride_kind, _ride_t)
+		custom = Riders.rider_pose(_ride_kind, _ride_t, person.scale.y)
 	elif _show != "":
 		kind = _show
 		speed = 0
