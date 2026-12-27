@@ -34,6 +34,10 @@ const LOOK := 160.0 ## на сколько вперёд строить марш�
 const CYCLE := [[18.0, "NS"], [3.0, "NSy"], [18.0, "EW"], [3.0, "EWy"], [8.0, "ped"]]
 const PERIOD := 50.0
 const LINE_ROOM := 1.0 * M ## без светофора: бампер встаёт за столько до поперечной дороги
+const ZEBRA_DEEP := 4.0 * M ## зебра вдоль движения
+const ZEBRA_STOP := 1.0 * M ## бампером за столько до зебры
+const ZEBRA_NEAR := 1.5 * M ## пешеход ближе этого уже переходит
+const ZEBRA_WAIT := 8.0 ## с: дольше не ждём
 
 
 class Turn:
@@ -91,6 +95,7 @@ class Rec:
 	var held := {} ## занятые перекрёстки
 	var plan: Array = [] ## Lane: маршрут к вызову
 	var extra := 0.0 ## насколько кузов длиннее LEN спереди: грузовик и фургон встают раньше
+	var zwait := 0.0 ## сколько уже стоит у зебры
 	var pos: Vector3
 	var look: Vector3
 
@@ -107,6 +112,8 @@ var _coming := {}
 var _spans := {}
 var _cluster := {} ## узел -> общий перекрёсток
 var signals: Object = null ## way_light и way_stop; ставить через use_signals
+var zebras: Array = [] ## без светофора: {pos, axis, half} в studs
+var _lane_zebras := {} ## ключ полосы -> [[s на полосе, зебра]]
 
 
 # ---- светофоры: общий цикл ----
@@ -192,6 +199,12 @@ static func _setback(node: int, link: int) -> float:
 func use_signals(service: Object) -> void:
 	signals = service
 	_spans.clear()
+	_lane_zebras.clear()
+	zebras = []
+	var list: Variant = service.get("zebras")
+	for z: Array in (list if list else []): # [x, z, yaw, ширина, номер перекрёстка]; со светофором не наши
+		if int(z[4]) == 0:
+			zebras.append({pos = Vector3(z[0], 0.0, z[1]) * M, axis = Vector3(-sin(z[2]), 0.0, -cos(z[2])), half = z[3] * M / 2.0})
 
 
 ## [начало, длина] полосы без перекрёстков
@@ -488,6 +501,48 @@ func _leader(c: Rec) -> Array:
 			break
 		d += _span(st.lane)[1]
 	return [best, bv, br]
+
+
+func _zebras_on(l: Lane) -> Array:
+	var k := _key(l)
+	if not _lane_zebras.has(k):
+		var from := _lane_pos(l, 0.0)
+		var start: float = _span(l)[0]
+		var full: float = G.links[l.link].len
+		var out := []
+		for z: Dictionary in zebras:
+			var d: Vector3 = z.pos - from[0]
+			var s: float = d.dot(from[1])
+			if s >= -start and s <= full - start and absf(d.dot(_right(from[1]))) < z.half and absf((z.axis as Vector3).dot(from[1])) > 0.9:
+				out.append([s, z])
+		_lane_zebras[k] = out
+	return _lane_zebras[k]
+
+
+## сколько можно проехать до места остановки у зебры, где переходят с нашей половины; INF: ехать
+func _zebra_gap(c: Rec, obstacles: Array) -> float:
+	var st := c.ahead[0]
+	var best := INF
+	# [полоса, сколько до её начала]
+	for part: Array in [[c.lane, -c.s], [st.lane, _span(c.lane)[1] - c.s + st.turn.len]]:
+		var l: Lane = part[0]
+		for spot: Array in _zebras_on(l):
+			var gap: float = part[1] + spot[0] - ZEBRA_DEEP / 2.0 - ZEBRA_STOP - LEN / 2.0 - c.extra
+			if gap > -1.0 and gap < best and gap < LOOK and _crossing(l, spot[1], obstacles):
+				best = gap
+	return maxf(0.0, best) if best < INF else INF
+
+
+func _crossing(l: Lane, z: Dictionary, obstacles: Array) -> bool:
+	var u: Vector3 = _lane_pos(l, 0.0)[1]
+	var right := _right(u)
+	var two_way: bool = G.links[l.link].fwd > 0 and G.links[l.link].back > 0
+	return obstacles.any(func(o: Dictionary) -> bool:
+		if o.has("vel"): # это машина
+			return false
+		var d: Vector3 = o.pos - z.pos
+		var across := d.dot(right)
+		return absf(d.dot(u)) <= ZEBRA_DEEP / 2.0 + ZEBRA_NEAR and absf(across) <= z.half + ZEBRA_NEAR and (not two_way or across > -M))
 
 
 ## точка на d studs впереди, если машина едет к сдвигу side
@@ -824,6 +879,21 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 				state = "Blocked"
 				reason = "Blocked"
 			limit = minf(limit, og)
+
+	# зебра без светофора: встать и пропустить
+	if not zebras.is_empty() and not c.siren:
+		var zg := _zebra_gap(c, obstacles)
+		if zg == INF:
+			c.zwait = 0.0
+		elif c.zwait < ZEBRA_WAIT and zg >= c.speed * c.speed / (2.0 * BRAKE) - 1.0:
+			var v := sqrt(2.0 * COMFORT * zg)
+			if v < want:
+				want = v
+				state = "Yield"
+				reason = "Zebra"
+			limit = minf(limit, zg)
+			if c.speed < 1.0:
+				c.zwait += dt
 
 	# разгон и торможение нарастают плавно; наехать всё равно нельзя: дальше стоит limit
 	c.acc = move_toward(c.acc, clampf((want - c.speed) / 0.15, -BRAKE, ACCEL), JERK * (3.0 if want < c.speed else 1.0) * dt)

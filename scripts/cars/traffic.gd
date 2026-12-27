@@ -87,9 +87,6 @@ var _people_at := 0.0
 var _people: Array = []
 var _viewer := {}
 var _last_focus := Vector3.INF
-var _posts: Array = []
-var _shown := {} ## номер столба -> {node, phase, lamps}
-var _lamp: Array = [] ## материалы [цвет][горит]
 var _night := false
 var _road := [] ## сколько машин держать на этой улице
 var _road_new := []
@@ -107,15 +104,6 @@ func start() -> void:
 		if l.spawn > 0 and l.len > 30 and city_roads.has(id) and not Core.dead_end(id, 1) and not Core.dead_end(id, -1):
 			var mid: Vector3 = (G.nodes[l.a].pos + G.nodes[l.b].pos) * 0.5
 			_spots.get_or_add(_cell(mid), []).append(id)
-	_posts = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/road_signals.json"))
-	for colour: Color in [Color8(255, 40, 30), Color8(255, 190, 40), Color8(40, 255, 110)]:
-		var pair := []
-		for on in [false, true]:
-			var m := StandardMaterial3D.new()
-			m.albedo_color = colour if on else colour.lerp(Color8(20, 20, 20), 0.8)
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			pair.append(m)
-		_lamp.append(pair)
 	var city: City = game.sys("city")
 	if city and not game.is_ready: # модель вида собирается долго: все виды готовим на экране загрузки
 		for kind: String in Car.KINDS:
@@ -899,11 +887,9 @@ func _physics_process(dt: float) -> void:
 				remove(id)
 		if game.sys("cars"):
 			_clean_promoted(_slow)
-		_build_posts()
 		_headlights()
 		_slow = 0.0
 	_show(dt)
-	_light()
 
 
 func _show(dt: float) -> void:
@@ -947,63 +933,3 @@ func _headlights() -> void:
 		return a.global_position.distance_squared_to(_viewer.pos * S) < b.global_position.distance_squared_to(_viewer.pos * S))
 	for i in list.size():
 		list[i].extras.set_lights(_night, i >= 4)
-
-
-# ===== светофоры: свои столбы там, где в карте нет моделей =====
-
-func _part(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size * S
-	mi.mesh = box
-	mi.material_override = material
-	mi.position = at * S
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = 150.0
-	parent.add_child(mi)
-	return mi
-
-
-func _build_posts() -> void:
-	# где стоит светофор карты (S1), своего столба нет
-	var props := game.sys("props")
-	var taken: Array = []
-	if props:
-		taken = props.near(_viewer.pos * S, 180.0).filter(func(p: Dictionary) -> bool: return p.kind == "traffic_light")
-	var want := []
-	for i in _posts.size():
-		var d := Vector2(_posts[i][0] - _viewer.pos.x, _posts[i][1] - _viewer.pos.z).length()
-		var at := Vector2(_posts[i][0], _posts[i][1]) * S
-		if d <= 150.0 / S and not taken.any(func(p: Dictionary) -> bool: return Vector2(p.pos.x, p.pos.z).distance_to(at) < 40.0 * S):
-			want.append([d, i])
-	want.sort()
-	var keep := {}
-	for w: Array in want.slice(0, 12):
-		var i: int = w[1]
-		keep[i] = true
-		if _shown.has(i):
-			continue
-		var r: Array = _posts[i]
-		var node := Node3D.new()
-		node.position = Vector3(r[0], 0.6, r[1]) * S
-		node.rotation.y = r[2]
-		add_child(node)
-		var dark := StandardMaterial3D.new()
-		dark.albedo_color = Color8(48, 50, 54)
-		_part(node, Vector3(0.6, 14, 0.6), Vector3(0, 7, 0), dark)
-		_part(node, Vector3(1.4, 3.8, 1), Vector3(0, 15, 0), dark)
-		var lamps := []
-		for k in 3:
-			lamps.append(_part(node, Vector3(0.9, 0.9, 0.1), Vector3(0, 15 + (1 - k) * 1.15, -0.55), _lamp[k][0]))
-		_shown[i] = {node = node, phase = r[3], lamps = lamps}
-	for i: int in _shown.keys():
-		if not keep.has(i):
-			_shown[i].node.queue_free()
-			_shown.erase(i)
-
-
-func _light() -> void:
-	for s: Dictionary in _shown.values():
-		var now: int = {red = 0, yellow = 1, green = 2}[Core.light(s.phase, _clock)]
-		for k in 3:
-			(s.lamps[k] as MeshInstance3D).material_override = _lamp[k][1 if k == now else 0]
