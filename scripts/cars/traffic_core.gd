@@ -84,6 +84,7 @@ class Rec:
 	var state := "Cruise" ## Cruise Follow Light Yield Blocked Panic Gone
 	var reason := ""
 	var stopped := 0.0
+	var yielding := 0.0 ## сколько стоит НЕ из-за красного
 	var light_at := -1000.0 ## когда в голове очереди был красный
 	var blocked := 0.0
 	var panic := 0.0
@@ -701,7 +702,7 @@ func _may_enter(c: Rec, t: float) -> String:
 	var next_len: float = _span(st.lane)[1]
 	var far: int = _ends(st.lane)[1]
 	var need: float = (_coming.get(k, 0) + 1) * (LEN + 2.0)
-	if c.stopped < 12.0 and _cluster.get(far, 0) != cluster and tail < minf(need, next_len) - LEN / 2.0:
+	if c.yielding < 12.0 and _cluster.get(far, 0) != cluster and tail < minf(need, next_len) - LEN / 2.0:
 		return "Yield"
 	var look: Vector3 = _lane_pos(c.lane, 0.0)[1]
 	var out: Vector3 = _lane_pos(st.lane, 0.0)[1]
@@ -713,13 +714,13 @@ func _may_enter(c: Rec, t: float) -> String:
 		heading = look,
 	}
 	for o: Rec in cars.values():
-		if o != c and o.stopped > c.stopped + 8.0 and o.stopped < 16.0 and o.reason == "Yield":
+		if o != c and o.yielding > c.yielding + 8.0 and o.yielding < 16.0 and o.reason == "Yield":
 			if _cluster.get(_ends(o.lane)[1], 0) == cluster:
 				return "Yield"
 	var h: Dictionary = _held.get_or_add(cluster, {})
 	for id: int in h:
 		var holder: Rec = cars.get(id)
-		if id != c.id and not _compatible(mine, h[id]) and not (c.stopped > 14.0 and holder and holder.stopped > 10.0):
+		if id != c.id and not _compatible(mine, h[id]) and not (c.yielding > 14.0 and holder and holder.yielding > 10.0):
 			return "Yield"
 	h[c.id] = mine
 	c.held[cluster] = true
@@ -928,6 +929,7 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		c.backed = 0.0
 
 	c.stopped = c.stopped + dt if c.speed < 1.0 else 0.0
+	c.yielding = c.yielding + dt if c.speed < 1.0 and reason != "Light" else 0.0
 	# путь закрыт: сигналит, через STUCK уходит на соседнюю полосу, а нет её, разворачивается.
 	# Хвост такой пробки разворачивается с конца: у последнего сзади свободно
 	var front_car: Rec = lead[2]
