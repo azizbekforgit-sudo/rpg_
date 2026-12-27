@@ -1,0 +1,64 @@
+домов проверено: 949; витрин и вывесок оставлено деталей: 2187
+сосед вплотную, не ошибка: окна внутри стен: 48
+  mikro8_uylar_temur9:0: сторона «двор», закрыто 1.4 м² из 13
+  mikro8_uylar_temur9:195: сторона «двор», закрыто 1.3 м² из 13
+  minoralar_yashil:0: сторона «двор», закрыто 2.1 м² из 21
+  minoralar_texnopark:0: сторона «дорога», закрыто 1.5 м² из 7
+  farhyo_uylar_sharq_1:625: сторона «дорога», закрыто 1.4 м² из 13
+  mikro5_maktab:0: сторона «двор», закрыто 3.3 м² из 18
+  mikro5_maktab:292: сторона «дорога», закрыто 3.3 м² из 17
+  mikro8_uylar_galaba:0: сторона «двор», закрыто 1.4 м² из 10
+  mikro8_uylar_galaba:147: сторона «двор», закрыто 1.3 м² из 10
+  mikro8_uylar_galaba:296: сторона «двор», закрыто 1.3 м² из 10
+  mikro8_uylar_temur9:376: сторона «дорога», закрыто 1.3 м² из 13
+  mikro8_uylar_jasorat9:0: сторона «дорога», закрыто 1.3 м² из 13
+  mikro8_uylar_jasorat9:181: сторона «дорога», закрыто 1.4 м² из 13
+  mikro8_uylar_jasorat9:358: сторона «дорога», закрыто 1.4 м² из 13
+  mikro8_uylar_shoh:0: сторона «двор», закрыто 1.4 м² из 11
+  mikro8_uylar_shoh:482: сторона «двор», закрыто 1.4 м² из 9
+  kino_uylar_g13_1:199: сторона «дорога», закрыто 2.1 м² из 17
+  kino_uylar_g13_1:949: сторона «дорога», закрыто 1.7 м² из 17
+  shifo_eski_shifoxona:0: сторона «двор», закрыто 1.1 м² из 19
+  shifo_eski_shifoxona:0: сторона «дорога», закрыто 2.5 м² из 19
+сосед вплотную, не ошибка: перед дверью занято: 29
+  markaz_uzun_uy:6 подъезд 1: деталей 1
+  minoralar_yashil:420 подъезд 1: деталей 1
+  vosxod_maktab:149 подъезд 1: деталей 1
+  vosxod_uylar_sharq:0 подъезд 1: деталей 2
+  vosxod_uylar_sharq:541 подъезд 1: деталей 2
+  mikro5_maktab:0 подъезд 1: деталей 1
+  mikro8_uylar_uchqanot:657 подъезд 1: деталей 2
+  mikro8_uylar_uchqanot:963 подъезд 1: деталей 1
+  mikro8_uylar_uchqanot:1078 подъезд 1: деталей 2
+  mikro8_uylar_uchqanot:122 подъезд 1: деталей 1
+  mikro8_uylar_uchqanot:242 подъезд 1: деталей 2
+  amir_yangi_uy:0 подъезд 1: деталей 1
+  kino_maktab_13:0 подъезд 1: деталей 2
+  kino_maktab_13:103 подъезд 1: деталей 1
+  mikro7_uylar_g4_1:0 подъезд 1: деталей 1
+  mikro7_uylar_g4_1:355 подъезд 1: деталей 1
+  mikro7_uylar_h5_1:0 подъезд 1: деталей 1
+  inst_prezident_maktabi:387 подъезд 1: деталей 1
+  shifo_yotoqxona_1:0 подъезд 1: деталей 1
+  shifo_yotoqxona_2:0 подъезд 1: деталей 1
+сосед вплотную, не ошибка: в башне занято: 19
+  vosxod_uylar_sharq:0: деталей 2
+  vosxod_uylar_sharq:541: деталей 2
+  vosxod_uylar_kocha:456: деталей 3
+  mikro8_uylar_uchqanot:657: деталей 1
+  mikro8_uylar_uchqanot:963: деталей 1
+  mikro8_uylar_uchqanot:1078: деталей 1
+  mikro8_uylar_uchqanot:122: деталей 1
+  mikro8_uylar_uchqanot:242: деталей 1
+  bsh_uylar_orta_4:437: деталей 9
+  bsh_uylar_orta_4:0: деталей 3
+  mikro7_uylar_g4_1:0: деталей 1
+  mikro7_uylar_g4_1:355: деталей 1
+  mikro7_uylar_h5_1:0: деталей 1
+  shifo_yotoqxona_1:0: деталей 2
+  shifo_yotoqxona_2:0: деталей 1
+  shifo_yotoqxona_3:0: деталей 1
+  buny_uylar_d1_1:0: деталей 4
+  chinor_uylar_c1_1:0: деталей 3
+  chinor_uylar_c1_2:178: деталей 1
+BLOCKS_OK

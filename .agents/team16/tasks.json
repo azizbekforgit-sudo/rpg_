@@ -1,5 +1,5 @@
 {
- "phase": 1,
+ "phase": 5,
  "names": {
   "1": "Улицы и одна пятиэтажка",
   "2": "Все пятиэтажки и четырёхэтажки",
@@ -13,219 +13,250 @@
    "who": "A1",
    "phase": 1,
    "text": "`house_kit.gd`. Подробно: docs/plan16/PLAN.md, задача 1",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 2,
    "who": "A1",
    "phase": 1,
    "text": "P5 внутри. Подробно: docs/plan16/PLAN.md, задача 2",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 3,
    "who": "A2",
    "phase": 1,
    "text": "`blocks.py`. Подробно: docs/plan16/PLAN.md, задача 3",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 4,
    "who": "A3",
    "phase": 1,
    "text": "`blocks.gd`. Подробно: docs/plan16/PLAN.md, задача 4",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 5,
    "who": "A3",
    "phase": 1,
    "text": "Подъезд вблизи. Подробно: docs/plan16/PLAN.md, задача 5",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 6,
    "who": "A4",
    "phase": 1,
    "text": "`blocks_check.py`. Подробно: docs/plan16/PLAN.md, задача 6",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 7,
    "who": "A4",
    "phase": 1,
    "text": "Кровля и двор у дома. Подробно: docs/plan16/PLAN.md, задача 7",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 8,
    "who": "A2",
    "phase": 2,
    "text": "Убрать `ONLY`, все P5. Подробно: docs/plan16/PLAN.md, задача 8",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 9,
    "who": "A1",
    "phase": 2,
    "text": "Разный вид без новых моделей. Подробно: docs/plan16/PLAN.md, задача 9",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 10,
    "who": "A3",
    "phase": 2,
    "text": "Скорость. Подробно: docs/plan16/PLAN.md, задача 10",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 11,
    "who": "A4",
    "phase": 2,
    "text": "`blocks_check.py` на всех P5, ошибки чинить с хозяином файла. Подробно: docs/plan16/PLAN.md, задача 11",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 12,
    "who": "A1",
    "phase": 3,
    "text": "G7. Подробно: docs/plan16/PLAN.md, задача 12",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 13,
    "who": "A1",
    "phase": 3,
    "text": "K4. Подробно: docs/plan16/PLAN.md, задача 13",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 14,
    "who": "A1",
    "phase": 3,
    "text": "D8. Подробно: docs/plan16/PLAN.md, задача 14",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 15,
    "who": "A2",
    "phase": 3,
    "text": "Все G7, K4, D8 в `places.json`. Подробно: docs/plan16/PLAN.md, задача 15",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 16,
    "who": "A3",
    "phase": 3,
    "text": "Галереи. Подробно: docs/plan16/PLAN.md, задача 16",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 17,
    "who": "A4",
    "phase": 3,
    "text": "Проверка. Подробно: docs/plan16/PLAN.md, задача 17",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 18,
    "who": "A4",
    "phase": 4,
    "text": "`school_kit.gd`. Подробно: docs/plan16/PLAN.md, задача 18",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 19,
    "who": "A4",
    "phase": 4,
    "text": "Внутри. Подробно: docs/plan16/PLAN.md, задача 19",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 20,
    "who": "A2",
    "phase": 4,
    "text": "Корпуса S в `places.json`. Подробно: docs/plan16/PLAN.md, задача 20",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 21,
    "who": "A3",
    "phase": 4,
    "text": "Подгрузка внутренностей по этажам. Подробно: docs/plan16/PLAN.md, задача 21",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 22,
    "who": "A1",
    "phase": 4,
    "text": "Мебель школы через MultiMesh. Подробно: docs/plan16/PLAN.md, задача 22",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 23,
    "who": "A3",
    "phase": 5,
    "text": "Бюджет из таблицы для `phone` и слабого ПК. Подробно: docs/plan16/PLAN.md, задача 23",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 24,
    "who": "A2",
    "phase": 5,
    "text": "`port_all.py`. Подробно: docs/plan16/PLAN.md, задача 24",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 25,
    "who": "A1",
    "phase": 5,
    "text": "Вечер. Подробно: docs/plan16/PLAN.md, задача 25",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 26,
    "who": "A4",
    "phase": 5,
    "text": "Итог в `CHECK.md`. Подробно: docs/plan16/PLAN.md, задача 26",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 27,
    "who": "A3",
    "phase": 1,
    "text": "Сбивание новых деревьев. Подробно: docs/plan16/PLAN.md, задача 27",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 28,
    "who": "A4",
    "phase": 1,
    "text": "Жители: узлы дорожек на проезжей части. Подробно: docs/plan16/PLAN.md, задача 28",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 29,
    "who": "A4",
    "phase": 2,
    "text": "Машины и новые бордюры. Подробно: docs/plan16/PLAN.md, задача 29",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 30,
    "who": "A2",
    "phase": 2,
    "text": "Узкие места дорог. Подробно: docs/plan16/PLAN.md, задача 30",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 31,
    "who": "A1",
    "phase": 2,
    "text": "Кованые фонари на проспектах. Подробно: docs/plan16/PLAN.md, задача 31",
-   "status": "todo"
+   "status": "done"
+  },
+  {
+   "id": 100,
+   "who": "A1",
+   "phase": 2,
+   "text": "Проверка домов нашла ошибки: docs/plan16/BLOCKS.txt. Исправь те, чья причина в твоих файлах, чужие пропусти",
+   "status": "done"
+  },
+  {
+   "id": 101,
+   "who": "A2",
+   "phase": 2,
+   "text": "Проверка домов нашла ошибки: docs/plan16/BLOCKS.txt. Исправь те, чья причина в твоих файлах, чужие пропусти",
+   "status": "done"
+  },
+  {
+   "id": 102,
+   "who": "A4",
+   "phase": 2,
+   "text": "Проверка домов нашла ошибки: docs/plan16/BLOCKS.txt. Исправь те, чья причина в твоих файлах, чужие пропусти",
+   "status": "done"
   }
  ],
- "alive": {},
- "seen": {}
+ "alive": {
+  "A1": 1798407894.6359642,
+  "A2": 1798407873.628936,
+  "A3": 1798407920.174356,
+  "A4": 1798407880.9167178
+ },
+ "seen": {
+  "A1": 87,
+  "A2": 84,
+  "A3": 88,
+  "A4": 85
+ }
 }
