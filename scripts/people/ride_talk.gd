@@ -20,6 +20,8 @@ const MIDDLE := 0.35 ## доля пути, где пассажир заводи�
 const LONG := 1500.0 ## м: поездка длиннее, и пассажир заводит вторую тему
 const SECOND_AFTER := 20.0 ## с тишины перед ней
 const TOPICS := ["topic", "topic2", "topic3"]
+const GREETINGS := {polite = "hello", again = "again"} ## ключ фразы -> раздел добавки в ride_dialogs.json
+const FRESH := 3 ## столько последних приветствий каждого не повторяются
 const QUIET_NEAR := 100.0 ## м до места: новую тему уже не начинают
 const GAP := 0.4 ## с между репликами
 const HIT_FROM := 15.0 / 3.6 ## м/с, как в taxi.gd
@@ -57,6 +59,8 @@ const LIKES := {
 	sad = {mid_support = 1},
 	quiet = {silent = 1, mid_silent = 1, end_silent = 1, mid_support = -1, mid_joke = -1},
 }
+
+static var _greeted := {} ## кто -> файлы последних приветствий; живёт до выхода из игры
 
 var game: Game
 var data := {}
@@ -207,17 +211,10 @@ func _on_seated(id: int) -> void:
 	var npc: Variant = game.sys("people").get_npc(id)
 	if ride == null or npc == null or ride.kind == "follow": # за той машиной не до разговоров
 		return
-	# заказ с именем (who): садится именно этот человек, и только его можно узнать
-	var taxi := game.sys("taxi")
-	var who := str(taxi.order.get("who", "")) if taxi and taxi.get("_id") == id else ""
-	var p := {}
-	for q: Dictionary in data.passengers:
-		if q.id == who:
-			p = q
+	var who := _ordered(id)
+	var p := _passenger(who, npc)
 	var clients := game.sys("clients")
-	var known: bool = not p.is_empty() and clients != null and clients.has_method("level") and clients.level(who) >= 1
-	if p.is_empty():
-		p = persona(data.passengers, npc.model, npc.stat)
+	var known: bool = not who.is_empty() and p.get("id") == who and clients != null and clients.has_method("level") and clients.level(who) >= 1
 	if p.is_empty():
 		return
 	ride.chat = INF
@@ -233,6 +230,30 @@ func _on_seated(id: int) -> void:
 	_car = ride.car
 	if _car:
 		_car.crashed.connect(_on_crash)
+
+
+## заказ с именем: кто именно должен сесть; "" кто угодно
+func _ordered(id: int) -> String:
+	var taxi := game.sys("taxi")
+	return str(taxi.order.get("who", "")) if taxi and taxi.get("_id") == id else ""
+
+
+## человек из ride_talks.json: по имени из заказа, иначе по модели
+func _passenger(who: String, npc: Variant) -> Dictionary:
+	for q: Dictionary in data.get("passengers", []):
+		if q.id == who:
+			return q
+	return persona(data.get("passengers", []), npc.model, npc.stat)
+
+
+## с этим пассажиром поздороваемся здесь: тогда passengers.gd при посадке молчит
+func greets(id: int) -> bool:
+	var crew := game.sys("passengers")
+	if data.is_empty() or crew == null:
+		return false
+	var ride: Variant = crew.get("_rides").get(id)
+	var npc: Variant = game.sys("people").get_npc(id)
+	return ride != null and npc != null and ride.kind != "follow" and not _passenger(_ordered(id), npc).is_empty()
 
 
 ## тема знакомого по числу прошлых поездок: дальше случайно, но не та же, что в прошлый раз
@@ -493,7 +514,15 @@ func _speak(q: Dictionary) -> void:
 		return
 	var hero: bool = q.who == "player"
 	var speaker: String = "player" if hero else _name(_r.p)
-	var sec := _say_ready(speaker, q.line, q.file) if q.has("line") else _say("player" if hero else str(_r.p.id), speaker, data.player if hero else _r.p.lines, q.key)
+	var owner: String = "player" if hero else str(_r.p.id)
+	var lines: Array = [] if q.has("line") else (data.player if hero else _r.p.lines)
+	var sec := 0.0
+	if q.has("line"):
+		sec = _say_ready(speaker, q.line, q.file)
+	elif GREETINGS.has(q.key):
+		sec = _greet(owner, speaker, lines, q.key)
+	else:
+		sec = _say(owner, speaker, lines, q.key)
 	if sec > 0.0:
 		_busy_until = _clock + sec + GAP
 
@@ -509,6 +538,27 @@ func _say(owner: String, speaker: String, lines: Array, key: String) -> float:
 		return 0.0
 	var n: int = fit.pick_random()
 	return _voiced(speaker, lines[n], SOUND % [owner, n + 1])
+
+
+## приветствие из старых фраз и новых вместе, без трёх последних
+func _greet(owner: String, speaker: String, lines: Array, key: String) -> float:
+	var pool: Array = [] ## [реплика, файл]
+	for i in lines.size():
+		if lines[i].key == key:
+			pool.append([lines[i], SOUND % [owner, i + 1]])
+	var section: String = GREETINGS[key]
+	var more: Array = extra.get(section, {}).get(owner, [])
+	for i in more.size():
+		pool.append([more[i], READY % ("%s_%s_%d" % [owner, section, i + 1])])
+	if pool.is_empty():
+		return 0.0
+	var last: Array = _greeted.get_or_add(owner, [])
+	var fit := pool.filter(func(e: Array) -> bool: return e[1] not in last)
+	var pick: Array = (pool if fit.is_empty() else fit).pick_random()
+	last.append(pick[1])
+	if last.size() > FRESH:
+		last.pop_front()
+	return _voiced(speaker, pick[0], pick[1])
 
 
 ## готовая реплика {uz, ru} из ride_dialogs.json; file без «d_» и расширения

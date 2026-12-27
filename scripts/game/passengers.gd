@@ -267,6 +267,11 @@ func say(id: int, reason: String) -> void:
 		return
 	if reason == "hello" and r.last.has("hello"):
 		return
+	if reason == "hello":
+		var talk := game.sys("ride_talk")
+		if talk and talk.has_method("greets") and talk.greets(id): # иначе приветствий два подряд
+			r.last[reason] = 0
+			return
 	if reason == "cancel" and r.verdict == "fail": # уже сказал, что упустили
 		r.last[reason] = 0
 		return
