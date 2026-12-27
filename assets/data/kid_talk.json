@@ -1,0 +1,42 @@
+{
+ "child": [
+  ["Oling, aka! Menga yangisi bor!", "Берите, дядя! У меня есть новый!"],
+  ["Oling, menga yangisi bor!", "Берите, у меня есть новый!"],
+  ["Mayli, minib ko'ring!", "Ладно, покатайтесь!"],
+  ["Mayli, uchib ko'ring!", "Ладно, прокатитесь!"],
+  ["Bo'pti, qaytarib bering!", "Ну ладно, только верните!"],
+  ["Bo'pti, qaytarsangiz bo'ldi!", "Ну ладно, только верните!"],
+  ["Oling, zo'r uchadi!", "Берите, летит отлично!"],
+  ["Mana, oling, aka!", "Вот, берите!"],
+  ["Xo'p, aka, oling!", "Хорошо, берите!"],
+  ["Xo'p, sizga beraman!", "Хорошо, вам дам!"],
+  ["Mana, sizga!", "Вот, держите!"],
+  ["Oling, juda zo'r!", "Берите, он классный!"],
+  ["Faqat sekin haydang!", "Только езжайте медленно!"],
+  ["Faqat ehtiyot bo'ling-a!", "Только осторожно!"],
+  ["Tormozi yo'q, ehtiyot bo'ling!", "Тормоза нет, осторожно!"],
+  ["Sekin haydang, xo'pmi?", "Езжайте тихо, ладно?"],
+  ["Mayli... faqat sindirmang!", "Ладно... только не сломайте!"],
+  ["Yiqilib tushmang-a!", "Только не упадите!"],
+  ["Hozir oyim chaqiryapti!", "Сейчас мама зовёт!"],
+  ["Oyim chaqirib qoldi!", "Мама уже зовёт!"],
+  ["Uyga ketyapman, uzr!", "Я домой, простите!"],
+  ["Kechikyapman, uzr!", "Я опаздываю, извините!"],
+  ["Dadam kutyapti, keyin!", "Папа ждёт, потом!"],
+  ["Yo'q, hozir ketaman!", "Нет, я сейчас ухожу!"],
+  ["Voy, rahmat, aka!", "Ой, спасибо!"],
+  ["Rahmat, qaytardingiz!", "Спасибо, что вернули!"],
+  ["Zo'r uchadi-a?", "Отлично летит, да?"],
+  ["Yoqdimi? Zo'r-a!", "Понравилось? Класс же!"],
+  ["Butun qaytdi, rahmat!", "Вернулся целым, спасибо!"],
+  ["Voy, butun ekan!", "Ой, целый!"]
+ ],
+ "hero": [
+  ["Bir aylanib olsam maylimi?", "Можно разок прокатиться?"],
+  ["Menga ham berib tur!", "Дашь и мне покататься?"],
+  ["Bir minutga bersang-chi!", "Дай на минутку!"],
+  ["Tez qaytaraman, bo'ladimi?", "Я быстро верну, можно?"],
+  ["Qani, men ham sinab ko'ray!", "А ну, дай и я попробую!"],
+  ["Bir marta uchib ko'ray!", "Разочек прокачусь!"]
+ ]
+}
