@@ -26,10 +26,8 @@ const OWN_NEAR := 70.0 ## м: ближе дорога уже твёрдая, т�
 const HOW_FOR := 25.0 ## с: сколько под целью видно, как её сделать; при повторе весь этап
 const SEAT_TIME := 1.5 ## с от начала этапа: игрока ещё сажают в машину
 const GROUND_WAIT := 8.0 ## с: дольше не ждём землю после загрузки
-const INVITE_NEAR := 100.0 ## м до кружка: предлагаем начать миссию
-const INVITE_AGAIN := 130.0 ## м: отъехал дальше, предложим снова
-const INVITE_FOR := 10.0 ## с: столько висит предложение, потом E снова просто «выйти»
-const INVITE_CLOSE := 25.0 ## м: ближе висит всё время
+const INVITE_NEAR := 50.0 ## м до кружка: предлагаем начать миссию
+const INVITE_AGAIN := 70.0 ## м: отъехал дальше, предложение убираем
 const DARK_IN := 0.35 ## с: экран темнеет перед миссией
 const DARK_OUT := 0.6 ## с: и светлеет после смены места
 const LEFT_FAR := 120.0 ## м: отсюда не видно, как убирают пожарную машину
@@ -109,7 +107,7 @@ var own: Object = null: ## машина игрока из гаража: на н�
 var _left_car: Object = null ## пожарная после миссии: уберём, когда игрок уедет
 var _ended := {} ## прошлая миссия: её люди и чужие машины ещё в городе
 var _look := 0.0 ## с до проверки своей машины
-var _invite := {} ## {id, text, left}: предложение начать миссию
+var _invite := {} ## {id, text}: предложение начать миссию
 var _starting := false ## экран темнеет, миссия вот-вот начнётся
 var _dark: ColorRect ## чёрный экран между миссией, сценкой и ездой
 var _stood_at := 1 ## при каком рейтинге расставлены миссии
@@ -274,9 +272,9 @@ func stage_type() -> String:
 	return str(ctx.stage.get("type", "")) if busy() and ctx else ""
 
 
-## текст предложения начать миссию за 100 м до кружка; "" если предлагать нечего
+## текст предложения начать миссию у кружка; "" если предлагать нечего
 func invite() -> String:
-	return _invite.text if not _invite.is_empty() and _invite.left > 0.0 and not _starting else ""
+	return _invite.text if not _invite.is_empty() and not _starting else ""
 
 
 ## E на предложение: экран темнеет, миссия начинается, доезжать до кружка не надо
@@ -284,38 +282,52 @@ func accept() -> void:
 	if invite() == "":
 		return
 	var id: String = _invite.id
-	_invite.left = 0.0
+	_invite = {}
 	_starting = true
 	_shade(1.0, DARK_IN)
 	_after(DARK_IN, func() -> void:
 		_starting = false
-		if not begin(id):
+		_shade(1.0, 0.0) # до первого кадра показа только чёрный экран
+		if not begin(id, _show_of(id)):
 			_shade(0.0, DARK_OUT))
 
 
-func _look_invite(dt: float) -> void:
+func _look_invite() -> void:
+	if _starting:
+		return
 	var next := next_chapter()
-	if next.is_empty() or not next.has("after") or _starting:
-		_invite = {} if not _starting else _invite
+	if next.is_empty() or _invite.get("id", next.get("id", "")) != next.get("id", ""):
+		_invite = {}
+	if next.is_empty():
 		return
 	for s: Object in _stands:
 		if s._data.id != next.id or not s.has_method("spot"):
 			continue
 		var far: float = s.spot().distance_to(game.focus().global_position)
-		if far > INVITE_AGAIN:
-			_invite = {}
-			return
-		if _invite.get("id", "") != next.id:
-			if far > INVITE_NEAR:
-				return
-			_invite = {id = next.id, left = INVITE_FOR, text = Words.f("начать миссию «%s»", [title_of(next)])}
 		var wanted := game.sys("wanted")
 		var taxi := game.sys("taxi")
-		if wanted and wanted.stars > 0 or taxi and not taxi.order.is_empty(): # не до миссии: предложим, когда освободится
+		# не до миссии: предложим, когда освободится
+		if far > INVITE_AGAIN or wanted and wanted.stars > 0 or taxi and not taxi.order.is_empty():
 			_invite = {}
-			return
-		_invite.left = INVITE_FOR if far < INVITE_CLOSE else _invite.left - dt
+		elif far <= INVITE_NEAR:
+			_invite = {id = next.id, text = Words.f("Начать миссию «%s»?", [title_of(next)])}
 		return
+
+
+## этап, с которого начинает «да»: первый ролик или сценка, если до него только дорога; иначе с начала
+func _show_of(id: String) -> String:
+	var by_id := {}
+	for stage: Dictionary in chapters[id].stages:
+		by_id[stage.id] = stage
+	var at: String = chapters[id].stages[0].next
+	for i in by_id.size():
+		var stage: Dictionary = by_id.get(at, {})
+		if stage.get("type", "") in SHOWS:
+			return at
+		if stage.get("type", "") not in ["go_to", "drive_to"]:
+			break
+		at = str(stage.get("next", ""))
+	return ""
 
 
 ## чёрный экран: to 1 темнеет, 0 светлеет; sec 0 сразу
@@ -434,7 +446,7 @@ func after_scene() -> void:
 
 
 ## E «Начать сюжет» у такси или разговор с тем, кто даёт миссию: первый этап пройден, дальше по next
-func begin(id := "") -> bool:
+func begin(id := "", from := "") -> bool:
 	if busy() or data.is_empty():
 		return false
 	var wanted := game.sys("wanted") if game else null
@@ -446,7 +458,7 @@ func begin(id := "") -> bool:
 	var chapter: Dictionary = chapters.get(id, chapters.values()[0])
 	if not chapter.stages.any(func(stage: Dictionary) -> bool: return stage.id == chapter.stages[0].next):
 		return false
-	_open(chapter, chapter.stages[0].next)
+	_open(chapter, from if from != "" else str(chapter.stages[0].next))
 	_after(0.0, _play) # после ответа на E
 	return true
 
@@ -460,6 +472,7 @@ func _open(chapter: Dictionary, first: String) -> void:
 	var jobs := game.sys("jobs") if game else null
 	if jobs:
 		jobs.drop("Заказ снят: началась глава")
+	_invite = {}
 	_choose(chapter)
 	_build_props(chapter) # из сохранения миссия начинается и тогда, когда рейтинга на неё уже не хватает
 	_retire()
@@ -988,7 +1001,7 @@ func step(dt: float) -> void:
 		if s in _stands and s.has_method("step"): # первый кружок мог начать миссию и убрать остальные
 			s.step(dt)
 	if game and game.is_ready and not busy() and game.focus():
-		_look_invite(dt)
+		_look_invite()
 	var module: Object = _attempt.get("module")
 	if module and not _attempt.closed:
 		_attempt.time += dt

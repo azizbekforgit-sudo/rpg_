@@ -9,6 +9,7 @@ const CARD_TIME := 5.0 ## с: сколько висит подсказка в н
 const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг вырос
 const RATING_TIME := 4.0 ## с: столько виден рейтинг после изменения
 const FAIL_TIME := 4.0 ## с: сколько видно, почему провал и что попробовать
+const HINTS_FOR := 15.0 ## с после посадки: столько виден список клавиш машины
 const LINE := Color(0.72, 0.36, 1.0) ## линия маршрута на мини-карте
 const BG := Color(0.055, 0.063, 0.078, 0.74)
 const ACCENT := Color(1.0, 0.77, 0.18)
@@ -314,7 +315,11 @@ func _process(dt: float) -> void:
 		return
 	var hints_down := Input.is_action_pressed("hints")
 	if hints_down and not _hints_was:
-		_hints_on = not _hints_on
+		if _hints_on and _hint_time >= HINTS_FOR: # спрятался сам: показать снова
+			_hint_time = 0.0
+		else:
+			_hints_on = not _hints_on
+			_hint_time = 0.0
 	_hints_was = hints_down
 	_say_left -= dt
 	if _say.is_empty() or _say_left <= 0.0:
@@ -443,7 +448,7 @@ func _paint() -> void:
 	_paint_map(v, phone)
 	if driving:
 		_paint_speed(v, phone, car)
-		if not phone and _hints_on:
+		if not phone and _hints_on and _hint_time < HINTS_FOR:
 			_paint_hints(v, _car_hints(car))
 	elif not phone and _hints_on and _fighting():
 		_paint_hints(v, Keys.TABLE.fight)
@@ -796,11 +801,31 @@ func _paint_bottom(v: Vector2, phone: bool) -> void:
 		_text(Vector2(v.x / 2, box.position.y + size + 6), Words.t(_say[0]), size, _say[1], 0)
 		_ui.draw_multiline_string(_font, Vector2(box.position.x + 14, box.position.y + size + 14 + _font.get_ascent(size)), _say[2], HORIZONTAL_ALIGNMENT_CENTER, width - 28, size)
 		bottom = box.position.y - 10
-	if _prompt != "" and not phone and _busted <= 0.0: # под BUSTED подсказку прячем
+	var story := game.sys("story")
+	var invite: String = story.invite() if story and story.has_method("invite") else ""
+	var offered := invite != "" and _prompt.contains(invite) # строка внизу про то же, что и панель
+	if invite != "" and _busted <= 0.0:
+		bottom = _paint_invite(v, phone, invite, bottom, not phone and (_prompt == "" or offered))
+	if _prompt != "" and not offered and not phone and _busted <= 0.0: # под BUSTED подсказку прячем
 		var prompt_ := Words.t(_prompt)
 		var w := _font.get_string_size(prompt_, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		_box(Rect2((v.x - w) / 2 - 16, bottom - 34, w + 32, 34))
 		_text(Vector2(v.x / 2, bottom - 11), prompt_, 17, Color.WHITE, 0)
+
+
+## предложение миссии: крупная панель по центру внизу. yes: E сейчас свободна для «да»
+func _paint_invite(v: Vector2, phone: bool, text: String, bottom: float, yes: bool) -> float:
+	var size := 26
+	while size > 14 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > v.x * 0.7:
+		size -= 1
+	var w := maxf(_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, 160.0) + 48.0
+	var h := size + 28.0 + (30.0 if yes else 0.0)
+	var box := Rect2((v.x - w) / 2, bottom - h, w, h)
+	_box(box)
+	_text(Vector2(v.x / 2, box.position.y + size + 10.0), text, size, ACCENT, 0)
+	if yes:
+		_text(Vector2(v.x / 2, box.end.y - 14.0), Words.f("%s: да", [Keys.label("interact")]), 20, Color.WHITE, 0)
+	return box.position.y - (8.0 if phone else 10.0)
 
 
 func _paint_center(v: Vector2) -> void:

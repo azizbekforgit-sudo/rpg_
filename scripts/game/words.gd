@@ -37,7 +37,7 @@ const UZ := {
 	"Твоё такси": "Taksingiz", "Твоя машина": "Mashinangiz", "Красная машина": "Qizil mashina", "Чёрная машина": "Qora mashina", "Чёрная 1": "Qora 1", "Чёрная 2": "Qora 2", "ПЛОВ": "OSH",
 	"Машина разбита": "Mashina ishdan chiqdi", "Вас вырубили": "Sizni yiqitishdi", "Вы сильно ушиблись": "Qattiq lat yedingiz", "Вас поймали": "Sizni tutishdi", "Время вышло": "Vaqt tugadi",
 	"Упустили": "Qochirib yubordingiz", "Плов пролился": "Osh to'kildi", "Вас обогнали": "Sizdan o'tib ketishdi",
-	"Начать сюжет": "Hikoyani boshlash", "начать сюжет заново": "hikoyani qaytadan boshlash", "помочь (%s)": "yordam berish (%s)", "помочь ещё раз (%s)": "yana yordam berish (%s)",
+	"Начать миссию «%s»?": "«%s» missiyasini boshlash kerakmi?", "%s: да": "%s: ha", "Начать сюжет": "Hikoyani boshlash", "начать сюжет заново": "hikoyani qaytadan boshlash", "помочь (%s)": "yordam berish (%s)", "помочь ещё раз (%s)": "yana yordam berish (%s)",
 	"вывести из дома": "uydan olib chiqish", "взять кота": "mushukni olish", "Сначала потуши огонь рядом": "Avval yondagi olovni o'chiring", "Сначала выведи людей": "Avval odamlarni olib chiqing",
 	"ВПЕРЁД!": "OLG'A!", "Круг %d из %d · место %d": "%d-aylana, jami %d · o'rin %d",
 	"До конца смены %s": "Smena oxirigacha %s", "Смена кончилась, но едем!": "Smena tugadi, lekin ketdik!",
