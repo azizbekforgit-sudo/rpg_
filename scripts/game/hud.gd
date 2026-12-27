@@ -865,7 +865,7 @@ func _map_marks() -> Array: ## [текст, позиция в метрах (x, z
 		out.append([m[0], m[1] * U.STUD, ACCENT, 9.0])
 	var story := game.sys("story")
 	var busy: bool = story != null and story.has_method("busy") and story.busy()
-	for source: String in (["story", "wanted"] if busy else ["story", "jobs", "taxi", "wanted"]):
+	for source: String in (["story", "wanted"] if busy else ["story", "jobs", "taxi", "street_fare", "wanted"]):
 		var node := game.sys(source)
 		if node and node.has_method("map_marks"):
 			for m: Dictionary in node.map_marks():
