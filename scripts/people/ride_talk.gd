@@ -1,5 +1,6 @@
 extends Node
-## Разговор с пассажиром такси (план 11, пункт 27): выбор ответа и оценка. Тексты: assets/data/ride_talks.json.
+## Разговор с пассажиром такси (план 11, пункт 27): выбор ответа и оценка. Тексты: assets/data/ride_talks.json,
+## разговоры по теме, приветствия и извинения (план 13): assets/data/ride_dialogs.json.
 ## passengers.gd только слушаем. Пока разговор идёт, его ворчание (удар, скорость, опоздание, болтовня)
 ## заменяют эти реплики с голосом: ride.said_at = INF. «Спасибо» и «больше не поеду» остаются его.
 
@@ -11,10 +12,14 @@ const Hud := preload("res://scripts/game/hud.gd")
 # ===== что можно крутить =====
 const FILE := "res://assets/data/ride_talks.json"
 const SOUND := "res://assets/sounds/ride/%s_%d.ogg"
+const DIALOGS := "res://assets/data/ride_dialogs.json"
+const READY := "res://assets/sounds/ride/d_%s.ogg" ## записей пока нет: тогда только подпись
 const THINK := 5.0 ## с на выбор
 const START_IN := 1.0 ## с после посадки
 const MIDDLE := 0.35 ## доля пути, где пассажир заводит тему
-const AGAIN := 15.0 ## с: поддержал, ещё один круг
+const LONG := 1500.0 ## м: поездка длиннее, и пассажир заводит вторую тему
+const SECOND_AFTER := 20.0 ## с тишины перед ней
+const TOPICS := ["topic", "topic2", "topic3"]
 const QUIET_NEAR := 100.0 ## м до места: новую тему уже не начинают
 const GAP := 0.4 ## с между репликами
 const HIT_FROM := 15.0 / 3.6 ## м/с, как в taxi.gd
@@ -55,8 +60,10 @@ const LIKES := {
 
 var game: Game
 var data := {}
+var extra := {} ## ride_dialogs.json
+var _list: Array = [] ## строки выбора на экране: [подпись, слова героя, ответ]
 var _r := {} ## текущая (или только что законченная) поездка
-var _queue: Array = [] ## [{at, who: "player"|"rider", key}]
+var _queue: Array = [] ## [{at, who: "player"|"rider", key}] или готовая реплика [{at, who, line: {uz, ru}, file}]
 var _clock := 0.0
 var _busy_until := 0.0 ## пока звучит реплика
 var _pick := "" ## какой выбор на экране
@@ -74,6 +81,8 @@ var _last_topic := {} ## id клиента -> тема прошлой поезд
 func start() -> void:
 	var got: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
 	data = got if got is Dictionary else {}
+	var more: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGS)) if FileAccess.file_exists(DIALOGS) else null
+	extra = more if more is Dictionary else {}
 	var crew := game.sys("passengers")
 	if data.is_empty() or crew == null:
 		return
@@ -214,11 +223,13 @@ func _on_seated(id: int) -> void:
 	ride.chat = INF
 	ride.said_at = INF
 	_r = {id = id, p = p, kind = ride.kind, talk = 0, rude = false, joked = false, hits = 0, person = 0, fast = 0, late = false,
-		done = false, comment = {}, stage = "start", at = _clock + START_IN, again = false, total = 0.0, hit_at = -INF, fast_at = -INF,
+		done = false, comment = {}, stage = "start", at = _clock + START_IN, second = true, quiet_from = -1.0, total = 0.0, hit_at = -INF, fast_at = -INF,
 		things = 0, bothered = early, thing_at = -INF, complain_at = -INF, complaints = 0,
 		known = known, topic = "topic"}
 	if known:
 		_r.topic = next_topic(clients.rides(who), _last_topic.get(who, "topic3"))
+	elif clients and clients.has_method("rides"):
+		_r.topic = stranger_topic(clients.rides(str(p.id)))
 	_car = ride.car
 	if _car:
 		_car.crashed.connect(_on_crash)
@@ -228,7 +239,12 @@ func _on_seated(id: int) -> void:
 static func next_topic(rides: int, last: String) -> String:
 	if rides <= 2:
 		return "topic2" if rides <= 1 else "topic3"
-	return ["topic", "topic2", "topic3"].filter(func(k: String) -> bool: return k != last).pick_random()
+	return TOPICS.filter(func(k: String) -> bool: return k != last).pick_random()
+
+
+## тема незнакомого по числу поездок с ним: по очереди, дальше случайно
+static func stranger_topic(rides: int) -> String:
+	return TOPICS[rides] if rides < TOPICS.size() else TOPICS.pick_random()
 
 
 ## пассажир по номеру модели; чужая модель: того же пола и возраста
@@ -359,6 +375,7 @@ func _ride(dt: float) -> void:
 		_r.ask = false
 		if _r.stage == "bye":
 			_r.stage = "done"
+		_queue = _queue.filter(func(q: Dictionary) -> bool: return not q.has("line")) # остаток разговора снять
 		return
 	var to: Vector3 = taxi.order.to.stop
 	var far := Vector2(_car.global_position.x - to.x, _car.global_position.z - to.z).length()
@@ -391,10 +408,43 @@ func _ride(dt: float) -> void:
 	elif _r.stage == "wait" and _r.get("ask", false) and _clock >= _r.at:
 		_r.ask = false
 		_open("middle")
+	elif _r.stage == "wait" and not _r.ask and _r.second and float(taxi.order.get("ride", 0.0)) > LONG:
+		if _r.quiet_from < 0.0:
+			_r.quiet_from = _clock
+		elif _clock - _r.quiet_from >= SECOND_AFTER and far >= QUIET_NEAR:
+			_second_topic()
+
+
+## долгая поездка: ещё одна тема, не та, что уже была
+func _second_topic() -> void:
+	_r.second = false
+	var fit := TOPICS.filter(func(k: String) -> bool: return k != _r.topic and _r.p.lines.any(func(l: Dictionary) -> bool: return l.key == k))
+	if fit.is_empty():
+		return
+	_r.topic = fit.pick_random()
+	_queue.append({at = _clock, who = "rider", key = _r.topic})
+	_r.ask = true
+	_r.at = _clock
+
+
+## разговор по нынешней теме из ride_dialogs.json: {support, joke}; {} нет
+func _topic_talk() -> Dictionary:
+	var got: Dictionary = extra.get("topics", {}).get(_r.p.id, {}).get(_r.topic, {})
+	return got if got.has("support") and got.has("joke") else {}
+
+
+## строки выбора; в середине поездки подписи по теме пассажира
+func _choices(what: String) -> Array:
+	var talk := _topic_talk() if what == "middle" else {}
+	if talk.is_empty():
+		return CHOICES[what]
+	var label := func(kind: String) -> String: return Talk.clean(talk[kind].label["uz" if Words.uz else "ru"])
+	return [[label.call("support"), "support", "mid_support"], [label.call("joke"), "joke", "mid_joke"], CHOICES.middle[2]]
 
 
 func _open(what: String) -> void:
 	_pick = what
+	_list = _choices(what)
 	_left = THINK
 	_age = 0.0
 	_out = {}
@@ -404,7 +454,7 @@ func _open(what: String) -> void:
 func _close() -> void:
 	if _pick == "":
 		return
-	_out = {list = CHOICES[_pick], hit = _hit, t = 0.0}
+	_out = {list = _list, hit = _hit, t = 0.0}
 	_hit = -1
 	_pick = ""
 	_ui.queue_redraw()
@@ -414,9 +464,8 @@ func _close() -> void:
 func choose(i: int) -> void:
 	if _pick == "":
 		return
-	var list: Array = CHOICES[_pick]
 	var what := _pick
-	var c: Array = list[i if i >= 0 else list.size() - 1]
+	var c: Array = _list[i if i >= 0 else _list.size() - 1]
 	var hero: String = c[1] if i >= 0 else ""
 	var reply: String = c[2]
 	_hit = i
@@ -426,13 +475,15 @@ func choose(i: int) -> void:
 	_r.joked = _r.joked or reply == "mid_joke"
 	if reply == "end_stars":
 		_r.talk += 1 if _r.talk >= 0 and not _r.rude and _r.hits == 0 and _r.things == 0 and _r.fast == 0 and not _r.late else -1
+	var talk := _topic_talk() if what == "middle" and hero in ["support", "joke"] else {}
+	if not talk.is_empty(): # весь разговор по теме, по реплике
+		var say: Array = talk[hero].say
+		for n in say.size():
+			_queue.append({at = _clock, who = say[n].who, line = say[n], file = "%s_%s_%s_%d" % [_r.p.id, _r.topic, hero, n + 1]})
+		return
 	if hero != "":
 		_queue.append({at = _clock, who = "player", key = hero})
 	_queue.append({at = _clock + GAP, who = "rider", key = reply})
-	if what == "middle" and reply == "mid_support" and not _r.again: # ещё один такой же круг
-		_r.again = true
-		_r.ask = true
-		_r.at = _clock + AGAIN
 
 
 # ---------- голос и подпись ----------
@@ -441,7 +492,8 @@ func _speak(q: Dictionary) -> void:
 	if _r.is_empty():
 		return
 	var hero: bool = q.who == "player"
-	var sec := _say("player" if hero else str(_r.p.id), "player" if hero else _name(_r.p), data.player if hero else _r.p.lines, q.key)
+	var speaker: String = "player" if hero else _name(_r.p)
+	var sec := _say_ready(speaker, q.line, q.file) if q.has("line") else _say("player" if hero else str(_r.p.id), speaker, data.player if hero else _r.p.lines, q.key)
 	if sec > 0.0:
 		_busy_until = _clock + sec + GAP
 
@@ -456,10 +508,18 @@ func _say(owner: String, speaker: String, lines: Array, key: String) -> float:
 	if fit.is_empty():
 		return 0.0
 	var n: int = fit.pick_random()
-	var line: Dictionary = lines[n]
-	var text: String = Talk.clean(line.uz) if Words.uz else line.ru
+	return _voiced(speaker, lines[n], SOUND % [owner, n + 1])
+
+
+## готовая реплика {uz, ru} из ride_dialogs.json; file без «d_» и расширения
+func _say_ready(speaker: String, line: Dictionary, file: String) -> float:
+	return _voiced(speaker, line, READY % file)
+
+
+## голос (если записан), подпись и тише радио; сколько секунд звучит
+func _voiced(speaker: String, line: Dictionary, path: String) -> float:
+	var text: String = Talk.clean(line.uz if Words.uz else line.ru)
 	var sec := Hud.say_time(text)
-	var path := SOUND % [owner, n + 1]
 	_voice.stop()
 	if ResourceLoader.exists(path):
 		var stream: AudioStream = load(path)
@@ -522,7 +582,7 @@ func _rects(n: int) -> Array:
 func choice_rect() -> Rect2:
 	if not _shown():
 		return Rect2()
-	var rects := _rects(CHOICES[_pick].size())
+	var rects := _rects(_list.size())
 	var box: Rect2 = rects[0]
 	for r: Rect2 in rects:
 		box = box.merge(r)
@@ -534,7 +594,7 @@ func _paint() -> void:
 	if state and not state.playing() or _pick == "" and _out.is_empty():
 		return
 	var s := _scale()
-	var list: Array = CHOICES[_pick] if _pick != "" else _out.list
+	var list: Array = _list if _pick != "" else _out.list
 	var rects := _rects(list.size())
 	var k := clampf(_age / SLIDE, 0.0, 1.0) if _pick != "" else 1.0 - clampf((_out.t - FLASH) / SLIDE, 0.0, 1.0)
 	var away: float = (1.0 - ease(k, 0.4)) * (_ui.size.x / s - rects[0].position.x)
@@ -592,10 +652,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		i = event.physical_keycode - KEY_1
 	elif event is InputEventScreenTouch and event.pressed or cursor and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
-		var rects := _rects(CHOICES[_pick].size())
+		var rects := _rects(_list.size())
 		for k in rects.size():
 			if rects[k].has_point(event.position / _scale()):
 				i = k
-	if i >= 0 and i < CHOICES[_pick].size():
+	if i >= 0 and i < _list.size():
 		get_viewport().set_input_as_handled()
 		choose(i)
