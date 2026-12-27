@@ -306,7 +306,7 @@ func _light() -> float:
 		var lamps: Array = r.node.get_meta("lamps")
 		for i in lamps.size():
 			(lamps[i] as MeshInstance3D).material_override = paint[i][1 if i == on else 0]
-		var left: float = signals.walk_left(r.way.junction) if signals and signals.has_method("walk_left") else 0.0
+		var left: float = signals.walk_left(r.way.junction, "A") if signals and signals.has_method("walk_left") else 0.0
 		var walk: Array = r.node.get_meta("walk")
 		var go := left > 0.0
 		(walk[0] as MeshInstance3D).material_override = paint[2 if go else 0][1]

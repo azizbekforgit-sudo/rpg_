@@ -611,13 +611,13 @@ func _hold(n: Npc, link: int, to: int, dt: float) -> bool:
 		free = _walk_allowed("", n.base, 5.0)
 	elif j > 0:
 		var wide := FootGraph.cross_width(link, n.from, to)
-		var full: float = _signals().walk_full(j) if _signals().has_method("walk_full") else 0.0
+		var full: float = _signals().walk_full(j, "A") if _signals().has_method("walk_full") else 0.0
 		if full > 1.5:
 			quick = clampf(wide / (maxf(n.speed, 0.1) * (full - 1.5)), 1.0, PACE_MOST)
 		var need := wide / (maxf(n.speed, 0.1) * quick) + 0.5
 		if full > 1.0: # самые широкие начинают в первую секунду
 			need = minf(need, full - 1.0)
-		free = _signals().walk_left(j) >= need
+		free = _signals().walk_left(j, "A") >= need
 	else:
 		free = _walk_allowed(phase, n.base)
 		look = phase == "" and not n.story and _clock - n.wait_from < LOOK
@@ -686,7 +686,7 @@ func _advance(n: Npc, dt: float) -> void:
 					pace = 2.0
 				elif n.cross_j > 0:
 					pace = n.cross_pace
-					if _signals() and _signals().walk_left(n.cross_j) <= 0.0:
+					if _signals() and _signals().walk_left(n.cross_j, "A") <= 0.0:
 						pace = maxf(pace, HURRY)
 	n.wait_from = -1.0
 	var d := target - n.base
