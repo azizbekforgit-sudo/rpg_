@@ -7,6 +7,7 @@ const Guide := preload("res://scripts/game/guide.gd")
 const Meter := preload("res://scripts/game/meter.gd")
 const CARD_TIME := 5.0 ## с: сколько висит подсказка в начале этапа
 const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг вырос
+const RATING_TIME := 4.0 ## с: столько виден рейтинг после изменения
 const FAIL_TIME := 4.0 ## с: сколько видно, почему провал и что попробовать
 const LINE := Color(0.72, 0.36, 1.0) ## линия маршрута на мини-карте
 const BG := Color(0.055, 0.063, 0.078, 0.74)
@@ -58,6 +59,8 @@ var _bars: Array = [] ## [{name, k, own}]
 var _money := -1
 var _gain := 0
 var _gain_left := 0.0
+var _rating: Array = [] ## [уровень, очки] в прошлый кадр; пусто: игра только началась
+var _rating_left := 0.0
 var _view := VIEW_MIN
 var _kmh := 0.0
 var _hints_on := true
@@ -330,6 +333,7 @@ func _process(dt: float) -> void:
 			_gain = money - _money
 			_gain_left = 2.0
 		_money = money
+	_watch_rating(dt)
 	var car := _car()
 	var speed := 0.0
 	if car:
@@ -595,11 +599,28 @@ func _paint_status(v: Vector2, phone: bool) -> void:
 		y += 15
 
 
+## рейтинг изменился: показать на RATING_TIME. В миссии время не идёт, чтобы награду было видно после неё
+func _watch_rating(dt: float) -> void:
+	var economy := game.sys("economy")
+	if not game.is_ready or economy == null or not economy.has_method("progress"):
+		return
+	var story := game.sys("story")
+	if not (story and story.busy()):
+		_rating_left = maxf(0.0, _rating_left - dt)
+	var now := [economy.level(), economy.progress().have]
+	if not _rating.is_empty() and now != _rating:
+		_rating_left = RATING_TIME
+	_rating = now
+
+
 ## рейтинг такси: полоска до следующего и миссия, которая его ждёт. В миссии не мешает. Возвращает новый y
 func _paint_level(right: float, y: float, phone: bool) -> float:
 	var economy := game.sys("economy")
 	var story := game.sys("story")
 	if economy == null or not economy.has_method("progress") or story and story.busy():
+		return y
+	var taxi := game.sys("taxi")
+	if _rating_left <= 0.0 and not (taxi and taxi.working()):
 		return y
 	var p: Dictionary = economy.progress()
 	var fs := 11 if phone else 15
