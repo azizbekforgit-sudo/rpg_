@@ -9,14 +9,12 @@ const THIRD := 45.0 ## км/ч: третья
 const PHRASE := 2.6 ## с: фраза и пауза после неё
 const MOST := 12.0 ## с: дольше разговор не тянется
 const APART := 15.0 ## м: ближе два водителя разом не кричат
-const SHORT := 0.18
-const LONG := 1.2
 
 var done := false
 var talking := 0.0 ## с: ещё звучит фраза
 var _t := 0.0
 var _age := 0.0
-var _plan: Array = [] ## [время, "short" | "long" | "shout" | "end" | "stop"]
+var _plan: Array = [] ## [время, "short" | "double" | "long" | "shout" | "end" | "stop"]
 
 
 ## kmh: сила удара; angry: уже били, сразу крик и на фразу больше
@@ -32,17 +30,17 @@ static func plan(kmh: float, angry: bool) -> Array:
 	var shouts := 1 + int(kmh >= SECOND) + int(kmh >= THIRD)
 	if angry:
 		shouts = mini(shouts + 1, 3)
-	var out: Array = [] if angry else [[0.8, "short"], [1.1, "short"]]
+	var out: Array = [] if angry else [[0.8, "double"]]
 	var at := 1.6
 	for i in shouts:
 		out.append([at, "shout"])
 		at += PHRASE
-	out.append_array([[at, "long"], [at + 1.4, "short"], [at + 1.7, "short"], [at + 2.2, "end"], [at + 2.6, "stop"]])
+	out.append_array([[at, "long"], [at + 1.4, "double"], [at + 2.2, "end"], [at + 2.6, "stop"]])
 	return out
 
 
 ## шаг разговора; quiet: рядом кричит другой водитель, свою фразу придержать
-func step(dt: float, car: Car, id: int, people: Node, player: Vector3, quiet: bool) -> void:
+func step(dt: float, car: Car, id: int, people: Node, sounds: Node, player: Vector3, quiet: bool) -> void:
 	talking = maxf(0.0, talking - dt)
 	_age += dt
 	if _age > MOST or car.global_position.distance_to(player) > NEAR:
@@ -52,11 +50,10 @@ func step(dt: float, car: Car, id: int, people: Node, player: Vector3, quiet: bo
 		return
 	_t += dt
 	while not _plan.is_empty() and _plan[0][0] <= _t:
-		match _plan.pop_front()[1]:
-			"short":
-				car.extras.honk(SHORT, tone(id))
-			"long":
-				car.extras.honk(LONG, tone(id))
+		var what: String = _plan.pop_front()[1]
+		match what:
+			"short", "double", "long":
+				honk(sounds, car, id, what)
 			"shout":
 				talking = PHRASE - 0.6
 				if people:
@@ -76,9 +73,10 @@ func _finish(id: int, people: Node) -> void:
 		people.look_at_point(id, null)
 
 
-## свой тон гудка у каждой машины
-static func tone(id: int) -> float:
-	return 0.85 + posmod(id * 37, 31) / 100.0
+## style: "short" | "double" | "long"; свой тон у каждой машины даёт sounds.honk (A4)
+static func honk(sounds: Node, car: Car, id: int, style: String) -> void:
+	if sounds and sounds.has_method("honk"):
+		sounds.honk(car.global_position, car.kind, id, style)
 
 
 ## новые фразы говорит people.speak (A2); пока его нет, старая реплика

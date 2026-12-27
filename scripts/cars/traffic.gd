@@ -520,7 +520,7 @@ func _hit_by_player(car: Car, h: Dictionary, kmh: float) -> void:
 	h.mood = null
 	h.flee = true
 	h.calm = CALM_DOWN
-	car.extras.honk(Mood.LONG, Mood.tone(h.id))
+	Mood.honk(game.sys("sounds"), car, h.id, "long")
 	var wanted := game.sys("wanted")
 	if wanted:
 		wanted.call_service("102", car.global_position)
@@ -554,7 +554,7 @@ func _grumble(mine: Car) -> void:
 			reason = "honk_wait"
 			_honked[c.id] = _clock
 		if reason != "":
-			car.extras.honk(Mood.SHORT * 2.0, Mood.tone(c.id))
+			Mood.honk(game.sys("sounds"), car, c.id, "short")
 			Mood.speak(people, int(car.driver), reason, "argue")
 
 
@@ -584,7 +584,7 @@ func _lead_home(dt: float) -> void:
 			car.control(0.0, 0.0, true)
 			var focus := game.focus()
 			if focus:
-				h.mood.step(dt, car, int(car.driver), game.sys("people"), focus.global_position, _shouting_near(car))
+				h.mood.step(dt, car, int(car.driver), game.sys("people"), game.sys("sounds"), focus.global_position, _shouting_near(car))
 			if h.mood.done:
 				h.mood = null
 				h.calm = CALM_DOWN
