@@ -11,6 +11,7 @@ const GATE_NEAR := 24.0 ## studs от середины ворот
 const GATE_WIDE := 50.0 ## studs вбок: проехал линию ворот по дороге или обочине, объезжая соперника, тоже засчитано
 const STEP := 32.0 ## studs между точками, по которым едут соперники
 const EDGE := 9.0 ## studs от середины дороги: дальше соперник при объезде не выезжает (бордюр в 12,5)
+const KERB := 1.3 ## м от края дороги до середины стоящей машины
 const COLORS := {lola_car = Color8(230, 60, 140), temur_car = Color8(40, 120, 230), jasmina_car = Color8(250, 170, 40)}
 
 var _ctx: Object
@@ -278,22 +279,50 @@ static func band(ahead: float, rule: Dictionary, share := 0.0) -> float:
 	return lerpf(1.0, rule.ahead, clampf(ahead / 120.0, 0.0, 1.0))
 
 
-## машина Лолы глохнет на дороге впереди игрока, приезжает полиция
+## у правого края ближайшей дороги, носом по кольцу; {} если ближе всего поперечная улица (перекрёсток)
+func _kerb(s: float) -> Dictionary:
+	var p := _point(s)
+	var graph: Object = _pilot.graph
+	if graph == null:
+		return {}
+	var at := Vector3(p[0].x, 0, p[0].y)
+	var near: Dictionary = graph.nearest_link(at)
+	if near.is_empty() or near.dist > 20.0:
+		return {}
+	var l: Dictionary = graph.links[near.link]
+	var a: Vector3 = graph.nodes[l.a].pos
+	var b: Vector3 = graph.nodes[l.b].pos
+	if absf(Vector2(b.x - a.x, b.z - a.z).normalized().dot(p[1])) < 0.7:
+		return {}
+	var mid := a.lerp(b, near.t)
+	var half: float = ((l.fwd + l.back) * l.w + l.median) / 2.0
+	var side := maxf(0.0, half - KERB / U.STUD)
+	var place := _place(s, 0.0)
+	place.pos.x = mid.x - p[1].y * side
+	place.pos.z = mid.z + p[1].x * side
+	return place
+
+
+## машина Лолы глохнет впереди игрока и встаёт у правого края, полиция за ней
 func _stall(mine: float) -> void:
 	_event = true
 	var r: Dictionary = _rivals.lola_car
 	r.stalled = true
 	var s: float = r.s
-	if s < mine + 70.0 or s > mine + 260.0:
+	var far := s < mine + 70.0 or s > mine + 260.0 # не там, где нужно: переставляем вперёд, лучше не на виду
+	if far:
 		s = mine + 130.0
-		while _pilot.seen(_place(s, 5.0).pos) and s < mine + 230.0:
-			s += 20.0
-		_pilot.drop("lola_car")
-		_ctx.cars.move("lola_car", _place(s, _ctx.stage.grid.lola_car[0]))
-		_ctx.crew.seat("lola", _ctx.cars.get_car("lola_car"), true)
+	var at := _kerb(s)
+	while (at.is_empty() or far and _pilot.seen(at.pos)) and s < mine + 230.0:
+		s += 20.0
+		at = _kerb(s)
+	var side: float = _ctx.stage.grid.lola_car[0]
 	_pilot.stop("lola_car")
+	_ctx.cars.move("lola_car", at if not at.is_empty() else _place(s, side))
+	_ctx.crew.seat("lola", _ctx.cars.get_car("lola_car"), true)
 	_ctx.cars.burn("lola_car", "smoke")
-	var police: Object = _ctx.cars.put("police_1", _place(s + 90.0, -5.0))
+	var back := _kerb(s - 30.0)
+	var police: Object = _ctx.cars.put("police_1", back if not back.is_empty() else _place(s - 30.0, side))
 	if police:
 		police.extras.set_siren(true)
 	_ctx.say(_ctx.stage.event.lines)
