@@ -16,6 +16,9 @@ STEP = 0.5      # м, шаг проверки вдоль связи
 ROAD_HIT = 1.5  # м: столько дороги подряд в стене - связь убираем
 LANE_MIN = 2.6  # м, уже этого узкие места плана 15 не делаем
 HALF = 0.95     # м, полуширина машины
+# просьба A4 (задача 29, бордюры): номер связи с нуля -> ширина полосы, studs. Найдены tools/port/check_lanes.py
+CURBS = {1433: 11.5, 1712: 9.5, 1715: 7, 2212: 11.5, 2726: 9.5, 2728: 9.5, 2922: 10.5, 2924: 10.5, 3877: 11.5, 3889: 9.5, 4075: 11.5,
+         6721: 8.5, 7043: 10.5, 7297: 10.5, 7298: 10.5, 7494: 8.5, 7519: 9.5, 7525: 9.5, 7729: 8.5, 7734: 7, 8062: 9.5, 8082: 11.5}
 NARROW = 7.0    # studs, ширина полосы в узком проезде (машины ещё расходятся)
 SMALL = 8.0     # м: деталь длиннее уже не мелочь
 CLEAR = 1       # клеток по 0,5 м в каждую сторону от середины полосы, где мелочи не мешают
@@ -138,7 +141,7 @@ def lane_points(graph, step=0.4):
         side = np.array([-d[1], d[0]]) / n; w = l[4] * STUD; fwd, back, median = l[2], l[3], l[5] * STUD
         if back == 0: offs = [(k - .5 - fwd / 2) * w for k in range(1, fwd + 1)]
         elif fwd == 0: offs = [(k - .5 - back / 2) * w for k in range(1, back + 1)]
-        else: offs = [s * (median / 2 + (k - .5) * w) for s, c in ((1, fwd), (-1, back)) for k in range(1, c + 1)]
+        else: offs = [s * (median / 2 + (k - .5) * w) - (fwd - back) * w / 2 for s, c in ((1, fwd), (-1, back)) for k in range(1, c + 1)]   # RoadGraph.lane_offset
         line = a + d * np.linspace(0, 1, int(n / step) + 2)[:, None]
         out += [line + side * o for o in offs]
     return np.concatenate(out)
@@ -208,7 +211,10 @@ def narrow(dry):
         l = g['links'][i]
         if l[4] > width: l[4] = width; thin += 1
         if not fits(g, l, tree): closed += l[7] != 0; l[7] = 0
-    print('узкие места | сужено', thin, '| выключено появление машин', closed)
+    curbs = 0
+    for i, w in CURBS.items():
+        if g['links'][i][4] > w: g['links'][i][4] = w; curbs += 1
+    print('узкие места | сужено', thin, '| выключено появление машин', closed, '| у бордюров', curbs)
     if json.dumps(g) != before and not dry: json.dump(g, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
 
