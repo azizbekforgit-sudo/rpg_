@@ -48,8 +48,8 @@ func load_index() -> void:
 	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	for key: String in chunks:
 		for t: Array in chunks[key].t:
-			if Hide.point(t[1], t[3]) or Hide.on_road(t[1], t[3]):
-				continue
+			# все деревья green.json: trees.gd рисует и делает твёрдым каждое (чистит их tools/port/streets_clean.py),
+			# пропущенное тут стояло бы стеной
 			# куст машине не мешает: для props его как дерева нет
 			_add({id = int(t[0]), kind = "bush" if int(t[6]) == 2 else "tree", at = Vector2(t[1], t[3]) / U.STUD, y = float(t[2]), yaw = t[4], trunk = float(t[5]), source = "Trees", key = key})
 		for l: Array in chunks[key].l:

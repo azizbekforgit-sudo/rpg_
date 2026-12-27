@@ -171,7 +171,7 @@ func piece(key: String, id: int) -> MultiMeshInstance3D:
 		var kind := TreeModel.species(id, int(t[6]), street)
 		var one := [PackedFloat32Array(), PackedInt32Array()]
 		_row(one, Transform3D(_place(t, kind, false).basis, Vector3.ZERO), tint(id, kind), id)
-		var mi := _spawn(_mesh(kind, id % 3, 0), one, AABB(Vector3(-6, -6, -6), Vector3(12, 18, 12)), true)
+		var mi := _spawn(_mesh(kind, id % 3, 0), one, AABB(Vector3(-10, -3, -10), Vector3(20, 22, 20)), true) # крупная чинара: крона до 14 м, высота до 17
 		remove_child(mi)
 		return mi
 	return null
