@@ -1,11 +1,11 @@
 extends RefCounted
-## «Taksichi.uz»: экран готового taxi.gd. Вкладки: заказы, карта, профиль.
+## «Taksichi.uz»: экран готового taxi.gd. Вкладки: заказы, карта, профиль, клиенты.
 
 const Words := preload("res://scripts/game/words.gd")
 const Economy := preload("res://scripts/game/economy.gd")
 const TITLE := "Taksichi.uz"
 const COLOR := Color(1.0, 0.77, 0.18)
-const TABS := ["Заказы", "Карта", "Профиль"]
+const TABS := ["Заказы", "Карта", "Профиль", "Клиенты"]
 const GREY := Color(0.66, 0.70, 0.78)
 const GREEN := Color(0.18, 0.62, 0.32)
 const RED := Color(0.78, 0.2, 0.2)
@@ -63,7 +63,7 @@ func tick(phone: Node, dt: float) -> void:
 		if phone.app == self or phone.app == null:
 			phone.refresh()
 	if is_instance_valid(_bar):
-		_bar.value = taxi._answer / taxi.ANSWER
+		_bar.value = taxi.answer_left()
 	if is_instance_valid(_way) and not taxi.offer.is_empty():
 		_way.text = _way_text(taxi)
 	_redraw -= dt
@@ -81,18 +81,21 @@ func build(phone: Node, box: VBoxContainer) -> void:
 	if taxi == null:
 		return
 	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 3)
 	box.add_child(tabs)
 	for i in TABS.size():
 		var b: Button = phone.button(Words.t(TABS[i]), func() -> void:
 			_tab = i
 			phone.refresh(), COLOR if i == _tab else phone.PANEL)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", 14)
+		b.clip_text = false # ширина по слову: четыре вкладки должны читаться целиком
 		tabs.add_child(b)
 	match _tab:
 		0: _orders(phone, box, taxi)
 		1: _draw_map(phone, box, taxi)
 		2: _profile(phone, box, taxi)
+		3: _known(phone, box, taxi)
 
 
 func _orders(phone: Node, box: VBoxContainer, taxi: Node) -> void:
@@ -124,8 +127,9 @@ func _way_text(taxi: Node) -> String:
 func _offer_card(phone: Node, box: VBoxContainer, taxi: Node) -> void:
 	var got: Dictionary = taxi.offer
 	var column: VBoxContainer = phone.card(box)
-	phone.label(column, taxi.name_of(got), 26)
-	phone.label(column, Words.t(taxi.KINDS[got.kind].title), 18, phone.ACCENT)
+	var call: bool = got.get("call", false)
+	phone.label(column, Words.f("Звонит %s", [taxi.name_of(got)]) if call else taxi.name_of(got), 26)
+	phone.label(column, Words.t(taxi.LEVELS.get(taxi._level(got.who), taxi.LEVELS[1]) if call else taxi.KINDS[got.kind].title), 18, phone.ACCENT)
 	phone.label(column, Words.f("Откуда: %s", [Words.t(got.from.name)]), 20)
 	_way = phone.label(column, _way_text(taxi), 20)
 	if got.kind != "follow":
@@ -141,15 +145,15 @@ func _offer_card(phone: Node, box: VBoxContainer, taxi: Node) -> void:
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
 	_bar.step = 0.001
-	_bar.value = taxi._answer / taxi.ANSWER
+	_bar.value = taxi.answer_left()
 	_bar.custom_minimum_size = Vector2(0, 8)
 	column.add_child(_bar)
 	var row := HBoxContainer.new()
 	column.add_child(row)
-	for pair: Array in [["Взять", taxi.press_yes, GREEN], ["Отказаться", taxi.press_no, RED]]:
-		var call: Callable = pair[1]
+	for pair: Array in [["Ответить" if call else "Взять", taxi.press_yes, GREEN], ["Сбросить" if call else "Отказаться", taxi.press_no, RED]]:
+		var press: Callable = pair[1]
 		var b: Button = phone.button(Words.t(pair[0]), func() -> void:
-			call.call()
+			press.call()
 			phone.refresh(), pair[2])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
@@ -202,6 +206,38 @@ func _paint_map(phone: Node, view: Control) -> void:
 	for p: Vector2 in [Vector2(0, -15), Vector2(11, 12), Vector2(0, 6), Vector2(-11, 12)]:
 		arrow.append(mid + p.rotated(turn))
 	view.draw_colored_polygon(arrow, Color.WHITE)
+
+
+## кто сохранил номер: самые близкие первыми
+func _known(phone: Node, box: VBoxContainer, taxi: Node) -> void:
+	var clients: Node = phone.game.sys("clients")
+	var list: Array = clients.known() if clients and clients.has_method("known") else []
+	if list.is_empty():
+		phone.label(box, Words.t("Пока никого. Довези пассажира на пять звёзд, и он сохранит твой номер"), 20, GREY, true)
+		return
+	for one: Dictionary in list:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		phone.card(box).add_child(row)
+		var name_ := str(one.name.get("uz" if Words.uz else "ru", ""))
+		var face := Label.new()
+		face.text = name_.left(1)
+		face.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		face.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		face.custom_minimum_size = Vector2(52, 52)
+		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		face.add_theme_stylebox_override("normal", phone.box(COLOR, 26))
+		face.add_theme_color_override("font_color", Color(0.08, 0.08, 0.1))
+		face.add_theme_font_size_override("font_size", 26)
+		row.add_child(face)
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(column)
+		phone.label(column, name_, 20)
+		phone.label(column, Words.t(taxi.LEVELS.get(int(one.level), taxi.LEVELS[1])), 16, phone.ACCENT)
+		var love := clampi(int(one.love), 0, 6)
+		phone.label(column, "♥".repeat(love) + "♡".repeat(6 - love), 20, Color(1.0, 0.4, 0.45))
+		phone.label(column, Words.f("Поездок: %d", [int(one.rides)]), 16, GREY)
 
 
 func _profile(phone: Node, box: VBoxContainer, taxi: Node) -> void:
