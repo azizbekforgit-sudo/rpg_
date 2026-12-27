@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Главное меню (камера облетает хокимият), пауза по Esc и настройки. В снимках и тестах главного меню нет.
-## Настройки лежат в save: settings = {quality, volume, sensitivity, lang}. quality: 0 авто, 1..3 (world/quality.gd).
+## Настройки лежат в save: settings = {quality, volume, voice, cars, other, sensitivity, lang}. quality: 0 авто, 1..3 (world/quality.gd).
 
 const CENTER := Vector2(-17, 8) ## хокимият, studs
 const ORBIT := 55.0 ## м
@@ -8,7 +8,9 @@ const HEIGHT := 22.0
 const STREET := Vector2(28, 36) ## м: круг и высота, когда игрок появляется на улице, а не у хокимията
 const ACCENT := Color(1.0, 0.77, 0.18)
 const GameCamera := preload("res://scripts/cars/game_camera.gd")
-const DEFAULTS := {quality = 0, volume = 0.8, sensitivity = 1.0, lang = "ru"}
+const Words := preload("res://scripts/game/words.gd")
+const Sounds := preload("res://scripts/game/sounds.gd")
+const DEFAULTS := {quality = 0, volume = 0.8, voice = 1.0, cars = 1.0, other = 1.0, sensitivity = 1.0, lang = "ru"}
 
 var game: Game
 var settings := DEFAULTS.duplicate()
@@ -57,8 +59,9 @@ static func mouse_now(old: float) -> float:
 
 
 func apply(with_quality: bool = true) -> void:
-	preload("res://scripts/game/words.gd").uz = settings.lang == "uz"
+	Words.uz = settings.lang == "uz"
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(settings.volume), 0.0001)))
+	Sounds.levels(float(settings.voice), float(settings.cars), float(settings.other))
 	if with_quality:
 		var look: Node = game.sys("look")
 		if look:
@@ -248,7 +251,8 @@ func _build_settings() -> void:
 	_button("Язык: " + ("o‘zbekcha" if settings.lang == "uz" else "русский"), func() -> void:
 		_change("lang", "ru" if settings.lang == "uz" else "uz")
 		_build.call_deferred())
-	for row: Array in [["Громкость", "volume", 0.0, 1.0], ["Чувствительность", "sensitivity", 0.3, 2.5]]:
+	for row: Array in [["Громкость", "volume", 0.0, 1.0], [Words.t("Голоса"), "voice", 0.0, 1.0], [Words.t("Машины"), "cars", 0.0, 1.0],
+			[Words.t("Остальное"), "other", 0.0, 1.0], ["Чувствительность", "sensitivity", 0.3, 2.5]]:
 		_label(row[0], 16)
 		var s := HSlider.new()
 		s.min_value = row[2]

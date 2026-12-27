@@ -49,6 +49,8 @@ const ROLE_VOICE := {seller = {m = "m5", f = "f1"}, taxi = {m = "m1"}, police = 
 static var _files := {} ## имя -> [AudioStream]
 static var _map := PackedByteArray() ## покрытие: 2 бита на метр
 static var _map_box := Rect2i()
+static var _gain := {} ## шина -> поправка игрока, дБ (ползунки меню)
+static var _duck := 0.0
 
 var game: Game
 var _shots: Array[AudioStreamPlayer3D] = []
@@ -57,7 +59,6 @@ var _screens: Array[AudioStreamPlayer] = [] ## экранные звуки, ра
 var _clock := 0.0
 var _slow := 0.0
 var _fast := 0.0
-var _duck := 0.0
 var _gate := {} ## что -> когда звучало
 var _tired := 0.0
 var _dog_at := 20.0
@@ -65,6 +66,23 @@ var _radio_at := 0.0
 var _ambulance := {} ## кому едет скорая -> когда услышали
 var _seen := {goal = "", marker = null, title = ""}
 var _stars := 0
+
+
+# ===== громкость =====
+
+## заводская из default_bus_layout.tres (те же числа в BUS_DB) + ползунок + приглушение, пока говорят
+static func bus_db(n: String) -> float:
+	return BUS_DB[n] + float(_gain.get(n, 0.0)) + (DUCK_DB * _duck if n in ["Cars", "People", "World"] else 0.0)
+
+
+## ползунки меню, 0–1
+static func levels(voice: float, cars: float, other: float) -> void:
+	var want := {Voice = voice, Cars = cars, People = other, World = other, Screen = other}
+	for n: String in want:
+		_gain[n] = linear_to_db(maxf(float(want[n]), 0.0001))
+		var i := AudioServer.get_bus_index(n)
+		if i >= 0:
+			AudioServer.set_bus_volume_db(i, bus_db(n))
 
 
 # ===== файлы =====
@@ -132,7 +150,7 @@ func _ready() -> void:
 		if AudioServer.get_bus_index(n) < 0: # раскладка шин не загрузилась
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
-		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(n), BUS_DB[n])
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(n), bus_db(n))
 	for i in int(SHARE.pc.shots):
 		var p := AudioStreamPlayer3D.new()
 		p.attenuation_filter_cutoff_hz = 9000.0
@@ -541,7 +559,7 @@ func _speech(dt: float) -> void:
 		return
 	_duck = move_toward(_duck, want, dt / DUCK_TIME)
 	for n: String in ["Cars", "People", "World"]:
-		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(n), BUS_DB[n] + DUCK_DB * _duck)
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(n), bus_db(n))
 
 
 ## цель, метка, итог задания: у hud.gd сигналов нет, смотрим, что изменилось
