@@ -13,7 +13,9 @@ const SPEED := 112.0 ## studs/с
 const REST := 62.0
 const BUST_DIST := 9.0 ## м
 const BUST_TIME := 5.0
-const FAR := 170.0 ## м: дальше и не видно: эту машину переставит следующая волна
+const FAR := 170.0 ## м: дальше и не видно: эту машину переставим, пока идут волны (до reinforce_until)
+const NEAR_EVERY := 3.0 ## с между поисками отставшей
+const MOVE_GAP := 8.0 ## с: одну и ту же машину не чаще
 
 var _ctx: Object
 var _pilot: Node
@@ -24,6 +26,8 @@ var _over := false
 var _wave := -1
 var _say_at := 0
 var _names: Array = []
+var _look_at := 0.0
+var _moved := {} ## машина -> когда переставили
 
 
 func prepare(ctx: Object) -> void:
@@ -97,6 +101,11 @@ func _reinforce(taxi: Object) -> void:
 			return
 		name_ = "police_%d" % (_names.size() + 1)
 		_names.append(name_)
+	_relocate(name_, taxi)
+
+
+## ставит машину спереди или сзади такси там, где игрок не видит
+func _relocate(name_: String, taxi: Object) -> void:
 	for studs: float in [420.0, -420.0]:
 		var place := Escape.ahead_of(_ctx, _pilot, taxi, studs)
 		var far: float = (place.pos * U.STUD).distance_to(taxi.global_position)
@@ -105,6 +114,18 @@ func _reinforce(taxi: Object) -> void:
 			_put(_ctx, _pilot, name_, place)
 			_ctx.cars.launch(name_, 40.0) # новая машина стоит замороженной, пока не толкнёшь
 			_pilot.police(name_, SPEED, taxi.global_position / U.STUD, false)
+			_moved[name_] = _elapsed
+			return
+
+
+## одна отставшая дальше FAR, которую игрок не видит, возвращается в погоню
+func _bring_back(taxi: Object) -> void:
+	for n: String in _names:
+		var car: Object = _ctx.cars.get_car(n)
+		if car == null or _ctx.cars.broken(n) or _elapsed - _moved.get(n, -MOVE_GAP) < MOVE_GAP:
+			continue
+		if car.global_position.distance_to(taxi.global_position) > FAR and not _pilot.seen(car.global_position / U.STUD):
+			_relocate(n, taxi)
 			return
 
 
@@ -136,6 +157,9 @@ func step(dt: float) -> void:
 		if _wave >= 0 and _elapsed < _ctx.stage.reinforce_until:
 			_reinforce(taxi)
 		_wave = wave
+	if _elapsed < _ctx.stage.reinforce_until and _elapsed >= _look_at:
+		_look_at = _elapsed + NEAR_EVERY
+		_bring_back(taxi)
 	var who := _hunted(taxi)
 	var by_seen := false
 	var close := false
