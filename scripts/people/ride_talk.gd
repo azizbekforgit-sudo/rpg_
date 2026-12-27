@@ -118,7 +118,7 @@ func result() -> Dictionary:
 	if _r.is_empty():
 		return {}
 	var talk := -2 if _r.rude else clampi(_r.talk, -2, 1)
-	var stars := clampi(5 - _r.hits * (2 if _r.kind == "drunk" else 1) - _r.person * 2 - _r.things - _r.bothered - (1 if _r.late else 0) + talk, 1, 5)
+	var stars := clampi(5 - _r.hits * (2 if _r.kind == "drunk" else 1) - _r.person * 2 - _r.things - _r.bothered - (1 if _r.late else 0) - (1 if _r.fast > 0 else 0) - (1 if _r.fast >= 3 else 0) + talk, 1, 5)
 	var reason := _reason(talk)
 	if _r.comment.get("reason", "") != reason:
 		var list: Array = data.comments[reason]
@@ -290,7 +290,7 @@ func _ride(dt: float) -> void:
 	if _r.late and not _r.get("late_said", false):
 		_r.late_said = true
 		_queue.append({at = _clock, who = "rider", key = "late"}) # разговор не прерывает
-	if _car.linear_velocity.length() > FAST and _clock - _r.fast_at >= FAST_GAP:
+	if _r.kind != "hurry" and _car.linear_velocity.length() > FAST and _clock - _r.fast_at >= FAST_GAP:
 		_r.fast_at = _clock
 		_r.fast += 1
 		_queue.append({at = _clock, who = "rider", key = "fast"})
@@ -359,7 +359,7 @@ func choose(i: int) -> void:
 	_r.rude = _r.rude or reply == "rude"
 	_r.joked = _r.joked or reply == "mid_joke"
 	if reply == "end_stars":
-		_r.talk += 1 if _r.talk >= 0 and not _r.rude and _r.hits == 0 and _r.things == 0 and not _r.late else -1
+		_r.talk += 1 if _r.talk >= 0 and not _r.rude and _r.hits == 0 and _r.things == 0 and _r.fast == 0 and not _r.late else -1
 	if hero != "":
 		_queue.append({at = _clock, who = "player", key = hero})
 	_queue.append({at = _clock + GAP, who = "rider", key = reply})
