@@ -188,7 +188,7 @@ func records(at: Vector2, radius: float) -> Array:
 		var pos := Vector3(_lamp_list[i][0], 0.15, _lamp_list[i][1])
 		var flat := Vector2(pos.x, pos.z) / U.STUD
 		if not _lamp_shapes[i].disabled and at.distance_to(flat) <= radius:
-			out.append({id = "film%d" % i, kind = "lamp_post", at = flat, y = pos.y, yaw = float(_lamp_list[i][2]), trunk = 0.0, source = "Film", key = i, pos = pos, fall = "fall", from = 14.0, kg = 110.0, half = Vector2(0.6, 0.6)})
+			out.append({id = -1000000 - i,kind = "lamp_post", at = flat, y = pos.y, yaw = float(_lamp_list[i][2]), trunk = 0.0, source = "Film", key = i, pos = pos, fall = "fall", from = 14.0, kg = 110.0, half = Vector2(0.6, 0.6)})
 	return out
 
 
