@@ -59,6 +59,7 @@ const WAIT_HONK := [4.0, 8.0] ## с: стоит позади из-за авар�
 const CUT_SPEED := 30.0 / 3.6 ## м/с
 const CUT_GAP := 4.0 ## м перед носом
 const CUT_WAIT := 20.0
+const BUMP_WAIT := 4.0 ## с: на лёгкие толчки водители отзываются не чаще
 const Mood := preload("res://scripts/cars/driver_mood.gd")
 const Colors := preload("res://scripts/cars/car_colors.gd")
 const Mopeds := preload("res://scripts/cars/mopeds.gd")
@@ -94,6 +95,9 @@ var _shaken := {} ## Car -> {id, calm, stuck, back, since, around, side, flee, m
 var _hits := {} ## id -> когда игрок его бил
 var _honked := {} ## id -> когда гудел из-за затора
 var _cut_at := -INF
+var _bump_at := -INF
+var _obs: Array = [] ## помехи этого физического кадра; список не менять
+var _obs_frame := -1
 var _quiet: Array = [] ## {pos, r, until}
 var _spots := {} ## Vector2i -> Array связей
 var _clock := 0.0
@@ -531,6 +535,17 @@ func _hit_by_player(car: Car, h: Dictionary, kmh: float) -> void:
 		wanted.call_service("102", car.global_position)
 
 
+## лёгкий толчок игрока (слабее настоящего удара): водитель гудит и ругается, машина остаётся в потоке.
+## Зовёт crash.gd
+func light_bump(id: int) -> void:
+	var car: Car = _views.get(id)
+	if car == null or not car.driver.is_valid_int() or _clock - _bump_at < BUMP_WAIT:
+		return
+	_bump_at = _clock
+	Mood.honk(game.sys("sounds"), car, id, "short")
+	Mood.speak(game.sys("people"), int(car.driver), "crash_shout", "argue")
+
+
 ## рядом уже кричит другой водитель
 func _shouting_near(car: Car) -> bool:
 	for other: Car in _shaken:
@@ -923,7 +938,16 @@ func _look_around(dt: float) -> bool:
 	return true
 
 
+## один список на физический кадр: его берут и машины, и скутеры (mopeds.gd копирует перед добавками)
 func _obstacles() -> Array:
+	var frame := Engine.get_physics_frames()
+	if frame != _obs_frame:
+		_obs_frame = frame
+		_obs = _collect_obstacles()
+	return _obs
+
+
+func _collect_obstacles() -> Array:
 	var out := []
 	var enter := game.sys("enter")
 	var registry := game.sys("registry")

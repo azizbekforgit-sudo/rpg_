@@ -166,7 +166,12 @@ func _hit_cars(car: Car, v: Vector3, registry: Node, dt: float) -> bool:
 			continue
 		var r := R.resolve(a, b)
 		# по той, кому досталось сильнее: грузовик от малолитражки почти не тормозит, но удар был
-		if r.is_empty() or maxf(r[0].dv, r[1].dv) < HARD:
+		if r.is_empty():
+			continue
+		if maxf(r[0].dv, r[1].dv) < HARD:
+			var traffic := game.sys("traffic") # лёгкий толчок: копия потока не становится настоящей, но замечает
+			if not e.real and car.driver == "player" and traffic:
+				traffic.light_bump(e.id)
 			continue
 		if not e.real: # машина потока от удара становится настоящей
 			other = registry.make_real(e.id)

@@ -19,6 +19,7 @@ const WALK_MOST := 15.0 ## с идёт к скутеру, потом прост�
 var traffic: Node
 var core := Core.new()
 var _list: Array = [] ## {bike, id (записи ядра), model, figure, npc, phase, t, yaw}
+var _left: Array = [] ## угнанные и брошенные скутеры: уже не в потоке, но убирать их больше некому
 var _move := 0.0
 var _since := 0.0
 var _slow := 0.0
@@ -281,11 +282,21 @@ func _tidy() -> void:
 		var lost: bool = m.phase == "ride" and not core.cars.has(m.id) or m.phase == "gone"
 		if d > traffic.GONE or (d > FAR / S or lost) and not traffic._seen(at):
 			_drop(m)
+	# брошенные: без ездока, не свой, далеко и не в кадре
+	for bike: Variant in _left.duplicate():
+		if not is_instance_valid(bike):
+			_left.erase(bike)
+			continue
+		var at: Vector3 = bike.global_position / S
+		if bike.rider == null and not bike.has_meta("mine") and traffic._flat(at - traffic._viewer.pos) > FAR / S and not traffic._seen(at):
+			_left.erase(bike)
+			bike.queue_free()
 
 
 ## больше не наш: скутер остаётся, где стоит (на нём игрок)
 func _forget(m: Dictionary) -> void:
 	_list.erase(m)
+	_left.append(m.bike)
 
 
 ## убрать из потока; скутер под игроком не трогаем
@@ -298,3 +309,5 @@ func _drop(m: Dictionary) -> void:
 	_let_go(m)
 	if not taken:
 		m.bike.queue_free()
+	else:
+		_left.append(m.bike)
