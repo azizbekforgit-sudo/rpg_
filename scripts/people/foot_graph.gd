@@ -16,7 +16,12 @@ static var yard: PackedByteArray = []
 static var adj: Array = []
 static var adj_link: Array = []
 static var flags: PackedInt32Array = []
+static var crossed := {} ## переход -> {w: ширина дороги под ним, м, hits: [[м от узла a, полуширина м]]}
+static var dear := {} ## переходы широкой дороги далеко от зебры: в DEAR раз дороже
 static var _grid := {}
+const SIGNALS := "res://assets/data/signals.json"
+const ZEBRA_NEAR := 12.0 ## м
+const DEAR := 5.0
 
 
 static func ensure() -> void:
@@ -28,6 +33,61 @@ static func ensure() -> void:
 	if blocks is Dictionary:
 		_close(data.links, blocks.get("foot", []))
 		_add_walks(blocks.get("walks", []))
+	var signals: Variant = JSON.parse_string(FileAccess.get_file_as_string(SIGNALS)) if FileAccess.file_exists(SIGNALS) else null
+	_mark_crossings(data.links, signals.get("zebras", []) if signals is Dictionary else [])
+
+
+## какую дорогу пересекает каждый переход и есть ли рядом зебра
+static func _mark_crossings(links: Array, zebras: Array) -> void:
+	for i in links.size():
+		var li := i + 1
+		if not is_crossing(li):
+			continue
+		var a := Vector2(pos[int(links[i][0])].x, pos[int(links[i][0])].z)
+		var b := Vector2(pos[int(links[i][1])].x, pos[int(links[i][1])].z)
+		var from := Vector2i((a.min(b) / U.STUD / Roads.CELL).floor())
+		var to := Vector2i((a.max(b) / U.STUD / Roads.CELL).floor())
+		var hits := []
+		var big := false
+		for x in range(from.x, to.x + 1):
+			for z in range(from.y, to.y + 1):
+				for id: int in Roads._grid.get(Vector2i(x, z), []):
+					var road: Dictionary = Roads.links[id]
+					var p: Vector3 = Roads.nodes[road.a].pos * U.STUD
+					var q: Vector3 = Roads.nodes[road.b].pos * U.STUD
+					var at: Variant = Geometry2D.segment_intersects_segment(a, b, Vector2(p.x, p.z), Vector2(q.x, q.z))
+					if at == null:
+						continue
+					var t: float = a.distance_to(at)
+					if hits.any(func(h: Array) -> bool: return absf(h[0] - t) < 1.0):
+						continue # та же дорога: соседняя клетка или стык связей
+					hits.append([t, ((road.fwd + road.back) * road.w + road.median) * 0.5 * U.STUD])
+					big = big or road.speed >= 1
+		if hits.is_empty():
+			continue
+		var wide: float = hits.reduce(func(sum: float, h: Array) -> float: return sum + h[1] * 2.0, 0.0)
+		crossed[li] = {a = int(links[i][0]), w = minf(wide, a.distance_to(b)), hits = hits}
+		if big and not zebras.is_empty() and not zebras.any(func(z: Array) -> bool:
+				var c := Vector2(z[0], z[1])
+				return Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) <= ZEBRA_NEAR):
+			dear[li] = true
+
+
+## ширина проезжей части под переходом, м
+static func cross_width(link: int, from: int, to: int) -> float:
+	return crossed[link].w if crossed.has(link) else Vector2(pos[from].x, pos[from].z).distance_to(Vector2(pos[to].x, pos[to].z))
+
+
+## сколько метров от узла from в сторону to до края проезжей части; 0: уже на краю или неизвестно
+static func to_edge(link: int, from: int, to: int) -> float:
+	if not crossed.has(link):
+		return 0.0
+	var span := Vector2(pos[from].x, pos[from].z).distance_to(Vector2(pos[to].x, pos[to].z))
+	var forward: bool = crossed[link].a == from
+	var best := span
+	for h: Array in crossed[link].hits:
+		best = minf(best, (h[0] if forward else span - h[0]) - h[1])
+	return maxf(0.0, best)
 
 
 ## тропинки сквозь стены: убираем из соседей, номера остальных связей не сдвигаются
@@ -126,6 +186,8 @@ static func load_data(d: Dictionary) -> void:
 	adj_link = [[]]
 	flags = PackedInt32Array([0])
 	_grid = {}
+	crossed = {}
+	dear = {}
 	for n: Array in d.nodes:
 		var p := U.p(n[0], n[1], n[2])
 		var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
@@ -252,7 +314,7 @@ static func path(a: int, b: int) -> Array:
 		if expanded > CAP:
 			return []
 		for nb: int in adj[cur]:
-			var ng: float = g[cur] + pos[cur].distance_to(pos[nb])
+			var ng: float = g[cur] + pos[cur].distance_to(pos[nb]) * (DEAR if dear.has(link_between(cur, nb)) else 1.0)
 			if not done.has(nb) and (not g.has(nb) or ng < g[nb]):
 				g[nb] = ng
 				from[nb] = cur

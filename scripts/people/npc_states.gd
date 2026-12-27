@@ -219,6 +219,10 @@ static func _walk(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			b.move(n, [FootGraph.pos[n.node]], b.walk_speed(n))
 	else:
 		var list := FootGraph.neighbors(node)
+		# широкую дорогу без зебры не выбирает, пока есть куда ещё
+		var fine := list.filter(func(i: int) -> bool: return not FootGraph.dear.has(FootGraph.link_between(node, i)))
+		if not fine.is_empty():
+			list = fine
 		if b.now() < n.no_cross_until: # на этом переходе уже ждал слишком долго: идёт в другую сторону
 			var dry := list.filter(func(i: int) -> bool: return not FootGraph.is_crossing(FootGraph.link_between(node, i)))
 			if not dry.is_empty():
@@ -286,6 +290,8 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 					n.objective = null
 					return "done"
 				finished = true
+			if n.get("waiting") == true: # ждать зелёный это не «не дошёл»
+				d.limit = d.get("limit", 60.0) + dt
 			if d.t > d.get("limit", 60.0): # не дошли за отведённое по длине пути время
 				n.objective = null
 				return "done"

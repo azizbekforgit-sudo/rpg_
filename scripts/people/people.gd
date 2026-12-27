@@ -33,6 +33,15 @@ const FPS_LOW := 45.0 ## кадров меньше этого 5 с подряд:
 const FPS_GOOD := 55.0 ## больше этого 10 с подряд: снова прибавляем
 const SHARE_MIN := 0.4
 const CROSS_WAIT := 15.0 ## с у перехода без светофора, потом идёт в другую сторону
+const LIGHT_WAIT := 60.0 ## с у светофора: цикл 50 с, дольше значит он не переключается
+const SIGNAL_NEAR := 25.0 ## м: переход ближе к перекрёстку слушает его светофор
+const LOOK := 0.5 ## с смотрит по сторонам перед переходом без светофора
+const NEED_MOST := 7.0 ## с: пешеходам горит 8 с, широкую дорогу начинают с начала и добегают
+const JAY := 12 ## каждый двенадцатый перебегает на красный
+const HURRY := 1.5 ## загорелся красный на дороге: во столько раз быстрее
+const EDGE := 0.7 ## м: ждёт в стольких метрах от проезжей части
+const NO_WAIT := ["Flee", "Dodge", "Fight"] ## им не до светофора
+const ROW := [0.0, 0.6, -0.6, 1.2, -1.2, 1.8] ## м вдоль дороги: ждут в ряд
 const UNSEEN_DIST := 35.0
 const UNSEEN_TIME := 3.0 ## лишние и лежащие
 const LIFE_MIN := 45.0 ## обычного жителя «за спиной» убираем не раньше
@@ -99,6 +108,10 @@ class Npc extends RefCounted:
 	var waiting := false ## стоит перед переходом
 	var wait_from := -1.0 ## с какого времени стоит
 	var no_cross_until := 0.0 ## до этого времени переходы не выбирает
+	var on_link := 0 ## переход, на который уже вышел
+	var cross_j := 0 ## его светофор из signals, 0 нет
+	var wait_link := 0 ## переход, у которого стоит
+	var slot := -1 ## место в ряду ждущих
 	var keep := false ## человек из заведения
 	var story := false ## человек главы
 	var safe := false
@@ -275,6 +288,7 @@ func move_to(id: int, points: Array, speed := WALK) -> void:
 	if n and n.seat < 0: # сидящий в машине сам не идёт
 		n.anim = ""
 		n.path = points.duplicate()
+		_leave_crossing(n)
 		n.from = FootGraph.nearest(n.base)
 		n.at = 0
 		n.speed = clampf(speed, 0.0, RUN * 1.5)
@@ -288,6 +302,13 @@ func stop(id: int) -> void:
 		n.path = []
 		n.at = 0
 		n.moved = 0.0
+		_leave_crossing(n)
+
+
+func _leave_crossing(n: Npc) -> void:
+	n.on_link = 0
+	n.wait_link = 0
+	n.slot = -1
 
 
 func moving(id: int) -> bool:
@@ -491,7 +512,7 @@ func _shift(n: Npc, move: Vector3) -> void:
 
 # ---------- движение ----------
 
-func _walk_allowed(phase: String, pos: Vector3) -> bool:
+func _walk_allowed(phase: String, pos: Vector3, ahead := 4.0) -> bool:
 	if phase != "":
 		if _can_cross.is_valid():
 			return _can_cross.call(phase)
@@ -505,10 +526,95 @@ func _walk_allowed(phase: String, pos: Vector3) -> bool:
 		if v2 <= S * S:
 			continue
 		var d := Vector2(pos.x - p.x, pos.z - p.z)
-		var k := clampf((d.x * vel.x + d.y * vel.z) / v2, 0.0, 4.0)
+		var k := clampf((d.x * vel.x + d.y * vel.z) / v2, 0.0, ahead)
 		if (d - Vector2(vel.x, vel.z) * k).length() < 10.0 * S:
 			return false
 	return true
+
+
+func _signals() -> Node:
+	var s: Node = game.sys("signals") if game else null
+	return s if s and s.has_method("near") and s.has_method("walk_left") else null
+
+
+## ближайший к переходу перекрёсток со светофором, 0: нет
+func _junction(at: Vector3) -> int:
+	var s := _signals()
+	if not s:
+		return 0
+	var best := 0
+	var bd := INF
+	for j: Variant in s.near(at, SIGNAL_NEAR):
+		var id: int = j.id if j is Dictionary else j
+		var d := Vector2(j.x - at.x, j.z - at.z).length_squared() if j is Dictionary else 0.0
+		if d < bd:
+			best = id
+			bd = d
+	return best
+
+
+## true: стоит у края и ждёт (свет, машины, осматривается)
+func _hold(n: Npc, link: int, to: int, dt: float) -> bool:
+	var begin := FootGraph.pos[n.from]
+	var end := FootGraph.pos[to]
+	var j := 0 if n.story else _junction(begin.lerp(end, 0.5))
+	var jay := n.id % JAY == 0 and n.role != "child" and not n.story
+	# есть signals: старые фазы foot_graph машины больше не соблюдают
+	var phase := FootGraph.cross_phase(link) if not _signals() or n.story else ""
+	if n.wait_link != link:
+		n.wait_link = link
+		n.wait_from = _clock
+	var free := true
+	var look := false
+	if jay:
+		free = _walk_allowed("", n.base, 5.0)
+	elif j > 0:
+		var need := minf(FootGraph.cross_width(link, n.from, to) / maxf(n.speed, 0.1), NEED_MOST)
+		free = _signals().walk_left(j) >= need
+	else:
+		free = _walk_allowed(phase, n.base)
+		look = phase == "" and not n.story and _clock - n.wait_from < LOOK
+	if free and not look:
+		n.on_link = link
+		n.cross_j = j
+		n.wait_link = 0
+		n.slot = -1
+		return false
+	n.waiting = true
+	n.progress = INF
+	n.progress_at = _clock
+	var way := Vector3(end.x - begin.x, 0, end.z - begin.z).normalized()
+	n.yaw = yaw_to(way)
+	if _clock - n.wait_from > (LIGHT_WAIT if j > 0 or phase != "" else CROSS_WAIT):
+		n.no_cross_until = _clock + 20.0
+		n.path = []
+		n.at = 0
+		_leave_crossing(n)
+		return true
+	if not free:
+		if n.slot < 0:
+			n.slot = _free_slot(n)
+		var side := Vector3(-way.z, 0, way.x)
+		var spot: Vector3 = begin + way * maxf(0.0, FootGraph.to_edge(link, n.from, to) - EDGE) + side * ROW[n.slot]
+		spot.y = n.base.y
+		var move := (spot - n.base).limit_length(n.speed * dt)
+		if move.length() > 0.001:
+			n.base += move
+			n.moved = n.speed
+			n.yaw = yaw_to(move.normalized())
+	return true
+
+
+## первое свободное место в ряду у этого края; все заняты: последнее
+func _free_slot(n: Npc) -> int:
+	var taken := {}
+	for o: Npc in _npcs.values():
+		if o != n and o.slot >= 0 and o.from == n.from and o.wait_link == n.wait_link:
+			taken[o.slot] = true
+	for i in ROW.size():
+		if not taken.has(i):
+			return i
+	return ROW.size() - 1
 
 
 func _advance(n: Npc, dt: float) -> void:
@@ -517,35 +623,33 @@ func _advance(n: Npc, dt: float) -> void:
 	if n.at >= n.path.size() or n.state in ["Down", "Fall"]:
 		return
 	var target: Vector3 = n.path[n.at]
-	# перед переходом ждём свой свет; начавший переход идёт до конца
+	# перед переходом ждём свой свет; начавший переход идёт до конца, назад не бежит
 	var to := FootGraph.nearest(target)
-	if n.from and to and n.from != to and n.speed < RUN:
+	var pace := 1.0
+	if n.from and to and n.from != to and n.speed < RUN and n.state not in NO_WAIT:
 		var link := FootGraph.link_between(n.from, to)
-		var begin := FootGraph.pos[n.from]
-		if link and FootGraph.is_crossing(link) and Vector2(n.base.x - begin.x, n.base.z - begin.z).length() < 1.5 * S:
-			var phase := FootGraph.cross_phase(link)
-			if not _walk_allowed(phase, n.base):
-				n.waiting = true
-				n.progress_at = _clock
-				if n.wait_from < 0.0:
-					n.wait_from = _clock
-				elif phase == "" and _clock - n.wait_from > CROSS_WAIT:
-					n.wait_from = -1.0
-					n.no_cross_until = _clock + 20.0
-					n.path = []
-					n.at = 0
-				return
+		if link and FootGraph.is_crossing(link):
+			var begin := FootGraph.pos[n.from]
+			if n.on_link != link and (n.wait_link == link or Vector2(n.base.x - begin.x, n.base.z - begin.z).length() < 1.5 * S):
+				if _hold(n, link, to, dt):
+					return
+			if n.on_link == link:
+				if n.id % JAY == 0 and n.role != "child" and not n.story:
+					pace = 2.0
+				elif n.cross_j > 0 and _signals() and _signals().walk_left(n.cross_j) <= 0.0:
+					pace = HURRY
 	n.wait_from = -1.0
 	var d := target - n.base
 	var flat := Vector3(d.x, 0, d.z)
 	var left := flat.length()
-	var step := n.speed * dt
+	var step := n.speed * pace * dt
 	var dir := flat / left if left > 0.01 * S else Vector3.ZERO
 	if left <= step:
 		n.base = target
 		n.at += 1
 		n.node = to if to else n.node
 		n.from = to if to else n.from
+		n.on_link = 0
 		n.progress = INF
 		n.progress_at = _clock
 	else:
@@ -557,7 +661,7 @@ func _advance(n: Npc, dt: float) -> void:
 			n.path = [] # застрял: мозг или заглушка выберут новый путь
 			n.at = 0
 			return
-	n.moved = n.speed
+	n.moved = n.speed * pace
 	if dir != Vector3.ZERO:
 		n.yaw = yaw_to(dir)
 
