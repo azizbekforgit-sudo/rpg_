@@ -1,0 +1,1890 @@
+{
+ "hello": {
+  "player": [
+   {
+    "uz": "[friendly] Assalomu alaykum! Ketdikmi?",
+    "ru": "Ассалому алейкум! Едем?"
+   },
+   {
+    "uz": "[cheerful] Xayrli kun! Kamarni taqib oling.",
+    "ru": "Добрый день! Пристегнитесь, пожалуйста."
+   },
+   {
+    "uz": "[friendly] Keling, keling! Sizni kutib turgandim.",
+    "ru": "Садитесь, садитесь! Я вас ждал."
+   },
+   {
+    "uz": "[warm] Salom! Bugun havo zo'r, to'g'rimi?",
+    "ru": "Здравствуйте! Погода сегодня чудесная, правда?"
+   },
+   {
+    "uz": "[friendly] Assalomu alaykum! Qulay o'tirdingizmi?",
+    "ru": "Здравствуйте! Удобно сели?"
+   }
+  ],
+  "student": [
+   {
+    "uz": "[cheerful] Salom, aka! Sumkam sig'dimi?",
+    "ru": "Здравствуйте! Сумка моя поместилась?"
+   },
+   {
+    "uz": "[nervous] Assalomu alaykum! Ulguramizmi?",
+    "ru": "Здравствуйте! Мы успеем?"
+   },
+   {
+    "uz": "[happy] Voy, salom! Mashina toza ekan!",
+    "ru": "Ой, здравствуйте! Какая чистая машина!"
+   },
+   {
+    "uz": "[cheerful] Salom! Avtobus ketib qoldi, yaxshiyam siz bor!",
+    "ru": "Здравствуйте! Автобус ушёл, хорошо, что вы есть!"
+   }
+  ],
+  "grandpa": [
+   {
+    "uz": "[warm] Salom, bolam. Shoshma, oyog'im sekin.",
+    "ru": "Здравствуй, сынок. Не спеши, ноги у меня медленные."
+   },
+   {
+    "uz": "[pleased] Va alaykum. Ota-onang sog'mi?",
+    "ru": "Ва алейкум. Родители здоровы?"
+   },
+   {
+    "uz": "[warm] Ha, o'g'lim, tinchmisan? Qani, bismillo.",
+    "ru": "Ну, сынок, всё ли мирно? С богом, поехали."
+   },
+   {
+    "uz": "[chuckling] Assalom! Bu mashina mendan yoshroqmi?",
+    "ru": "Ассалом! Эта машина хоть моложе меня?"
+   }
+  ],
+  "accountant": [
+   {
+    "uz": "[calm] Xayrli kun. Vaqtida keldingiz.",
+    "ru": "Добрый день. Приехали вовремя."
+   },
+   {
+    "uz": "[dry] Salom. Sumkani o'zim ushlayman.",
+    "ru": "Здравствуйте. Сумку подержу сама."
+   },
+   {
+    "uz": "[dry] Assalomu alaykum. Eng qisqa yo'ldan.",
+    "ru": "Здравствуйте. Самой короткой дорогой."
+   },
+   {
+    "uz": "[calm] Salom. Musiqasiz bo'lsa, yaxshi bo'lardi.",
+    "ru": "Здравствуйте. Лучше без музыки."
+   }
+  ],
+  "groom": [
+   {
+    "uz": "[nervous] Salom, aka. Galstugim qiyshiq emasmi?",
+    "ru": "Здравствуйте, брат. Галстук не криво сидит?"
+   },
+   {
+    "uz": "[nervous] Assalom! Gullar ezilmasin-da.",
+    "ru": "Ассалом! Только бы цветы не помялись."
+   },
+   {
+    "uz": "[sighs] Salom... bugun muhim kun, aka.",
+    "ru": "Здравствуйте... сегодня важный день, брат."
+   },
+   {
+    "uz": "[nervous] Va alaykum! Yuragim taqillayapti.",
+    "ru": "Ва алейкум! Сердце стучит."
+   }
+  ],
+  "grandma": [
+   {
+    "uz": "[warm] Salom, bolam! Ovqat yedingmi?",
+    "ru": "Здравствуй, сынок! Ты кушал?"
+   },
+   {
+    "uz": "[happy] Voy, qanday chiroyli yigit! Salom!",
+    "ru": "Ой, какой красивый парень! Здравствуй!"
+   },
+   {
+    "uz": "[warm] Assalom, o'g'lim. Eshikni yopib yubor.",
+    "ru": "Ассалом, сынок. Дверку мне закрой."
+   },
+   {
+    "uz": "[cheerful] Keldingmi, bolam? Ana endi ketdik!",
+    "ru": "Приехал, сынок? Вот теперь поехали!"
+   }
+  ],
+  "worker": [
+   {
+    "uz": "[tired] Salom, uka. Oyoqda zo'rg'a turibman.",
+    "ru": "Здорово, браток. Еле на ногах стою."
+   },
+   {
+    "uz": "[calm] Assalom. Issiq ekan, yaxshi.",
+    "ru": "Ассалом. Тепло у тебя, хорошо."
+   },
+   {
+    "uz": "[warm] Ha, uka, ishlar qalay?",
+    "ru": "Ну, браток, как работа?"
+   },
+   {
+    "uz": "[tired] Vaalaykum. Oynani biroz ochaymi?",
+    "ru": "Здорово. Окно чуть открою?"
+   }
+  ],
+  "coach": [
+   {
+    "uz": "[cheerful] Salom! Kayfiyat jangovarmi?",
+    "ru": "Привет! Настрой боевой?"
+   },
+   {
+    "uz": "[cheerful] Assalom! Qo'l siqishingiz kuchli!",
+    "ru": "Ассалом! Рукопожатие крепкое!"
+   },
+   {
+    "uz": "[calm] Salom, do'stim. Belni tik tuting!",
+    "ru": "Привет, друг. Спину держите прямо!"
+   },
+   {
+    "uz": "[cheerful] Xayrli kun! Kamar taqildi, startga tayyorman!",
+    "ru": "Добрый день! Пристегнулся, к старту готов!"
+   }
+  ],
+  "musician": [
+   {
+    "uz": "[playful] Salom, maestro! Ruldagi qo'llar zo'r!",
+    "ru": "Привет, маэстро! Руки на руле что надо!"
+   },
+   {
+    "uz": "[cheerful] Assalom! Dvigatel ham ritmda!",
+    "ru": "Ассалом! И мотор стучит в ритм!"
+   },
+   {
+    "uz": "[playful] Salom! Do, re, mi... ketdik!",
+    "ru": "Привет! До, ре, ми... поехали!"
+   },
+   {
+    "uz": "[cheerful] Va alaykum, aka! Bugun to'y qayerda?",
+    "ru": "Ва алейкум, брат! Где сегодня свадьба?"
+   }
+  ],
+  "doctor": [
+   {
+    "uz": "[tired] Xayrli kun. O'tirsam bo'ldi, dam olaman.",
+    "ru": "Добрый день. Мне бы только присесть."
+   },
+   {
+    "uz": "[calm] Salom. O'zingiz sog'misiz?",
+    "ru": "Здравствуйте. Вы сами здоровы?"
+   },
+   {
+    "uz": "[tired] Assalomu alaykum. Smenadan chiqdim.",
+    "ru": "Здравствуйте. Только со смены."
+   },
+   {
+    "uz": "[warm] Salom. Kelganingizga rahmat.",
+    "ru": "Здравствуйте. Спасибо, что приехали."
+   }
+  ],
+  "tourist": [
+   {
+    "uz": "[cheerful] Salom! Navoiyga birinchi kelishim!",
+    "ru": "Здравствуйте! Я в Навои впервые!"
+   },
+   {
+    "uz": "[curious] Assalom! Bu ko'cha qanday ataladi?",
+    "ru": "Ассалом! А как называется эта улица?"
+   },
+   {
+    "uz": "[happy] Salom, do'stim! Havo qanday toza!",
+    "ru": "Привет, друг! Какой у вас воздух!"
+   },
+   {
+    "uz": "[cheerful] Va alaykum! Kamera tayyor, ketdik!",
+    "ru": "Ва алейкум! Камера готова, поехали!"
+   }
+  ]
+ },
+ "again": {
+  "student": [
+   {
+    "uz": "[cheerful] Aziz aka! Bugun ham omad keltirasiz!",
+    "ru": "Азиз-ака! Вы и сегодня принесёте удачу!"
+   },
+   {
+    "uz": "[happy] Salom, aka! Yangiliklarim bor!",
+    "ru": "Здравствуйте! У меня новости!"
+   }
+  ],
+  "grandpa": [
+   {
+    "uz": "[warm] Tinchmisan, Aziz? Seni kutdim.",
+    "ru": "Как ты, Азиз? Тебя и ждал."
+   },
+   {
+    "uz": "[pleased] Boshqasiga o'tirmayman, senga o'rgandim.",
+    "ru": "К другим не сажусь, к тебе привык."
+   }
+  ],
+  "accountant": [
+   {
+    "uz": "[calm] Aziz, salom. Hammasi odatdagidek.",
+    "ru": "Азиз, здравствуйте. Всё как обычно."
+   },
+   {
+    "uz": "[pleased] Barqaror haydovchi, barqaror natija.",
+    "ru": "Стабильный водитель, стабильный результат."
+   }
+  ],
+  "groom": [
+   {
+    "uz": "[happy] Aka! Sizni ko'rib tinchlandim.",
+    "ru": "Брат! Увидел вас и успокоился."
+   },
+   {
+    "uz": "[cheerful] Aziz aka, gap ko'p, ketdik!",
+    "ru": "Азиз-ака, столько рассказать надо, поехали!"
+   }
+  ],
+  "grandma": [
+   {
+    "uz": "[warm] Azizjon, ozib ketibsan-ku!",
+    "ru": "Азизжон, ты что-то похудел!"
+   },
+   {
+    "uz": "[happy] Keldi mening bolam! Mana, non ol.",
+    "ru": "Приехал мой сынок! На, возьми лепёшку."
+   }
+  ],
+  "worker": [
+   {
+    "uz": "[warm] Salom, uka! Yana birga ketamizmi?",
+    "ru": "Здорово, браток! Опять вместе едем?"
+   },
+   {
+    "uz": "[chuckling] Avtobusdan ham vaqtida kelasan!",
+    "ru": "Ты точнее автобуса!"
+   }
+  ],
+  "coach": [
+   {
+    "uz": "[cheerful] Aziz! Zaryadka qildingizmi?",
+    "ru": "Азиз! Зарядку делали?"
+   },
+   {
+    "uz": "[cheerful] Mana mening jamoam! Ketdik!",
+    "ru": "А вот и моя команда! Поехали!"
+   }
+  ],
+  "musician": [
+   {
+    "uz": "[playful] Aziz aka! Ikkinchi qism boshlandi!",
+    "ru": "Азиз-ака! Начинаем второй куплет!"
+   },
+   {
+    "uz": "[cheerful] Yana siz! Taqdir bizni bir ritmda uradi!",
+    "ru": "Опять вы! Судьба стучит нам в одном ритме!"
+   }
+  ],
+  "doctor": [
+   {
+    "uz": "[warm] Aziz, salom. Endi dam olsam bo'ladi.",
+    "ru": "Азиз, здравствуйте. Теперь можно отдохнуть."
+   },
+   {
+    "uz": "[calm] Yaxshiyam siz. Uxlab qolsam, kechirasiz.",
+    "ru": "Хорошо, что вы. Усну, не обижайтесь."
+   }
+  ],
+  "tourist": [
+   {
+    "uz": "[cheerful] Do'stim! Samarqanddan salom olib keldim!",
+    "ru": "Друг! Привёз вам привет из Самарканда!"
+   },
+   {
+    "uz": "[happy] Aziz! Bugun nimani ko'rsatasiz?",
+    "ru": "Азиз! Что покажете сегодня?"
+   }
+  ]
+ },
+ "sorry": {
+  "player": {
+   "any": [
+    {
+     "uz": "[apologetic] Kechirasiz, bir odamga yordam berishim kerak. Shu yerda tushira olamanmi?",
+     "ru": "Извините, мне нужно помочь человеку. Можно, я высажу вас здесь?"
+    },
+    {
+     "uz": "[apologetic] Uzr, shoshilinch ish chiqdi. Pulini yo'l uchungina olaman.",
+     "ru": "Простите, срочное дело. Возьму только за то, что проехали."
+    }
+   ],
+   "birthday": [
+    {
+     "uz": "[apologetic] Uzr, bir odamga tug'ilgan kunda yordam kerak ekan. Bormasam bo'lmaydi.",
+     "ru": "Извините, человеку надо помочь с днём рождения. Не могу не пойти."
+    }
+   ],
+   "fire": [
+    {
+     "uz": "[worried] Kechirasiz, u yerda yong'in! Yordamga borishim kerak!",
+     "ru": "Извините, там пожар! Я должен помочь!"
+    }
+   ],
+   "osh": [
+    {
+     "uz": "[apologetic] Uzr, bir odamga osh yetkazishda yordam kerak ekan.",
+     "ru": "Извините, человеку надо помочь довезти плов."
+    }
+   ],
+   "race": [
+    {
+     "uz": "[apologetic] Kechirasiz, meni yordamga chaqirishyapti. Bu yo'l siz uchun xavfli.",
+     "ru": "Извините, меня зовут на помощь. Вам со мной ехать опасно."
+    }
+   ]
+  },
+  "call": [
+   {
+    "uz": "[apologetic] Kechirasiz, hozir kelolmayman, shoshilinch ish chiqdi. Boshqa mashina yuboriladi.",
+    "ru": "Извините, сейчас приехать не смогу, срочное дело. Вам пришлют другую машину."
+   }
+  ],
+  "bye": [
+   {
+    "uz": "[friendly] Rahmat tushunganingiz uchun. Omon bo'ling!",
+    "ru": "Спасибо за понимание. Всего доброго!"
+   },
+   {
+    "uz": "[friendly] Yana bir bor uzr. Yaxshi boring!",
+    "ru": "Ещё раз простите. Счастливо!"
+   }
+  ],
+  "student": [
+   {
+    "uz": "[surprised] Voy! Mayli, boring, men yetib olaman.",
+    "ru": "Ой! Ладно, бегите, я доберусь."
+   }
+  ],
+  "grandpa": [
+   {
+    "uz": "[warm] Bor, o'g'lim. Odamga yordam savob.",
+    "ru": "Иди, сынок. Помочь человеку дело святое."
+   }
+  ],
+  "accountant": [
+   {
+    "uz": "[calm] Tushunarli. Sabab asosli.",
+    "ru": "Понятно. Причина уважительная."
+   }
+  ],
+  "groom": [
+   {
+    "uz": "[nervous] Mayli, aka. Qolganini piyoda boraman.",
+    "ru": "Ладно, брат. Дойду пешком."
+   }
+  ],
+  "grandma": [
+   {
+    "uz": "[warm] Bor, bolam, bor! Xudo yor bo'lsin!",
+    "ru": "Иди, сынок, иди! Бог в помощь!"
+   }
+  ],
+  "worker": [
+   {
+    "uz": "[calm] Tushundim, uka. Yordam ber, men yetaman.",
+    "ru": "Понял, браток. Помогай, я доберусь."
+   }
+  ],
+  "coach": [
+   {
+    "uz": "[cheerful] To'g'ri ish! Yuguring, men piyoda ketaman!",
+    "ru": "Правильно! Бегите, а я пройдусь!"
+   }
+  ],
+  "musician": [
+   {
+    "uz": "[playful] Qahramon ekansiz! Bunga qo'shiq yozaman!",
+    "ru": "Да вы герой! Песню об этом напишу!"
+   }
+  ],
+  "doctor": [
+   {
+    "uz": "[calm] Albatta boring. Men ham shunday qilardim.",
+    "ru": "Конечно, идите. Я поступила бы так же."
+   }
+  ],
+  "tourist": [
+   {
+    "uz": "[friendly] Navoiyliklar shunaqa ekan-da! Boring!",
+    "ru": "Вот какие люди в Навои! Идите!"
+   }
+  ],
+  "other": [
+   {
+    "uz": "[calm] Mayli, tushundim. Boring.",
+    "ru": "Ладно, понимаю. Идите."
+   }
+  ]
+ },
+ "topics": {
+  "student": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Подбодрить: сдашь!",
+      "uz": "Dalda: topshirasiz!"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Tayyorlangansiz-ku, yiqilmaysiz.",
+       "ru": "Вы же готовились, не завалите."
+      },
+      {
+       "who": "rider",
+       "uz": "[nervous] Lekin oxirgi savolni bilmayman...",
+       "ru": "Но последний вопрос я не знаю..."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Bilganingizdan boshlang, qolgani esingizga tushadi.",
+       "ru": "Начните с того, что знаете, остальное вспомнится."
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] To'g'ri! Birinchi savoldan boshlayman.",
+       "ru": "Точно! Начну с первого вопроса."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про экзамен",
+      "uz": "Imtihon haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Yiqilsangiz, taksichi bo'lasiz, o'zim o'rgataman!",
+       "ru": "Завалите, пойдёте в таксисты, сам научу!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Voy, yo'q! Yaxshisi beshga topshiraman!",
+       "ru": "Ой, нет! Лучше сдам на пять!"
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Поддержать перед защитой",
+      "uz": "Himoya oldidan dalda"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Imtihondan o'tgan odam himoyadan qo'rqmaydi.",
+       "ru": "Кто сдал экзамен, тому защита не страшна."
+      },
+      {
+       "who": "rider",
+       "uz": "[nervous] Komissiya qattiq savol bersa-chi?",
+       "ru": "А если комиссия спросит что-то сложное?"
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Shoshmang. Ishni o'zingiz yozgansiz, uni sizdan yaxshi hech kim bilmaydi.",
+       "ru": "Не спешите. Работу писали вы, лучше вас её никто не знает."
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Rostdan ham! Hammasini o'zim yozganman.",
+       "ru": "И правда! Я всё сама писала."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про комиссию",
+      "uz": "Komissiya haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Komissiyaga somsa olib boring, savol kamayadi!",
+       "ru": "Принесите комиссии самсу, вопросов станет меньше!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Unda hammasi yana savol berib o'tiraveradi!",
+       "ru": "Тогда они ещё дольше сидеть будут!"
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Дать совет про собеседование",
+      "uz": "Suhbat uchun maslahat"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] O'zingizni tuting, xuddi men bilan gaplashgandek gapiring.",
+       "ru": "Держитесь спокойно, говорите так же, как со мной."
+      },
+      {
+       "who": "rider",
+       "uz": "[nervous] Tajribangiz bormi, deb so'rashsa-chi?",
+       "ru": "А если спросят про опыт?"
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Rostini ayting: tajriba yo'q, lekin tez o'rganaman, deng.",
+       "ru": "Скажите честно: опыта нет, зато учусь быстро."
+      },
+      {
+       "who": "rider",
+       "uz": "[excited] Zo'r javob! Shuni yozib olaman.",
+       "ru": "Отличный ответ! Запишу."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про начальника",
+      "uz": "Boshliq haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Boshliq bo'lsangiz, meni shaxsiy haydovchi qilasiz!",
+       "ru": "Станете начальницей, возьмёте меня личным водителем!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Kelishdik! Maoshingiz ham yaxshi bo'ladi!",
+       "ru": "Договорились! И зарплата будет хорошая!"
+      }
+     ]
+    }
+   }
+  },
+  "grandpa": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Поблагодарить за город",
+      "uz": "Shahar uchun rahmat"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Rahmat sizga, bobo. Biz shu ko'chalarda o'sganmiz.",
+       "ru": "Спасибо вам, дедушка. Мы на этих улицах выросли."
+      },
+      {
+       "who": "rider",
+       "uz": "[proud] Birinchi uyni qo'yganimizda, atrof faqat cho'l edi.",
+       "ru": "Когда ставили первый дом, вокруг была одна степь."
+      },
+      {
+       "who": "player",
+       "uz": "[curious] Cho'lda uy qurish og'ir bo'lgandir?",
+       "ru": "Тяжело, наверное, было строить в степи?"
+      },
+      {
+       "who": "rider",
+       "uz": "[warm] Og'ir edi, o'g'lim. Lekin hammamiz bir edik.",
+       "ru": "Тяжело, сынок. Зато все были вместе."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про дороги",
+      "uz": "Yo'llar haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Unda bu chuqurlar ham sizdan esdalikmi, bobo?",
+       "ru": "Так эти ямы на дороге тоже от вас на память, дедушка?"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] He-he! Yo'q, ularni yoshlar qo'shgan!",
+       "ru": "Хе-хе! Нет, это уже молодые добавили!"
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Похвалить внука и деда",
+      "uz": "Nevarani maqtash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Hunarli yigit hech qachon och qolmaydi, bobo.",
+       "ru": "Парень с ремеслом голодным не останется, дедушка."
+      },
+      {
+       "who": "rider",
+       "uz": "[sighs] Shoshqaloq-da. Bolg'ani barmog'iga uradi.",
+       "ru": "Торопыга он. Молотком себе по пальцам бьёт."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] O'zingiz ham yoshligingizda shunday bo'lgandirsiz?",
+       "ru": "Вы ведь и сами в молодости так начинали?"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Ha, bo'lgan! Mayli, sabr qilaman.",
+       "ru": "Было, было! Ладно, наберусь терпения."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про молоток",
+      "uz": "Bolg'a haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Menga ham o'rgating, moshinam har kuni taqillaydi!",
+       "ru": "Научите и меня, машина каждый день стучит!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Kel, o'g'lim! Bolg'a ikkalangizga ham yetadi!",
+       "ru": "Приходи, сынок! Молотка на вас обоих хватит!"
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Спросить, в чём секрет",
+      "uz": "Sirini so'rash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Ellik yil! Buning siri nimada, bobo?",
+       "ru": "Пятьдесят лет! В чём секрет, дедушка?"
+      },
+      {
+       "who": "rider",
+       "uz": "[chuckling] Siri oddiy: birinchi bo'lib yarashish kerak.",
+       "ru": "Секрет простой: мириться надо первым."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Buni eslab qolaman. Buvimga salom ayting.",
+       "ru": "Запомню. Бабушке от меня привет."
+      },
+      {
+       "who": "rider",
+       "uz": "[warm] Aytaman, bolam. Senga ham shunday baxt bersin.",
+       "ru": "Передам, сынок. И тебе такого же счастья."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про старушку",
+      "uz": "Buvi haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Ellik yil! Demak, pultni siz ushlamas ekansiz!",
+       "ru": "Пятьдесят лет! Значит, пульт от телевизора не у вас!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Topding! Pult unda, shuning uchun tinchmiz!",
+       "ru": "Угадал! Пульт у неё, потому и мир в доме!"
+      }
+     ]
+    }
+   }
+  },
+  "accountant": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Посочувствовать про отчёт",
+      "uz": "Hisobotga hamdardlik"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Hisobot og'ir ish. Bitta raqam xato bo'lsa, hammasi buziladi.",
+       "ru": "Отчёт дело тяжёлое. Одна цифра не та, и всё насмарку."
+      },
+      {
+       "who": "rider",
+       "uz": "[tired] Aynan. Uch kundan beri bitta raqamni qidiryapman.",
+       "ru": "Именно. Третий день ищу одну цифру."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Biroz dam oling, keyin o'zi ko'zga tashlanadi.",
+       "ru": "Отдохните немного, потом она сама найдётся."
+      },
+      {
+       "who": "rider",
+       "uz": "[calm] To'g'ri. Yo'lda raqam haqida o'ylamayman.",
+       "ru": "Верно. В дороге о цифрах думать не буду."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про цифры",
+      "uz": "Raqamlar haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Mening hisobotim oson: benzin ketdi, pul ham ketdi!",
+       "ru": "Мой отчёт проще: бензин ушёл, деньги тоже!"
+      },
+      {
+       "who": "rider",
+       "uz": "[dry] Kamida balansingiz to'g'ri chiqibdi.",
+       "ru": "По крайней мере, баланс у вас сошёлся."
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Успокоить перед проверкой",
+      "uz": "Tekshiruv oldidan dalda"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[calm] Hujjatlaringiz joyida bo'lsa, tekshiruv shunchaki mehmon.",
+       "ru": "Если документы в порядке, проверка это просто гости."
+      },
+      {
+       "who": "rider",
+       "uz": "[tired] Joyida. Lekin baribir uxlay olmayman.",
+       "ru": "В порядке. Но я всё равно не сплю."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Demak, siz halol ishlaysiz. Shuning o'zi yetadi.",
+       "ru": "Значит, вы работаете честно. Этого достаточно."
+      },
+      {
+       "who": "rider",
+       "uz": "[calm] Rahmat. Shu gapingiz foydali bo'ldi.",
+       "ru": "Спасибо. Это было полезно услышать."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про проверку",
+      "uz": "Tekshiruv haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Tekshiruvchini men olib boray, yo'lda adashib qolamiz!",
+       "ru": "Давайте проверяющего повезу я, мы заблудимся по дороге!"
+      },
+      {
+       "who": "rider",
+       "uz": "[dry] Taklifingiz qiziq. Bayonnomaga yozmayman.",
+       "ru": "Интересное предложение. В протокол не внесу."
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Поздравить с проверкой",
+      "uz": "Tekshiruv bilan tabriklash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[cheerful] Tabriklayman! Bitta ham xatosiz, bu katta ish.",
+       "ru": "Поздравляю! Ни одной ошибки, это серьёзно."
+      },
+      {
+       "who": "rider",
+       "uz": "[calm] Rahmat. Boshliq esa indamadi ham.",
+       "ru": "Спасибо. А начальник даже ничего не сказал."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Unda men aytaman: qoyil, Gulnora Karimovna!",
+       "ru": "Тогда скажу я: браво, Гульнора Каримовна!"
+      },
+      {
+       "who": "rider",
+       "uz": "[pleased] Mana bu so'zni kutgan edim.",
+       "ru": "Вот этого слова я и ждала."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про премию",
+      "uz": "Mukofot haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Endi mukofotni ham xatosiz hisoblab bering!",
+       "ru": "Теперь и премию себе посчитайте без ошибок!"
+      },
+      {
+       "who": "rider",
+       "uz": "[dry] Uni birinchi bo'lib hisoblaganman.",
+       "ru": "Её я посчитала первой."
+      }
+     ]
+    }
+   }
+  },
+  "groom": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Успокоить перед тестем",
+      "uz": "Qaynota oldidan dalda"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Rostgo'y bo'ling, ota kishi buni darrov sezadi.",
+       "ru": "Будь честным, отцы это сразу чувствуют."
+      },
+      {
+       "who": "rider",
+       "uz": "[worried] Ishing nima, deb so'rasa-chi?",
+       "ru": "А если спросит, кем я работаю?"
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Boricha ayting. Qizini hurmat qilsangiz, qolgani topiladi.",
+       "ru": "Скажи как есть. Уважаешь его дочь, остальное приложится."
+      },
+      {
+       "who": "rider",
+       "uz": "[relieved] To'g'ri aytasiz. Shunday qilaman.",
+       "ru": "Верно говорите. Так и сделаю."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про тестя",
+      "uz": "Qaynota haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Choyni ko'proq iching, savolga vaqti qolmaydi!",
+       "ru": "Пей побольше чая, на вопросы времени не останется!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Unda o'n piyola ichaman!",
+       "ru": "Тогда выпью десять пиал!"
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Дать совет про деньги",
+      "uz": "To'y puli haqida maslahat"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[cheerful] Rozi bo'lishibdi, eng muhimi shu! Tabriklayman!",
+       "ru": "Согласились, это главное! Поздравляю!"
+      },
+      {
+       "who": "rider",
+       "uz": "[worried] Rahmat. Lekin to'yxona juda qimmat ekan.",
+       "ru": "Спасибо. Но зал очень дорогой."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Kichikroq to'y qiling. Baxt mehmon soniga qaramaydi.",
+       "ru": "Сделайте свадьбу поменьше. Счастье гостей не считает."
+      },
+      {
+       "who": "rider",
+       "uz": "[relieved] Kelin ham shunday degan edi. Rahmat, aka!",
+       "ru": "Невеста то же самое говорила. Спасибо, брат!"
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про свадьбу",
+      "uz": "To'y haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Kelinni taksida olib boraman, limuzin kerak emas!",
+       "ru": "Невесту отвезу на такси, лимузин не нужен!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Sariq limuzin! Unga albatta aytaman!",
+       "ru": "Жёлтый лимузин! Обязательно ей расскажу!"
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Помочь со словами",
+      "uz": "So'zga yordam"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Uzun gapirmang. Uchta so'z yetadi: seni juda sevaman.",
+       "ru": "Не говори длинно. Хватит трёх слов: очень тебя люблю."
+      },
+      {
+       "who": "rider",
+       "uz": "[nervous] Ovozim qaltirasa-chi?",
+       "ru": "А если голос задрожит?"
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Qaltirasin. Demak, chin yurakdan aytyapsiz.",
+       "ru": "Пусть дрожит. Значит, от сердца говоришь."
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Eh, aka! Endi ertangi kunni kutyapman!",
+       "ru": "Эх, брат! Теперь я жду завтра!"
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про шпаргалку",
+      "uz": "Shpargalka haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Gapni kaftingizga yozib oling, uzuk ostiga!",
+       "ru": "Запиши слова на ладони, под кольцом!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Uzuk kichkina, gap esa uzun!",
+       "ru": "Кольцо маленькое, а речь длинная!"
+      }
+     ]
+    }
+   }
+  },
+  "grandma": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Успокоить про внука",
+      "uz": "Nevara haqida dalda"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Shoshiltirmang, buvi. Yuragi topsa, o'zi aytadi.",
+       "ru": "Не торопите его, бабушка. Найдёт свою, сам скажет."
+      },
+      {
+       "who": "rider",
+       "uz": "[sighs] Yoshi yigirma yettida-ya, bolam!",
+       "ru": "Так ему уже двадцать семь, сынок!"
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Hali yosh. Siz unga osh damlab, gapga soling.",
+       "ru": "Ещё молодой. А вы ему плов сделайте и разговорите."
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Voy, aqlingga balli! Bugunoq damlayman.",
+       "ru": "Ой, умница! Сегодня же приготовлю."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про невест",
+      "uz": "Kelinlar haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Buvi, avval menga topib bering, navbat meniki!",
+       "ru": "Бабушка, сначала мне найдите, моя очередь!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Voy, shoshma! Qo'shnimning qizi bor!",
+       "ru": "Ой, погоди! У соседки как раз дочка есть!"
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Дать совет про стеснение",
+      "uz": "Uyatchanlik haqida maslahat"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Uyalsa, demak, qiz yoqibdi, buvi.",
+       "ru": "Стесняется, значит, девушка понравилась, бабушка."
+      },
+      {
+       "who": "rider",
+       "uz": "[curious] Rostdanmi? Men esa yoqmadi deb o'ylabman.",
+       "ru": "Правда? А я думала, не понравилась."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Ularni choyga chaqiring, o'zingiz esa oshxonaga chiqib turing.",
+       "ru": "Позовите их на чай, а сами уйдите на кухню."
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Eshik ortidan quloq solsam bo'ladimi?",
+       "ru": "А из-за двери послушать можно?"
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про внука",
+      "uz": "Nevara haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Ikkalasini taksimga o'tqazing, eshikni qulflab qo'yaman!",
+       "ru": "Посадите обоих ко мне в такси, двери я закрою!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Voy, shumtaka! Yaxshi fikr ekan!",
+       "ru": "Ой, шалун! А мысль-то хорошая!"
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Поздравить бабушку",
+      "uz": "Buvini tabriklash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[cheerful] Muborak bo'lsin, buvi! Qo'sha qarishsin!",
+       "ru": "Поздравляю, бабушка! Пусть состарятся вместе!"
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Rahmat, bolam. To'yga ko'ylak ham tikdirdim.",
+       "ru": "Спасибо, сынок. Я уже и платье на свадьбу сшила."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Unda to'yning eng chiroylisi siz bo'lasiz.",
+       "ru": "Тогда самой красивой на свадьбе будете вы."
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Voy, uyaltirma buvingni!",
+       "ru": "Ой, не смущай бабушку!"
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про танцы",
+      "uz": "Raqs haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] To'yda birinchi raqs meniki, buvi!",
+       "ru": "Первый танец на свадьбе за мной, бабушка!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Belim ko'tarsa, albatta tushaman!",
+       "ru": "Если спина позволит, обязательно спляшу!"
+      }
+     ]
+    }
+   }
+  },
+  "worker": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Посочувствовать про ночную",
+      "uz": "Tungi smenaga hamdardlik"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Tungi smena odamni yeydi. Charchagandirsiz?",
+       "ru": "Ночная выматывает. Устали, наверное?"
+      },
+      {
+       "who": "rider",
+       "uz": "[tired] Bir oydan beri quyosh ko'rmayman, uka.",
+       "ru": "Месяц солнца не вижу, браток."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Boshliqqa ayting, navbatma-navbat qo'yishsin.",
+       "ru": "Скажите начальнику, пусть ставят по очереди."
+      },
+      {
+       "who": "rider",
+       "uz": "[calm] Ha, ertaga kirib gaplashaman. To'g'ri aytding.",
+       "ru": "Да, завтра зайду поговорю. Верно сказал."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про ночь",
+      "uz": "Tun haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Men ham tunda ishlayman, faqat meni itlar kutib oladi!",
+       "ru": "Я тоже по ночам работаю, только встречают меня собаки!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Ha-ha! Bizda ham qorovulning iti shunaqa!",
+       "ru": "Ха-ха! У нас у сторожа такая же!"
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Сказать про дочку",
+      "uz": "Qizi haqida gapirish"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Qizingiz otasi kim uchun ishlashini biladi.",
+       "ru": "Дочка знает, ради кого папа работает."
+      },
+      {
+       "who": "rider",
+       "uz": "[sighs] Birinchi qo'ng'iroqqa ham borolmadim.",
+       "ru": "Я даже на первый звонок не попал."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Dam olish kuni maktabgacha birga boring, o'zi ko'rsatadi.",
+       "ru": "В выходной сходите вместе до школы, она вам всё покажет."
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Shunday qilaman! Partasini ko'rsatadi menga.",
+       "ru": "Так и сделаю! Пусть парту свою покажет."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про уроки",
+      "uz": "Dars haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Endi siz ham uy vazifasi qilasiz, tayyor turing!",
+       "ru": "Теперь и вам домашку делать, готовьтесь!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Matematikasi hozirdan menga qiyin!",
+       "ru": "Её математика мне уже трудная!"
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Порадоваться отпуску",
+      "uz": "Ta'til bilan tabriklash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[cheerful] O'n kun! Bunga loyiqsiz, aka!",
+       "ru": "Десять дней! Вы заслужили!"
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Oilamni tog'ga olib chiqaman, uka.",
+       "ru": "Повезу семью в горы, браток."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Telefonni o'chirib qo'ying, zavod kutib turadi.",
+       "ru": "Телефон выключите, комбинат подождёт."
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Albatta! O'n kun meni topisholmaydi!",
+       "ru": "Обязательно! Десять дней меня не найдут!"
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про отпуск",
+      "uz": "Ta'til haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Birinchi uch kun uxlaysiz, keyin yana uch kun!",
+       "ru": "Первые три дня проспите, а потом ещё три!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Qolgan to'rt kun ovqat yeyman!",
+       "ru": "А оставшиеся четыре буду есть!"
+      }
+     ]
+    }
+   }
+  },
+  "coach": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Похвалить тренера",
+      "uz": "Murabbiyni maqtash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Bu sizning ham g'alabangiz, ustoz.",
+       "ru": "Это и ваша победа, устоз."
+      },
+      {
+       "who": "rider",
+       "uz": "[proud] U bir yil oldin gilamga chiqishga qo'rqardi.",
+       "ru": "Год назад он боялся выйти на ковёр."
+      },
+      {
+       "who": "player",
+       "uz": "[curious] Qanday qilib qo'rquvini yengdi?",
+       "ru": "А как он победил страх?"
+      },
+      {
+       "who": "rider",
+       "uz": "[warm] Har kuni bir qadam. Boshqa siri yo'q.",
+       "ru": "Каждый день по шагу. Другого секрета нет."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про борьбу",
+      "uz": "Kurash haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Men ham har kuni kurashaman, tirbandlik bilan!",
+       "ru": "Я тоже каждый день борюсь, с пробками!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Zo'r mashq! Asabni chiniqtiradi!",
+       "ru": "Отличная тренировка! Нервы закаляет!"
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Пожелать победы в финале",
+      "uz": "Finalda g'alaba tilash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[cheerful] Final! Butun Navoiy unga ishonadi!",
+       "ru": "Финал! За него весь Навои!"
+      },
+      {
+       "who": "rider",
+       "uz": "[calm] Raqibi kuchli. O'zim ham hayajondaman.",
+       "ru": "Соперник сильный. Я и сам волнуюсь."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Siz xotirjam bo'lsangiz, u ham xotirjam bo'ladi.",
+       "ru": "Будете спокойны вы, будет спокоен и он."
+      },
+      {
+       "who": "rider",
+       "uz": "[pleased] To'g'ri! Murabbiy hayajonini ko'rsatmaydi.",
+       "ru": "Точно! Тренер волнения не показывает."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про дорогу",
+      "uz": "Yo'l haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Toshkentga men olib boray, kutib ham turaman!",
+       "ru": "Давайте в Ташкент отвезу я, ещё и подожду!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Hisoblagich oltindan ham qimmat chiqadi!",
+       "ru": "Счётчик выйдет дороже золота!"
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Поздравить с золотом",
+      "uz": "Oltin bilan tabriklash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[cheerful] Oltin! Tabriklayman, ustoz! Siz ham chempionsiz!",
+       "ru": "Золото! Поздравляю, устоз! Вы тоже чемпион!"
+      },
+      {
+       "who": "rider",
+       "uz": "[warm] U medalni mening bo'ynimga ilib qo'ydi.",
+       "ru": "Он свою медаль повесил мне на шею."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Demak, faqat kurashni emas, odamiylikni ham o'rgatibsiz.",
+       "ru": "Значит, вы научили его не только борьбе, но и человечности."
+      },
+      {
+       "who": "rider",
+       "uz": "[moved] Bu so'zingiz medaldan ham qimmat.",
+       "ru": "Эти слова дороже медали."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про слёзы",
+      "uz": "Ko'z yoshi haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Yig'lamadim, ko'zimga gilam tushdi, deng!",
+       "ru": "Говорите: я не плакал, просто ковёр в глаз попал!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Ha-ha! Aynan shunday degandim!",
+       "ru": "Ха-ха! Именно так я всем и сказал!"
+      }
+     ]
+    }
+   }
+  },
+  "musician": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Расспросить про танец",
+      "uz": "Raqs haqida so'rash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[curious] Kuyov o'rniga? Kuyov qayerda edi?",
+       "ru": "Вместо жениха? А жених где был?"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Uyalib, stol tagiga yashiringan ekan!",
+       "ru": "Застеснялся и спрятался под стол!"
+      },
+      {
+       "who": "player",
+       "uz": "[cheerful] To'yni siz qutqaribsiz-ku!",
+       "ru": "Так это вы спасли свадьбу!"
+      },
+      {
+       "who": "rider",
+       "uz": "[proud] Kelin ham shunday dedi, qo'sh haq berishdi!",
+       "ru": "Невеста тоже так сказала, заплатили вдвойне!"
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про жениха",
+      "uz": "Kuyov haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Ehtiyot bo'ling, sizni uylantirib qo'yishmasin!",
+       "ru": "Осторожнее, а то вас самого женят!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Qochib qoldim! Qaynona allaqachon yoqtirgan edi!",
+       "ru": "Еле сбежал! Тёща уже присматривалась!"
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Посочувствовать рукам",
+      "uz": "Qo'liga hamdardlik"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Uchta to'y! Qo'llaringizga dam bering.",
+       "ru": "Три свадьбы! Дайте рукам отдохнуть."
+      },
+      {
+       "who": "rider",
+       "uz": "[sighs] Bir haftadan beri choy piyolasini ham zo'rg'a ushlayman.",
+       "ru": "Неделю уже пиалу с чаем еле держу."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Iliq suv yordam beradi. Bir kun chalmang.",
+       "ru": "Тёплая вода помогает. Денёк не играйте."
+      },
+      {
+       "who": "rider",
+       "uz": "[calm] Bir kun? Mayli, doiraga ham dam kerak.",
+       "ru": "Денёк? Ладно, дойре тоже нужен отдых."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про свадьбы",
+      "uz": "To'ylar haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Uchta to'yda oshni ham uch marta yegandirsiz?",
+       "ru": "На трёх свадьбах и плов ели три раза?"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] To'rt marta! Birida yana so'radim!",
+       "ru": "Четыре! На одной попросил добавки!"
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Попросить сыграть",
+      "uz": "Chalib berishni so'rash"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[excited] Sariq taksi? Bu menga atalganmi?",
+       "ru": "Жёлтое такси? Это про меня?"
+      },
+      {
+       "who": "rider",
+       "uz": "[cheerful] Kimga bo'lardi! Birinchi marta shu yerda o'ylaganman.",
+       "ru": "А про кого же! Я её в такси и придумал."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Radioda chiqsa, ovozini baland qo'yaman!",
+       "ru": "Попадёт на радио, включу на всю громкость!"
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Eng birinchi sizga yuboraman, aka!",
+       "ru": "Вам пришлю самому первому, брат!"
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про мелодию",
+      "uz": "Kuy haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Signalimni ham qo'shing, u ham kuylaydi!",
+       "ru": "Добавьте туда мой гудок, он тоже поёт!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Bo'pti! Signal solo chaladi!",
+       "ru": "Идёт! У гудка будет соло!"
+      }
+     ]
+    }
+   }
+  },
+  "doctor": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Поблагодарить врача",
+      "uz": "Shifokorga rahmat"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[warm] Uchta oila bugun sizga rahmat aytyapti, doktor.",
+       "ru": "Сегодня вам благодарны три семьи, доктор."
+      },
+      {
+       "who": "rider",
+       "uz": "[tired] Bittasi mening qizim tengi edi.",
+       "ru": "Одна девочка была ровесницей моей дочери."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Demak, u ham bugun oyisini quchoqlaydi.",
+       "ru": "Значит, сегодня она тоже обнимет маму."
+      },
+      {
+       "who": "rider",
+       "uz": "[moved] Ha... Shuning uchun ishlaymiz.",
+       "ru": "Да... Ради этого и работаем."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про пациентов",
+      "uz": "Bemorlar haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Men ham odamlarni yetkazaman, faqat retseptsiz!",
+       "ru": "Я тоже людей доставляю, только без рецепта!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Sizniki tezroq ta'sir qiladi!",
+       "ru": "Ваше лекарство действует быстрее!"
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Предложить поспать",
+      "uz": "Uxlab olishni taklif qilish"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[calm] Ko'zingizni yuming, yumshoq haydayman.",
+       "ru": "Закройте глаза, поеду мягко."
+      },
+      {
+       "who": "rider",
+       "uz": "[tired] Rahmat. Bekatimdan o'tib ketmaylik.",
+       "ru": "Спасибо. Только мой адрес не проедьте."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Yetganda o'zim uyg'otaman, xavotir olmang.",
+       "ru": "Приедем, сам разбужу, не беспокойтесь."
+      },
+      {
+       "who": "rider",
+       "uz": "[relieved] Birinchi marta menga kimdir g'amxo'rlik qilyapti.",
+       "ru": "Впервые кто-то заботится обо мне."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про сон",
+      "uz": "Uyqu haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Doktor, uyqusizlikka nima yozib berasiz? O'zingizga!",
+       "ru": "Доктор, что вы выпишете от бессонницы? Себе!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] O'ringa yotish, kuniga sakkiz soat!",
+       "ru": "Постель, по восемь часов в день!"
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Порадоваться за пациента",
+      "uz": "Bemor uchun quvonish"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[cheerful] O'z oyog'i bilan! Bu sizning mehnatingiz.",
+       "ru": "Своими ногами! Это ваш труд."
+      },
+      {
+       "who": "rider",
+       "uz": "[warm] Ikki oy oldin turolmas edi ham.",
+       "ru": "Два месяца назад он даже встать не мог."
+      },
+      {
+       "who": "player",
+       "uz": "[warm] Endi sizni ko'rsa, uzoqdan tanib salom beradi.",
+       "ru": "Теперь увидит вас и издалека поздоровается."
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Allaqachon! Eshikdan qo'l silkidi.",
+       "ru": "Уже! Помахал мне от дверей."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про дорогу домой",
+      "uz": "Uy yo'li haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Yaxshi-ku, lekin menga mijoz kamaydi!",
+       "ru": "Хорошо, но у меня клиентом меньше!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Yurish foydali, taksi esa qulay!",
+       "ru": "Ходить полезно, а на такси удобно!"
+      }
+     ]
+    }
+   }
+  },
+  "tourist": {
+   "topic": {
+    "support": {
+     "label": {
+      "ru": "Посоветовать плов",
+      "uz": "Osh joyini aytish"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[friendly] Dehqon bozori yonida, tushgacha boring. Keyin osh tugaydi.",
+       "ru": "Рядом с Дехканским базаром, идите до обеда. Потом плов кончается."
+      },
+      {
+       "who": "rider",
+       "uz": "[curious] Samarqand oshidan farqi bormi?",
+       "ru": "А от самаркандского он отличается?"
+      },
+      {
+       "who": "player",
+       "uz": "[friendly] Bizda aralashtirib suzishadi, sizda esa qavat-qavat.",
+       "ru": "У нас его перемешивают, а у вас кладут слоями."
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Bilar ekansiz! Bugunoq tatib ko'raman.",
+       "ru": "А вы разбираетесь! Сегодня же попробую."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про плов",
+      "uz": "Osh haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Eng yaxshi osh onamniki, lekin navbat uzun!",
+       "ru": "Лучший плов у моей мамы, но очередь длинная!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Meni ham navbatga yozib qo'ying!",
+       "ru": "Запишите и меня в очередь!"
+      }
+     ]
+    }
+   },
+   "topic2": {
+    "support": {
+     "label": {
+      "ru": "Посоветовать прогулку",
+      "uz": "Sayr joyini aytish"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[friendly] Kechqurun ko'l bo'yiga boring, salqin bo'ladi.",
+       "ru": "Вечером идите к озеру, там прохладно."
+      },
+      {
+       "who": "rider",
+       "uz": "[curious] U yerda bolalar bilan ham bo'ladimi?",
+       "ru": "А с детьми там можно?"
+      },
+      {
+       "who": "player",
+       "uz": "[friendly] Albatta. Oilalar o'sha yerda sayr qiladi.",
+       "ru": "Конечно. Семьи там и гуляют."
+      },
+      {
+       "who": "rider",
+       "uz": "[happy] Zo'r! Bolalarimga ham ko'rsataman.",
+       "ru": "Отлично! Покажу и своим детям."
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про экскурсию",
+      "uz": "Ekskursiya haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Mening taksim eng yaxshi ekskursiya, chiptasiz!",
+       "ru": "Моё такси лучшая экскурсия, и билет не нужен!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Unda sekinroq yuring, suratga olay!",
+       "ru": "Тогда помедленнее, я фотографирую!"
+      }
+     ]
+    }
+   },
+   "topic3": {
+    "support": {
+     "label": {
+      "ru": "Посоветовать подарок",
+      "uz": "Sovg'a maslahati"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[friendly] Dehqon bozoridan quruq meva oling, buzilmaydi.",
+       "ru": "Возьмите на Дехканском базаре сухофрукты, не испортятся."
+      },
+      {
+       "who": "rider",
+       "uz": "[curious] Narxini tushirsa bo'ladimi?",
+       "ru": "А поторговаться можно?"
+      },
+      {
+       "who": "player",
+       "uz": "[friendly] Albatta! Ikki marta so'rang, uchinchisida o'zi tushiradi.",
+       "ru": "Конечно! Спросите два раза, на третий сам уступит."
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Bu usul Samarqandda ham ishlaydi!",
+       "ru": "Этот способ и в Самарканде работает!"
+      }
+     ]
+    },
+    "joke": {
+     "label": {
+      "ru": "Пошутить про подарок",
+      "uz": "Sovg'a haqida hazil"
+     },
+     "say": [
+      {
+       "who": "player",
+       "uz": "[playful] Eng yaxshi sovg'a, uyga vaqtida qaytish!",
+       "ru": "Лучший подарок: вовремя вернуться домой!"
+      },
+      {
+       "who": "rider",
+       "uz": "[laughing] Xotinim ham aynan shunday deydi!",
+       "ru": "Жена говорит то же самое!"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

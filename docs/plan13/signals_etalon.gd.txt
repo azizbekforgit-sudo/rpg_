@@ -1,0 +1,59 @@
+## ЭТАЛОН (проверен расчётом, план 13): перенести в scripts/cars/signals.gd. Часы и сбитые столбы остаются как были.
+## У перекрёстка с ключом plan своя таблица: [с, A, B, пешеходам через A, через B, слова]
+
+## строка таблицы сейчас и сколько ей осталось: [номер, с]
+func _row(j: Dictionary) -> Array:
+	var x := fposmod(_now() + float(j.shift), float(j.cycle))
+	for i in j.plan.size():
+		if x < float(j.plan[i][0]):
+			return [i, float(j.plan[i][0]) - x]
+		x -= float(j.plan[i][0])
+	return [0, float(j.plan[0][0])]
+
+
+## точный цвет лампы: "green" | "blink" | "yellow" | "red" | "redyellow"
+func lamp(junction: int, phase: String) -> String:
+	var j: Dictionary = junctions[junction]
+	return j.plan[_row(j)[0]][2 if phase == "B" else 1]
+
+
+## для машин: blink это ещё зелёный, redyellow это ещё красный
+func light(junction: int, phase: String) -> String:
+	if not junctions.has(junction):
+		return "off"
+	var c := lamp(junction, phase)
+	return "green" if c == "blink" else ("red" if c == "redyellow" else c)
+
+
+## с до смены: сколько ещё ехать (зелёный) или стоять (красный, жёлтый). Это число на табло
+func count(junction: int, phase: String) -> int:
+	var j: Dictionary = junctions[junction]
+	var col := 2 if phase == "B" else 1
+	return ceili(_left(j, func(r: Array) -> bool: return r[col] == "green" or r[col] == "blink"))
+
+
+## с, сколько ещё можно идти через дорогу этой фазы; 0 нельзя
+func walk_left(junction: int, phase: String) -> float:
+	var j: Dictionary = junctions[junction]
+	var col := 4 if phase == "B" else 3
+	return _left(j, func(r: Array) -> bool: return r[col]) if j.plan[_row(j)[0]][col] else 0.0
+
+
+## число на пешеходном табло: идти или ждать
+func walk_count(junction: int, phase: String) -> int:
+	var j: Dictionary = junctions[junction]
+	var col := 4 if phase == "B" else 3
+	return ceili(_left(j, func(r: Array) -> bool: return r[col]))
+
+
+## с до первой строки, где ответ is_on другой, чем сейчас
+func _left(j: Dictionary, is_on: Callable) -> float:
+	var now := _row(j)
+	var on: bool = is_on.call(j.plan[now[0]])
+	var left: float = now[1]
+	for n in range(1, j.plan.size()):
+		var r: Array = j.plan[(int(now[0]) + n) % j.plan.size()]
+		if is_on.call(r) != on:
+			break
+		left += float(r[0])
+	return left
