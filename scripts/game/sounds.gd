@@ -19,7 +19,7 @@ const HORN_KEY := KEY_G ## гудок
 ## слышно до, м (по началу имени); остальное DEFAULT_REACH
 const REACH := {step = 18.0, run = 26.0, cloth = 8.0, swing = 14.0, hit = 35.0, block = 25.0, fall = 25.0, jump = 14.0, land = 18.0, crash = 160.0, glass = 60.0,
 	scrape = 60.0, prop = 90.0, horn = 110.0, start = 35.0, brake = 60.0, door = 30.0, blinker = 8.0, dog = 90.0, radio = 25.0, scream = 80.0, gun = 250.0,
-	npc = 28.0, sigh = 8.0}
+	npc = 28.0, sigh = 8.0, bike = 18.0, kid = 16.0}
 const DEFAULT_REACH := 30.0
 const PITCH := 0.07 ## разброс высоты у коротких
 const SHOUT_REACH := 45.0 ## м: докуда слышно крик из npc2
@@ -81,6 +81,7 @@ var _dog_at := 20.0
 var _radio_at := 0.0
 var _ambulance := {} ## кому едет скорая -> когда услышали
 var _seen := {goal = "", marker = null, title = ""}
+var _bikes: Node ## bike_sounds.gd
 var _stars := 0
 
 
@@ -115,7 +116,7 @@ static func files(name_: String) -> Array:
 		var dir := "res://assets/sounds/"
 		if ResourceLoader.exists(dir + name_ + ".ogg"):
 			var loop: AudioStreamOggVorbis = load(dir + name_ + ".ogg")
-			loop.loop = not name_.begins_with("npc/")
+			loop.loop = not (name_.begins_with("npc/") or name_.begins_with("kid/"))
 			list.append(loop)
 		var i := 1
 		while ResourceLoader.exists("%s%s_%d.wav" % [dir, name_, i]):
@@ -211,6 +212,9 @@ func _ready() -> void:
 
 func start() -> void:
 	CarExtras.sounds = self
+	_bikes = preload("res://scripts/world/bike_sounds.gd").new()
+	_bikes.sounds = self
+	add_child(_bikes)
 	_link("combat", "effect", _on_fight)
 	_link("props", "knocked", _on_knocked)
 	_link("wanted", "changed", _on_stars)
@@ -237,6 +241,8 @@ func _link(system: String, signal_: String, call: Callable) -> void:
 
 ## любая кнопка меню щёлкает
 func _on_node(n: Node) -> void:
+	if n is Bike and _bikes:
+		_bikes.watch(n)
 	if n is BaseButton and not n.has_meta("clicks"): # кнопку могли вынуть и вернуть
 		n.set_meta("clicks", true)
 		n.pressed.connect(screen.bind("ui_click", 0.8))
@@ -258,7 +264,7 @@ func play(name_: String, pos: Vector3, volume := 1.0, bus := &"World", pitch := 
 	if stream == null or focus == null:
 		return
 	var reach: float = REACH.get(head, DEFAULT_REACH)
-	var shift := 1.0 if head == "npc" else randf_range(1.0 - PITCH, 1.0 + PITCH) # голос человека не меняем
+	var shift := 1.0 if head in ["npc", "kid"] else randf_range(1.0 - PITCH, 1.0 + PITCH) # голос человека не меняем
 	_shot(stream, pos, reach, volume, bus, pitch * shift)
 
 
