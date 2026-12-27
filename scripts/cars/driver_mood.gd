@@ -6,8 +6,10 @@ const NEAR := 40.0 ## м: дальше игрока водитель не выс
 const WEAK := 12.0 ## км/ч: слабее один гудок и одна фраза (удары слабее 9 км/ч crash.gd не считает)
 const SECOND := 25.0 ## км/ч: вторая фраза
 const THIRD := 45.0 ## км/ч: третья
-const PHRASE := 2.6 ## с: фраза и пауза после неё
+const PHRASE := 2.0 ## с: столько звучит фраза, если people не говорит точнее
+const GAP := 0.6 ## с: пауза после фразы
 const MOST := 12.0 ## с: дольше разговор не тянется
+const LAST_SHOUT := 7.0 ## с: позже новую крикливую фразу не начинаем, чтобы успеть остыть
 const APART := 15.0 ## м: ближе два водителя разом не кричат
 
 var done := false
@@ -34,8 +36,8 @@ static func plan(kmh: float, angry: bool) -> Array:
 	var at := 1.6
 	for i in shouts:
 		out.append([at, "shout"])
-		at += PHRASE
-	out.append_array([[at, "long"], [at + 1.4, "double"], [at + 2.2, "end"], [at + 2.6, "stop"]])
+		at += GAP
+	out.append_array([[at, "long"], [at + 1.4, "double"], [at + 2.2, "end"], [at + 2.3, "stop"]])
 	return out
 
 
@@ -46,23 +48,33 @@ func step(dt: float, car: Car, id: int, people: Node, sounds: Node, player: Vect
 	if _age > MOST or car.global_position.distance_to(player) > NEAR:
 		_finish(id, people)
 		return
+	if talking > 0.0: # пока звучит фраза, дальше не идём
+		return
 	if quiet and not _plan.is_empty() and _plan[0][1] == "shout" and _plan[0][0] <= _t + dt:
 		return
 	_t += dt
-	while not _plan.is_empty() and _plan[0][0] <= _t:
+	while talking <= 0.0 and not _plan.is_empty() and _plan[0][0] <= _t:
 		var what: String = _plan.pop_front()[1]
 		match what:
 			"short", "double", "long":
 				honk(sounds, car, id, what)
 			"shout":
-				talking = PHRASE - 0.6
+				if _age > LAST_SHOUT:
+					continue
 				if people:
 					people.look_at_point(id, player)
 				speak(people, id, "crash_shout", "argue")
+				talking = _phrase(people, id)
 			"end":
 				speak(people, id, "crash_end", "bump")
+				talking = _phrase(people, id)
 			"stop":
 				_finish(id, people)
+
+
+static func _phrase(people: Node, id: int) -> float:
+	var left: float = people.talking_left(id) if people and people.has_method("talking_left") else 0.0
+	return left if left > 0.0 else PHRASE
 
 
 func _finish(id: int, people: Node) -> void:
