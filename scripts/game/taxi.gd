@@ -9,6 +9,7 @@ const Words := preload("res://scripts/game/words.gd")
 const Logic := preload("res://scripts/game/drive_logic.gd")
 const Graph := preload("res://scripts/cars/road_graph.gd")
 const S := U.STUD
+const Crew := preload("res://scripts/game/passengers.gd")
 # ===== деньги =====
 const BASE := 10000 ## сум за посадку
 const PER_METRE := 25 ## сум за метр поездки; 1 км = 35 000
@@ -169,7 +170,7 @@ static func curbs(graph: Object, pois: Array, areas := []) -> Array:
 			if best > EMPTY and area == "": # за городом никто не ждёт
 				continue
 			var right := Vector3(-lane[1].z, 0.0, lane[1].x)
-			out.append({pos = lane[0], stop = (lane[0] + right * (l.w / 2.0 - 6.3)) * S, walk = (lane[0] + right * (l.w / 2.0 + 9.0)) * S,
+			out.append({pos = lane[0], stop = (lane[0] + right * (l.w / 2.0 - Crew.STOP_IN / S)) * S, walk = (lane[0] + right * (l.w / 2.0 + 9.0)) * S,
 				name = name_ if best <= NAMED else (area if area != "" else "Адрес на карте"), photo = photo})
 	return out
 
@@ -720,8 +721,8 @@ func _pickup() -> void:
 	if _id == 0 and crew and far < SEE and _call_in <= 0.0:
 		_call_in = 1.0
 		_id = crew.call_at(order.from.walk, order.kind)
-		if _id > 0: # он сам нашёл край дороги: метка там, где стоит
-			order.from = {stop = crew.spot(_id), walk = crew.spot(_id)}
+		if _id > 0: # он сам нашёл край дороги: метка на полосе напротив него
+			order.from = {stop = crew.stop_at(_id), walk = crew.spot(_id)}
 			far = _flat(_car.global_position, order.from.stop)
 	_screen(Words.t("Забери пассажира и остановись рядом"), order.from.stop)
 	if far > STOP_NEAR or _car.linear_velocity.length() > SLOW:

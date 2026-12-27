@@ -14,7 +14,8 @@ const Words := preload("res://scripts/game/words.gd")
 const S := U.STUD
 
 # ===== что можно крутить =====
-const CURB := 1.0 ## м от края дороги: здесь ждёт
+const CURB := 1.5 ## м от края дороги: здесь ждёт (ближе только перед стеной)
+const STOP_IN := 1.3 ## м от края дороги внутрь: метка такси, середина кузова
 const SEE := 60.0 ## м: увидел такси и машет
 const CALL := 25.0 ## м: кричит «Сюда!»
 const WAVE_EVERY := 4.5 ## с
@@ -109,6 +110,7 @@ class Ride extends RefCounted:
 	var members: Array = [] ## [{id, seat, door: Vector3}]
 	var state := "wait" ## wait, board, sit, out
 	var spot := Vector3.ZERO ## где ждёт
+	var stop := Vector3.ZERO ## где встать такси: на дороге напротив
 	var road := Vector3.ZERO ## куда смотрит
 	var car: Car = null
 	var side := 1.0 ## с какой стороны машины дверь: 1 справа
@@ -155,10 +157,17 @@ func call_at(pos: Vector3, kind := "simple") -> int:
 	if people == null or brain == null:
 		return 0
 	var place_ := roadside(pos)
+	var space: PhysicsDirectSpaceState3D = people.get_world_3d().direct_space_state
+	var up := Vector3.UP
+	var q := PhysicsRayQueryParameters3D.create(place_.kerb + up, place_.pos + place_.out * 0.4 + up, Layers.CITY)
+	var wall := space.intersect_ray(q)
+	if not wall.is_empty(): # за краем дороги стена: встаёт перед ней
+		place_.pos = place_.kerb + place_.out * maxf(0.0, _flat(wall.position, place_.kerb) - 0.4)
 	var models := _models(kind, place_.pos)
 	var r := Ride.new()
 	r.kind = kind if LINES.has(kind) else "simple"
 	r.spot = place_.pos
+	r.stop = place_.stop
 	r.road = place_.road
 	for i in models.size():
 		var id: int = people.spawn(models[i], r.spot + place_.along * 0.9 * i, {keep = true})
@@ -176,6 +185,10 @@ func call_at(pos: Vector3, kind := "simple") -> int:
 
 func spot(id: int) -> Vector3:
 	return _rides[id].spot if _rides.has(id) else Vector3.INF
+
+
+func stop_at(id: int) -> Vector3:
+	return _rides[id].stop if _rides.has(id) else Vector3.INF
 
 
 ## машина подъехала. false: такого пассажира нет или в машине негде сесть
@@ -262,11 +275,11 @@ func place(from: Vector3, near: float, far: float) -> Vector3:
 
 # ---------- место у дороги ----------
 
-## {pos: где стоять, road: середина дороги, along: вдоль неё}
+## {pos: где стоять, road: середина дороги, along: вдоль неё, stop: где встать машине, kerb: край дороги, out: от дороги}
 static func roadside(at: Vector3) -> Dictionary:
 	var found: Dictionary = G.nearest_link(at / S)
 	if found.is_empty():
-		return {pos = at, road = at + Vector3.FORWARD, along = Vector3.RIGHT}
+		return {pos = at, road = at + Vector3.FORWARD, along = Vector3.RIGHT, stop = at, kerb = at, out = Vector3.ZERO}
 	var l: Dictionary = G.links[found.link]
 	var a: Vector3 = G.nodes[l.a].pos
 	var b: Vector3 = G.nodes[l.b].pos
@@ -278,12 +291,15 @@ static func roadside(at: Vector3) -> Dictionary:
 	var edge: float = (l.fwd + l.back) * l.w / 2.0
 	if l.fwd > 0 and l.back > 0: # справа полосы по ходу, слева встречные
 		edge = l.median / 2.0 + (l.fwd if side > 0.0 else l.back) * l.w
-	var p := (axis + right * side * edge) * S + right * side * CURB
+	var kerb := (axis + right * side * edge) * S
+	var p := kerb + right * side * CURB
+	var stop := (axis + right * side * maxf(0.0, edge - STOP_IN / S)) * S
 	FootGraph.ensure()
 	var node := FootGraph.nearest(p)
 	if node:
 		p.y = FootGraph.pos[node].y
-	return {pos = p, road = Vector3(axis.x * S, p.y, axis.z * S), along = u}
+	kerb.y = p.y
+	return {pos = p, road = Vector3(axis.x * S, p.y, axis.z * S), along = u, stop = stop, kerb = kerb, out = right * side}
 
 
 func _place(kind: String, from: Vector3, near: float, far: float) -> Vector3:
