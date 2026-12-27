@@ -89,6 +89,31 @@
      "key": "great",
      "uz": "[excited] Zo'r! Endi baho ham besh bo'ladi!",
      "ru": "Супер! Теперь и оценка будет пять!"
+    },
+    {
+     "key": "call",
+     "uz": "[cheerful] Aziz aka, Madinaman! Olib keting, a?",
+     "ru": "Азиз-ака, это Мадина! Заберёте меня?"
+    },
+    {
+     "key": "again",
+     "uz": "[happy] Voy, yana siz! Xayriyat.",
+     "ru": "Ой, снова вы! Как хорошо."
+    },
+    {
+     "key": "topic2",
+     "uz": "[nervous] Imtihondan o'tdim! Endi himoya qo'rqitadi.",
+     "ru": "Экзамен сдала! Теперь защиты боюсь."
+    },
+    {
+     "key": "topic3",
+     "uz": "[nervous] Ertaga ishga suhbatim bor. Qo'rqaman.",
+     "ru": "Завтра собеседование на работу. Боюсь."
+    },
+    {
+     "key": "hit2",
+     "uz": "[scared] Voy, sekin! Bittasi kam bo'ladi!",
+     "ru": "Ой, тише! Минус одна звезда!"
     }
    ]
   },
@@ -183,6 +208,31 @@
      "key": "great",
      "uz": "[happy] Ofarin! Haydovchi degani shunday bo'ladi.",
      "ru": "Браво! Вот так надо водить."
+    },
+    {
+     "key": "call",
+     "uz": "[warm] Aziz o'g'lim, Ravshan bobongman. Kelasanmi?",
+     "ru": "Азиз, сынок, это дед Равшан. Приедешь?"
+    },
+    {
+     "key": "again",
+     "uz": "[pleased] Ha, o'zimning haydovchim keldi!",
+     "ru": "О, мой водитель приехал!"
+    },
+    {
+     "key": "topic2",
+     "uz": "[proud] Nevaramga ustalikni o'rgatyapman.",
+     "ru": "Учу внука своему ремеслу."
+    },
+    {
+     "key": "topic3",
+     "uz": "[proud] Kampirim bilan ellik yil birgamiz!",
+     "ru": "Мы с моей старушкой пятьдесят лет вместе!"
+    },
+    {
+     "key": "hit2",
+     "uz": "[scolding] Ko'zoynagimni berayinmi, bolam?",
+     "ru": "Дать тебе мои очки, сынок?"
     }
    ]
   },
@@ -277,6 +327,31 @@
      "key": "great",
      "uz": "[pleased] Hammasi joyida. Balans to'g'ri.",
      "ru": "Всё в порядке. Баланс сошёлся."
+    },
+    {
+     "key": "call",
+     "uz": "[dry] Aziz, Gulnora Karimovna. Mashina kerak.",
+     "ru": "Азиз, это Гульнора Каримовна. Нужна машина."
+    },
+    {
+     "key": "again",
+     "uz": "[calm] Yana siz. Yaxshi, aniq yurasiz.",
+     "ru": "Снова вы. Хорошо, вы точный."
+    },
+    {
+     "key": "topic2",
+     "uz": "[tired] Hisobot topshirildi. Endi tekshiruv keladi.",
+     "ru": "Отчёт сдала. Теперь едет проверка."
+    },
+    {
+     "key": "topic3",
+     "uz": "[calm] Tekshiruv o'tdi. Bitta ham xato yo'q.",
+     "ru": "Проверка прошла. Ни одной ошибки."
+    },
+    {
+     "key": "hit2",
+     "uz": "[cold] Zarar yozildi. Yulduz kamayadi.",
+     "ru": "Ущерб записан. Звёзд будет меньше."
     }
    ]
   },
@@ -370,6 +445,31 @@
      "key": "great",
      "uz": "[excited] Vaqtida keldik! Omadim bor ekan!",
      "ru": "Успели! Значит, повезёт!"
+    },
+    {
+     "key": "call",
+     "uz": "[excited] Aziz aka, Sardorman! Tez kerak edingiz!",
+     "ru": "Азиз-ака, это Сардор! Вы очень нужны!"
+    },
+    {
+     "key": "again",
+     "uz": "[happy] Omadli haydovchim keldi!",
+     "ru": "Мой счастливый водитель приехал!"
+    },
+    {
+     "key": "topic2",
+     "uz": "[worried] Rozi bo'lishdi! To'yga pul yetmasa-chi?",
+     "ru": "Они согласны! А если на свадьбу не хватит?"
+    },
+    {
+     "key": "topic3",
+     "uz": "[nervous] Ertaga to'y! So'zimni unutib qo'ysam-chi?",
+     "ru": "Завтра свадьба! А если забуду слова?"
+    },
+    {
+     "key": "hit2",
+     "uz": "[scared] Aka, to'yga butun yetib boray!",
+     "ru": "Брат, мне бы целым до свадьбы доехать!"
     }
    ]
   },
@@ -462,6 +562,31 @@
      "key": "great",
      "uz": "[happy] Qo'ling dard ko'rmasin! Yumshoq keldik.",
      "ru": "Дай бог тебе здоровья! Мягко доехали."
+    },
+    {
+     "key": "call",
+     "uz": "[warm] Azizjon, Zulayho buvingman. Kela qol!",
+     "ru": "Азизжон, это бабушка Зулайхо. Приезжай!"
+    },
+    {
+     "key": "again",
+     "uz": "[happy] Voy, bolam, seni sog'inib qoldim!",
+     "ru": "Ой, сынок, я по тебе соскучилась!"
+    },
+    {
+     "key": "topic2",
+     "uz": "[cheerful] Nevaramga qiz topdim, u esa uyaladi!",
+     "ru": "Нашла внуку невесту, а он стесняется!"
+    },
+    {
+     "key": "topic3",
+     "uz": "[happy] Nevaram uylanyapti! Shu kunni ko'rdim.",
+     "ru": "Внук женится! Дожила я до этого дня."
+    },
+    {
+     "key": "hit2",
+     "uz": "[scolding] Voy, ko'zing qayoqda, bolam?",
+     "ru": "Ой, куда ты смотришь, сынок?"
     }
    ]
   },
@@ -556,6 +681,31 @@
      "key": "great",
      "uz": "[happy] Eh, mazza! Dam olgandek bo'ldim.",
      "ru": "Эх, красота! Будто отдохнул."
+    },
+    {
+     "key": "call",
+     "uz": "[tired] Uka, Baxtiyorman. Smenadan olib ket.",
+     "ru": "Браток, это Бахтиёр. Забери со смены."
+    },
+    {
+     "key": "again",
+     "uz": "[warm] Ha, uka, seni ko'rib dam oldim.",
+     "ru": "О, браток, увидел тебя и отдохнул."
+    },
+    {
+     "key": "topic2",
+     "uz": "[tired] Qizim maktabga chiqdi, men esa smenadaman.",
+     "ru": "Дочка в школу пошла, а я на смене."
+    },
+    {
+     "key": "topic3",
+     "uz": "[happy] Nihoyat ta'til berishdi, uka! O'n kun!",
+     "ru": "Наконец дали отпуск, браток! Десять дней!"
+    },
+    {
+     "key": "hit2",
+     "uz": "[angry] Hoy, uka! Yo'l u yoqda edi!",
+     "ru": "Эй, браток! Дорога была вон там!"
     }
    ]
   },
@@ -649,6 +799,31 @@
      "key": "great",
      "uz": "[excited] Rekord! Sizga medal kerak!",
      "ru": "Рекорд! Вам нужна медаль!"
+    },
+    {
+     "key": "call",
+     "uz": "[cheerful] Aziz, Farrux murabbiyman! Ketdikmi?",
+     "ru": "Азиз, это тренер Фаррух! Едем?"
+    },
+    {
+     "key": "again",
+     "uz": "[cheerful] Salom, chempion! Yana birgamiz!",
+     "ru": "Привет, чемпион! Снова вместе!"
+    },
+    {
+     "key": "topic2",
+     "uz": "[proud] Shogirdim Toshkentda finalga chiqdi!",
+     "ru": "Мой ученик вышел в финал в Ташкенте!"
+    },
+    {
+     "key": "topic3",
+     "uz": "[proud] Shogirdim oltin oldi! Yig'lab yubordim.",
+     "ru": "Мой ученик взял золото! Я прослезился."
+    },
+    {
+     "key": "hit2",
+     "uz": "[stern] Bu xato! Jarima ochko!",
+     "ru": "Это ошибка! Штрафное очко!"
     }
    ]
   },
@@ -741,6 +916,31 @@
      "key": "great",
      "uz": "[excited] Ajoyib! Bunga kuy bastalayman!",
      "ru": "Чудесно! Напишу об этом мелодию!"
+    },
+    {
+     "key": "call",
+     "uz": "[cheerful] Aziz aka, Jasurman! Doira kutyapti!",
+     "ru": "Азиз-ака, это Жасур! Дойра ждёт!"
+    },
+    {
+     "key": "again",
+     "uz": "[playful] O, eng zo'r tinglovchim!",
+     "ru": "О, мой лучший слушатель!"
+    },
+    {
+     "key": "topic2",
+     "uz": "[cheerful] Bir kunda uchta to'y! Qo'lim charchadi.",
+     "ru": "Три свадьбы за день! Руки отваливаются."
+    },
+    {
+     "key": "topic3",
+     "uz": "[excited] Yangi kuy yozdim, nomi Sariq taksi!",
+     "ru": "Написал мелодию, называется «Жёлтое такси»!"
+    },
+    {
+     "key": "hit2",
+     "uz": "[sarcastic] Zo'r zarba! Lekin bu doira emas!",
+     "ru": "Отличный удар! Но это не дойра!"
     }
    ]
   },
@@ -834,6 +1034,31 @@
      "key": "great",
      "uz": "[happy] Juda yumshoq. Uxlab qolibman!",
      "ru": "Так мягко. Я даже уснула!"
+    },
+    {
+     "key": "call",
+     "uz": "[tired] Aziz, Nigora doktorman. Navbatim tugadi.",
+     "ru": "Азиз, это доктор Нигора. Смена кончилась."
+    },
+    {
+     "key": "again",
+     "uz": "[warm] Siz kelsangiz, xotirjam bo'laman.",
+     "ru": "Когда приезжаете вы, мне спокойно."
+    },
+    {
+     "key": "topic2",
+     "uz": "[tired] Tuni bilan uxlamadim, bemorlar ko'p edi.",
+     "ru": "Всю ночь не спала, было много больных."
+    },
+    {
+     "key": "topic3",
+     "uz": "[happy] Bemorim bugun o'zi yurib uyga ketdi.",
+     "ru": "Мой пациент сегодня сам ушёл домой."
+    },
+    {
+     "key": "hit2",
+     "uz": "[stern] Yana bitta zarba, o'zim haydayman!",
+     "ru": "Ещё один удар, и поведу я сама!"
     }
    ]
   },
@@ -926,6 +1151,31 @@
      "key": "great",
      "uz": "[excited] Navoiy zo'r, haydovchisi undan zo'r!",
      "ru": "Навои прекрасен, а водитель ещё лучше!"
+    },
+    {
+     "key": "call",
+     "uz": "[cheerful] Do'stim Aziz, Sherzodman! Yana keldim!",
+     "ru": "Друг Азиз, это Шерзод! Я снова приехал!"
+    },
+    {
+     "key": "again",
+     "uz": "[happy] Navoiyda bitta do'stim bor, u ham siz!",
+     "ru": "В Навои у меня один друг, и это вы!"
+    },
+    {
+     "key": "topic2",
+     "uz": "[curious] Kechqurun qayerda sayr qilsa bo'ladi?",
+     "ru": "Где тут можно погулять вечером?"
+    },
+    {
+     "key": "topic3",
+     "uz": "[curious] Sovg'ani qaysi bozordan olsam bo'ladi?",
+     "ru": "На каком рынке купить подарок?"
+    },
+    {
+     "key": "hit2",
+     "uz": "[scared] Bu ham shahar ekskursiyasimi?",
+     "ru": "Это тоже экскурсия по городу?"
     }
    ]
   }

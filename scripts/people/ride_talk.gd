@@ -19,6 +19,9 @@ const END_NEAR := 100.0 ## м до места
 const GAP := 0.4 ## с между репликами
 const HIT_FROM := 15.0 / 3.6 ## м/с, как в taxi.gd
 const HIT_GAP := 1.5
+const COMPLAIN_GAP := 4.0 ## с между жалобами голосом
+const PROP_GAP := 3.0 ## с: сбитые предметы, не больше звезды за это время
+const PROP_NEAR := 8.0 ## м от машины: значит, сбил игрок
 const FAST := 110.0 / 3.6
 const FAST_GAP := 20.0
 const ROW := 46.0 ## высота строки выбора
@@ -50,6 +53,7 @@ var _left := 0.0
 var _voice: AudioStreamPlayer
 var _ui: Control
 var _car: Object = null
+var _bothered := 0 ## звёзды за то, что пассажира задели ещё до посадки
 
 
 func start() -> void:
@@ -65,6 +69,9 @@ func start() -> void:
 	var people := game.sys("people")
 	if people:
 		people.stimulus.connect(_on_stimulus)
+	var props := game.sys("props")
+	if props:
+		props.knocked.connect(_on_knocked)
 	_voice = AudioStreamPlayer.new()
 	add_child(_voice)
 	var layer := CanvasLayer.new()
@@ -84,12 +91,20 @@ func talking() -> bool:
 	return not _r.is_empty() and not _r.done
 
 
+## пассажира задели (толкнули, ударили) до посадки или в пути: столько звёзд уйдёт из оценки этой поездки
+func bothered(stars: int) -> void:
+	if talking():
+		_r.bothered += stars
+	else:
+		_bothered += stars
+
+
 ## {passenger, name, stars, reason, comment: [ru, uz]}; {} если разговора не было
 func result() -> Dictionary:
 	if _r.is_empty():
 		return {}
 	var talk := -2 if _r.rude else clampi(_r.talk, -2, 1)
-	var stars := clampi(5 - _r.hits * (2 if _r.kind == "drunk" else 1) - _r.person * 2 - (1 if _r.late else 0) + talk, 1, 5)
+	var stars := clampi(5 - _r.hits * (2 if _r.kind == "drunk" else 1) - _r.person * 2 - _r.things - _r.bothered - (1 if _r.late else 0) + talk, 1, 5)
 	var reason := _reason(talk)
 	if _r.comment.get("reason", "") != reason:
 		var list: Array = data.comments[reason]
@@ -101,7 +116,7 @@ func result() -> Dictionary:
 func _reason(talk: int) -> String:
 	if _r.rude:
 		return "rude"
-	if _r.hits > 0 or _r.person > 0:
+	if _r.hits > 0 or _r.person > 0 or _r.things > 0 or _r.bothered > 0:
 		return "hit"
 	if _r.late:
 		return "late"
@@ -121,6 +136,8 @@ func _reason(talk: int) -> String:
 func _on_seated(id: int) -> void:
 	_end()
 	_r = {}
+	var early := _bothered
+	_bothered = 0
 	var crew := game.sys("passengers")
 	var ride: Variant = crew.get("_rides").get(id)
 	var npc: Variant = game.sys("people").get_npc(id)
@@ -132,7 +149,8 @@ func _on_seated(id: int) -> void:
 	ride.chat = INF
 	ride.said_at = INF
 	_r = {id = id, p = p, kind = ride.kind, talk = 0, rude = false, joked = false, hits = 0, person = 0, fast = 0, late = false,
-		done = false, comment = {}, stage = "start", at = _clock + START_IN, again = false, total = 0.0, hit_at = -INF, fast_at = -INF}
+		done = false, comment = {}, stage = "start", at = _clock + START_IN, again = false, total = 0.0, hit_at = -INF, fast_at = -INF,
+		things = 0, bothered = early, thing_at = -INF, complain_at = -INF, complaints = 0}
 	_car = ride.car
 	if _car:
 		_car.crashed.connect(_on_crash)
@@ -185,13 +203,33 @@ func _on_crash(_who: Object, _other: Object, _zone: String, dv: float) -> void:
 		return
 	_r.hit_at = _clock
 	_r.hits += 1
-	_interrupt("hit")
+	_complain()
 
 
 func _on_stimulus(kind: String, _pos: Vector3, got: Dictionary) -> void:
 	if talking() and kind == "carHit" and got.get("source", {}).get("kind") == "player":
 		_r.person += 1
-		_interrupt("hit")
+		_complain()
+
+
+## предмет не говорит, кто его сбил: считаем только рядом с нашей машиной на ходу
+func _on_knocked(_kind: String, pos: Vector3, _kg: float, _speed: float) -> void:
+	if not talking() or not is_instance_valid(_car) or _clock - _r.thing_at < PROP_GAP:
+		return
+	if _car.linear_velocity.length() < 1.0 or _car.global_position.distance_to(pos) > PROP_NEAR:
+		return
+	_r.thing_at = _clock
+	_r.things += 1
+	_complain()
+
+
+## жалоба голосом: hit, hit2, по очереди; не чаще раза в COMPLAIN_GAP
+func _complain() -> void:
+	if _clock - _r.complain_at < COMPLAIN_GAP:
+		return
+	_r.complain_at = _clock
+	_interrupt("hit" if _r.complaints % 2 == 0 else "hit2")
+	_r.complaints += 1
 
 
 ## выбор убирается, очередь реплик тоже: пассажир сразу говорит своё. Это не минус
@@ -210,6 +248,10 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	if _ui == null or not game.is_ready:
 		return
+	if _bothered > 0: # заказ сорвался до посадки: на следующего не переносим
+		var taxi := game.sys("taxi")
+		if taxi == null or taxi.state in ["off", "line", "done"]:
+			_bothered = 0
 	if not _queue.is_empty() and _clock >= _queue[0].at and _clock >= _busy_until:
 		_speak(_queue.pop_front())
 	if talking():
@@ -292,7 +334,7 @@ func choose(i: int) -> void:
 	_r.rude = _r.rude or reply == "rude"
 	_r.joked = _r.joked or reply == "mid_joke"
 	if reply == "end_stars":
-		_r.talk += 1 if _r.talk >= 0 and not _r.rude and _r.hits == 0 and not _r.late else -1
+		_r.talk += 1 if _r.talk >= 0 and not _r.rude and _r.hits == 0 and _r.things == 0 and not _r.late else -1
 	if hero != "":
 		_queue.append({at = _clock, who = "player", key = hero})
 	_queue.append({at = _clock + GAP, who = "rider", key = reply})
