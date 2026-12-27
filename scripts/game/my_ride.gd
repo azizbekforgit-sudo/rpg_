@@ -1,6 +1,6 @@
 extends Node
 ## Свой транспорт (PLAN.md, пункт 37): последний велик, скутер, самокат или скейт игрока стоит там, где оставил,
-## и переживает выход из игры. Мета "keep": такой велик bike_parking не убирает. Заводит hud.gd.
+## и переживает выход из игры. Мета "mine": такой велик bike_parking не убирает. Заводит hud.gd.
 
 var game: Game
 var bike: Bike = null ## свой; может стоять или ехать под игроком
@@ -27,7 +27,7 @@ func restore() -> void:
 		return
 	var color: Variant = Color.html(kept.color) if Color.html_is_valid(str(kept.get("color", ""))) else null
 	bike = Bike.create(kept.kind, color)
-	bike.set_meta("keep", true)
+	bike.set_meta("mine", true)
 	if color != null:
 		bike.set_meta("color", color)
 	game.add_child(bike)
@@ -46,11 +46,11 @@ func _process(dt: float) -> void:
 	if riding != null:
 		if riding != bike:
 			if is_instance_valid(bike):
-				bike.remove_meta("keep") # прежний теперь обычный
+				bike.remove_meta("mine") # прежний теперь обычный
 			bike = riding
-			bike.set_meta("keep", true)
+			bike.set_meta("mine", true)
 			_since = 1.0
-	elif bike != null and (not is_instance_valid(bike) or bike.rider != null and bike.rider != game.sys("player") or not bike.has_meta("keep")):
+	elif bike != null and (not is_instance_valid(bike) or bike.rider != null and bike.rider != game.sys("player") or not bike.has_meta("mine")):
 		bike = null # пропал, увели или вернул хозяину
 		_store()
 		return
