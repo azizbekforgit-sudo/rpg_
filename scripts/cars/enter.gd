@@ -10,6 +10,8 @@ const Words := preload("res://scripts/game/words.gd")
 const S := U.STUD
 ## сколько длится состояние, с; approach: дольше к двери не идёт, садится сразу
 const TIME := {approach = 2.0, align = 0.15, reach = 0.35, jack = 0.9, climb = 0.5, half = 0.55, drive = 0.35}
+## без водителя внутри садится быстрее: от двери до руля 1 с
+const QUICK := {approach = 2.0, align = 0.1, reach = 0.2, climb = 0.35, half = 0.35, drive = 0.35}
 const PACE := 16.0 * U.STUD * 1.4 ## м/с: идёт к двери быстрым шагом, чтобы успеть за approach
 const CAN_START := 10.0 ## studs/с
 const CAN_JACK := 15.0
@@ -88,6 +90,11 @@ static func finished(s: Dictionary) -> bool:
 	return s.name == "done" or s.name == "cleanup"
 
 
+## времена посадки: с водителем внутри (угон) прежние
+static func times(jack: bool) -> Dictionary:
+	return TIME if jack else QUICK
+
+
 static func _after(s: Dictionary) -> String:
 	match s.name:
 		"align": return "reach"
@@ -115,7 +122,7 @@ static func machine_step(s: Dictionary, event: String, now: float, reason := "")
 				got[1].push_front("jack")
 			return got
 		return [s, []]
-	if event == "tick" and now - s.since >= TIME[s.name]:
+	if event == "tick" and now - s.since >= times(s.jack)[s.name]:
 		return _go(s, _after(s), now)
 	return [s, []]
 
@@ -336,12 +343,13 @@ func _move_to(goal: Vector3, look: Vector3, time: float) -> void:
 func _apply(result: Array) -> void:
 	_state = result[0]
 	var p := _player()
+	var time := times(_state.jack)
 	for action: String in result[1]:
 		if _car == null:
 			return
 		match action:
 			"align":
-				_move_to(_spot, _car.seat_position(_seat), TIME.align)
+				_move_to(_spot, _car.seat_position(_seat), time.align)
 			"open_door":
 				p.show_pose("car_reach")
 				_car.door(_side, true)
@@ -354,14 +362,14 @@ func _apply(result: Array) -> void:
 				p.show_pose("car_climb")
 				var seat := _car.seat_position(_seat)
 				var mid := _spot.lerp(seat, 0.45) + Vector3(0, (seat.y - _spot.y) * 0.4, 0)
-				_move_to(mid, seat, TIME.climb)
+				_move_to(mid, seat, time.climb)
 			"sit_in":
 				p.show_pose("car_half")
 				var inside := _ride_spot()
-				_move_to(inside, inside - _car.global_basis.z, TIME.half)
+				_move_to(inside, inside - _car.global_basis.z, time.half)
 				if _scale == Vector3.ZERO:
 					_scale = p.person.scale
-				_scale_to(_scale * (SIT_GENTRA[0] if _car.kind == "gentra" else SIT_SCALE), TIME.half)
+				_scale_to(_scale * (SIT_GENTRA[0] if _car.kind == "gentra" else SIT_SCALE), time.half)
 			"seat":
 				_sit()
 			"finish":
