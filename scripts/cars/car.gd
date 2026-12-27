@@ -95,6 +95,7 @@ var driver := "" ## "" | "player" | номер жителя
 var tint: Variant = null ## цвет кузова, которым перекрашена; null: заводской
 static var _paints := {} ## [материал модели, цвет] -> перекрашенный
 var health := 100.0 ## 0..100, меняют только hurt и repair
+var least_health := 0.0 ## ниже hurt не опускает (такси с пассажиром)
 var toughness := 1.0 ## во сколько раз крепче обычной: на столько делится урон
 var only_player := false ## машина сюжета: вредят ей только удары машины игрока
 var ram := 0.0 ## км/ч: столько прибавляется к удару по машине сюжета (в погоне едут рядом, и таран сам по себе слабый)
@@ -545,7 +546,7 @@ func slide(by: Vector3) -> void:
 func hurt(amount: float) -> void:
 	if amount <= 0.0 or health <= 0.0:
 		return
-	_set_health(health - amount / maxf(toughness, 0.01))
+	_set_health(maxf(health - amount / maxf(toughness, 0.01), minf(health, least_health)))
 
 
 func _set_health(value: float) -> void:
