@@ -8,6 +8,7 @@ signal jumped
 signal landed(power: float) ## 0..1
 signal phone_closed ## телефон убрала сама игра: бег, удар, оружие, урон
 
+const Riders := preload("res://scripts/people/riders.gd")
 const MODEL := 133 ## герой ролика (tools/plan4_people.py)
 const RADIUS := 0.33
 const HEIGHT := 1.68
@@ -63,6 +64,9 @@ var _seat: Variant
 var _dead := 0.0
 var _why := "hurt" ## почему упал: ключ FAIL_TEXT в hud.gd
 var _fade: ColorRect
+var _ride_kind := "" ## на чём сидит: bike, moped, kick, skate
+var _ride_t := 0.0
+var _ride_at := -10 ## кадр последнего ride_pose
 var _phone_on := false ## просили достать
 var _phone_held := false ## модель сейчас в руке
 var _phone_t := 0.0
@@ -124,6 +128,13 @@ func stand(pos: Vector3) -> void:
 
 func seated() -> bool:
 	return _car != null
+
+
+## на двухколёсном: enter.gd зовёт каждый кадр, t = bike.stride
+func ride_pose(kind: String, t: float) -> void:
+	_ride_kind = kind
+	_ride_t = t
+	_ride_at = Engine.get_physics_frames()
 
 
 ## достать или убрать телефон. За рулём руки не трогаем
@@ -331,6 +342,10 @@ func _animate(dt: float) -> void:
 		kind = "down"
 		state = "Down"
 		speed = 0
+	elif _car and Engine.get_physics_frames() - _ride_at <= 2 and _show in ["", "car_drive"]:
+		kind = "ride_" + _ride_kind
+		speed = 0
+		custom = Riders.rider_pose(_ride_kind, _ride_t)
 	elif _show != "":
 		kind = _show
 		speed = 0

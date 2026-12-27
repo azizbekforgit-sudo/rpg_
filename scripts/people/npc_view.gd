@@ -219,6 +219,9 @@ func _process(dt: float) -> void:
 				continue
 			new_left -= 1
 			s = _create(npc.model, npc.wear)
+			# вид берётся из запаса: рост ставим каждый раз
+			s.size = Vector3.ONE * (float(PersonMesh.data(npc.model).height) / PersonMesh.BASE_HEIGHT * PersonMesh.STUD * npc.scale)
+			s.skeleton.scale = s.size
 			_shown[npc.id] = s
 			s.root.position = npc.pos
 			s.yaw = npc.yaw

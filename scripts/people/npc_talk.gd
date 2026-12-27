@@ -20,6 +20,8 @@ static func lines(reason: String, voice: String) -> Array:
 
 ## голос человека тот же, что у sounds.gd
 static func voice_of(model: int, stat: String, role: String) -> String:
+	if role == "child": # детские голоса это m3 и f1 повыше
+		return "f1" if Sounds.sex(model) == "f" else "m3"
 	return Sounds.voice(model, stat, role)
 
 

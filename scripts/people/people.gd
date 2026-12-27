@@ -125,6 +125,7 @@ class Npc extends RefCounted:
 	var story := false ## человек главы
 	var safe := false
 	var wear := ""
+	var scale := 1.0 ## доля обычного роста: дети
 	var anim := ""
 	var anim_state := ""
 	var anim_until := 0.0
@@ -226,7 +227,7 @@ func service_models(role: String) -> Array:
 
 
 ## model_id = 0: любой прохожий. 0 в ответ: не вышло
-## opts: role, stat, hp, yaw, group, keep, ejected, story, safe, wear
+## opts: role, stat, hp, yaw, group, keep, ejected, story, safe, wear, scale
 func spawn(model_id: int, pos: Vector3, opts := {}) -> int:
 	if not enabled:
 		return 0
@@ -262,6 +263,7 @@ func spawn(model_id: int, pos: Vector3, opts := {}) -> int:
 	n.story = opts.get("story", false)
 	n.safe = opts.get("safe", false)
 	n.wear = opts.get("wear", "")
+	n.scale = opts.get("scale", 1.0)
 	_npcs[n.id] = n
 	return n.id
 

@@ -635,7 +635,7 @@ func _face_camera() -> void:
 func _scare() -> void:
 	_scare_at = _clock
 	var n: Variant = _look(0.0).npc
-	if n == null or n.story or _people == null:
+	if n == null or n.story or n.role == "child" or _people == null: # детей не пугаем
 		return
 	_people.stimulus.emit("aim", _player.global_position, {source = {kind = "player", id = 1}, victim = {kind = "npc", id = n.id}})
 
