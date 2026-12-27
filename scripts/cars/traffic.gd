@@ -867,6 +867,8 @@ func _physics_process(dt: float) -> void:
 	if not game.is_ready or not _look_around(dt):
 		return
 	_clock += dt
+	if core.signals == null and game.sys("signals"):
+		core.use_signals(game.sys("signals"))
 	_move += dt
 	_slow += dt
 	_since += dt
@@ -908,6 +910,7 @@ func _show(dt: float) -> void:
 	var k := 1.0 - exp(-dt * 12.0)
 	for c: Core.Rec in core.cars.values():
 		var car := _view(c)
+		c.extra = maxf(0.0, car.half.z / S - Core.LEN / 2.0)
 		var target := (c.pos + c.look * c.speed * minf(_since, 0.2)) * S + Vector3(0, car.height, 0)
 		var from := car.global_position
 		var at := target if from.distance_to(target) > 40.0 * S else from.lerp(target, k)

@@ -2,6 +2,7 @@ class_name TrafficCore
 extends RefCounted
 ## Ядро трафика (порт RoadGraphTraffic): полоса, дистанция, перекрёсток, светофор, помеха, паника.
 ## Без физики и узлов. Всё в studs. obstacles = [{pos, r}].
+## signals: служба светофоров (signals.gd). Без неё (тесты) старый общий цикл по узлам дорог.
 
 const G := preload("res://scripts/cars/road_graph.gd")
 const M := 1.0 / 0.28
@@ -32,6 +33,7 @@ const HEADWAY := 1.0
 const LOOK := 160.0 ## на сколько вперёд строить маршрут
 const CYCLE := [[18.0, "NS"], [3.0, "NSy"], [18.0, "EW"], [3.0, "EWy"], [8.0, "ped"]]
 const PERIOD := 50.0
+const LINE_ROOM := 1.0 * M ## без светофора: бампер встаёт за столько до поперечной дороги
 
 
 class Turn:
@@ -39,6 +41,7 @@ class Turn:
 	var p1: Vector3
 	var p2: Vector3
 	var len := 0.1
+	var slow := true ## прямо сквозь место без перекрёстка скорость не сбрасываем
 
 
 class Lane:
@@ -87,6 +90,7 @@ class Rec:
 	var horn := false
 	var held := {} ## занятые перекрёстки
 	var plan: Array = [] ## Lane: маршрут к вызову
+	var extra := 0.0 ## насколько кузов длиннее LEN спереди: грузовик и фургон встают раньше
 	var pos: Vector3
 	var look: Vector3
 
@@ -102,6 +106,7 @@ var _held := {} ## перекрёсток -> {id: {from, lane, angle, straight, 
 var _coming := {}
 var _spans := {}
 var _cluster := {} ## узел -> общий перекрёсток
+var signals: Object = null ## way_light и way_stop; ставить через use_signals
 
 
 # ---- светофоры: общий цикл ----
@@ -184,14 +189,28 @@ static func _setback(node: int, link: int) -> float:
 	return minf(half + 3.0, G.links[link].len * 0.45)
 
 
+func use_signals(service: Object) -> void:
+	signals = service
+	_spans.clear()
+
+
 ## [начало, длина] полосы без перекрёстков
 func _span(l: Lane) -> Array:
 	var k := l.link * 2 + (1 if l.dir > 0 else 0)
 	var v: Array = _spans.get(k, [])
 	if v.is_empty():
 		var e := _ends(l)
+		var full: float = G.links[l.link].len
 		var a := _setback(e[0], l.link)
-		v = [a, maxf(1.0, G.links[l.link].len - a - _setback(e[1], l.link))]
+		var b := _setback(e[1], l.link)
+		if signals: # в конце полосы стоит середина машины: бампер за линией
+			var line: float = signals.way_stop(l.link, l.dir) * M
+			if line > 0.0:
+				b = minf(line + LEN / 2.0, full - 1.0)
+				a = minf(a, maxf(0.0, full - b - 1.0))
+			elif G.nodes[e[1]].links.size() >= 3:
+				b = minf(b - 3.0 + LINE_ROOM + LEN / 2.0, full * 0.45)
+		v = [a, maxf(1.0, full - a - b)]
 		_spans[k] = v
 	return v
 
@@ -245,7 +264,7 @@ func _make_turn(a: Lane, b: Lane) -> Turn:
 	elif absf(cross) > 0.2:
 		var d := t.p2 - t.p0
 		var k := (d.x * u2.z - d.z * u2.x) / cross
-		if k > 0.0 and k < 80.0:
+		if k > 0.0 and k < 140.0: # от дальней стоп-линии угол поворота тоже дальше
 			t.p1 = t.p0 + u0 * k
 	var length := 0.0
 	var last := t.p0
@@ -254,6 +273,7 @@ func _make_turn(a: Lane, b: Lane) -> Turn:
 		length += p.distance_to(last)
 		last = p
 	t.len = maxf(length, 0.1)
+	t.slow = G.nodes[_ends(a)[1]].links.size() >= 3 or u0.dot(u2) < 0.95
 	return t
 
 
@@ -559,13 +579,54 @@ static func _compatible(a: Dictionary, b: Dictionary) -> bool:
 	return a.straight and b.straight and (a.heading as Vector3).dot(b.heading) < -0.9
 
 
+## успевает ли встать перед линией обычным торможением
+static func _can_stop(c: Rec, room: float) -> bool:
+	return c.speed < 1.0 or c.speed * c.speed / (2.0 * COMFORT) + 1.0 <= room
+
+
+## разрешение было, а свет сменился: пока не въехал и успевает встать, отбираем
+func _revoke(c: Rec) -> void:
+	var st := c.ahead[0]
+	var len_: float = _span(c.lane)[1]
+	if not st.granted or c.siren or c.s >= len_:
+		return
+	var now: String = signals.way_light(c.lane.link, c.lane.dir)
+	if (now != "red" and now != "yellow") or not _can_stop(c, len_ - c.extra - c.s):
+		return
+	var e := _ends(c.lane)
+	var cluster: int = _cluster.get(e[1], 0)
+	if cluster != 0 and c.held.has(cluster):
+		if _cluster.get(e[0], 0) == cluster:
+			return # уже внутри большого перекрёстка: доезжает
+		_release(c, cluster)
+	st.granted = false
+	_coming[_key(st.lane)] -= 1
+
+
+## следующий подъезд совсем близко за поворотом и там не зелёный: тормозить заранее
+func _next_line(c: Rec, d: float) -> float:
+	var st := c.ahead[0]
+	var room: float = d + st.turn.len + _span(st.lane)[1] - c.extra
+	var now: String = signals.way_light(st.lane.link, st.lane.dir)
+	if (now != "red" and now != "yellow") or c.siren:
+		return INF
+	return sqrt(2.0 * COMFORT * maxf(0.0, room - 0.5))
+
+
 ## можно ли въехать из конца полосы на следующую: "" да, иначе почему нет
 func _may_enter(c: Rec, t: float) -> String:
 	var st := c.ahead[0]
 	var e := _ends(c.lane)
 	var cluster: int = _cluster.get(e[1], 0)
 	var inside: bool = cluster != 0 and _cluster.get(e[0], 0) == cluster and c.held.has(cluster)
-	if not inside and not c.siren:
+	if not inside and not c.siren and signals:
+		var now: String = signals.way_light(c.lane.link, c.lane.dir)
+		var room: float = _span(c.lane)[1] - c.extra - c.s
+		if now == "red" or (now == "yellow" and _can_stop(c, room)):
+			return "Light"
+		if now == "off" and (room > 2.0 or c.stopped < 1.0): # столб сбит: встал на секунду
+			return "Yield"
+	elif not inside and not c.siren:
 		var phase: String = G.phase_at(c.lane.link, c.lane.dir)
 		if phase != "" and light(phase, t) != "green":
 			# на жёлтый проезжает тот, кто уже не успеет остановиться
@@ -686,7 +747,7 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		reason = "Blocked"
 	var len_: float = _span(c.lane)[1]
 	var st := c.ahead[0]
-	if c.s < 0.0 or _turning(c):
+	if (c.s < 0.0 or _turning(c)) and (c.turn == null or c.turn.slow):
 		want = minf(want, TURN_SPEED)
 	elif st.side != 0: # к повороту сбрасывает плавно
 		want = minf(want, sqrt(TURN_SPEED * TURN_SPEED + 2.0 * COMFORT * maxf(0.0, len_ - c.s - 4.0)))
@@ -708,6 +769,8 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		limit = maxf(0.0, gap - 2.0)
 
 	# въезд на следующую полосу
+	if signals:
+		_revoke(c)
 	var d := len_ - c.s
 	var blind := dead_end(c.lane.link, c.lane.dir)
 	if blind: # не разворачивается против движения: доезжает до конца и уходит, когда не видно
@@ -718,7 +781,8 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 			remove(c.id)
 			gone += 1
 			return
-	elif d <= c.speed * c.speed / (2.0 * COMFORT) + 12.0 and not st.granted:
+	elif d - c.extra <= c.speed * c.speed / (2.0 * COMFORT) + 12.0 and not st.granted:
+		d = maxf(0.0, d - c.extra) # столько до линии бампером
 		var why := _may_enter(c, t)
 		if why == "Light":
 			c.light_at = t
@@ -732,6 +796,13 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 				state = why
 				reason = why
 			limit = minf(limit, maxf(0.0, d))
+	if signals and not blind:
+		var v := _next_line(c, maxf(0.0, len_ - c.s))
+		if v < want:
+			want = v
+			if v < 1.0: # ждёт свет перед самым поворотом: это не затор
+				reason = "Light"
+				c.light_at = t
 
 	var og := INF
 	if not obstacles.is_empty() or c.side != 0.0:
