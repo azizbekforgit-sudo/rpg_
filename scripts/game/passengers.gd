@@ -26,6 +26,7 @@ const BOARD_MOST := 9.0 ## с: не дошёл до двери, садится �
 const PATIENT := 2 ## столько раз стерпит, что толкнули или напугали до посадки
 const SHAKEN_FOR := 3.0 ## с: приходит в себя; столько же ждём запоздалый испуг от того же случая
 const SCARED := ["Fall", "Flee", "Cower", "HandsUp", "Fight", "Report"]
+const HURT := ["Fall", "Fight"] ## задели его самого; остальной испуг (чужая авария, гудок) проходит молча
 const OUT_GAP := 0.8 ## с между двумя выходящими
 const CHAT := [16.0, 30.0] ## с между фразами в пути
 const SAY_GAP := 4.0 ## с: чаще не говорит
@@ -389,8 +390,8 @@ func _calm(n: Variant) -> bool:
 	return n.state == "Walk"
 
 
-## лежит без сознания или исчез: поездки нет. Толкнули или напугали: встаёт, ворчит и всё равно едет,
-## но не больше PATIENT раз. true: сейчас ему не до поездки
+## лежит без сознания или исчез: поездки нет. Сбили с ног или полез драться: встаёт, ворчит и всё равно едет,
+## но не больше PATIENT раз. Просто испугался рядом: молча возвращается. true: сейчас ему не до поездки
 func _broken(r: Ride) -> bool:
 	var people := game.sys("people")
 	var busy := false
@@ -402,7 +403,7 @@ func _broken(r: Ride) -> bool:
 		if n.seat >= 0:
 			continue
 		if n.state in SCARED:
-			if _clock >= r.shaken_until and not _bother(r, 1):
+			if n.state in HURT and _clock >= r.shaken_until and not _bother(r, 1):
 				return true
 			r.shaken_until = maxf(r.shaken_until, _clock + 0.5)
 			if n.state != "Fall": # упал: сначала встанет сам

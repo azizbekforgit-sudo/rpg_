@@ -40,13 +40,13 @@ const NEXT_FROM := 350.0 ## м до конца поездки: предлага�
 const STOP_NEAR := 9.0 ## м от метки до машины
 const SLOW := 1.5 ## м/с: остановился
 const SEE := 100.0 ## м: ближе пассажир уже стоит на тротуаре
-const PATIENCE := 60.0 ## с сверху к дороге: столько ждёт пассажир
+const PATIENCE := 150.0 ## с сверху к дороге: столько ждёт пассажир
 const BOARD_FOR := 12.0 ## с: не сел за это время, заказ снят
 const BOARD_AWAY := 15.0 ## м: уехал, пока садился
 const OUT_FOR := 4.0 ## с ждём, пока выйдет
 const RESULT_FOR := 3.0 ## с на экране итог
 const LEFT_FOR := 25.0 ## с: вышел из машины и не вернулся
-const LEAST_HEALTH := 10.0 ## с пассажиром машину сильнее не разбить
+const LEAST_HEALTH := 10.0 ## пока идёт заказ, машину сильнее этого не разбить
 const SURE := 3.0 ## с: второе нажатие «отменить»
 # ===== звонки клиентов (память о них: clients.gd) =====
 const CALL_ANSWER := 25.0 ## с на ответ
@@ -84,6 +84,7 @@ var _next := {} ## взятый до конца текущего
 var _id := 0 ## пассажир
 var _car: Object = null ## машина заказа
 var _rode: Object = null ## чей crashed слушаем
+var _shield: Object = null ## кому стоит least_health
 var _pois: Array = [] ## {pos (studs), name}
 var _areas: Array = [] ## новые районы: {name, box: [x0, z0, x1, z1] в м}
 var _stops: Array = [] ## curbs(), считается один раз в другом потоке
@@ -548,6 +549,7 @@ func _begin(got: Dictionary) -> void:
 		_car = _driven()
 	_away = 0.0
 	_sure = 0.0
+	_protect(_car)
 	state = "pickup"
 	_left = way_now(order) / PACE + PATIENCE
 
@@ -570,15 +572,22 @@ func _start_ride() -> void:
 		phone.message(Words.f("Везём: %s", [name_of(order)]))
 
 
-## пассажир в этой машине: её удары идут в оценку и не разбивают её в ноль; null: поездка кончилась
+## пассажир в этой машине: её удары идут в оценку; null: поездка кончилась
 func _listen(car: Object) -> void:
 	if _rode != null and is_instance_valid(_rode) and _rode.crashed.is_connected(_on_crash):
 		_rode.crashed.disconnect(_on_crash)
-		_rode.set("least_health", 0.0)
 	_rode = car
 	if car:
 		car.crashed.connect(_on_crash)
-		car.set("least_health", LEAST_HEALTH)
+
+
+## машину заказа до конца заказа не разбить в ноль; null: заказ кончился
+func _protect(car: Object) -> void:
+	if _shield != null and is_instance_valid(_shield) and _shield != car:
+		_shield.set("least_health", 0.0)
+	_shield = car if car != null and is_instance_valid(car) else null
+	if _shield:
+		_shield.set("least_health", LEAST_HEALTH)
 
 
 func _arrived() -> void:
@@ -586,6 +595,7 @@ func _arrived() -> void:
 	_left = OUT_FOR
 	_ran = false
 	_listen(null)
+	_protect(null)
 	if _verdict != "fail":
 		_say("thanks" if int(_talked().get("stars", _stars())) >= 4 else "bad") # как оценит, так и прощается
 	_screen("Пассажир выходит", null)
@@ -706,6 +716,7 @@ func _cancel(why: String) -> void:
 ## человека отпускаем, где бы он ни был: ждёт, садится, едет
 func _let_go() -> void:
 	_listen(null)
+	_protect(null)
 	var crew := _crew()
 	var id := _id
 	_id = 0
@@ -1130,8 +1141,8 @@ func _in_car() -> bool:
 
 ## вышел или разбил: true, если заказа больше нет или надо ждать игрока
 func _lost(dt: float) -> bool:
-	# в пути разбитая машина пассажира не высаживает
-	if _car == null or not is_instance_valid(_car) or (state != "drive" and _car.health <= 0.0):
+	# разбитая машина заказ не снимает: пропадает он, только если машины нет или игрок ушёл
+	if _car == null or not is_instance_valid(_car):
 		_cancel("Машина разбита")
 		return true
 	if _in_car():
@@ -1148,6 +1159,7 @@ func _lost(dt: float) -> bool:
 func _pickup() -> void:
 	if _driven() and _driven() != _car: # пересел на другую свою
 		_car = _driven()
+		_protect(_car)
 	if _left <= 0.0:
 		_cancel("Пассажир не дождался")
 		return
