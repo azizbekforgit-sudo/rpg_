@@ -68,6 +68,7 @@ var _voice: AudioStreamPlayer
 var _ui: Control
 var _car: Object = null
 var _bothered := 0 ## звёзды за то, что пассажира задели ещё до посадки
+var _last_topic := {} ## id клиента -> тема прошлой поездки с ним
 
 
 func start() -> void:
@@ -113,6 +114,17 @@ func bothered(stars: int) -> void:
 		_bothered += stars
 
 
+## клиент говорит фразу call по телефону: голос и подпись; секунды, 0 если нет фразы
+func phone_call(id: String) -> float:
+	for p: Dictionary in data.get("passengers", []):
+		if p.id == id and _voice != null:
+			var sec := _say(id, _name(p), p.lines, "call")
+			if sec > 0.0:
+				_busy_until = _clock + sec + GAP
+			return sec
+	return 0.0
+
+
 ## {passenger, name, stars, reason, comment: [ru, uz]}; {} если разговора не было
 func result() -> Dictionary:
 	if _r.is_empty():
@@ -124,7 +136,7 @@ func result() -> Dictionary:
 		var list: Array = data.comments[reason]
 		var c: Dictionary = list.pick_random()
 		_r.comment = {reason = reason, text = [c.ru, c.uz]}
-	return {passenger = _r.p.id, name = _r.p.name.uz if Words.uz else _r.p.name.ru, stars = stars, reason = reason, comment = _r.comment.text}
+	return {passenger = _r.p.id, name = _name(_r.p), stars = stars, reason = reason, comment = _r.comment.text}
 
 
 func _reason(talk: int) -> String:
@@ -157,17 +169,37 @@ func _on_seated(id: int) -> void:
 	var npc: Variant = game.sys("people").get_npc(id)
 	if ride == null or npc == null or ride.kind == "follow": # за той машиной не до разговоров
 		return
-	var p := persona(data.passengers, npc.model, npc.stat)
+	# заказ с именем (who): садится именно этот человек, и только его можно узнать
+	var taxi := game.sys("taxi")
+	var who := str(taxi.order.get("who", "")) if taxi and taxi.get("_id") == id else ""
+	var p := {}
+	for q: Dictionary in data.passengers:
+		if q.id == who:
+			p = q
+	var clients := game.sys("clients")
+	var known: bool = not p.is_empty() and clients != null and clients.has_method("level") and clients.level(who) >= 1
+	if p.is_empty():
+		p = persona(data.passengers, npc.model, npc.stat)
 	if p.is_empty():
 		return
 	ride.chat = INF
 	ride.said_at = INF
 	_r = {id = id, p = p, kind = ride.kind, talk = 0, rude = false, joked = false, hits = 0, person = 0, fast = 0, late = false,
 		done = false, comment = {}, stage = "start", at = _clock + START_IN, again = false, total = 0.0, hit_at = -INF, fast_at = -INF,
-		things = 0, bothered = early, thing_at = -INF, complain_at = -INF, complaints = 0}
+		things = 0, bothered = early, thing_at = -INF, complain_at = -INF, complaints = 0,
+		known = known, topic = "topic"}
+	if known:
+		_r.topic = next_topic(clients.rides(who), _last_topic.get(who, "topic3"))
 	_car = ride.car
 	if _car:
 		_car.crashed.connect(_on_crash)
+
+
+## тема знакомого по числу прошлых поездок: дальше случайно, но не та же, что в прошлый раз
+static func next_topic(rides: int, last: String) -> String:
+	if rides <= 2:
+		return "topic2" if rides <= 1 else "topic3"
+	return ["topic", "topic2", "topic3"].filter(func(k: String) -> bool: return k != last).pick_random()
 
 
 ## пассажир по номеру модели; чужая модель: того же пола и возраста
@@ -317,10 +349,15 @@ func _ride(dt: float) -> void:
 		_open("end")
 	elif _r.stage == "start" and _clock >= _r.at:
 		_r.stage = "middle"
-		_open("start")
+		if _r.known: # знакомый здоровается сам, выбирать нечего
+			_queue.append({at = _clock, who = "rider", key = "again"})
+		else:
+			_open("start")
 	elif _r.stage == "middle" and _r.total > 0.0 and 1.0 - far / _r.total >= MIDDLE:
 		_r.stage = "wait"
-		_queue.append({at = _clock, who = "rider", key = "topic"})
+		_queue.append({at = _clock, who = "rider", key = _r.topic})
+		if _r.known:
+			_last_topic[_r.p.id] = _r.topic
 		_r.ask = true
 	elif _r.stage == "wait" and _r.get("ask", false) and _clock >= _r.at:
 		_r.ask = false
@@ -374,16 +411,27 @@ func choose(i: int) -> void:
 func _speak(q: Dictionary) -> void:
 	if _r.is_empty():
 		return
-	var owner := "player" if q.who == "player" else str(_r.p.id)
-	var lines: Array = data.player if q.who == "player" else _r.p.lines
-	var fit := range(lines.size()).filter(func(i: int) -> bool: return lines[i].key == q.key)
+	var hero: bool = q.who == "player"
+	var sec := _say("player" if hero else str(_r.p.id), "player" if hero else _name(_r.p), data.player if hero else _r.p.lines, q.key)
+	if sec > 0.0:
+		_busy_until = _clock + sec + GAP
+
+
+static func _name(p: Dictionary) -> String:
+	return p.name.uz if Words.uz else p.name.ru
+
+
+## голос и подпись одной фразы с этим ключом; секунды, 0 если такой нет
+func _say(owner: String, speaker: String, lines: Array, key: String) -> float:
+	var fit := range(lines.size()).filter(func(i: int) -> bool: return lines[i].key == key)
 	if fit.is_empty():
-		return
+		return 0.0
 	var n: int = fit.pick_random()
 	var line: Dictionary = lines[n]
 	var text: String = Talk.clean(line.uz) if Words.uz else line.ru
 	var sec := Hud.say_time(text)
 	var path := SOUND % [owner, n + 1]
+	_voice.stop()
 	if ResourceLoader.exists(path):
 		var stream: AudioStream = load(path)
 		_voice.stream = stream
@@ -391,13 +439,13 @@ func _speak(q: Dictionary) -> void:
 			_voice.bus = &"Voice"
 		_voice.play()
 		sec = maxf(sec, stream.get_length())
-	_busy_until = _clock + sec + GAP
 	var hud := game.sys("hud")
 	if hud:
-		hud.say("player" if q.who == "player" else (_r.p.name.uz if Words.uz else _r.p.name.ru), text, sec)
+		hud.say(speaker, text, sec)
 	var radio := game.sys("radio")
 	if radio:
 		radio.set("_talk", sec) # радио тише, пока говорят
+	return sec
 
 
 # ---------- выбор на экране ----------
