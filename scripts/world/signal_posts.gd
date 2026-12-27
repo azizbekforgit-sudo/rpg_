@@ -162,8 +162,7 @@ func _process(dt: float) -> void:
 			_tick = 0.0
 	_tick -= dt
 	if _tick <= 0.0:
-		_tick = 0.25
-		_light()
+		_tick = _light()
 
 
 func _plan(at: Vector3) -> void:
@@ -285,8 +284,9 @@ static func _yield_panel() -> ArrayMesh:
 	return mesh
 
 
-## лампы по way_light, пешеходный квадрат по walk_left
-func _light() -> void:
+## лампы по way_light, пешеходный квадрат по walk_left. Возвращает, через сколько секунд красить снова
+func _light() -> float:
+	var next := 0.25
 	var signals := game.sys("signals")
 	var paint := SignalLamps.paint()
 	var blink := Time.get_ticks_msec() / 500 % 2 == 0
@@ -297,6 +297,12 @@ func _light() -> void:
 		var on: int = SignalLamps.ORDER.get(state, -1)
 		if state == "off" or state == "":
 			on = 1 if blink else -1
+		elif state == "green":
+			var ends := SignalLamps.ending(signals, r.way.link, r.way.dir)
+			if ends > 0.0:
+				next = minf(next, SignalLamps.toggle_in(ends))
+				if not SignalLamps.lit(ends):
+					on = -1
 		var lamps: Array = r.node.get_meta("lamps")
 		for i in lamps.size():
 			(lamps[i] as MeshInstance3D).material_override = paint[i][1 if i == on else 0]
@@ -306,3 +312,4 @@ func _light() -> void:
 		(walk[0] as MeshInstance3D).material_override = paint[2 if go else 0][1]
 		(walk[1] as Label3D).text = str(ceili(left)) if go else ""
 		(walk[1] as Label3D).modulate = SignalLamps.ON[2]
+	return next

@@ -9,6 +9,8 @@ const OFF := [Color(0.22, 0.05, 0.04), Color(0.2, 0.16, 0.04), Color(0.04, 0.16,
 const ON := [Color(1.0, 0.18, 0.12), Color(1.0, 0.72, 0.1), Color(0.15, 1.0, 0.45)]
 const SHINE := 1.5 ## во столько раз ярче белого горящая лампа: вокруг неё появляется ореол
 const ORDER := {red = 0, yellow = 1, green = 2}
+const ENDING := 3.0 ## с: столько зелёный мигает перед жёлтым
+const HALF := 0.25 ## с горит, столько же нет
 
 var game ## берём у props
 var _shown := {} ## id -> {node, phase, lamps: [[узел, цвет, одна в головке]], at}
@@ -33,6 +35,22 @@ static func paint() -> Array:
 			pair.append(m)
 		_paint.append(pair)
 	return _paint
+
+
+## с до жёлтого, если зелёный уже мигает; 0: горит ровно (рано, не зелёный или служба без way_left)
+static func ending(signals: Node, link: int, dir: int) -> float:
+	var left: float = signals.way_left(link, dir) if signals and signals.has_method("way_left") else 0.0
+	return left if left < ENDING else 0.0
+
+
+## горит ли мигающая лампа, когда до жёлтого left секунд
+static func lit(left: float) -> bool:
+	return int(left / HALF) % 2 == 0
+
+
+## через сколько секунд она переключится: тогда и красить снова, иначе мигает неровно
+static func toggle_in(left: float) -> float:
+	return fmod(left, HALF) + 0.005
 
 
 ## 0 красная, 1 жёлтая, 2 зелёная: по краске секции карты
@@ -70,6 +88,7 @@ func _physics_process(dt: float) -> void:
 		s.node.visible = not props._down.has(id) # сбитый уехал вместе с лампами
 		var signals: Node = game.sys("signals")
 		for lamp: Array in s.lamps:
+			var on := true
 			var way: Dictionary = lamp[2]
 			var state: String = signals.way_light(way.link, way.dir) if signals and not way.is_empty() and signals.has_method("way_light") else ""
 			var now := 0
@@ -77,11 +96,15 @@ func _physics_process(dt: float) -> void:
 				now = 1 if Time.get_ticks_msec() / 500 % 2 == 0 else -1
 			elif state != "":
 				now = ORDER[state]
+				var left := ending(signals, way.link, way.dir) if state == "green" else 0.0
+				if left > 0.0:
+					on = lit(left)
+					_wait = minf(_wait, toggle_in(left))
 			else:
 				now = ORDER[traffic.light(s.phase)]
 			var single: bool = lamp[3]
 			var colour: int = maxi(now, 0) if single else lamp[1]
-			(lamp[0] as MeshInstance3D).material_override = _paint[colour][1 if colour == now else 0]
+			(lamp[0] as MeshInstance3D).material_override = _paint[colour][1 if colour == now and on else 0]
 
 
 func _build(rec: Dictionary, props: Node) -> void:
