@@ -159,13 +159,37 @@ func _limit(from: Vector3) -> void:
 			s.hidden = i >= most
 
 
-func _ground(s: Shown, at: Vector3) -> float:
+func _ground(npc: Variant) -> float:
+	var at: Vector3 = npc.pos
+	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.7, at + Vector3.DOWN * 0.9, Layers.CITY)
-	var got := get_world_3d().direct_space_state.intersect_ray(q)
+	var got := space.intersect_ray(q)
 	# только пол и тротуар: на крышу машины и на игрока не залезаем
-	if got.is_empty() or not got.collider is StaticBody3D or absf(got.position.y - at.y) > 0.6:
+	if not got.is_empty() and got.collider is StaticBody3D and absf(got.position.y - at.y) <= 0.6:
+		return got.position.y
+	# пола рядом нет (провалился или завис): все поверхности от +3 до -3 м, берём ближнюю к человеку
+	var best := INF
+	var from := at + Vector3.UP * 3.0
+	var bottom := at + Vector3.DOWN * 3.0
+	for i in 8:
+		q = PhysicsRayQueryParameters3D.create(from, bottom, Layers.CITY)
+		got = space.intersect_ray(q)
+		if got.is_empty():
+			break
+		var hit: Vector3 = got.position
+		if got.collider is StaticBody3D and absf(hit.y - at.y) < absf(best - at.y):
+			# над полом 1,7 м свободно, иначе встанет под стол или внутрь крыши
+			var up := PhysicsRayQueryParameters3D.create(hit + Vector3.UP * 1.7, hit + Vector3.UP * 0.05, Layers.CITY)
+			if space.intersect_ray(up).is_empty():
+				best = hit.y
+		from = hit + Vector3.DOWN * 0.05
+		if from.y <= bottom.y:
+			break
+	if best == INF:
 		return at.y
-	return got.position.y
+	npc.pos.y = best
+	npc.base.y = best
+	return best
 
 
 func _process(dt: float) -> void:
@@ -210,7 +234,7 @@ func _process(dt: float) -> void:
 		s.ray_left -= dt
 		if s.ray_left <= 0 or s.ground == INF:
 			s.ray_left = 0.3
-			s.ground = _ground(s, npc.pos)
+			s.ground = _ground(npc)
 		var want := Vector3(npc.pos.x, s.ground, npc.pos.z)
 		var was := s.root.position
 		if was.distance_to(want) > 3.0:

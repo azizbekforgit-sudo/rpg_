@@ -465,6 +465,7 @@ func _run_over(n: Npc, got: Dictionary, half: Vector3, speed: float, car: Dictio
 
 ## сдвинуть, но не сквозь дом
 func _shift(n: Npc, move: Vector3) -> void:
+	move.y = 0.0
 	if is_inside_tree() and move.length() > 0.001:
 		var from := n.pos + Vector3.UP * 0.9
 		var q := PhysicsRayQueryParameters3D.create(from, from + move + move.normalized() * 0.4, Layers.CITY)

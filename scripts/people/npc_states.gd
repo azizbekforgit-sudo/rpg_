@@ -23,6 +23,7 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 			b.say(n, "argue")
 			if d.get("pos") != null:
 				var away: Vector3 = n.pos - d.pos
+				away.y = 0.0 # d.pos бывает серединой машины: без этого уходит под асфальт
 				if away.length() > 0.1 * S:
 					b.move(n, [n.pos + away.normalized() * 3.0], b.walk_speed(n))
 		"Cower": # прячется, пока 6 с не будет тихо
@@ -375,14 +376,20 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			d.turn = 0.0
 			var from: Vector3 = n.pos - pos
 			var angle := atan2(from.z, from.x) + (0.6 if n.id % 2 == 0 else -0.6)
-			b.move(n, [pos + Vector3(cos(angle), 0, sin(angle)) * 2.5], b.run_speed(n) * 0.4)
+			var spot: Vector3 = pos + Vector3(cos(angle), 0, sin(angle)) * 2.5
+			spot.y = n.pos.y
+			b.move(n, [spot], b.run_speed(n) * 0.4)
 			if fx and b.random() < 0.15:
 				fx.npc_show(n.id, "Taunt_Come" if b.random() < 0.5 else "Taunt_Neck")
 		return ""
 	var want := 1.2 if slot else 2.5
 	if dist > want + 0.5 * S:
 		d.wind = -1.0
-		b.move(n, [pos + (n.pos - pos).normalized() * want], b.run_speed(n))
+		var from_enemy: Vector3 = n.pos - pos
+		from_enemy.y = 0.0
+		var goal: Vector3 = pos + from_enemy.normalized() * want
+		goal.y = n.pos.y
+		b.move(n, [goal], b.run_speed(n))
 		return ""
 	b.stop(n)
 	if not slot:
@@ -428,6 +435,7 @@ static func _flee(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		b.move(n, [FootGraph.pos[next]], speed)
 	else:
 		var away: Vector3 = n.pos - d.pos
+		away.y = 0.0
 		away = away.normalized() if away.length() > 0.1 * S else Vector3.RIGHT
 		b.move(n, [n.pos + away * (20.0 * S)], speed)
 	return ""
