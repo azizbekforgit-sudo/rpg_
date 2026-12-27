@@ -85,6 +85,13 @@ void fragment() {
 	float r = look.x;
 	vec3 normal = up;
 	int sort = clamp(int(plate.x + 0.5), 0, 8);
+	// газон, нарисованный у друга плиткой: ровная зелёная грань у земли это трава, какой бы ни был материал
+	if (sort != 6 && sort != 8 && plate.w > 0.5 && up.y > 0.9 && wpos.y < 0.6 && min(plate.y, plate.z) > 0.8
+			&& COLOR.g > COLOR.r * 1.09 && COLOR.g > COLOR.b * 1.35 && COLOR.r > COLOR.g * 0.2) {
+		sort = 6;
+		r = 1.0;
+		base = mix(base, vec3(dot(base, vec3(0.3, 0.6, 0.1))) * vec3(1.25, 1.02, 0.65), 0.4);
+	}
 	if (fine > 0.0 && sort < 8) {
 		vec2 w = fwidth(face) + vec2(0.0001);
 		float near = fine * (1.0 - smoothstep(30.0, 110.0, length(VERTEX)));

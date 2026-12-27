@@ -13,7 +13,7 @@ import load
 from friend import houses as friend_parts
 
 SEC = 17.4; STAIR_AT = 6.4; STAIR = 2.6      # секция P5: пролёты 3,2 3,2 | 2,6 лестница | 2,6 3,2 2,6
-DOOR_X = -0.61                               # дверь в клетке лестницы (HouseStairs.path), в зеркальной секции наоборот
+DOOR_X = -0.63                               # HouseKit.DOOR_OFF: дверь от середины клетки, в зеркальной секции тоже слева
 NEAR = 2.2                                   # деталь старого дома: середина в контуре дома + столько
 STREET_Y = 0.303                             # верх тротуара улиц
 OLD = re.compile(r'/(DetailedBuildings|Buildings|Landmarks)/(Bldg_\d+|s\d+_b\d+)(/|$)')   # дома старой карты
@@ -43,8 +43,8 @@ def doors(h):
     if h['type'] != 'P5':
         return []                             # у других типов вход стоит не по секциям: добавить вместе с их моделями
     n = max(1, int(h['sections'])); s = h['length'] / n; k = (s - STAIR) / (SEC - STAIR)
-    at = STAIR_AT * k + STAIR / 2 - s / 2 + DOOR_X
-    return [-h['length'] / 2 + s * (i + .5) + (-at if i % 2 else at) for i in range(n)]
+    at = STAIR_AT * k + STAIR / 2 - s / 2
+    return [-h['length'] / 2 + s * (i + .5) + (-at if i % 2 else at) + DOOR_X for i in range(n)]
 
 
 def main():
