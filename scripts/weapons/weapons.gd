@@ -313,6 +313,8 @@ func draw_gun(on: bool) -> void:
 		combat._set_block(false)
 		combat.aimed = {}
 	armed = on
+	if on:
+		_player.drop_phone()
 	aiming = false
 	_held = false
 	_reloading = false # убрал: патроны не добавляются

@@ -305,6 +305,7 @@ func _can_hit() -> bool:
 ## рука идёт по нажатию: ждать, пока кнопку отпустят, значит отвечать с опозданием
 func press() -> void:
 	if _can_hit():
+		_player.drop_phone()
 		_pressed_at = now()
 		rules.request("p1", "light")
 
@@ -361,6 +362,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var begin: Dictionary = _touches[event.index]
 			_touches.erase(event.index)
 			if now() - begin.at <= TAP_TIME and event.position.distance_to(begin.pos) <= TAP_MOVE and _on_foot() and _enemy_near():
+				_player.drop_phone()
 				rules.request("p1", "light")
 		return
 	if event.is_action_pressed("attack"):

@@ -6,6 +6,7 @@ signal landed_hit(target)
 signal stepped(speed: float) ## стопа коснулась земли, м/с
 signal jumped
 signal landed(power: float) ## 0..1
+signal phone_closed ## телефон убрала сама игра: бег, удар, оружие, урон
 
 const MODEL := 133 ## герой ролика (tools/plan4_people.py)
 const RADIUS := 0.33
@@ -27,6 +28,12 @@ const LAND_DIP := 0.4 ## присед при посадке, доля позы C
 const LAND_TIME := 0.3 ## с
 # ========================================
 const DEAD_TIME := 3.0
+# ===== телефон в левой руке =====
+const PHONE_POCKET := 0.25 ## с: рука идёт в карман
+const PHONE_UP := 0.45 ## с: телефон перед грудью
+const PHONE_AWAY := 1.5 ## убирает во столько раз быстрее: 0,3 с
+const POCKET_ARM := {LeftShoulder = Vector3(-12, 0, -5), LeftElbow = Vector3(40, 0, 0)}
+const CHEST_ARM := {LeftShoulder = Vector3(24, -28, 2), LeftElbow = Vector3(98, 0, 0), LeftWrist = Vector3(6, 0, 0), Neck = Vector3(-24, 6, 0)}
 
 var game: Game
 var active := true ## false: видео, меню, посадка. Меняет только core/state.gd
@@ -56,6 +63,9 @@ var _seat: Variant
 var _dead := 0.0
 var _why := "hurt" ## почему упал: ключ FAIL_TEXT в hud.gd
 var _fade: ColorRect
+var _phone_on := false ## просили достать
+var _phone_held := false ## модель сейчас в руке
+var _phone_t := 0.0
 
 
 func _ready() -> void:
@@ -116,6 +126,22 @@ func seated() -> bool:
 	return _car != null
 
 
+## достать или убрать телефон. За рулём руки не трогаем
+func phone(on: bool) -> void:
+	_phone_on = on and _dead <= 0
+
+
+func phone_open() -> bool:
+	return _phone_on
+
+
+## игра сама убирает телефон: экран телефона узнаёт по phone_closed
+func drop_phone() -> void:
+	if _phone_on:
+		_phone_on = false
+		phone_closed.emit()
+
+
 func show_pose(pose: String, opts := {}) -> void:
 	_show = pose
 	_show_opts = opts
@@ -137,6 +163,7 @@ func hurt(dmg: float, from_who: Variant = null) -> void:
 			game.sys("save").store("vest", vest)
 	hp = maxf(0.0, hp - dmg)
 	_last_hurt = _clock
+	drop_phone()
 	if hp <= 0:
 		_why = "knocked_out" if from_who is Dictionary and from_who.get("kind", "") == "npc" else "hurt"
 		_dead = DEAD_TIME
@@ -204,6 +231,8 @@ func _move(dt: float) -> void:
 		jump = is_on_floor() and Keys.take("jump")
 		if Input.is_action_pressed("sprint"):
 			speed *= SPRINT
+			if dir.length() > 0.1:
+				drop_phone()
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(dir * speed, (LED if not active else (START if dir.length() > 0.1 else STOP)) * dt)
 	velocity.x = flat.x
 	velocity.z = flat.z
@@ -334,6 +363,38 @@ func _animate(dt: float) -> void:
 		person.set_bone_pose_position(0, _from_pos.lerp(person.get_bone_pose_position(0), k))
 	_land(kind)
 	_lean(dt, kind)
+	_phone_arm(dt)
+
+
+## поверх любой позы: левая рука в карман, потом телефон перед грудью, взгляд вниз, палец двигается
+func _phone_arm(dt: float) -> void:
+	var held := _phone_on and not _car and _dead <= 0
+	if held != _phone_held:
+		_phone_held = held
+		PhoneModel.hold(person, held, game)
+	if _car:
+		_phone_t = 0.0
+	else:
+		_phone_t = move_toward(_phone_t, PHONE_UP if held else 0.0, dt * (1.0 if held else PHONE_AWAY))
+	if _phone_t <= 0.0:
+		return
+	var down := smoothstep(0.0, PHONE_POCKET, _phone_t)
+	var up := smoothstep(PHONE_POCKET, PHONE_UP, _phone_t)
+	for joint: String in CHEST_ARM:
+		var b := person.find_bone(joint)
+		if b < 0:
+			continue
+		var q := person.get_bone_pose_rotation(b)
+		if POCKET_ARM.has(joint):
+			q = q.slerp(_turn(POCKET_ARM[joint]), down)
+		var chest: Vector3 = CHEST_ARM[joint]
+		if joint == "LeftWrist": # большой палец листает
+			chest.z += sin(_clock * 9.0) * 5.0 * maxf(0.0, sin(_clock * 1.3))
+		person.set_bone_pose_rotation(b, q.slerp(_turn(chest), up))
+
+
+static func _turn(degrees: Vector3) -> Quaternion:
+	return Quaternion(Basis.from_euler(degrees * PI / 180.0, EULER_ORDER_XYZ))
 
 
 ## посадка: ноги пружинят в сторону готовой позы Cower и обратно
