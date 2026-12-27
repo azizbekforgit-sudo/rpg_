@@ -22,6 +22,11 @@ const REACH := {step = 18.0, run = 26.0, cloth = 8.0, swing = 14.0, hit = 35.0, 
 	npc = 28.0, sigh = 8.0}
 const DEFAULT_REACH := 30.0
 const PITCH := 0.07 ## разброс высоты у коротких
+const SHOUT_REACH := 45.0 ## м: докуда слышно крик из npc2
+const TALK_REACH := 14.0 ## м: обычную речь
+const SHOUTS := ["crash_shout", "honk_wait", "cut_off", "red_run"]
+const AIR_CUTOFF := 9000.0 ## Гц: фильтр на расстоянии
+const CAB_CUTOFF := 2800.0 ## Гц: голос из закрытой машины глуше
 ## фон: громкость на полной силе
 const BEDS := {city_day = 0.5, city_night = 0.4, wind = 0.35, leaves = 0.5, birds = 0.5, crickets = 0.45, water = 0.6, fountain = 0.9, crowd = 0.5, bazaar = 0.8,
 	cafe = 0.7, shop = 0.6, park = 0.55, station = 0.7, construction = 0.7, fir = 0.6, siren_ambulance = 0.5, hose = 0.9, fire = 1.0}
@@ -153,7 +158,7 @@ func _ready() -> void:
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(n), bus_db(n))
 	for i in int(SHARE.pc.shots):
 		var p := AudioStreamPlayer3D.new()
-		p.attenuation_filter_cutoff_hz = 9000.0
+		p.attenuation_filter_cutoff_hz = AIR_CUTOFF
 		add_child(p)
 		_shots.append(p)
 	for i in SCREENS:
@@ -178,6 +183,7 @@ func start() -> void:
 	_link("player", "jumped", func() -> void: play("jump", game.focus().global_position, 0.5))
 	_link("player", "landed", _on_landed)
 	_link("people", "said", _on_said)
+	_link("people", "spoke", _on_spoke)
 	_link("people", "stimulus", _on_stimulus)
 	var people := game.sys("people")
 	var view: Object = people.get("view") if people else null
@@ -217,6 +223,15 @@ func play(name_: String, pos: Vector3, volume := 1.0, bus := &"World", pitch := 
 	if stream == null or focus == null:
 		return
 	var reach: float = REACH.get(head, DEFAULT_REACH)
+	var shift := 1.0 if head == "npc" else randf_range(1.0 - PITCH, 1.0 + PITCH) # голос человека не меняем
+	_shot(stream, pos, reach, volume, bus, pitch * shift)
+
+
+## свободный источник, иначе самый дальний из звучащих; дальше reach не играем
+func _shot(stream: AudioStream, pos: Vector3, reach: float, volume: float, bus: StringName, pitch: float, cutoff := AIR_CUTOFF) -> void:
+	var focus: Node3D = game.focus() if game else null
+	if stream == null or focus == null:
+		return
 	var far := focus.global_position.distance_to(pos) / reach
 	if far >= 1.0:
 		return
@@ -237,10 +252,22 @@ func play(name_: String, pos: Vector3, volume := 1.0, bus := &"World", pitch := 
 	best.unit_size = maxf(1.5, reach / 9.0)
 	best.max_distance = reach
 	best.volume_db = linear_to_db(volume)
-	best.pitch_scale = pitch * (1.0 if head == "npc" else randf_range(1.0 - PITCH, 1.0 + PITCH)) # голос человека не меняем
+	best.pitch_scale = pitch
+	best.attenuation_filter_cutoff_hz = cutoff
 	best.set_meta("far", far)
 	best.global_position = pos
 	best.play()
+
+
+## гудок из места pos. style: "short", "double", "long" (нервный, 1,2 с). Тон свой у каждого id
+func honk(pos: Vector3, kind: String, id: int, style := "short") -> void:
+	var motor := CarExtras.motor(kind)
+	var tail: String = motor if motor in ["mini", "truck"] else "sedan"
+	var tone := 0.85 + 0.3 * fposmod(id * 0.618034, 1.0)
+	var stream := pick(("horn_long_" if style == "long" else "horn_") + tail)
+	_shot(stream, pos, REACH.horn, 0.9, &"Cars", tone)
+	if style == "double":
+		get_tree().create_timer(0.45, false).timeout.connect(func() -> void: _shot(stream, pos, REACH.horn, 0.9, &"Cars", tone))
 
 
 func screen(name_: String, volume := 1.0) -> void:
@@ -321,6 +348,19 @@ func _on_said(id: int, reason: String, n: int) -> void:
 	elif reason == "argue" and randf() < 0.2 and _once("sigh", 10.0):
 		var from := at
 		get_tree().create_timer(2.0, false).timeout.connect(func() -> void: play("sigh_" + sex(npc.model), from, 0.7, &"People"))
+
+
+## people.spoke: фраза из assets/sounds/npc2; нет файла: остаётся только подпись
+func _on_spoke(id: int, line: Dictionary) -> void:
+	var name_ := str(line.get("file", "")).get_file().get_basename()
+	var path := "res://assets/sounds/npc2/%s.ogg" % name_
+	var npc: Variant = game.sys("people").get_npc(id)
+	if name_ == "" or npc == null or not ResourceLoader.exists(path):
+		return
+	var car: Variant = npc.ride if is_instance_valid(npc.ride) else null
+	var at: Vector3 = (car.global_position if car else npc.pos) + Vector3.UP * 1.6
+	var shout := SHOUTS.any(func(r: String) -> bool: return r in name_)
+	_shot(load(path), at, SHOUT_REACH if shout else TALK_REACH, TALK * (0.85 if car else 1.0), &"Voice", 1.0, CAB_CUTOFF if car else AIR_CUTOFF)
 
 
 func _on_stimulus(kind: String, pos: Vector3, data: Dictionary) -> void:
