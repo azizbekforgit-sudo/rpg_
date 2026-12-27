@@ -16,6 +16,8 @@ const YARD_CARS := [0, 1] ## двор, очень узкий проезд
 const NARROW_CARS := [1, 2] ## жилая улица
 const ROAD_CARS := [9, 11] ## обычная улица
 const AVENUE_CARS := [20, 24] ## проспект
+const WIDE_NEED := 2.6 / 0.28 ## studs: полоса у́же этой без грузовиков и фургонов
+const WIDE := ["truck", "van", "furgoncha"]
 const YARD_WIDTH := 2.8 / 0.28 ## studs: полоса у́же этой уже дворовый проезд
 const NARROW_MOST := 3 ## на узких улицах машин разом в радиусе NARROW_NEAR
 const AVENUE_WEIGHT := 3.0 ## во столько раз чаще машина появляется на проспекте, чем во дворе рядом
@@ -136,7 +138,7 @@ static func main_part() -> Dictionary:
 	var seen := {}
 	var best := {}
 	for first in range(1, G.links.size()):
-		if seen.has(first):
+		if seen.has(first) or G.walled.has(first):
 			continue
 		seen[first] = true
 		var part := {first: true}
@@ -145,7 +147,7 @@ static func main_part() -> Dictionary:
 			var l: Dictionary = G.links[open.pop_back()]
 			for node: int in [l.a, l.b]:
 				for id: int in G.nodes[node].links:
-					if not seen.has(id):
+					if not seen.has(id) and not G.walled.has(id):
 						seen[id] = true
 						part[id] = true
 						open.append(id)
@@ -659,7 +661,7 @@ static func pick_model(x: float, narrow: bool) -> String:
 	for model: String in WEIGHTS:
 		x -= WEIGHTS[model]
 		if x <= 0.0:
-			return "sedan" if model == "truck" and narrow else model
+			return "sedan" if narrow and model in WIDE else model
 	return "sedan"
 
 
@@ -765,7 +767,7 @@ func _try_spawn() -> bool:
 			continue
 		if is_quiet(p) or nearest(p * S, GAP * S) >= 0 or (Core.narrow(id) and _narrow_taken(p)) or _car_near(p):
 			continue
-		var c := core.add(id, dir, s, pick_model(randf(), int(l.flags) % 2 == 1), randi_range(1, maxi(G.lane_count(id, dir), 1)))
+		var c := core.add(id, dir, s, pick_model(randf(), int(l.flags) % 2 == 1 or l.w < WIDE_NEED), randi_range(1, maxi(G.lane_count(id, dir), 1)))
 		if c:
 			c.speed = Core.SPEEDS[l.speed] * 0.7
 			_born[c.id] = _clock

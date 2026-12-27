@@ -129,7 +129,7 @@ func test_street_cars(t: Object) -> void:
 	for id in range(1, G.links.size()):
 		var want: Array = traffic.cars_for(id, 0.0)
 		if T.avenue(id):
-			t.ok(want == [12, 14], "проспект")
+			t.ok(want == [20, 24], "проспект")
 			break
 	t.ok(traffic.cars_for(0, INF) == [0, 1], "вдали от дорог")
 

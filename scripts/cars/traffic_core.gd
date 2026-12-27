@@ -11,6 +11,7 @@ const ACCEL := 14.0
 const BRAKE := 40.0
 const COMFORT := 24.0 ## обычное торможение: начинают заранее, BRAKE только на крайний случай
 const JERK := 70.0 ## studs/с³: как быстро нарастает разгон и торможение
+const WALL_COST := 600.0 ## studs к цене пути по связи со стеной
 const NARROW_CHANCE := 0.02 ## во сколько раз реже сворачивают с дороги в узкую улицу
 const BODY := 7.4 ## studs: ширина кузова с зазором, на полосе у́же прижимаемся к краю
 const SIDE_RIGHT := 2.5 ## насколько можно прижаться вправо, объезжая помеху
@@ -167,7 +168,7 @@ static func dead_end(link: int, dir: int) -> bool:
 	if G.lane_count(link, dir) < 1 or G.lane_count(link, -dir) > 0:
 		return false
 	var l: Dictionary = G.links[link]
-	return G.exits(l.b if dir > 0 else l.a, link).is_empty()
+	return G.open_exits(l.b if dir > 0 else l.a, link).is_empty()
 
 
 ## отступ стоп-линии от узла
@@ -260,7 +261,9 @@ func _make_turn(a: Lane, b: Lane) -> Turn:
 func _choose(l: Lane, forced: Lane) -> Step:
 	var to: int = _ends(l)[1]
 	var u: Vector3 = G.lane_point(l.link, l.i * l.dir, 1.0)[1]
-	var exits: Array = G.exits(to, l.link)
+	var exits: Array = G.open_exits(to, l.link)
+	if forced and G.walled.has(forced.link): # маршрут ведёт к цели у стены
+		exits = G.exits(to, l.link).filter(func(e: Dictionary) -> bool: return not G.walled.has(e.link) or e.link == forced.link)
 	if exits.is_empty():
 		exits = [{link = l.link, dir = -l.dir}]
 	var opts := []
@@ -1012,7 +1015,7 @@ func route(c: Rec, target: Vector3) -> bool:
 		var to: int = _ends(cur.l)[1]
 		for e: Dictionary in G.exits(to, cur.l.link):
 			var l := Lane.new(e.link, e.dir, 1)
-			var d: float = cur.d + G.links[e.link].len
+			var d: float = cur.d + G.links[e.link].len + (WALL_COST if G.walled.has(e.link) else 0.0)
 			if not cost.has(k.call(l)) or d < cost[k.call(l)]:
 				cost[k.call(l)] = d
 				from[k.call(l)] = cur.l

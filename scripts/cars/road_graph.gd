@@ -10,12 +10,17 @@ static var y := 0.6
 static var nodes: Array = [null] ## {pos, cross, light, links}
 static var links: Array = [null] ## {a, b, fwd, back, w, median, speed, spawn, flags, len}
 static var _grid := {}
+static var walled := {} ## id связи -> true: на полосе дом или забор (road_blocks.json), поток сюда не едет
 
 
 static func _static_init() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/road_graph.json"))
 	if data is Dictionary:
 		load_data(data)
+	var blocks: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/road_blocks.json"))
+	if blocks is Dictionary:
+		for w: Array in blocks.get("walls", []):
+			walled[int(w[0])] = true
 
 
 static func load_data(data: Dictionary) -> void:
@@ -23,6 +28,7 @@ static func load_data(data: Dictionary) -> void:
 	nodes = [null]
 	links = [null]
 	_grid = {}
+	walled = {}
 	for n: Array in data.nodes:
 		nodes.append({pos = Vector3(n[0], y, n[1]), cross = n[2] > 0, light = n[3] > 0, links = []})
 	for l: Array in data.links:
@@ -117,6 +123,11 @@ static func exits(node: int, from_link := 0) -> Array:
 		elif l.b == node and l.back > 0:
 			out.append({link = id, dir = -1})
 	return out
+
+
+## выходы для потока: без связей, где на полосе стена
+static func open_exits(node: int, from_link := 0) -> Array:
+	return exits(node, from_link).filter(func(e: Dictionary) -> bool: return not walled.has(e.link))
 
 
 ## по какой фазе светофора въезжают в узел в конце связи: "NS" | "EW" | "" (светофора нет)

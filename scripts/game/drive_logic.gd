@@ -134,6 +134,7 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3, end
 	var goals: Dictionary = ends[1] if ends.size() == 2 else roads_at(graph, to)
 	var open := []
 	var cost := {}
+	var walled: Variant = graph.get("walled") # на полосе стена: дорого, но не запрет: у стены может быть цель
 	for link: int in starts:
 		var dir := heading(graph, link, look)
 		# развернуться на месте часто короче, чем ехать вокруг
@@ -180,6 +181,8 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3, end
 			# дворы дороже, крутой поворот тоже: едем по улицам, как люди
 			var turn := absf(_course(graph, cur.link, cur.dir).angle_to(_course(graph, e.link, e.dir)))
 			var d: float = cur.d + graph.links[e.link].len * (1.5 if narrow(graph, e.link) else 1.0) + (60.0 if turn > 1.2 else 0.0) + (300.0 if turn > 2.3 else 0.0)
+			if walled != null and walled.has(e.link):
+				d += 600.0
 			if not cost.has(key) or d < cost[key]:
 				cost[key] = d
 				var far: Vector3 = graph.nodes[far_node(graph, e.link, e.dir)].pos
