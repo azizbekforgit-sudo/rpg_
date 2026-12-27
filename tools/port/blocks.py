@@ -5,11 +5,12 @@
 import sys,json,math,struct,pathlib,collections,zlib,pickle,re
 for _s in(sys.stdout,sys.stderr):_s.reconfigure(encoding='utf-8',errors='replace')
 ROOT=pathlib.Path(__file__).resolve().parents[2]
-TYPES=('P5','G7','K4','D8')          # для каких типов уже есть модель
+TYPES=('P5','G7','K4','D8','S')      # для каких типов уже есть модель
 BLDG=re.compile(r'/(DetailedBuildings|Buildings|Landmarks)/(Bldg_\d+|s\d+_b\d+)(/|$)')     # дома старой карты
 CELL,AROUND,GROUND,DEFAULT=192,2.2,.25,(226,219,203)
-SEC,SEC_MIN,SEC_MAX,WIDE=17.4,14.,21.,22.      # секция, её допустимая длина; шире WIDE это не дом-пластина
+SEC,SEC_MIN,SEC_MAX,WIDE=17.4,14.,21.,22.      # секция, её допустимая длина; шире WIDE это не дом-пластина (школ это не касается)
 TOWER_X,TOWER_Z,TOWER_FREE=5.2,5.7,6.   # башня вдоль и поперёк дома; сколько должно быть свободно за торцом
+TOWERED=('G7','K4','D8')
 
 def houses():return json.load(open(ROOT/'docs/plan16/houses.json',encoding='utf-8'))
 
@@ -23,6 +24,7 @@ def sections(h):
 
 def doors(h):
     """середины дверей вдоль дома (местная X модели), как у HouseKit и blocks_check.py"""
+    if h['type']=='S':return [0.]                # у школы один вход посередине дворовой стены (SchoolKit.doors)
     t=h.get('tower',0)
     if t:                                        # вход в 3,17 м от стыка башни с корпусом, у K4 в 1,25 м (GalleryKit.doors)
         joint=h['length']/2-(TOWER_X if abs(t)==2 else 0)
@@ -48,7 +50,7 @@ def towers(new,all_,street):
     placed=[]
     for h in new:
         h['tower']=0
-        if h['type']=='P5':continue
+        if h['type'] not in TOWERED:continue
         near=[box[o['id']] for o in all_ if o['id']!=h['id'] and math.hypot(o['x']-h['x'],o['z']-h['z'])<(math.hypot(o['length'],o['width'])+h['length']+h['width'])/2+TOWER_FREE+1]
         for end in(1,-1):
             zone=tower_poly(h,end,TOWER_FREE)
@@ -58,7 +60,7 @@ def towers(new,all_,street):
 
 def replaced():
     """дома, которые строятся заново: houses.py их не трогает"""
-    return [{**h,'sections':sections(h)} for h in houses() if h['type'] in TYPES and h['width']<=WIDE]
+    return [{**h,'sections':sections(h)} for h in houses() if h['type'] in TYPES and (h['type']=='S' or h['width']<=WIDE)]
 
 def main():
     import numpy as np,shapely
@@ -109,6 +111,15 @@ def main():
             keep|=(out>.9)&(top[idx]<1.2)&(np.maximum(size[idx,0],size[idx,2])<2.5)          # скамейки и урны во дворе
             for o in others:                                                                 # чужой дом вплотную не трогаем
                 if math.hypot(o['x']-h['x'],o['z']-h['z'])<r+math.hypot(o['length'],o['width'])/2:keep|=(out>0)&(outside(o,xz[idx])<=0)
+            if h['type']=='S':
+                # переходы между корпусами друга: снаружи всех корпусов школы и не дальше 6 м сразу от двух
+                O=np.array([outside(o,xz[idx]) for o in new if o['type']=='S' and o['id'].split(':')[0]==h['id'].split(':')[0]])
+                keep|=(O.min(0)>.3)&((O<6).sum(0)>=2)
+                for s in signs:                                                          # щит под вывеской школы
+                    n,up=np.array(s['normal'],float),np.array(s['up'],float);d=P[idx][:,[3,7,11]]-s['pos']
+                    keep|=((np.abs(d@np.cross(up,n))<=s['w']/2+.4)&(np.abs(d@up)<=s['h']/2+.4)&(d@n>=-.8)&(d@n<=.2)
+                           &(top[idx]-low[idx]<=s['h']+1.2)
+                           &(size[idx].max(1)>=.7*s['w'])&(size[idx].max(1)<=1.6*s['w']+2))     # щит длинный, рамы окон за ним не щит
             idx=idx[~keep]
         if abs(h['tower'])==1:
             # то из файла этого дома, что стоит на месте башни
@@ -118,7 +129,7 @@ def main():
         idx=idx[top[idx]>=GROUND]
         # магазины 1-го этажа со стороны дороги: вывески и всё под ними остаются
         zones=[]
-        if len(SX):
+        if len(SX) and h['type']!='S':             # у школы нет магазинов, её вывески висят выше щитами
             a,b=local(h,SX)
             for j in np.flatnonzero((np.abs(a)<L+1)&(b<-(W-.8))&(b>-(W+3))):
                 if signs[j]['pos'][1]<4.5:zones.append((a[j],signs[j].get('w',2)/2+1.5))
