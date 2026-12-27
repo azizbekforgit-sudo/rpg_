@@ -22,6 +22,7 @@ const IDLE_HIDDEN := 4.0 ## с на одном месте: переставит�
 const IDLE_SEEN := 10.0 ## с: переставить и на виду, но только далеко
 const IDLE_FAR := 160.0 ## studs: это далеко
 const IDLE_LAST := 16.0 ## с: переставить в любом случае
+const JUMP_AGAIN := 15.0 ## с: отставшую переставляем к игроку не чаще
 const RETRY := 0.5 ## с: место было занято или на виду, проверить снова
 const IDLE_NEAR := 35.0 ## studs: ближе к игроку не трогаем: она толкается с ним
 
@@ -100,7 +101,7 @@ func clear() -> void:
 func _add(name_: String, mode: String, speed: float) -> void:
 	drivers[name_] = {mode = mode, speed = speed, points = [], routed = 0.0, stuck = Logic.new_state(),
 		flipped = 0.0, burst = 0.0, ring = [], at = 0, lead = 0, edges = Vector2(-INF, INF), keep = 0.0, catch = true, spot = Vector3.ZERO, sees = false,
-		idle = 0.0, idle_at = Vector3.INF, retry = 0.0, look = 0.0, turn = 0.0, free = INF, wall = INF, escape = 0.0, exit_to = Vector3.ZERO}
+		idle = 0.0, idle_at = Vector3.INF, retry = 0.0, look = 0.0, turn = 0.0, free = INF, wall = INF, escape = 0.0, exit_to = Vector3.ZERO, jumped = 0.0}
 
 
 ## где сейчас игрок: [позиция (studs), взгляд]
@@ -422,6 +423,7 @@ func _back_on_road(name_: String, d: Dictionary, place: Dictionary, force := fal
 	d.stuck = Logic.new_state()
 	d.points = []
 	d.idle = 0.0
+	d.jumped = JUMP_AGAIN
 	return true
 
 
@@ -462,12 +464,13 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 			car.flip()
 	var still := idle(d, pos, away, hidden, dt)
 	d.retry -= dt
+	d.jumped -= dt
 	if d.retry > 0.0:
 		pass
 	elif still or (hidden and (d.flipped > 1.5 or d.stuck.jams >= 2)):
 		if _back_on_road(name_, d, _on_track(d) if d.mode == "track" else on_road(pos, look), still and not hidden):
 			return
-	elif d.mode == "hunt" and d.catch and hidden and away > Logic.LOST:
+	elif d.mode == "hunt" and d.catch and hidden and away > Logic.LOST and d.jumped <= 0.0:
 		var flat := Vector3(target[1].x, 0, target[1].z).normalized()
 		if _back_on_road(name_, d, on_road(at - flat * 150.0, target[1])):
 			return

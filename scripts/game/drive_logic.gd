@@ -3,7 +3,7 @@ extends RefCounted
 ## graph: порт shared/RoadGraph (nodes[id].pos, links[id] {a,b,len}, nearest_link, lane_point, lane_count, exits).
 
 const NEAR := 40.0 ## ближе этого едем прямо на цель
-const LOST := 200.0 ## дальше: переставить за спину игрока
+const LOST := 330.0 ## дальше (92 м): переставить за спину игрока
 const STUCK := 2.0
 const BACK := 1.0
 const AROUND := 125.0 ## 35 м: с этих дорог можно начать маршрут и на этих закончить
