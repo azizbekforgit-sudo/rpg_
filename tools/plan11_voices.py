@@ -47,7 +47,9 @@ def prep(folder, reasons, extra):
     old.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
     for k, v in out.items(): print(k, len(v['names']), 'фраз', len(v['prompt']), 'знаков')
 
-def norm(t): return re.sub(r'[^a-zа-я0-9]', '', re.sub(r'\[[^\]]*\]', '', t).lower())
+# распознавание иногда пишет узбекскую речь кириллицей: переводим, чтобы совпало с латиницей
+CYR = str.maketrans(dict(zip('абвгдежзийклмнопрстуфхцчшщыэюяқғҳўіәөүңё', 'a b v g d e j z i y k l m n o p r s t u f x s ch sh sh i e yu ya q g h o i a o u n yo'.split())))
+def norm(t): return re.sub(r'[^a-zа-я0-9]', '', re.sub(r'\[[^\]]*\]', '', t).lower().translate(CYR))
 
 def bounds(words, texts):
     """words: [{text,start,end}] из записи; texts: фразы по порядку -> [(начало, конец)] каждой в секундах.
@@ -87,11 +89,11 @@ def cuts(x, spans):
     gaps = pauses(x); e = env(x, SR)[::SR // 100]; edge = [0.0]
     for a, b in zip(spans, spans[1:]):
         mid = (a[1] + b[0]) / 2
-        near = [g for g in gaps if g[1] > max(mid - .25, edge[-1] + .3) and g[0] < mid + .55]
+        near = [g for g in gaps if g[1] > mid - .25 and g[0] < mid + .55 and (g[0] + g[1]) / 2 > edge[-1] + .5] # одну паузу два раза не берём
         if near:
             g = max(near, key=lambda g: (g[1] - g[0]) - .3 * abs((g[0] + g[1]) / 2 - mid - .15)); edge.append((g[0] + g[1]) / 2)
         else:
-            i = int(max(mid - .2, 0) * 100); j = max(int((mid + .4) * 100), i + 1); edge.append((i + int(np.argmin(e[i:j]))) / 100)
+            i = int(max(mid - .2, edge[-1] + .5) * 100); j = max(int((mid + .4) * 100), i + 1); edge.append((i + int(np.argmin(e[i:j]))) / 100)
     edge.append(len(x) / SR)
     return list(zip(edge, edge[1:]))
 
@@ -112,6 +114,11 @@ def cut(folder):
         x = load(mp3, SR); names = list(v['names']); texts = list(v['names'].values())
         if not words.exists(): words = folder / f'{key}.asr.json' # своё распознавание (faster-whisper)
         w = json.loads(words.read_text(encoding='utf-8')); spans = cuts(x, bounds(w.get('words', w) if isinstance(w, dict) else w, texts))
+        fix = folder / f'{key}.cuts.json' # ручная правка границ: {"номер границы": секунда}
+        if fix.exists():
+            edge = [s[0] for s in spans] + [spans[-1][1]]
+            for i, t in json.loads(fix.read_text(encoding='utf-8')).items(): edge[int(i)] = t
+            spans = list(zip(edge, edge[1:]))
         for name, (a, b) in zip(names, spans): write(x, a, b, name)
         print(key, 'нарезано', len(names))
 
