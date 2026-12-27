@@ -1,0 +1,169 @@
+shader_type spatial;
+// Один материал на все типовые дома (scripts/world/house_kit.gd).
+// COLOR: цвет вершины (линейный), a: растяжение секции (0 нет, 0.5 mid, 1 mirror).
+// UV: метры по грани; UV2: номер материала и номер окна. INSTANCE_CUSTOM: цвет стен и случайное число.
+uniform float night = 0.0; // 0 день, 1 ночь: City.set_night
+
+varying flat float mat;
+varying flat float slot;
+varying flat float side;   // растяжение: 0 нет, 1 mid, -1 mirror
+varying flat vec4 house;
+varying flat float level;  // высота экземпляра: этажи внутри подъезда разные
+
+const float SEC = 17.4;
+const float BOUNDS[7] = float[7](-8.7, -5.5, -2.3, 0.3, 2.9, 6.1, 8.7);
+
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float pick(float n, float salt) {
+	return hash(vec2(n * 1.37 + salt, house.a * 917.0 + salt));
+}
+
+vec3 lin(vec3 c) {
+	return pow(c, vec3(2.2));
+}
+
+void vertex() {
+	mat = floor(UV2.x + 0.5);
+	slot = floor(UV2.y + 0.5);
+	house = INSTANCE_CUSTOM;
+	level = MODEL_MATRIX[3].y;
+	side = COLOR.a > 0.75 ? -1.0 : (COLOR.a > 0.25 ? 1.0 : 0.0);
+	// балконы: 60 % белое стекло, 25 % открыты, 15 % старое дерево
+	float b = pick(slot, 3.0);
+	bool open = b > 0.6 && b < 0.85;
+	bool hide = (open && (mat == 3.0 || mat == 5.0)) || (!open && mat == 4.0)
+			|| (mat == 6.0 && pick(slot, 11.0) > 0.25) || (mat == 7.0 && pick(slot, 23.0) > 0.1)
+			|| (mat == 14.0 && pick(floor(MODEL_MATRIX[3].x) + floor(MODEL_MATRIX[3].z), 5.0) > 0.34)
+			|| (mat == 15.0 && pick(1.0, 41.0) > 0.34);
+	if (hide) {
+		VERTEX = vec3(0.0);
+	} else if (side != 0.0) { // тянем всё, кроме лестничного пролёта
+		float s = length(MODEL_MATRIX[0].xyz);
+		float a = side > 0.0 ? -2.3 : -0.3;
+		float k = (SEC * s - 2.6) / (SEC - 2.6);
+		float x = VERTEX.x;
+		float left = -SEC * 0.5 * s;
+		float start = left + (a + SEC * 0.5) * k;
+		float moved = x < a ? left + (x + SEC * 0.5) * k : (x < a + 2.6 ? start + x - a : start + 2.6 + (x - a - 2.6) * k);
+		VERTEX.x = moved / s;
+	}
+}
+
+// пятно 1 внутри прямоугольника, края сглажены по размеру пикселя
+float rect(vec2 p, vec2 half_size, vec2 w) {
+	vec2 m = 1.0 - smoothstep(half_size - w, half_size + w, abs(p));
+	return m.x * m.y;
+}
+
+void fragment() {
+	vec3 wall = lin(house.rgb);
+	vec3 base = COLOR.rgb;
+	float rough = 0.85;
+	float metal = 0.0;
+	vec3 glow = vec3(0.0);
+	vec2 w = fwidth(UV) + vec2(0.0001);
+	float lit_share = 0.45;
+	float glass = 0.0;
+	float glass_slot = slot;
+	if (mat == 0.0) { // панельная стена: швы между панелями
+		base = wall * COLOR.rgb;
+		float fv = mod(UV.y - 0.9 + 1.4, 2.8) - 1.4;
+		float seam = 1.0 - smoothstep(0.012, 0.012 + w.y, abs(fv));
+		float mx = UV.x * (side == 0.0 ? 1.0 : side);
+		float du = 100.0;
+		if (side == 0.0) {
+			du = abs(mod(mx, 3.0) - 1.5);
+		} else {
+			for (int i = 1; i < 6; i++) {
+				du = min(du, abs(mx - BOUNDS[i]));
+			}
+		}
+		seam = max(seam, 1.0 - smoothstep(0.012, 0.012 + w.x, du));
+		base *= 1.0 - seam * 0.22 * (1.0 - smoothstep(0.05, 0.25, w.y));
+		base *= 1.0 - 0.08 * hash(floor(vec2(mx / 2.9, UV.y / 2.8)) + house.a);
+	} else if (mat == 2.0) {
+		glass = 1.0;
+	} else if (mat == 3.0) {
+		base = pick(slot, 3.0) >= 0.85 ? lin(vec3(0.45, 0.3, 0.19)) : lin(vec3(0.9, 0.9, 0.88));
+		rough = 0.6;
+	} else if (mat == 5.0) {
+		glass = 1.0;
+		glass_slot = slot + 512.0;
+		lit_share = 0.3;
+	} else if (mat == 8.0) { // дальний фасад целиком рисунком
+		float code = slot;
+		bool end_wall = code >= 200.0;
+		bool back = code >= 100.0 && !end_wall;
+		float floors = mod(code, 100.0);
+		float roof = 0.9 + 2.8 * floors;
+		base = wall;
+		if (UV.y < 0.9) {
+			base = lin(vec3(0.54, 0.51, 0.47));
+		} else if (UV.y > roof) {
+			base = wall * 0.86;
+		} else if (!end_wall) {
+			float f = floor((UV.y - 0.9) / 2.8);
+			float fv = UV.y - 0.9 - f * 2.8;
+			float mx = UV.x * (side == 0.0 ? 1.0 : side);
+			int bay = 0;
+			for (int i = 1; i < 6; i++) {
+				if (mx >= BOUNDS[i]) {
+					bay = i;
+				}
+			}
+			float c = (BOUNDS[bay] + BOUNDS[bay + 1]) * 0.5;
+			bool stair = bay == 2 && !back;
+			vec2 p = vec2(mx - c, fv - (stair ? 2.3 : 1.55));
+			vec2 half_size = stair ? vec2(0.65, 0.5) : vec2(0.75, 0.75);
+			float there = stair && f > floors - 1.5 ? 0.0 : 1.0;
+			float frame = rect(p, half_size + 0.06, w) * there;
+			float pane = rect(p, half_size - 0.05, w) * (1.0 - rect(p, vec2(0.035, 2.0), w)) * there;
+			base = mix(base, lin(vec3(0.9, 0.9, 0.88)), frame);
+			glass = pane;
+			glass_slot = f * 16.0 + float(bay) + (back ? 8.0 : 0.0);
+		}
+	} else if (mat == 9.0) { // рубероид со швами через метр
+		float seam = 1.0 - smoothstep(0.02, 0.02 + w.x, abs(fract(UV.x) - 0.5));
+		base = lin(vec3(0.24, 0.24, 0.25)) * (1.0 - seam * 0.35 * (1.0 - smoothstep(0.05, 0.3, w.x)));
+		base *= 0.85 + 0.3 * hash(floor(UV * 0.7));
+		rough = 0.95;
+	} else if (mat == 10.0) { // подъезд: низ голубой до 1,45 м, верх белый
+		float h = mod(UV.y + 0.001, 2.8);
+		base = h < 1.45 ? lin(vec3(0.17, 0.56, 0.72)) : lin(vec3(0.86, 0.86, 0.83));
+		base *= 0.92 + 0.08 * hash(floor(UV * 3.0));
+		glow = base * 0.1;
+	} else if (mat == 11.0) { // низ балкона
+		float c = pick(mod(slot, 16.0), 7.0);
+		base = c < 0.4 ? lin(vec3(0.5, 0.71, 0.66)) : (c < 0.8 ? lin(vec3(0.9, 0.89, 0.85)) : wall * 0.92);
+	} else if (mat == 12.0) {
+		glow = base * 0.1;
+	} else if (mat == 13.0) { // двери квартир: железная, коричневая, старое дерево
+		float c = pick(slot + floor(level * 1.7), 31.0);
+		base = c < 0.45 ? lin(vec3(0.15, 0.15, 0.17)) : (c < 0.75 ? lin(vec3(0.36, 0.2, 0.13)) : lin(vec3(0.55, 0.4, 0.25)));
+		if (c >= 0.75) {
+			base *= 0.85 + 0.3 * hash(vec2(floor(UV.x * 18.0), 1.0));
+		}
+		rough = c < 0.45 ? 0.45 : 0.7;
+		glow = base * 0.1;
+	} else if (mat == 14.0) {
+		glow = base * 0.1;
+	}
+	if (glass > 0.0) {
+		vec3 tone = lin(vec3(0.19, 0.29, 0.41)) * (0.75 + 0.5 * pick(glass_slot, 13.0));
+		base = mix(base, tone, glass);
+		rough = mix(rough, 0.08, glass);
+		metal = 0.35 * glass;
+		float on = step(1.0 - lit_share, pick(glass_slot, 17.0)) * night * glass;
+		vec3 tint = mix(vec3(1.0, 0.72, 0.38), vec3(0.85, 0.9, 1.0), step(0.8, pick(glass_slot, 19.0)));
+		glow = lin(tint) * on * 1.4;
+	}
+	ALBEDO = base;
+	ROUGHNESS = rough;
+	METALLIC = metal;
+	EMISSION = glow;
+}
