@@ -63,6 +63,22 @@ static func ask(found: Dictionary, action := "interact") -> String:
 	return text if text == "" or found.get("wait", false) else "%s — %s" % [label(action), text]
 
 
+const ASIDE := 2.0 ## м: на столько дальше считается то, что у камеры за спиной
+
+## прибавка к расстоянию за то, что вещь не там, куда смотрит камера: 0 прямо, ASIDE сзади
+static func aside(from: Vector3, at: Vector3, look: Vector3) -> float:
+	var to := Vector2(at.x - from.x, at.z - from.z)
+	var eye := Vector2(look.x, look.z)
+	if to.length() < 0.3 or eye.length() < 0.01:
+		return 0.0
+	return ASIDE * (1.0 - to.normalized().dot(eye.normalized())) / 2.0
+
+
+## насколько дальше считать ответ ask(). Нет at (сюжет, «встать»): место не важно
+static func rank(found: Dictionary, from: Vector3, look: Vector3) -> float:
+	return found.dist + (aside(from, found.at, look) if found.has("at") else 0.0)
+
+
 ## запомнить нажатие. Звать каждый шаг физики, пока идёт игра
 static func note(action: String) -> void:
 	if Input.is_action_just_pressed(action):

@@ -242,7 +242,7 @@ func ask(pos: Vector3) -> Dictionary:
 	var dist := Vector2(pos.x - at.x, pos.z - at.z).length()
 	if shop == null or dist > SHOP_REACH or absf(pos.y - at.y) > 3.0:
 		return {}
-	return {dist = dist, text = "Qurol do'koni" if Words.uz else "Оружейный магазин", call = shop.open.bind(at)}
+	return {dist = dist, at = at, text = "Qurol do'koni" if Words.uz else "Оружейный магазин", call = shop.open.bind(at)}
 
 
 # ---------- чистые функции ----------

@@ -83,6 +83,8 @@ const TURN_FORCE := 7.0 ## рад/с²: как быстро assist доводи�
 const WHITE_FROM := 50.0 ## здоровье не выше: белый дым
 const BLACK_FROM := 25.0 ## не выше: чёрный дым и слабый мотор
 const WEAK := 0.7 ## доля разгона при чёрном дыме
+const LIMP := 0.45 ## доля разгона у разбитой, если за рулём игрок: доехать до ремонта
+const LIMP_SPEED := 45.0 / 3.6 ## м/с: быстрее разбитая не едет
 # ====================================
 const ANIM_DIST := 34.0 ## м: дальше колёса не считаем (AnimDist 120 studs)
 
@@ -543,10 +545,18 @@ func _set_health(value: float) -> void:
 	value = clampf(value, 0.0, 100.0)
 	var changed := value != health
 	health = value
-	physics.power(0.0 if health <= 0.0 else (WEAK if health <= BLACK_FROM else 1.0))
+	physics.power(engine())
 	_show_smoke()
 	if changed:
 		health_changed.emit(self, health)
+
+
+## доля разгона. Разбитая под игроком ползёт, у остальных (враги погони, поток) мотор глохнет.
+## Здоровье остаётся 0: миссия и такси по-прежнему считают её разбитой
+func engine() -> float:
+	if health <= 0.0:
+		return LIMP if driver == "player" else 0.0
+	return WEAK if health <= BLACK_FROM else 1.0
 
 
 ## дым по здоровью: 0 нет, 1 белый, 2 чёрный
@@ -608,6 +618,10 @@ func _physics_process(dt: float) -> void:
 			else:
 				boost = minf(1.0, boost + dt / 7.0)
 		input.drift = drift and info.get("drift", false)
+		if health <= 0.0:
+			physics.power(engine()) # за руль сели или вышли уже после поломки
+			if gas_now * speed > 0.0 and absf(speed) > LIMP_SPEED:
+				input.throttle = 0.0
 		if driver == "player":
 			input.foot = CarPhysics.FOOT_BRAKE
 	else:

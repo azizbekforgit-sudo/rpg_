@@ -260,8 +260,10 @@ func _init(owner: Car) -> void:
 	_track = absf(owner.wheels.FR.base.x - owner.wheels.FL.base.x) / 2.0 / U.STUD
 
 
-## доля разгона: 1 у целой, 0 мотор заглох (тормоза работают). Решает car.gd по здоровью
+## доля разгона: 1 у целой, 0 мотор заглох (тормоза работают). Решает Car.engine()
 func power(share_: float) -> void:
+	if share_ == _share:
+		return
 	_share = share_
 	_tune()
 

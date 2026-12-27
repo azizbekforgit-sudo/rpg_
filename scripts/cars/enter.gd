@@ -6,6 +6,7 @@ signal entered(car: Car, seat: int)
 signal left(car: Car)
 signal stolen(car: Car, victim: int) ## GameEvents CarStolen
 
+const Words := preload("res://scripts/game/words.gd")
 const S := U.STUD
 ## сколько длится состояние, с; approach: дольше к двери не идёт, садится сразу
 const TIME := {approach = 2.0, align = 0.15, reach = 0.35, jack = 0.9, climb = 0.5, half = 0.55, drive = 0.35}
@@ -19,6 +20,8 @@ const SIT_SCALE := 0.85
 ## Gentra уже и ниже остальных: фигура меньше, ниже и ближе к середине [рост, к середине, вниз] studs
 const SIT_GENTRA := [0.72, 0.5, 0.35]
 const FIND := 5.0 ## м от кузова: E за руль
+const FREE_HOLD := 1.5 ## с: держать R, чтобы вернуться на дорогу
+const JAM := 2.0 ## с: столько жмёт газ и не едет: застрял
 const SEAT_DIST := 10.0 ## studs: F пассажиром
 
 var game: Game
@@ -45,6 +48,8 @@ var _close: Array = [] ## [car, side]
 var _hold := -1.0 ## держат E на ходу
 var _let_go := false ## после E отпустил ход: новое нажатие отменит посадку
 var _now := 0.0
+var _jam := 0.0 ## с: газ нажат, а машина стоит
+var _free_left := FREE_HOLD ## с: ещё держать R
 var _best := {} ## подсказка этого кадра
 var _fleet := {}
 var _scale := Vector3.ZERO ## рост фигуры до посадки
@@ -551,7 +556,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_pose()
 	if _car.seats[_seat].driver:
-		_drive(p)
+		_drive(p, dt)
 	_leave_keys(dt)
 
 
@@ -620,8 +625,9 @@ func _step_enter(p: Node, dt: float) -> void:
 	_apply(machine_step(_state, "tick", _now))
 
 
-func _drive(p: Node) -> void:
+func _drive(p: Node, dt: float) -> void:
 	if not p.active or locked:
+		_jam = 0.0
 		_car.control(0.0, 0.0, true)
 		return
 	var gas := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
@@ -636,16 +642,68 @@ func _drive(p: Node) -> void:
 	_car.control(gas, turn, Input.is_action_pressed("handbrake"))
 	_car.drift = Input.is_action_pressed("drift")
 	_car.boosting_wanted = Input.is_action_pressed("boost")
+	if absf(_car.speed) > 2.0:
+		_jam = 0.0
+	elif absf(gas) > 0.3:
+		_jam += dt
 	if Input.is_action_just_pressed("flip"):
 		_car.flip()
+		_free_left = FREE_HOLD
+	elif Input.is_action_pressed("flip") and _free_left > 0.0 and _car.linear_velocity.length() < 3.0:
+		_free_left -= dt
+		if _free_left <= 0.0:
+			_to_road()
 	if Input.is_action_just_pressed("lights"):
 		_car.extras.set_lights(not _car.extras.lights)
+	if InputMap.has_action("horn") and Input.is_action_just_pressed("horn"): # звук даёт car_extras
+		var traffic := game.sys("traffic")
+		if traffic:
+			traffic.honked(_car)
 	if Input.is_action_just_pressed("siren"):
 		_car.extras.set_siren(not _car.extras.siren)
 	if Input.is_action_just_pressed("roof"):
 		_car.extras.toggle_roof()
 	if Input.is_action_just_pressed("hop"):
 		_car.extras.hop()
+
+
+## машина упёрлась и сама не выезжает: подсказка и кнопка на телефоне
+func jammed() -> bool:
+	return _car != null and _jam > JAM and can_free() == ""
+
+
+## почему сейчас нельзя вернуться на дорогу; "" можно. От погони так не уходят
+func can_free() -> String:
+	var wanted := game.sys("wanted")
+	var story := game.sys("story")
+	if wanted and wanted.stars > 0 or story and story.has_method("stage_type") and story.stage_type() in ["chase", "escape", "police"]:
+		return "Сначала уйди от погони"
+	return ""
+
+
+## застрял: на ближайшую дорогу, где нет другой машины
+func _to_road() -> void:
+	var why := can_free()
+	var hud := game.sys("hud")
+	if why != "":
+		if hud:
+			hud.toast(Words.t(why))
+		return
+	var road: Dictionary = game.sys("cars").road_under(_car.global_position)
+	if road.is_empty():
+		return
+	var turn := Basis(Vector3.UP, road.yaw)
+	var registry := game.sys("registry")
+	for i in 9: # занято: чуть дальше по полосе
+		var at: Vector3 = road.pos + turn * Vector3(0, 0, [0, 1, -1, 2, -2, 3, -3, 4, -4][i] * 6.0)
+		if registry and registry.near(at, 5.0).any(func(e: Dictionary) -> bool: return e.car != _car):
+			continue
+		_car.halt()
+		_car.place(Transform3D(turn, at + Vector3(0, _car.height, 0)))
+		_jam = 0.0
+		return
+	if hud:
+		hud.toast(Words.t("Дорога занята, попробуй ещё раз"))
 
 
 func _leave_keys(dt: float) -> void:
@@ -677,21 +735,28 @@ func ask_car(pos: Vector3) -> Dictionary:
 	var registry := game.sys("registry")
 	if registry == null:
 		return {}
+	var look := _look()
 	var found := []
 	for e: Dictionary in registry.near(pos, FIND + 10.0): # с запасом на длину автобуса
 		if e.car.has_meta("story_locked") or e.driver == "player" or not can_start(e.vel.length() / S, e.driver != ""):
 			continue
 		var gap := hull_distance(e.car.global_transform, e.half, pos)
 		if gap <= FIND:
-			found.append([gap, e])
+			found.append([gap + Keys.aside(pos, e.pos, look), e])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for pair: Array in found:
 		var e: Dictionary = pair[1]
 		if not _in_sight(pos, e.pos):
 			continue
 		var what := "Угнать" if e.driver != "" else "Сесть за руль"
-		return {dist = e.car.seat_position(e.car.driver_seat()).distance_to(pos), call = _take.bind(e.id), text = "%s · %s" % [what, title(e.car)]}
+		return {dist = e.car.seat_position(e.car.driver_seat()).distance_to(pos), at = e.pos, call = _take.bind(e.id), text = "%s · %s" % [what, title(e.car)]}
 	return {}
+
+
+## куда смотрит камера
+func _look() -> Vector3:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return -cam.global_basis.z if cam else Vector3.ZERO
 
 
 ## между игроком и машиной нет стены
@@ -731,13 +796,14 @@ func _prompts(p: Node) -> void:
 	var passenger := {}
 	if free:
 		var pos: Vector3 = p.global_position
+		var look := _look()
 		_best = ask_car(pos)
 		for n: String in Game.SYSTEMS:
 			var system := game.sys(n)
 			if system == null or system == self or not system.has_method("ask"):
 				continue
 			var a: Dictionary = system.ask(pos)
-			if not a.is_empty() and (_best.is_empty() or a.dist < _best.dist):
+			if not a.is_empty() and (_best.is_empty() or Keys.rank(a, pos, look) < Keys.rank(_best, pos, look)):
 				_best = a
 		passenger = _ask_seat(pos)
 	var hud := game.sys("hud")
@@ -745,6 +811,8 @@ func _prompts(p: Node) -> void:
 		var story := game.sys("story")
 		if _car and story and story.has_method("invite") and story.invite() != "":
 			hud.prompt(Keys.ask({text = story.invite()}))
+		elif jammed():
+			hud.prompt(Keys.ask({text = Words.t("Застрял? Держи: вернёт на дорогу")}, "flip"))
 		else:
 			hud.prompt(Keys.ask(_best))
 	if not _best.is_empty() and Keys.take("interact"):

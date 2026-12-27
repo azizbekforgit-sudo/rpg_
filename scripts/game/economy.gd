@@ -285,7 +285,7 @@ func ask(pos: Vector3) -> Dictionary:
 		text = "Dam olish" if Words.uz else "Отдохнуть дома"
 	else:
 		text = ("Uy sotib olish · %s so'm" if Words.uz else "Купить дом · %s сум") % format_sum(HOUSE.price)
-	return {dist = Vector2(pos.x - door.x, pos.z - door.z).length(), text = text, call = _use_home}
+	return {dist = Vector2(pos.x - door.x, pos.z - door.z).length(), at = door, text = text, call = _use_home}
 
 
 func _use_home() -> void:

@@ -40,6 +40,8 @@ var car: Car
 var lights := false
 var horn_kind := 0 ## номер в HORNS
 var siren := false
+var _far := false ## фары светятся без лучей
+static var _shines := {} ## цвет -> материал
 var roof_up := false
 var lid_open := false
 var stopping := false
@@ -226,7 +228,7 @@ func _hear(dt: float, manned: bool, speed: float, side: float) -> void:
 		var mix := layers(_revs)
 		var names: Array = mix.keys()
 		names.sort_custom(func(a: String, b: String) -> bool: return mix[a][0] > mix[b][0])
-		var engine: float = (ENGINE[0] + ENGINE[1] * gas) * (1.0 if _clock > _start_until and car.health > 0.0 else 0.0)
+		var engine: float = (ENGINE[0] + ENGINE[1] * gas) * (1.0 if _clock > _start_until and car.engine() > 0.0 else 0.0)
 		want.append(["engine_%s_%s" % [kind, names[0]], engine * sqrt(mix[names[0]][0]), mix[names[0]][1]])
 		if car.physics.grounded() >= 2 and (v.skid > 0.0 or (car.handbrake and ms > 6.0)):
 			want.append(["skid_grass" if _grass else "skid", maxf(v.skid * 1.4, 0.35 if car.handbrake and ms > 6.0 else 0.0), 0.9 + minf(ms, 30.0) * 0.007])
@@ -286,6 +288,19 @@ func _events(dt: float, manned: bool, ms: float) -> void:
 			horn()
 
 
+## светящийся материал: один на все машины
+static func _shine(color: Color) -> StandardMaterial3D:
+	if not _shines.has(color):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = 2.0
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_shines[color] = m
+	return _shines[color]
+
+
 ## свой материал поверх поверхностей с этим именем (Headlight, Taillight) или всей детали
 func _glow(surface: String, color: Color, on: bool, part := "") -> void:
 	for mi: MeshInstance3D in car.model.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D):
@@ -296,22 +311,19 @@ func _glow(surface: String, color: Color, on: bool, part := "") -> void:
 				continue
 			var m: StandardMaterial3D = null
 			if on:
-				m = StandardMaterial3D.new()
-				m.albedo_color = color
-				m.emission_enabled = true
-				m.emission = color
-				m.emission_energy_multiplier = 2.0
-				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m = _shine(color)
 			mi.set_surface_override_material(i, m)
 
 
 # ===== фары, стоп, сирена =====
 
-func set_lights(on: bool) -> void:
-	if on == lights:
+## far: стёкла светятся, но дорогу не освещают (дальние машины потока: настоящий свет дорогой)
+func set_lights(on: bool, far := false) -> void:
+	if on == lights and (far == _far or not on):
 		return
 	lights = on
-	if car.kind != "beach": # у кабриолета сначала поднимаются фары
+	_far = far
+	if car.kind != "beach" or _pods == 1.0 and on: # у кабриолета сначала поднимаются фары
 		_show_lights(on)
 	elif not on:
 		_show_lights(false)
@@ -319,7 +331,7 @@ func set_lights(on: bool) -> void:
 
 func _show_lights(on: bool) -> void:
 	_glow("Headlight", Color(1.0, 0.97, 0.85), on)
-	if on and _beams.is_empty():
+	if on and not _far and _beams.is_empty():
 		for side: float in [-0.6, 0.6]:
 			var beam := SpotLight3D.new()
 			beam.position = Vector3(car.half.x * side, 0.8 * S, -car.half.z - 0.3 * S)
@@ -331,7 +343,7 @@ func _show_lights(on: bool) -> void:
 			car.add_child(beam)
 			_beams.append(beam)
 	for i in _beams.size():
-		(_beams[i] as SpotLight3D).visible = on
+		(_beams[i] as SpotLight3D).visible = on and not _far
 
 
 func set_stop(on: bool) -> void:
@@ -438,7 +450,7 @@ func ask(pos: Vector3) -> Dictionary:
 	var d := at.distance_to(pos)
 	if d > 8.0 * S:
 		return {}
-	return {dist = d, text = lid.close if lid_open else lid.open, call = func() -> void: lid_open = not lid_open}
+	return {dist = d, at = at, text = lid.close if lid_open else lid.open, call = func() -> void: lid_open = not lid_open}
 
 
 func hop() -> bool:

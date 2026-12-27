@@ -22,6 +22,8 @@ const HOPELESS := 25.0 ## с: стоит у помехи и не выбрала�
 const TURN_BACK := 6.0 ## studs: насколько дуга разворота выносит вперёд
 const JOIN_LOOK := 0.85 ## косинус: круче к полосе в поток не возвращается, сначала выровняется
 const JOIN_SIDE := 5.0 ## studs: дальше от середины полосы тоже
+const GIVE := 3.0 ## с: столько после гудка едет прижавшись
+const HURRY := 1.3 ## во столько раз быстрее после гудка
 const BACK_UP := 6.0 ## studs/с: сдаёт назад, если встала вплотную
 const TURN_SPEED := 22.0 / 3.6 * M
 const MIN_GAP := 8.0 ## просвет между бамперами: MIN_GAP + скорость × HEADWAY
@@ -78,6 +80,8 @@ class Rec:
 	var blocked := 0.0
 	var panic := 0.0
 	var siren := false
+	var give := 0.0 ## с: ещё прижимается вправо, уступает
+	var rush := false ## уступает гудку: прибавляет. Иначе сирене: сбавляет
 	var hold := false
 	var horn := false
 	var held := {} ## занятые перекрёстки
@@ -634,6 +638,22 @@ func step(dt: float, t: float, obstacles: Array = []) -> void:
 			_step_car(c, dt, t, obstacles)
 
 
+## сзади посигналили: берёт правее и прибавляет, помеху объезжает не дожидаясь. На красный не едет
+func hurry(c: Rec) -> void:
+	if c.give > 0.0:
+		return
+	c.give = GIVE
+	c.rush = true
+	if c.state == "Blocked":
+		c.blocked = maxf(c.blocked, WAIT_PERSON + 0.1)
+
+
+## сзади сирена: прижимается и сбавляет, пока она рядом
+func give_way(c: Rec) -> void:
+	c.give = 1.0
+	c.rush = false
+
+
 func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	_extend(c)
 	var link: Dictionary = G.links[c.lane.link]
@@ -643,6 +663,11 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		want *= 1.5
 	elif c.siren:
 		want *= 1.4
+	if c.give > 0.0:
+		c.give -= dt
+		want *= HURRY if c.rush else 0.45
+		if c.s >= 0.0 and not _turning(c) and c.side == 0.0 and _obstacle_gap(c, obstacles, SIDE_RIGHT) == INF:
+			c.side = SIDE_RIGHT
 	var state := "Panic" if c.panic > 0.0 else "Cruise"
 	var reason := ""
 	if c.hold:
@@ -694,12 +719,12 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		if og < INF or c.side != 0.0:
 			var near := obstacles.any(func(o: Dictionary) -> bool: return (o.pos - c.pos as Vector3).length_squared() < 300.0)
 			# машину объезжаем сразу, перед человеком сначала ждём; назад в полосу, когда помеха позади
-			if (og < INF and (c.blocked > WAIT_PERSON or obstacles.any(func(o: Dictionary) -> bool: return o.has("vel") and (o.pos - c.pos as Vector3).length() < og + LEN + 12.0))) or (og == INF and not near):
+			if (og < INF and (c.blocked > WAIT_PERSON or obstacles.any(func(o: Dictionary) -> bool: return o.has("vel") and (o.pos - c.pos as Vector3).length() < og + LEN + 12.0))) or (og == INF and not near and c.give <= 0.0):
 				var round_ := _way_round(c, obstacles)
 				if not is_nan(round_):
 					c.side = round_
 					og = _obstacle_gap(c, obstacles, c.side)
-		if absf(c.side) > 3.0 or absf(c.shift - c.side) > 0.5:
+		if absf(c.side) > 3.0 or (absf(c.shift - c.side) > 0.5 and c.give <= 0.0):
 			want = minf(want, SIDE_SPEED)
 		if og < INF:
 			var v := sqrt(2.0 * COMFORT * og)

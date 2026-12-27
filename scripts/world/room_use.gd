@@ -49,6 +49,9 @@ func ask(pos: Vector3) -> Dictionary:
 	if player and is_instance_valid(_chair) and player.seated():
 		return {dist = 0.0, text = "Встать", call = _stand}
 	var best := {}
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var look := -cam.global_basis.z if cam else Vector3.ZERO
+	var near := INF
 	var chest := pos + Vector3(0, 3.0 * U.STUD, 0) # в Roblox мерили от середины тела
 	for room: Dictionary in rooms.live:
 		if room.inside == null:
@@ -56,9 +59,11 @@ func ask(pos: Vector3) -> Dictionary:
 		for p: Dictionary in room.prompts:
 			var at: Vector3 = room.node.global_transform * (p.local as Vector3)
 			var dist := chest.distance_to(at)
-			if dist <= p.dist * U.STUD and (best.is_empty() or dist < best.dist):
+			var rank := dist + Keys.aside(pos, at, look)
+			if dist <= p.dist * U.STUD and rank < near:
+				near = rank
 				var object := RoomText.say(p.object)
-				best = {dist = dist, text = RoomText.say(p.action) + ("" if object == "" else ": " + object), call = use.bind(room, p)}
+				best = {dist = dist, at = at, text = RoomText.say(p.action) + ("" if object == "" else ": " + object), call = use.bind(room, p)}
 	return best
 
 

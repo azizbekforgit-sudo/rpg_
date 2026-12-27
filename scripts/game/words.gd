@@ -51,7 +51,7 @@ const UZ := {
 	"удар, держать: сильный": "zarba, bosib turing: kuchli", "блок": "himoya", "уклон": "chetga", "камера: 1-е / 3-е лицо": "kamera", "взгляд назад": "orqaga qarash",
 	"выйти": "chiqish", "фары": "chiroqlar", "на колёса": "g'ildirakka turg'izish", "скрыть подсказки": "yordamni yashirish", "Пробел": "Probel",
 	"ГАЗ": "GAZ", "ТОРМ": "TORMOZ", "РУЧНИК": "QO'L T.", "КАМЕРА": "KAMERA", "ВЫЙТИ": "CHIQISH", "НИТРО": "NITRO", "ЗАНОС": "DRIFT", "ПРЫЖОК": "SAKRASH", "КРЫША": "TOM", "СИРЕНА": "SIRENA",
-	"НА КОЛЁСА": "TURG'IZ", "УДАР": "ZARBA", "УКЛОН": "CHETGA", "БЛОК": "BLOK", "ГОВОРИТЬ": "GAPLASH", "БЕГ": "YUGUR", "ВОДА": "SUV", "НАЧАТЬ": "BOSHLA", "ЗАБРАТЬ": "OLISH", "ЗАКАЗ": "BUYURTMA", "СЕСТЬ": "O'TIR",
+	"НА КОЛЁСА": "TURG'IZ", "НА ДОРОГУ": "YO'LGA", "Застрял? Держи: вернёт на дорогу": "Tiqilib qoldingmi? Bosib tur: yo'lga qaytaradi", "Сначала уйди от погони": "Avval quvg'indan qutul", "Дорога занята, попробуй ещё раз": "Yo'l band, yana urinib ko'r", "УДАР": "ZARBA", "УКЛОН": "CHETGA", "БЛОК": "BLOK", "ГОВОРИТЬ": "GAPLASH", "БЕГ": "YUGUR", "ВОДА": "SUV", "НАЧАТЬ": "BOSHLA", "ЗАБРАТЬ": "OLISH", "ЗАКАЗ": "BUYURTMA", "СЕСТЬ": "O'TIR",
 }
 ## причина провала -> [что попробовать, по-узбекски]
 const TIPS := {

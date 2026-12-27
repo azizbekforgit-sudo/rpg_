@@ -268,6 +268,12 @@ func ask(pos: Vector3) -> Dictionary:
 	return best
 
 
+## тип этапа, который идёт сейчас: chase, escape, race...; "" вне миссии
+func stage_type() -> String:
+	var ctx: Object = _attempt.get("ctx")
+	return str(ctx.stage.get("type", "")) if busy() and ctx else ""
+
+
 ## текст предложения начать миссию за 100 м до кружка; "" если предлагать нечего
 func invite() -> String:
 	return _invite.text if not _invite.is_empty() and _invite.left > 0.0 and not _starting else ""

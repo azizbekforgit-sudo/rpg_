@@ -2,6 +2,9 @@ extends Node3D
 ## Поток: запись в TrafficCore + замороженная копия машины. Старое: TrafficService, Traffic.client.
 ## Снаружи метры, внутри ядра studs.
 
+const HONK_FAR := 15.0 ## м: гудок слышит машина впереди не дальше
+const SIREN_FAR := 40.0 ## м: сирене уступают не дальше
+const SIDE_NEAR := 3.0 ## м вбок: ещё наш путь
 const Core := preload("res://scripts/cars/traffic_core.gd")
 const G := preload("res://scripts/cars/road_graph.gd")
 const Night := preload("res://scripts/world/night.gd")
@@ -297,6 +300,40 @@ func panic_near(pos: Vector3) -> void:
 			c.panic = 10.0
 
 
+## игрок посигналил: ближняя попутная впереди прижимается и прибавляет
+func honked(car: Car) -> void:
+	var c := _front(car, HONK_FAR)
+	if c:
+		core.hurry(c)
+
+
+## сирена у игрока: все попутные впереди прижимаются и сбавляют
+func _part_ways(car: Car) -> void:
+	for c: Core.Rec in core.cars.values():
+		if _ahead(car, c) < SIREN_FAR:
+			core.give_way(c)
+
+
+func _front(car: Car, far: float) -> Core.Rec:
+	var best: Core.Rec = null
+	for c: Core.Rec in core.cars.values():
+		var d := _ahead(car, c)
+		if d < far:
+			far = d
+			best = c
+	return best
+
+
+## м от носа машины до попутной копии впереди в своей или соседней полосе; INF: не такая
+func _ahead(car: Car, c: Core.Rec) -> float:
+	var look := -car.global_basis.z
+	var d := c.pos * S - car.global_position
+	var along := d.dot(look)
+	if along <= 0.0 or c.look.dot(look) < 0.5 or absf(d.dot(car.global_basis.x)) > SIDE_NEAR + along * 0.1:
+		return INF
+	return maxf(0.0, along - car.half.z - Core.LEN * S / 2.0)
+
+
 ## глава: в этом месте поток не появляется seconds секунд; 0 снимает
 func quiet(pos: Vector3, radius: float, seconds: float) -> void:
 	_quiet = _quiet.filter(func(q: Dictionary) -> bool: return _flat(q.pos - pos / S) >= 1.0)
@@ -409,6 +446,8 @@ func promote(id: int) -> Car:
 	car.collision_layer = Layers.CARS
 	car.collision_mask = Layers.CAR_MASK
 	car.freeze = false
+	if car.extras.lights:
+		car.extras.set_lights(true) # настоящая освещает дорогу
 	car.launch(c.speed * S * 3.6)
 	car.coast = 2.0
 	car.reset_physics_interpolation()
@@ -807,6 +846,8 @@ func _physics_process(dt: float) -> void:
 			promote(id)
 	if not _shaken.is_empty():
 		_lead_home(dt)
+	if mine and mine.extras.siren:
+		_part_ways(mine)
 	if _move >= 0.05:
 		core.step(minf(_move, 0.2), _clock, _obstacles())
 		_move = 0.0
@@ -865,13 +906,13 @@ func _show(dt: float) -> void:
 				car.set_wheel(tag, w.base.z * lean.x - w.base.x * lean.y, lean.z if tag[0] == "F" else 0.0, w.spin)
 
 
-## ночью фары у четырёх ближних копий
+## ночью фары горят у всех копий, дорогу освещают четыре ближние
 func _headlights() -> void:
 	var list := _views.values()
 	list.sort_custom(func(a: Car, b: Car) -> bool:
 		return a.global_position.distance_squared_to(_viewer.pos * S) < b.global_position.distance_squared_to(_viewer.pos * S))
 	for i in list.size():
-		list[i].extras.set_lights(_night and i < 4)
+		list[i].extras.set_lights(_night, i >= 4)
 
 
 # ===== светофоры: свои столбы там, где в карте нет моделей =====

@@ -112,8 +112,10 @@ func _current() -> Dictionary:
 				label = taxi_[name_]
 			if name_ == "nitro" and not info.get("boost", false) or name_ == "drift" and not info.get("drift", false) \
 					or name_ == "hop" and not info.get("hop", false) or name_ == "roof" and not info.get("roof", false) \
-					or name_ == "siren" and car.kind not in ["police", "fire"] or name_ == "flip" and car.global_basis.y.y >= 0.5:
+					or name_ == "siren" and car.kind not in ["police", "fire"] or name_ == "flip" and car.global_basis.y.y >= 0.5 and not enter.jammed():
 				continue
+			if name_ == "flip" and car.global_basis.y.y >= 0.5:
+				label = "НА ДОРОГУ"
 		elif name_ == "steal":
 			if prompt == "":
 				continue

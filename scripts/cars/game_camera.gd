@@ -121,7 +121,9 @@ static func ease_dist(dist: float, allowed: float, dt: float) -> float:
 	return allowed if allowed < dist else dist + (allowed - dist) * (1.0 - exp(-4.0 * dt))
 
 
-## сдвиг вида мышью: [yaw, pitch]
+const MOUSE := 2.15 ## мышь: во столько раз быстрее пальца при той же настройке
+
+## сдвиг вида мышью или пальцем: [yaw, pitch]
 static func turn(yaw: float, pitch: float, delta: Vector2, sens: float, low := deg_to_rad(-35), high := deg_to_rad(40)) -> Array:
 	return [yaw - delta.x * 0.005 * sens, clampf(pitch - delta.y * 0.004 * sens, low, high)]
 
@@ -163,7 +165,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if mode == "taken" or not game.sys("state").mode() in ["PLAY", "ARREST", "DEAD"]:
 		return
 	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
-		_rotate(e.relative)
+		_rotate(e.relative * MOUSE)
 	elif e is InputEventScreenDrag and e.position.x > get_viewport().get_visible_rect().size.x * 0.5:
 		_rotate(e.relative)
 	elif e.is_action_pressed("camera"):

@@ -7,6 +7,7 @@ const ORBIT := 55.0 ## м
 const HEIGHT := 22.0
 const STREET := Vector2(28, 36) ## м: круг и высота, когда игрок появляется на улице, а не у хокимията
 const ACCENT := Color(1.0, 0.77, 0.18)
+const GameCamera := preload("res://scripts/cars/game_camera.gd")
 const DEFAULTS := {quality = 0, volume = 0.8, sensitivity = 1.0, lang = "ru"}
 
 var game: Game
@@ -37,6 +38,10 @@ func start() -> void:
 		var stored: Variant = save.take("settings", {})
 		if stored is Dictionary:
 			settings.merge(stored, true)
+			if not stored.is_empty() and not stored.has("mouse") and not DisplayServer.is_touchscreen_available():
+				settings.sensitivity = mouse_now(float(settings.sensitivity))
+				settings.mouse = 2
+				save.store("settings", settings)
 	if not (settings.quality is int or settings.quality is float): # старые сохранения: "pc" или "phone"
 		settings.quality = DEFAULTS.quality
 	settings.quality = clampi(int(settings.quality), 0, 3)
@@ -44,6 +49,11 @@ func start() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not game.testing or args.has("--menu"):
 		open_main()
+
+
+## мышь стала быстрее в GameCamera.MOUSE раз. Кто менял ползунок сам, останется при своей скорости
+static func mouse_now(old: float) -> float:
+	return old if is_equal_approx(old, 1.0) else clampf(old / GameCamera.MOUSE, 0.3, 2.5)
 
 
 func apply(with_quality: bool = true) -> void:
