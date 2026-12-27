@@ -12,12 +12,18 @@ const ORDER := {red = 0, yellow = 1, green = 2}
 
 var game ## берём у props
 var _shown := {} ## id -> {node, phase, lamps: [[узел, цвет, одна в головке]], at}
-var _paint: Array = [] ## [цвет][горит] -> материал
+static var _paint: Array = [] ## [цвет][горит] -> материал, общий со столбами signal_posts.gd
 var _wait := 0.0
 
 
 func _ready() -> void:
 	game = get_parent().game
+	paint()
+
+
+static func paint() -> Array:
+	if not _paint.is_empty():
+		return _paint
 	for i in 3:
 		var pair: Array = []
 		for c: Color in [OFF[i], ON[i]]:
@@ -26,6 +32,7 @@ func _ready() -> void:
 			m.albedo_color = c * SHINE if c == ON[i] else c
 			pair.append(m)
 		_paint.append(pair)
+	return _paint
 
 
 ## 0 красная, 1 жёлтая, 2 зелёная: по краске секции карты
@@ -61,9 +68,19 @@ func _physics_process(dt: float) -> void:
 			_shown.erase(id)
 			continue
 		s.node.visible = not props._down.has(id) # сбитый уехал вместе с лампами
-		var now: int = ORDER[traffic.light(s.phase)]
+		var signals: Node = game.sys("signals")
 		for lamp: Array in s.lamps:
-			var colour: int = now if lamp[2] else lamp[1]
+			var way: Dictionary = lamp[2]
+			var state: String = signals.way_light(way.link, way.dir) if signals and not way.is_empty() and signals.has_method("way_light") else ""
+			var now := 0
+			if state == "off": # столб сбит или выключен: мигает жёлтый
+				now = 1 if Time.get_ticks_msec() / 500 % 2 == 0 else -1
+			elif state != "":
+				now = ORDER[state]
+			else:
+				now = ORDER[traffic.light(s.phase)]
+			var single: bool = lamp[3]
+			var colour: int = maxi(now, 0) if single else lamp[1]
 			(lamp[0] as MeshInstance3D).material_override = _paint[colour][1 if colour == now else 0]
 
 
@@ -97,7 +114,9 @@ func _build(rec: Dictionary, props: Node) -> void:
 		mi.visibility_range_end = SHOW
 		node.add_child(mi)
 		phase = phase_of(xform.basis[thin])
-		lamps.append([mi, section((d.color as Color).linear_to_srgb())])
+		var posts: Node = game.sys("signal_posts")
+		var way: Dictionary = posts.way_at(xform.origin, xform.basis[thin]) if posts else {}
+		lamps.append([mi, section((d.color as Color).linear_to_srgb()), way])
 	for lamp: Array in lamps: # одна секция в головке (старые столбы карты): меняет цвет сама
 		var at: Vector3 = (lamp[0] as Node3D).position
 		lamp.append(not lamps.any(func(o: Array) -> bool: return o != lamp and at.distance_to((o[0] as Node3D).position) < 1.0))

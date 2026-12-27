@@ -34,6 +34,8 @@ const KINDS := {
 	billboard = {from = TREE_FROM, fall = "bend", r = 2.5, reach = 7.0},
 	tree = {from = TREE_FROM, fall = "fall", r = 1.1, reach = 7.0},
 	atm = {from = TREE_FROM, fall = "tilt", r = 1.2, reach = 2.5},
+	signal_new = {from = POST_FROM, fall = "fall", r = 0.5, reach = 1.0, kg = 110.0}, # столбы signal_posts.gd
+	sign_new = {from = LIGHT_FROM, fall = "fall", r = 0.4, reach = 1.0, kg = 15.0},
 }
 
 ## Предметы objects.gd, у которых масса по коробке неверная: [кг, "fly" | "fall" | "stand"]. Остальным масса по размеру.

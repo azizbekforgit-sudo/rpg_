@@ -11,6 +11,7 @@ const FLY_SPEED := 0.85 ## какую долю скорости машины п�
 const FLY_UP := 4.0 ## м/с вверх у самого лёгкого
 const BACK := 90.0 ## с до возврата
 const CLEAR := 120.0 ## м: возвращаем, когда игрока рядом нет
+const GONE := 250.0 ## м: уехал так далеко: всё сбитое там возвращается сразу
 const FLYING := 12
 const ARM := 3.5 ## м над дорогой: выше этого рядом со столбом висит только его штанга
 const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
@@ -223,6 +224,13 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 		lamps.set_hidden(record.key, record.id, true)
 	elif record.source == "Film":
 		node.add_child(game.sys("film").take(record.key))
+	elif record.source == "Posts":
+		var piece: Node3D = game.sys("signal_posts").take(record.id)
+		if piece == null:
+			return {}
+		base = piece.position
+		piece.position = Vector3.ZERO
+		node.add_child(piece)
 	elif record.source == "Objects":
 		var piece: Node3D = game.sys("objects").take(record.id)
 		if piece == null:
@@ -232,7 +240,7 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 		node.add_child(piece)
 	else:
 		var reach: float = PropStrength.KINDS[record.kind].reach
-		var others := _around(record.at, reach * 2.0)
+		var others := _around(record.at, reach * 2.0).filter(func(o: Dictionary) -> bool: return o.source != "Posts")
 		var wide := reach * U.STUD ## м
 		if record.kind == "traffic_light": # штанга и дальняя головка уходят дальше reach
 			wide = SignalLamps.HEAD
@@ -284,6 +292,8 @@ func _put_back(lifted: Dictionary) -> void:
 		game.sys("film").give_back(record.key)
 	elif record.source == "Objects":
 		game.sys("objects").give_back(record.id)
+	elif record.source == "Posts":
+		game.sys("signal_posts").give_back(record.id)
 	else:
 		city.give_back(lifted.taken)
 		if record.kind == "billboard":
@@ -304,6 +314,10 @@ func knock(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> bool:
 			if mesh.get_meta("glass", false):
 				mesh.hide()
 	_down[record.id] = lifted
+	var posts: Node = game.sys("signal_posts")
+	if posts and (record.kind == "traffic_light" or record.kind == "signal_new"): # светофор этого подъезда гаснет
+		lifted.way = posts.way_of(record.id) if record.source == "Posts" else posts.way_at(record.pos)
+		posts.broke(lifted.way)
 	return true
 
 
@@ -351,7 +365,7 @@ func _throw(lifted: Dictionary, velocity: Vector3) -> void:
 
 
 func _wobble(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> void:
-	if record.source == "Objects": # новый стоит как стоял, только расшатан
+	if record.source == "Objects" or record.source == "Posts": # новый стоит как стоял, только расшатан
 		return
 	var lifted := _lift(record, car.global_position.y)
 	if lifted.is_empty():
@@ -393,6 +407,9 @@ func _process(dt: float) -> void:
 			var full := 86.0 if d.fall == "fall" else (25.0 if d.fall == "tilt" else 14.0)
 			var k := minf(1.0, d.t / time)
 			(d.node as Node3D).transform = Transform3D(Basis(d.axis, deg_to_rad(full) * k * k) * base.basis, base.origin)
-		if d.left <= 0.0 and (focus == null or focus.global_position.distance_to(base.origin) > CLEAR):
+		var away: float = focus.global_position.distance_to(base.origin) if focus else INF
+		if away > GONE or (d.left <= 0.0 and away > CLEAR):
+			if d.has("way"):
+				game.sys("signal_posts").fixed(d.way)
 			_put_back(d)
 			_down.erase(id)
