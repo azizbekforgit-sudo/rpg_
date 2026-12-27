@@ -1,5 +1,5 @@
 extends Node
-## Звуки двухколёсных (PLAN.md, пункт 51): цепь, звонок на клавише гудка, колёса по асфальту и плитке,
+## Звуки двухколёсных (PLAN.md, пункт 51): цепь, звонок (сигнал bike.rang), колёса по асфальту и плитке,
 ## толчок, мотор скутера из engine_mini с высотой 1,5. Всё кроме мотора делается кодом. Узел у sounds.gd.
 
 const RATE := 22050
@@ -30,6 +30,7 @@ func watch(bike: Bike) -> void:
 		return
 	bike.set_meta("sounds", true)
 	var id := bike.get_instance_id()
+	bike.rang.connect(func() -> void: _ring(id))
 	bike.kicked.connect(func() -> void: _short(id, "bike_push", 0.5))
 	bike.jumped.connect(func() -> void: _short(id, "bike_push", 0.8))
 	bike.bumped.connect(func(kmh: float) -> void: _short(id, "crash_light", clampf(kmh / 30.0, 0.2, 0.7)))
@@ -45,8 +46,6 @@ func _process(dt: float) -> void:
 	var game: Game = sounds.game
 	if game == null or game.focus() == null:
 		return
-	if InputMap.has_action("horn") and Input.is_action_just_pressed("horn"):
-		_ring(game.sys("player"))
 	_wait -= dt
 	if _wait > 0.0:
 		return
@@ -54,16 +53,16 @@ func _process(dt: float) -> void:
 	_share(game.focus().global_position)
 
 
-## гудок на своём двухколёсном
-func _ring(player: Node) -> void:
-	for bike: Variant in _bikes:
-		if is_instance_valid(bike) and player and bike.rider == player:
-			var at: Vector3 = bike.global_position + Vector3.UP
-			if bike.kind == "moped":
-				sounds.play("horn_mini", at, 0.7, &"Cars", 1.2)
-			elif bike.kind != "skate":
-				sounds.play("bike_bell", at, 0.8)
-			return
+## гудок или звонок
+func _ring(id: int) -> void:
+	var bike := instance_from_id(id) as Bike
+	if bike == null or not bike.is_inside_tree():
+		return
+	var at := bike.global_position + Vector3.UP
+	if bike.kind == "moped":
+		sounds.play("horn_mini", at, 0.7, &"Cars", 1.2)
+	elif bike.kind != "skate":
+		sounds.play("bike_bell", at, 0.8)
 
 
 ## что должно звучать: [имя петли, громкость, высота] или []

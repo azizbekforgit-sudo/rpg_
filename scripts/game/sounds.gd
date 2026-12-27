@@ -15,6 +15,7 @@ const STEP_PEOPLE := 0.4
 const STEP_REACH := 14.0 ## м: дальше шаги жителей не слышно
 const RUN_FROM := 5.5 ## м/с: шаг становится бегом
 const TALK := 0.9 ## голос жителя
+const CHILD_PITCH := 1.2 ## дети говорят взрослыми голосами выше
 const HORN_KEY := KEY_G ## гудок
 ## слышно до, м (по началу имени); остальное DEFAULT_REACH
 const REACH := {step = 18.0, run = 26.0, cloth = 8.0, swing = 14.0, hit = 35.0, block = 25.0, fall = 25.0, jump = 14.0, land = 18.0, crash = 160.0, glass = 60.0,
@@ -385,10 +386,11 @@ func _on_said(id: int, reason: String, n: int) -> void:
 	var line := posmod(n - 1, 4) + 1
 	var own := "npc/%s_%s_%s_%d" % [who, npc.role, reason, line] # своя фраза роли
 	var common := "npc/%s_%s_%d" % [who, reason, line]
+	var high := CHILD_PITCH if npc.role == "child" else 1.0
 	if not files(own).is_empty():
-		play(own, at, TALK, &"Voice")
+		play(own, at, TALK, &"Voice", high)
 	elif not NpcLines.own(reason, npc.role): # чужие слова под подписью роли не говорим
-		play(common, at, TALK, &"Voice")
+		play(common, at, TALK, &"Voice", high)
 	if reason == "panic" and randf() < 0.4 and _once("scream", 2.5):
 		play("scream_" + sex(npc.model), at, 0.7, &"People")
 	elif reason == "talk" and randf() < 0.25 and _once("laugh", 12.0):
@@ -409,7 +411,7 @@ func _on_spoke(id: int, line: Dictionary) -> void:
 	var car: Variant = npc.ride if is_instance_valid(npc.ride) else null
 	var at: Vector3 = (car.global_position if car else npc.pos) + Vector3.UP * 1.6
 	var shout := SHOUTS.any(func(r: String) -> bool: return r in name_)
-	_shot(load(path), at, SHOUT_REACH if shout else TALK_REACH, TALK * (0.85 if car else 1.0), &"Voice", 1.0, CAB_CUTOFF if car else AIR_CUTOFF)
+	_shot(load(path), at, SHOUT_REACH if shout else TALK_REACH, TALK * (0.85 if car else 1.0), &"Voice", CHILD_PITCH if npc.role == "child" else 1.0, CAB_CUTOFF if car else AIR_CUTOFF)
 
 
 func _on_stimulus(kind: String, pos: Vector3, data: Dictionary) -> void:

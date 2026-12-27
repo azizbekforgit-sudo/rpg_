@@ -1,7 +1,7 @@
 extends Node3D
 ## Велики, скутеры, самокаты и скейты стоят по городу по assets/data/bike_spots.json (PLAN.md, пункт 50).
-## Система "bike_parking". Все Bike в группе "bikes". Взятый с места больше не наш: место пустое, новый
-## появится, когда игрока не было рядом 5 минут. Брошенный далеко убираем, кроме с меткой "keep".
+## Система "bike_parking". Взятый с места больше не наш: место пустое, новый
+## появится, когда игрока не было рядом 5 минут. Брошенный далеко убираем, кроме своего (метка "mine", A3).
 
 const DATA := "res://assets/data/bike_spots.json"
 const SHOW := 90.0 ## м
@@ -91,7 +91,7 @@ func _watch(at: Vector3) -> void:
 			_loose.remove_at(i)
 			continue
 		var bike: Bike = _loose[i]
-		if bike.rider == null and not bike.has_meta("keep") and bike != game.focus() \
+		if bike.rider == null and not bike.has_meta("mine") and bike != game.focus() \
 				and bike.global_position.distance_to(at) > DROP:
 			bike.queue_free()
 			_loose.remove_at(i)
@@ -130,11 +130,12 @@ func _plan(at: Vector3) -> void:
 
 func _make(i: int) -> void:
 	var s: Dictionary = _spots[i]
-	var bike := Bike.create(s.kind, BikeColors.of(s.kind, s.color))
+	var color := BikeColors.of(s.kind, s.color)
+	var bike := Bike.create(s.kind, color)
+	bike.set_meta("color", color) # переживает сохранение
 	BikeColors.decorate(bike, i)
 	bike.position = Vector3(s.x, ROAD, s.z)
 	bike.rotation.y = s.yaw
-	bike.add_to_group("bikes")
 	for mesh: Node in bike.find_children("*", "MeshInstance3D", true, false):
 		(mesh as MeshInstance3D).visibility_range_end = SHOW + 10.0
 	add_child(bike)
