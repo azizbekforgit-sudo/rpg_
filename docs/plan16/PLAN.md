@@ -152,3 +152,12 @@
 
 ## Решения
 - A4, задача 28: убранная связь в foot_graph.json это `[0,0,0]` (номера связей нужны road_blocks.json и signals.json). Шаг живёт в `streets_foot.py`. 69 узлов остались на полотне: без них граф распадётся.
+
+## Решения по ходу
+
+### A1: HouseKit, как ставить дома (задачи 1 и 2)
+- `INSTANCE_CUSTOM` = (цвет стен r, g, b в долях 0..1, случайное число 0..1). Этажи и вид уже в самой модели. MultiMesh: `use_custom_data = true`, `use_colors` выключен. Число одно на весь дом.
+- Материал один: `HouseKit.material()`. Ночь: параметр `night` (0..1), его должен ставить `City.set_night`.
+- Расстановка: `HouseKit.basis(yaw, yard)`, `parts(type, length, width, sections)` даёт [part, Transform3D] (секции тянутся по длине и ширине, лестничный пролёт нет), `stair_origins(...)`, `doors(...)`, `solids(type, floors, length, width, sections)`. Всё в осях дома, +Z во двор.
+- Внутри (без масштаба): `stairs(type, "lobby")` в `stair_origins`, `stairs(type)` там же с подъёмом 2,8 * этаж для этажей 0..floors-2, `stairs(type, "top")` на этаже floors-1. Столкновения внутри: `HouseStairs.solids(floors)` в той же точке.
+- В ближней модели проём подъезда пустой: створку `door(type)` из `doors(...)` рисовать всем домам с ближней моделью. Открыть наружу: поворот вокруг Y на -PI/2. Столкновение створки за A3.
