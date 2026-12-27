@@ -162,6 +162,14 @@ static func _ends(l: Lane) -> Array:
 	return [link.a, link.b] if l.dir > 0 else [link.b, link.a]
 
 
+## по полосе в эту сторону уехать некуда: выходов нет и назад дороги нет (односторонний тупик)
+static func dead_end(link: int, dir: int) -> bool:
+	if G.lane_count(link, dir) < 1 or G.lane_count(link, -dir) > 0:
+		return false
+	var l: Dictionary = G.links[link]
+	return G.exits(l.b if dir > 0 else l.a, link).is_empty()
+
+
 ## отступ стоп-линии от узла
 static func _setback(node: int, link: int) -> float:
 	var n: Dictionary = G.nodes[node]
@@ -698,7 +706,16 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 
 	# въезд на следующую полосу
 	var d := len_ - c.s
-	if d <= c.speed * c.speed / (2.0 * COMFORT) + 12.0 and not st.granted:
+	var blind := dead_end(c.lane.link, c.lane.dir)
+	if blind: # не разворачивается против движения: доезжает до конца и уходит, когда не видно
+		want = minf(want, sqrt(2.0 * COMFORT * maxf(0.0, d - 0.5)))
+		limit = minf(limit, maxf(0.0, d))
+		if d < 2.0 and can_vanish.call(c):
+			c.state = "Gone"
+			remove(c.id)
+			gone += 1
+			return
+	elif d <= c.speed * c.speed / (2.0 * COMFORT) + 12.0 and not st.granted:
 		var why := _may_enter(c, t)
 		if why == "Light":
 			c.light_at = t

@@ -98,9 +98,10 @@ var _lean := {} ## id -> Vector3(клевок, крен, поворот колё
 func start() -> void:
 	core.rnd.randomize()
 	core.can_vanish = func(c: Core.Rec) -> bool: return not _seen(c.pos)
+	var city_roads := main_part() # на отрезанных кусках машины крутятся на месте
 	for id in range(1, G.links.size()):
 		var l: Dictionary = G.links[id]
-		if l.spawn > 0 and l.len > 30:
+		if l.spawn > 0 and l.len > 30 and city_roads.has(id) and not Core.dead_end(id, 1) and not Core.dead_end(id, -1):
 			var mid: Vector3 = (G.nodes[l.a].pos + G.nodes[l.b].pos) * 0.5
 			_spots.get_or_add(_cell(mid), []).append(id)
 	_posts = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/road_signals.json"))
@@ -127,6 +128,29 @@ func _prepare(kind: String) -> void:
 		_pool.get_or_add(kind, []).append(car)
 	else:
 		car.free()
+
+
+## самый большой связный кусок дорог: id связи -> true
+static func main_part() -> Dictionary:
+	var seen := {}
+	var best := {}
+	for first in range(1, G.links.size()):
+		if seen.has(first):
+			continue
+		seen[first] = true
+		var part := {first: true}
+		var open := [first]
+		while not open.is_empty():
+			var l: Dictionary = G.links[open.pop_back()]
+			for node: int in [l.a, l.b]:
+				for id: int in G.nodes[node].links:
+					if not seen.has(id):
+						seen[id] = true
+						part[id] = true
+						open.append(id)
+		if part.size() > best.size():
+			best = part
+	return best
 
 
 static func _cell(at: Vector3) -> Vector2i:
