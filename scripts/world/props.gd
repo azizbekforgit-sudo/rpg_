@@ -303,7 +303,7 @@ func knock(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> bool:
 				mesh.hide()
 	_down[record.id] = lifted
 	var posts: Node = game.sys("signal_posts")
-	if posts and record.source == "Posts" and record.kind == "signal_new": # светофор этого подъезда гаснет
+	if posts and record.source == "Posts" and (record.kind == "signal_new" or record.kind == "signal_mast"): # светофор этого подъезда гаснет
 		lifted.way = posts.way_of(record.id)
 		posts.broke(lifted.way)
 	return true

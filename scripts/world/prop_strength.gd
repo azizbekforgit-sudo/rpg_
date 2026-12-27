@@ -34,6 +34,7 @@ const KINDS := {
 	tree = {from = TREE_FROM, fall = "fall", r = 1.1, reach = 7.0},
 	atm = {from = TREE_FROM, fall = "tilt", r = 1.2, reach = 2.5},
 	signal_new = {from = POST_FROM, fall = "fall", r = 0.5, reach = 1.0, kg = 110.0}, # столбы signal_posts.gd
+	signal_mast = {from = TREE_FROM, fall = "fall", r = 0.7, reach = 1.0, kg = 210.0}, # арки signal_posts.gd
 	sign_new = {from = LIGHT_FROM, fall = "fall", r = 0.4, reach = 1.0, kg = 15.0},
 }
 

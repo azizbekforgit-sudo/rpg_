@@ -6,7 +6,9 @@ const DATA := "res://assets/data/signals.json"
 const CAR_POLE := "res://assets/props/new/svetofor_mashina.glb"
 const WALK_POLE := "res://assets/props/new/svetofor_piyoda.glb"
 const SIGN := "res://assets/props/new/yol_belgisi.glb"
+const MAST := "res://assets/props/new/svetofor_arka_%d.glb" ## 1..3: короткая, средняя, длинная балка
 const SHOW := 140.0 ## м: столбы светофоров
+const MAST_SHOW := 260.0 ## м: арки, их видно издалека
 const SIGN_SHOW := 100.0 ## м: знаки
 const MOST := {pc = 48, phone = 24} ## столбов светофоров сразу
 const SIGNS_MOST := {pc = 30, phone = 12}
@@ -14,13 +16,15 @@ const FIRST_ID := -2000000 ## номера в props.gd идут отсюда в�
 const ROAD := 0.17 ## м: высота, пока под столбом ещё нет столкновений
 const GROUNDED := 55.0 ## м: ближе земля точно есть, ставим по лучу
 const LAMPS := ["LampRed", "LampYellow", "LampGreen"]
+const MAST_LAMPS := ["LampRed", "LampYellow", "LampGreen", "LampRed2", "LampYellow2", "LampGreen2"] ## две головки
 const WALK_LAMPS := ["WalkRed", "WalkGreen"]
 const TICK := 0.1 ## с между проверками ламп
 const HURRY := 3.0 ## с: столько в конце зелёная фигурка мигает
 const FRONT := 0.004 ## м: цифры чуть впереди экрана (лицо модели смотрит в -Z)
+const MAST_FRONT := 0.006 ## м: то же у арки
 
 var game: Game
-## {kind: "signal" (машинный) | "walk" (пешеходный) | "sign", sign, x, z, yaw, way, junction, phase, node, down, grounded}
+## {kind: "signal" (машинный) | "walk" (пешеходный) | "sign", sign, x, z, yaw, way, junction, phase, size (арка 1..3, иначе 0), node, down, grounded}
 var _rows: Array = []
 var _broken := {} ## [junction, link, dir] -> сколько столбов этого подъезда лежит
 var _queue: Array = [] ## номера в _rows, ближние первыми
@@ -42,28 +46,31 @@ func start() -> void:
 		var junction := int(j.id)
 		for w: Dictionary in j.ways:
 			var way := {junction = junction, link = int(w.link), dir = int(w.dir)}
-			for q: Array in w.poles: # второй столб на разделителе уже здесь
-				_row("signal", q, way, junction, String(w.phase))
+			if w.has("mast"): # одна арка на подъезд
+				_row("signal", w.mast, way, junction, String(w.phase), int(w.mast[3]))
+			else:
+				for q: Array in w.poles: # второй столб на разделителе уже здесь
+					_row("signal", q, way, junction, String(w.phase))
 		for c: Dictionary in j.walks:
 			for q: Array in c.heads:
 				_row("walk", q, {}, junction, String(c.phase))
 	for s: Array in data.get("signs", []):
 		if s[0] == "walk" or s[0] == "yield":
-			_rows.append({kind = "sign", sign = s[0], x = float(s[1]), z = float(s[2]), yaw = float(s[3]), way = {}, junction = 0, phase = "", node = null, down = false, grounded = false})
+			_rows.append({kind = "sign", sign = s[0], x = float(s[1]), z = float(s[2]), yaw = float(s[3]), way = {}, junction = 0, phase = "", size = 0, node = null, down = false, grounded = false})
 	var props: Node = game.sys("props")
 	if props:
 		for i in _rows.size():
 			var r: Dictionary = _rows[i]
-			props._add({id = FIRST_ID - i, kind = "sign_new" if r.kind == "sign" else "signal_new", at = Vector2(r.x, r.z) / U.STUD,
+			props._add({id = FIRST_ID - i, kind = "sign_new" if r.kind == "sign" else ("signal_mast" if r.size > 0 else "signal_new"), at = Vector2(r.x, r.z) / U.STUD,
 				y = NAN, yaw = r.yaw, trunk = 0.0, source = "Posts", key = ""})
 	var city: City = game.sys("city")
 	if city and not game.is_ready: # модели читаем на экране загрузки
-		for file: String in [CAR_POLE, WALK_POLE, SIGN]:
+		for file: String in [CAR_POLE, WALK_POLE, SIGN, MAST % 1, MAST % 2, MAST % 3]:
 			city.warm.append(func() -> void: load(file))
 
 
-func _row(kind: String, q: Array, way: Dictionary, junction: int, phase: String) -> void:
-	_rows.append({kind = kind, sign = "", x = float(q[0]), z = float(q[1]), yaw = float(q[2]), way = way, junction = junction, phase = phase, node = null, down = false, grounded = false})
+func _row(kind: String, q: Array, way: Dictionary, junction: int, phase: String, size := 0) -> void:
+	_rows.append({kind = kind, sign = "", x = float(q[0]), z = float(q[1]), yaw = float(q[2]), way = way, junction = junction, phase = phase, size = size, node = null, down = false, grounded = false})
 
 
 func broke(way: Dictionary) -> void:
@@ -107,7 +114,7 @@ func take(id: int) -> Node3D:
 		var paint := SignalLamps.paint()
 		var lamps: Array = node.get_meta("lamps")
 		for i in lamps.size():
-			_wear(lamps[i], paint[i if r.kind == "signal" else i * 2][0])
+			_wear(lamps[i], paint[i % 3 if r.kind == "signal" else i * 2][0])
 		(node.get_meta("digits") as Label3D).text = ""
 	var body := node.get_node("Body_")
 	node.remove_child(body)
@@ -147,12 +154,13 @@ func _plan(at: Vector3) -> void:
 		var r: Dictionary = _rows[i]
 		var d := here.distance_to(Vector2(r.x, r.z))
 		var group := "sign" if r.kind == "sign" else "signal"
-		if d < (SHOW if group == "signal" else SIGN_SHOW) and not r.down:
-			near[group].append([d, i])
+		var show := SIGN_SHOW if group == "sign" else (MAST_SHOW if r.size > 0 else SHOW)
+		if d < show and not r.down:
+			near[group].append([d, i, 0 if r.size > 0 else 1])
 	var want := {}
 	var most := {"signal": MOST, "sign": SIGNS_MOST}
 	for kind: String in near:
-		near[kind].sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		near[kind].sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[2] == b[2] else a[2] < b[2]) # арки первыми
 		for row: Array in near[kind].slice(0, most[kind][game.quality]):
 			want[row[1]] = row[0]
 	_queue = []
@@ -176,28 +184,30 @@ func _ground(r: Dictionary) -> void:
 
 
 func _make(r: Dictionary) -> Node3D:
-	var node: Node3D = (load({"signal": CAR_POLE, "walk": WALK_POLE, "sign": SIGN}[r.kind]) as PackedScene).instantiate()
+	var mast: bool = r.size > 0
+	var file: String = MAST % r.size if mast else {"signal": CAR_POLE, "walk": WALK_POLE, "sign": SIGN}[r.kind]
+	var node: Node3D = (load(file) as PackedScene).instantiate()
 	node.position = Vector3(r.x, ROAD, r.z)
 	node.rotation.y = r.yaw
 	for mesh: Node in node.find_children("*", "MeshInstance3D", true, false):
-		(mesh as MeshInstance3D).visibility_range_end = SHOW
+		(mesh as MeshInstance3D).visibility_range_end = MAST_SHOW if mast else SHOW
 	var body := StaticBody3D.new()
 	body.name = "Body_"
 	body.collision_layer = Layers.PROPS
 	var shape := CollisionShape3D.new()
 	var form := CylinderShape3D.new()
-	form.radius = 0.12
-	form.height = 3.0
+	form.radius = 0.2 if mast else 0.12 # у арки твёрдый только столб, балка нет
+	form.height = 5.0 if mast else 3.0
 	shape.shape = form
-	shape.position.y = 1.5
+	shape.position.y = form.height / 2.0
 	body.add_child(shape)
 	node.add_child(body)
 	if r.kind != "sign":
 		var lamps: Array = []
-		for n: String in (LAMPS if r.kind == "signal" else WALK_LAMPS):
+		for n: String in (MAST_LAMPS if mast else (LAMPS if r.kind == "signal" else WALK_LAMPS)):
 			lamps.append(node.find_child(n, true, false))
 		node.set_meta("lamps", lamps)
-		_add_digits(node, r.kind == "signal")
+		_add_digits(node, r.kind == "signal", mast)
 	elif r.sign == "yield":
 		_make_yield(node)
 	add_child(node)
@@ -207,16 +217,16 @@ func _make(r: Dictionary) -> Node3D:
 
 
 ## секунды на табло: место берём из пустого узла Digits
-func _add_digits(node: Node3D, car: bool) -> void:
+func _add_digits(node: Node3D, car: bool, mast: bool) -> void:
 	var label := Label3D.new()
-	label.position = (node.find_child("Digits", true, false) as Node3D).position + Vector3(0, 0, -FRONT)
+	label.position = (node.find_child("Digits", true, false) as Node3D).position + Vector3(0, 0, -(MAST_FRONT if mast else FRONT))
 	label.rotation.y = PI
-	label.font_size = 96
+	label.font_size = 128 if mast else 96
 	label.outline_size = 0
-	label.pixel_size = 0.0032 if car else 0.002
+	label.pixel_size = 0.0106 if mast else (0.0032 if car else 0.002)
 	label.shaded = false
 	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	label.visibility_range_end = 90.0 if car else 45.0
+	label.visibility_range_end = 220.0 if mast else (90.0 if car else 45.0)
 	node.add_child(label)
 	node.set_meta("digits", label)
 
@@ -279,7 +289,7 @@ func _light() -> float:
 		var off := state == "off" or state == ""
 		var on := [state == "red" or state == "redyellow", state == "yellow" or state == "redyellow" or (off and blink), state == "green" or (state == "blink" and blink)]
 		for i in lamps.size():
-			_wear(lamps[i], paint[i][1 if on[i] else 0])
+			_wear(lamps[i], paint[i % 3][1 if on[i % 3] else 0]) # обе головки арки горят одинаково
 		var text := "" if off or state == "yellow" else str(signals.way_count(r.way.link, r.way.dir))
 		_show(digits, text, SignalLamps.ON[2 if state == "green" or state == "blink" else 0])
 	return TICK
