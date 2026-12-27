@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """План 11: тексты длинных записей по голосам и нарезка их по времени слов.
   python tools/plan11_voices.py prep <папка> [повод ...] [--list файл.json]   prompts.json: {запись: {voice, voice_id, prompt, names}}
-  python tools/plan11_voices.py cut <папка>      рядом с prompts.json лежат <запись>.mp3 и, если есть, <запись>.words.json
+  python tools/plan11_voices.py cut <папка>      рядом с prompts.json лежат <запись>.mp3 и <запись>.words.json (или .asr.json от faster-whisper)
+  python tools/plan11_voices.py asr <папка>      времена слов для нарезки (faster-whisper, бесплатно)
   python tools/plan11_voices.py check            проверить все фразы, список подозрительных в docs/plan11/VOICE_CHECK.md
   python tools/plan11_voices.py horns            длинные гудки из коротких
 Списки: assets/data/npc_talk.json -> assets/sounds/npc2/<голос>_<повод>_<n>.ogg;
@@ -10,7 +11,7 @@ import difflib, json, pathlib, re, subprocess, sys
 import numpy as np
 from plan5_sounds import FF, ROOT, load, db, rms, env, save_wav
 for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
-SR = 44100; LOUD = -19.0; MOST = 2500; PAUSE = ' [long pause]\n'
+SR = 44100; LOUD = -19.0; MOST = 2500; PAUSE = '\n\n'
 VOICES = {'player': 'bDJQcOh7Vzvk2j8eRgfy', 'm1': 'Ylbe36Z5KbFjBDEAnXRR', 'm2': 'YY4lM0ZOtdbkftmYYnIQ', 'm3': 'xrpEtydi1ZmspNmYkdHD',
     'm4': 'mTxt5JXLmTu461tUrTvK', 'm5': 'XgJs7slXcMkNQcxMiDK0', 'f1': 'dQR1p9Ft6NUixxE7xn1l', 'f2': 'be8NaFhayAGetAu9Itv2',
     'f3': 'NZLetqzwvc4sw8rh7yyH', 'host': 'mY0YxMXv0dEmGmwyZBCe'}
@@ -71,18 +72,28 @@ def bounds(words, texts):
     cuts.append(len(words))
     return [(words[a]['start'], words[b - 1]['end']) for a, b in zip(cuts, cuts[1:])]
 
-def silences(x, n):
-    """без времени слов: режем по n-1 самым длинным паузам"""
-    e = env(x, SR)[::SR // 100]; low = e < e.max() * 0.03; runs = []; i = 0
+def pauses(x):
+    """тихие участки записи: [(начало, конец)] в секундах"""
+    e = env(x, SR)[::SR // 100]; low = e < e.max() * 0.03; out = []; i = 0
     while i < len(e):
         j = i
         while j < len(e) and low[j] == low[i]: j += 1
-        if low[i] and i and j < len(e): runs.append((j - i, i, j))
+        if low[i] and j - i >= 6: out.append((i / 100, j / 100))
         i = j
-    if len(runs) < n - 1: raise SystemExit(f'пауз {len(runs)}, фраз {n}: нужны words.json')
-    cut = sorted(sorted(runs, reverse=True)[:n - 1], key=lambda r: r[1])
-    edges = [0] + [v for _, a, b in cut for v in (a, b)] + [len(e)]
-    return [(a / 100, b / 100) for a, b in zip(edges[::2], edges[1::2])]
+    return out
+
+def cuts(x, spans):
+    """границы фраз: самая длинная пауза рядом с местом, которое дало распознавание (оно спешит на 0,1-0,3 с)"""
+    gaps = pauses(x); e = env(x, SR)[::SR // 100]; edge = [0.0]
+    for a, b in zip(spans, spans[1:]):
+        mid = (a[1] + b[0]) / 2
+        near = [g for g in gaps if g[1] > max(mid - .25, edge[-1] + .3) and g[0] < mid + .55]
+        if near:
+            g = max(near, key=lambda g: (g[1] - g[0]) - .3 * abs((g[0] + g[1]) / 2 - mid - .15)); edge.append((g[0] + g[1]) / 2)
+        else:
+            i = int(max(mid - .2, 0) * 100); j = max(int((mid + .4) * 100), i + 1); edge.append((i + int(np.argmin(e[i:j]))) / 100)
+    edge.append(len(x) / SR)
+    return list(zip(edge, edge[1:]))
 
 def write(x, a, b, name):
     y = x[int(a * SR):int(b * SR)]; e = env(y, SR); on = np.nonzero(e > e.max() * 0.03)[0]
@@ -99,16 +110,21 @@ def cut(folder):
         mp3 = folder / f'{key}.mp3'; words = folder / f'{key}.words.json'
         if not mp3.exists(): continue
         x = load(mp3, SR); names = list(v['names']); texts = list(v['names'].values())
-        if words.exists():
-            w = json.loads(words.read_text(encoding='utf-8')); spans = bounds(w.get('words', w) if isinstance(w, dict) else w, texts)
-            e = env(x, SR)[::SR // 100]
-            def quiet(a, b):
-                i = int(a * 100); j = max(int(b * 100), i + 1); return (i + int(np.argmin(e[i:j]))) / 100
-            edge = [0.0] + [quiet(max(0, a[1] - .12), b[0] + .06) for a, b in zip(spans, spans[1:])] + [len(x) / SR]
-            spans = list(zip(edge, edge[1:]))
-        else: spans = silences(x, len(names))
+        if not words.exists(): words = folder / f'{key}.asr.json' # своё распознавание (faster-whisper)
+        w = json.loads(words.read_text(encoding='utf-8')); spans = cuts(x, bounds(w.get('words', w) if isinstance(w, dict) else w, texts))
         for name, (a, b) in zip(names, spans): write(x, a, b, name)
         print(key, 'нарезано', len(names))
+
+def asr(folder):
+    """свои времена слов бесплатно: pip install faster-whisper (ставили в отдельный venv), пишет <запись>.asr.json"""
+    from faster_whisper import WhisperModel
+    m = WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')
+    for p in sorted(folder.glob('*.mp3')):
+        if p.with_suffix('.words.json').exists() or p.with_suffix('.asr.json').exists(): continue
+        audio = load(p, 16000).astype(np.float32)
+        seg, _ = m.transcribe(audio, language='uz', word_timestamps=True, condition_on_previous_text=False)
+        words = [dict(text=w.word.strip(), start=float(w.start), end=float(w.end)) for s in seg for w in s.words]
+        p.with_suffix('.asr.json').write_text(json.dumps(words, ensure_ascii=False), encoding='utf-8'); print(p.name, len(words), flush=True)
 
 def check(extra):
     bad = []; got = 0; all_ = lines(extra)
@@ -139,6 +155,7 @@ def main():
     if '--list' in a: i = a.index('--list'); extra = a[i + 1]; del a[i:i + 2]
     if a[:1] == ['prep']: prep(pathlib.Path(a[1]), a[2:], extra)
     elif a[:1] == ['cut']: cut(pathlib.Path(a[1]))
+    elif a[:1] == ['asr']: asr(pathlib.Path(a[1]))
     elif a[:1] == ['check']: check(extra)
     elif a[:1] == ['horns']: horns()
     else: raise SystemExit(__doc__)
