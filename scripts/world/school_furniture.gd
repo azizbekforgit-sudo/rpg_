@@ -1,0 +1,126 @@
+class_name SchoolFurniture
+## Мебель школы (план 16, задача 22): каждая вещь строится один раз и рисуется через MultiMesh.
+## Кабинет 9 x 6 м, ноль в середине пола, доска на стене -X, ученики смотрят в -X. Двери можно ставить
+## на любой из стен вдоль X ближе к концам: там проход свободен. Кабинет у другого торца: повернуть на PI вокруг Y.
+## Холл 1-го этажа (lobby): ноль на полу у стены, +Z от стены, вещи занимают 6 м вдоль X: гардероб и стенд.
+## Для поворотов только кратные PI/2 и без отражения: иначе грани вывернутся.
+
+const ROOM := Vector3(9.0, 3.3, 6.0)
+const ROWS := [-2.2, -0.8, 0.6, 2.0] ## парты от доски назад
+const COLUMNS := [-1.9, 0.0, 1.9] ## три ряда поперёк
+
+const TOP := Color8(196, 160, 108)
+const METAL := Color8(92, 98, 104)
+const SEAT := Color8(150, 108, 68)
+const BOARD := Color8(34, 82, 60)
+const WOOD := Color8(128, 88, 54)
+const PAPER := Color8(234, 232, 224)
+const DOORS := Color8(184, 140, 92)
+
+static var _meshes := {} ## вид -> ArrayMesh
+
+
+## вещи одного кабинета и холла: вид -> Array[Transform3D] в осях дома
+static func layout(rooms: Array, lobby: Array = []) -> Dictionary:
+	var out := {}
+	var back := Basis(Vector3.UP, PI)
+	for room: Transform3D in rooms:
+		for x: float in ROWS:
+			for z: float in COLUMNS:
+				_put(out, "desk", room, Vector3(x, 0, z))
+				for seat: float in [-0.3, 0.3]:
+					_put(out, "chair", room, Vector3(x + 0.42, 0, z + seat))
+		_put(out, "desk", room, Vector3(-3.3, 0, 0)) # стол учителя
+		_put(out, "chair", room, Vector3(-3.8, 0, 0), back)
+		_put(out, "board", room, Vector3(-ROOM.x / 2.0 + 0.03, 0, 0))
+		_put(out, "cupboard", room, Vector3(ROOM.x / 2.0 - 0.25, 0, -1.8))
+		_put(out, "stand", room, Vector3(ROOM.x / 2.0 - 0.02, 0, 1.2), back)
+	for spot: Transform3D in lobby:
+		_put(out, "rack", spot, Vector3(-1.4, 0, 0.3))
+		_put(out, "stand", spot, Vector3(1.8, 0, 0.02), Basis(Vector3.UP, -PI / 2.0))
+	return out
+
+
+static func _put(out: Dictionary, kind: String, room: Transform3D, at: Vector3, turn := Basis.IDENTITY) -> void:
+	if not out.has(kind):
+		out[kind] = []
+	out[kind].append(room * Transform3D(turn, at))
+
+
+## узел с мебелью одного этажа (rooms с y этого этажа): по MultiMesh на вид вещи, без теней
+static func node(rooms: Array, lobby: Array = []) -> Node3D:
+	var root := Node3D.new()
+	var things := layout(rooms, lobby)
+	for kind: String in things:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh(kind)
+		mm.instance_count = things[kind].size()
+		for i in things[kind].size():
+			mm.set_instance_transform(i, things[kind][i])
+		var view := MultiMeshInstance3D.new()
+		view.multimesh = mm
+		view.material_override = HouseKit.material()
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(view)
+	return root
+
+
+## коробки [середина, размер, 0] в осях дома: парты, шкаф, гардероб. Стулья без столкновения, чтобы не застревать
+static func solids(rooms: Array, lobby: Array = []) -> Array:
+	var sizes := {desk = Vector3(0.5, 0.76, 1.2), cupboard = Vector3(0.45, 1.9, 1.6), rack = Vector3(2.4, 1.7, 0.5)}
+	var things := layout(rooms, lobby)
+	var out := []
+	for kind: String in sizes:
+		for xf: Transform3D in things.get(kind, []):
+			var size: Vector3 = sizes[kind]
+			out.append([xf.origin + Vector3(0, size.y / 2.0, 0), (xf.basis * size).abs(), 0.0])
+	return out
+
+
+## desk, chair, board, cupboard, stand, rack: ноль на полу под серединой вещи (stand и board на стене)
+static func mesh(kind: String) -> ArrayMesh:
+	if not _meshes.has(kind):
+		var b := HouseKit.Build.new()
+		match kind:
+			"desk":
+				_box(b, Vector3(0, 0.74, 0), Vector3(0.5, 0.04, 1.2), TOP)
+				for z: float in [-0.55, 0.55]:
+					_box(b, Vector3(0, 0.36, z), Vector3(0.42, 0.72, 0.04), METAL)
+				_box(b, Vector3(-0.2, 0.55, 0), Vector3(0.02, 0.3, 1.06), TOP)
+			"chair": # спинка со стороны +X
+				_box(b, Vector3(0, 0.44, 0), Vector3(0.38, 0.04, 0.38), SEAT)
+				_box(b, Vector3(0.18, 0.68, 0), Vector3(0.03, 0.34, 0.38), SEAT)
+				for z: float in [-0.17, 0.17]:
+					_box(b, Vector3(0, 0.21, z), Vector3(0.34, 0.42, 0.025), METAL)
+			"board": # лицом в +X
+				_box(b, Vector3(0, 1.5, 0), Vector3(0.03, 1.3, 3.1), WOOD)
+				_box(b, Vector3(0.02, 1.5, 0), Vector3(0.02, 1.18, 2.98), BOARD)
+				_box(b, Vector3(0.06, 0.87, 0), Vector3(0.1, 0.03, 3.1), WOOD)
+			"cupboard": # дверцы в -X
+				_box(b, Vector3(0, 0.95, 0), Vector3(0.45, 1.9, 1.6), WOOD)
+				for z: float in [-0.39, 0.39]:
+					_box(b, Vector3(-0.23, 0.95, z), Vector3(0.02, 1.75, 0.74), DOORS)
+				for z: float in [-0.08, 0.08]:
+					_box(b, Vector3(-0.25, 1.0, z), Vector3(0.02, 0.14, 0.03), METAL)
+			"stand": # лицом в +X: рамка, шесть листов и красный заголовок
+				_box(b, Vector3(0, 1.5, 0), Vector3(0.02, 1.05, 1.5), Color8(52, 108, 170))
+				_box(b, Vector3(0.012, 1.9, 0), Vector3(0.01, 0.14, 1.1), Color8(178, 52, 44))
+				for z: float in [-0.46, 0.0, 0.46]:
+					for y: float in [1.22, 1.6]:
+						_box(b, Vector3(0.012, y, z), Vector3(0.01, 0.3, 0.36), PAPER)
+			"rack": # гардероб у стены (-Z): две стойки, полка с крючками и куртки
+				for x: float in [-1.18, 1.18]:
+					_box(b, Vector3(x, 0.85, 0), Vector3(0.05, 1.7, 0.45), METAL)
+				_box(b, Vector3(0, 1.7, 0), Vector3(2.4, 0.04, 0.45), WOOD)
+				_box(b, Vector3(0, 1.45, -0.18), Vector3(2.36, 0.08, 0.03), WOOD)
+				_box(b, Vector3(0, 0.12, 0), Vector3(2.36, 0.04, 0.4), WOOD)
+				var coats := [Color8(52, 66, 100), Color8(150, 46, 42), Color8(48, 48, 52), Color8(80, 112, 84), Color8(112, 86, 66)]
+				for i in coats.size():
+					_box(b, Vector3(-0.92 + i * 0.46, 1.08, -0.04), Vector3(0.34, 0.7, 0.18), coats[i])
+		_meshes[kind] = b.commit()
+	return _meshes[kind]
+
+
+static func _box(b: HouseKit.Build, at: Vector3, size: Vector3, color: Color) -> void:
+	b.box(at, size, color, HouseKit.INSIDE)
