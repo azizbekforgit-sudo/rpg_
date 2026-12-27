@@ -130,8 +130,13 @@ func _offer_card(phone: Node, box: VBoxContainer, taxi: Node) -> void:
 	_way = phone.label(column, _way_text(taxi), 20)
 	if got.kind != "follow":
 		phone.label(column, Words.f("Куда: %s", [Words.t(got.title)]), 20)
-		phone.label(column, "%s · %s" % [Words.far(got.ride), taxi._clock_text(taxi.time_for(got.ride, got.kind))], 20, GREY)
-	phone.label(column, "%s %s" % [Economy.format_sum(taxi.price(got)), Words.t("сум")], 30, Color(0.4, 0.9, 0.5))
+		phone.label(column, taxi._clock_text(taxi.time_for(got.ride, got.kind)), 20, GREY)
+	var sum := "%s %s" % [Economy.format_sum(taxi.price(got)), Words.t("сум")]
+	if got.kind != "follow":
+		sum += " · " + Words.far(got.ride)
+	phone.label(column, sum, 30, Color(0.4, 0.9, 0.5))
+	if got.kind != "follow" and got.ride >= taxi.FAR_FROM:
+		phone.label(column, Words.t("Далеко, хорошая цена"), 20, phone.ACCENT)
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.max_value = 1.0

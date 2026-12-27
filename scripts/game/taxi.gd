@@ -13,11 +13,14 @@ const Crew := preload("res://scripts/game/passengers.gd")
 # ===== деньги =====
 const BASE := 10000 ## сум за посадку
 const PER_METRE := 25 ## сум за метр поездки; 1 км = 35 000
+const FAR_FROM := 2000.0 ## м: дальше этого метр дороже, поездка «далеко»
+const PER_FAR := 32 ## сум за метр после FAR_FROM
 const TIPS := {5: 0.30, 4: 0.10} ## звёзды -> доля сверху
 const STREAK := [1.0, 1.2, 1.5, 2.0] ## множитель: 0, 1, 2, 3 и больше поездок подряд без ударов
 # ===== поездка =====
-const RIDE_MIN := 600.0 ## м по дороге
-const RIDE_MAX := 1500.0
+const RIDES := [[400.0, 900.0], [900.0, 2000.0], [2000.0, 4000.0]] ## м по дороге: близко, средне, далеко
+const OFTEN := [0.4, 0.8] ## roll ниже первого: близко, ниже второго: средне, иначе далеко
+const ELSE := [[0, 1, 2], [1, 0, 2], [2, 1, 0]] ## нет подходящего места: берём соседний вид
 const FAR_MIN := 80.0 ## м: ближе пассажир не ждёт
 const FAR_MAX := 350.0
 const DRIVE_MAX := 700.0 ## м по дороге до пассажира
@@ -97,7 +100,8 @@ var _faces: Array = [] ## пассажиры из ride_talks.json: {name, models
 # ---------- чистые функции ----------
 
 static func fare(metres: float, kind := "simple") -> int:
-	return int(roundf((BASE + PER_METRE * metres) * KINDS[kind].pay / 1000.0)) * 1000
+	var sum := BASE + PER_METRE * minf(metres, FAR_FROM) + PER_FAR * maxf(0.0, metres - FAR_FROM)
+	return int(roundf(sum * KINDS[kind].pay / 1000.0)) * 1000
 
 
 static func stars(hits: int, late: bool, people: int, kind := "simple") -> int:
@@ -213,25 +217,29 @@ static func make(stops: Array, avoid: Array, from: Vector3, kind: String, seed_:
 		return d >= FAR_MIN and d <= FAR_MAX)
 	if near.is_empty():
 		return {}
-	for i in 14:
-		var a: Dictionary = near[rng.randi() % near.size()]
-		var way := road(graph, from, a.pos)
-		if way == INF: # игрок во дворе без выезда в данных: меряем по прямой
-			way = _flat(from, a.pos) * S
-		if way > DRIVE_MAX:
-			continue
-		var ends := free.filter(func(p: Dictionary) -> bool:
-			var d := _flat(p.pos, a.pos) * S
-			return d >= RIDE_MIN * 0.7 and d <= RIDE_MAX * 0.85)
-		if kind == "tourists": # им туда, где красиво
-			var sights := ends.filter(func(p: Dictionary) -> bool: return p.photo)
-			if not sights.is_empty():
-				ends = sights
-		for k in mini(5, ends.size()):
-			var b: Dictionary = ends[rng.randi() % ends.size()]
-			var ride := road(graph, a.pos, b.pos)
-			if ride >= RIDE_MIN and ride <= RIDE_MAX:
-				return {kind = kind, from = a, to = b, ride = ride, way = way, bend = clampf(way / maxf(_flat(from, a.pos) * S, 1.0), 1.0, 2.5), title = "Памятник" if kind == "tourists" and b.photo else b.name}
+	var roll := rng.randf()
+	for band: int in ELSE[0 if roll < OFTEN[0] else (1 if roll < OFTEN[1] else 2)]:
+		var low: float = RIDES[band][0]
+		var high: float = RIDES[band][1]
+		for i in 6:
+			var a: Dictionary = near[rng.randi() % near.size()]
+			var way := road(graph, from, a.pos)
+			if way == INF: # игрок во дворе без выезда в данных: меряем по прямой
+				way = _flat(from, a.pos) * S
+			if way > DRIVE_MAX:
+				continue
+			var ends := free.filter(func(p: Dictionary) -> bool:
+				var d := _flat(p.pos, a.pos) * S
+				return d >= low * 0.7 and d <= high * 0.85)
+			if kind == "tourists": # им туда, где красиво
+				var sights := ends.filter(func(p: Dictionary) -> bool: return p.photo)
+				if not sights.is_empty():
+					ends = sights
+			for k in mini(5, ends.size()):
+				var b: Dictionary = ends[rng.randi() % ends.size()]
+				var ride := road(graph, a.pos, b.pos)
+				if ride >= low and ride <= high:
+					return {kind = kind, from = a, to = b, ride = ride, way = way, bend = clampf(way / maxf(_flat(from, a.pos) * S, 1.0), 1.0, 2.5), title = "Памятник" if kind == "tourists" and b.photo else b.name}
 	return {}
 
 
@@ -326,8 +334,14 @@ func card() -> Dictionary:
 	if offer.is_empty():
 		return {}
 	var sum := price(offer)
-	return {head = "%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")], k = _answer / ANSWER, lines = [
-		Words.t(KINDS[offer.kind].title),
+	var head := "%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")]
+	var title := Words.t(KINDS[offer.kind].title)
+	if offer.kind != "follow": # за той машиной расстояние заранее не известно
+		head += " · " + Words.far(offer.ride)
+		if offer.ride >= FAR_FROM:
+			title += " · " + Words.t("Далеко, хорошая цена")
+	return {head = head, k = _answer / ANSWER, lines = [
+		title,
 		Words.f("Забрать: %s", [Words.far(offer.get("now", offer.way))]),
 		Words.t("Не упусти чужую машину") if offer.kind == "follow" else Words.f("Везти: %s, %s", [Words.far(offer.ride), Words.t(offer.title)]),
 		Words.f("%s взять, %s отказаться", [Keys.label("taxi_yes"), Keys.label("taxi_no")])]}

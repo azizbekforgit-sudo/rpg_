@@ -31,7 +31,7 @@ const UZ := {
 	"Заказ снят: началась глава": "Buyurtma bekor: bob boshlandi", "Заказ снят: вы слишком быстро переместились": "Buyurtma bekor: juda tez ko'chdingiz",
 	"Заказ отменён": "Buyurtma bekor qilindi", "Нажми ещё раз, чтобы отменить заказ": "Bekor qilish uchun yana bosing", "Следующий заказ взят": "Keyingi buyurtma olindi",
 	"Пассажир выходит": "Yo'lovchi tushyapti", "Пассажир убежал, не заплатив": "Yo'lovchi pul bermay qochdi", "Пассажир не дождался": "Yo'lovchi kutmadi", "Пассажир ушёл": "Yo'lovchi ketib qoldi", "Пассажир не сел": "Yo'lovchi o'tirmadi",
-	"Заказ взял другой водитель": "Buyurtmani boshqa haydovchi oldi",
+	"Заказ взял другой водитель": "Buyurtmani boshqa haydovchi oldi", "Далеко, хорошая цена": "Uzoq, yaxshi narx",
 	"Оценка %d из 5": "Baho: 5 dan %d", "Оценка %d": "Baho %d", "чаевые %d %%": "choychaqa %d %%", "серия x%s": "seriya x%s", "опаздываем": "kechikyapmiz",
 	"Такси: жду заказ": "Taksi: buyurtma kutyapman", "Такси: сядь в свою машину": "Taksi: o'z mashinangizga o'tiring", "Пассажир ждёт %s": "Yo'lovchi kutmoqda %s",
 	"Забери пассажира и остановись рядом": "Yo'lovchini oling: yonida to'xtang", "Подожди, пассажир садится": "Kuting, yo'lovchi o'tiryapti", "Отвези пассажира: %s": "Yo'lovchini eltib qo'ying: %s", "Езжай за той машиной": "Anavi mashina ortidan yuring",
