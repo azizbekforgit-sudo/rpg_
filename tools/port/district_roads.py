@@ -3,6 +3,7 @@
 Столкновения самих домов лежат в кусках assets/districts (их пишет districts.py), здесь только графы.
 Узкий проезд, где стены задевают только края полос, не убирается, а сужается (полосы ближе к оси).
   python tools/port/district_roads.py [--only mikro5,...] [--dry]
+  python tools/port/district_roads.py --narrow [--dry]   узкие места из docs/plan15/narrow_links.json (нужен кэш build_streets.py)
 Повторный запуск ничего не меняет: убранных связей уже нет, суженные проходят.
 lane_mask(d) для districts.py: мелкие детали районов на полосах дорог (столбы, заборы), им не нужны столкновения."""
 import json, math, sys
@@ -13,6 +14,8 @@ from city_new import ROOT, STUD, LAT0, LON0, KX, KZ, GRID, turn, tops, Spot
 DATA = ROOT / 'assets/data'
 STEP = 0.5      # м, шаг проверки вдоль связи
 ROAD_HIT = 1.5  # м: столько дороги подряд в стене - связь убираем
+LANE_MIN = 2.6  # м, уже этого узкие места плана 15 не делаем
+HALF = 0.95     # м, полуширина машины
 NARROW = 7.0    # studs, ширина полосы в узком проезде (машины ещё расходятся)
 SMALL = 8.0     # м: деталь длиннее уже не мелочь
 CLEAR = 1       # клеток по 0,5 м в каждую сторону от середины полосы, где мелочи не мешают
@@ -168,8 +171,51 @@ def _on_lanes(d, p, which, clear):
     return out
 
 
+def house_walls():
+    """STRtree стен всех домов чистой карты (кэш build_streets.py): то, во что упрётся машина"""
+    import shapely
+    sys.path.insert(0, str(ROOT / 'tools/port/streets_lib'))
+    from raster import City, load
+    from friend import houses
+    from blocks import BLDG
+    P, cl = load(); own = np.load(ROOT / 'tools/port/streets_lib/cache/own.npy', allow_pickle=True)
+    Q = P[houses(own, P) | np.array([bool(BLDG.search(str(o))) for o in own])]; c = City(Q, cl)
+    long = np.sqrt(np.stack([(Q[:, [k, k + 4, k + 8]] ** 2).sum(1) for k in range(3)], 1)).max(1)
+    return shapely.STRtree(shapely.polygons(c.poly[(c.top > 1) & (c.low < 1.6) & (long > .3) & (c.area > .001)]))
+
+
+def fits(graph, l, tree):
+    """машина (полуширина HALF) проходит по всем полосам связи, не задевая домов дольше ROAD_HIT метров"""
+    import shapely
+    a, b = (np.array(graph['nodes'][i - 1][:2], float) * STUD for i in l[:2]); d = b - a; n = float(np.hypot(*d))
+    if n < 1: return True
+    fwd, back, w, median = l[2], l[3], l[4] * STUD, l[5] * STUD
+    if 0 in (fwd, back): offs = [(k - .5 - (fwd + back) / 2) * w for k in range(1, fwd + back + 1)]
+    else: offs = [s * (median / 2 + (k - .5) * w) - (fwd - back) * w / 2 for s, c in ((1, fwd), (-1, back)) for k in range(1, c + 1)]   # RoadGraph.lane_offset
+    line = a + d * np.linspace(0, 1, int(n / STEP) + 2)[:, None]; side = np.array([-d[1], d[0]]) / n
+    for off in offs:
+        mask = np.zeros(len(line), bool)
+        for dx in (-HALF, 0, HALF): mask[tree.query(shapely.points(line + side * (off + dx)), predicate='intersects')[0]] = True
+        if run(mask) * STEP > ROAD_HIT: return False
+    return True
+
+
+def narrow(dry):
+    """связи, где дом заходит на полосу: ширина LANE_MIN (уже уже - не трогаем); машина всё равно не проходит - не появляется"""
+    f = DATA / 'road_graph.json'; g = read(f); before = json.dumps(g); tree = house_walls()
+    width = math.ceil(LANE_MIN / STUD * 100) / 100; thin = closed = 0
+    for i in read(ROOT / 'docs/plan15/narrow_links.json'):     # номера с нуля, как в links
+        l = g['links'][i]
+        if l[4] > width: l[4] = width; thin += 1
+        if not fits(g, l, tree): closed += l[7] != 0; l[7] = 0
+    print('узкие места | сужено', thin, '| выключено появление машин', closed)
+    if json.dumps(g) != before and not dry: json.dump(g, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+
+
 def main():
-    a = sys.argv[1:]; only = set(a[a.index('--only') + 1].split(',')) if '--only' in a else set(); dry = '--dry' in a
+    a = sys.argv[1:]
+    if '--narrow' in a: return narrow('--dry' in a)
+    only = set(a[a.index('--only') + 1].split(',')) if '--only' in a else set(); dry = '--dry' in a
     spots = []
     for key, x, z, yaw, names in districts(only):
         s = walls(x, z, yaw, names)
