@@ -32,6 +32,17 @@ const BEDS := {city_day = 0.5, city_night = 0.4, wind = 0.35, leaves = 0.5, bird
 	cafe = 0.7, shop = 0.6, park = 0.55, station = 0.7, construction = 0.7, fir = 0.6, siren_ambulance = 0.5, hose = 0.9, fire = 1.0}
 # ==============================
 
+## звуки телефона: screen(имя). Звонок заказа это готовый "phone", щелчок это щелчок меню
+const ALIAS := {phone_tap = "ui_click"}
+## без файла, делаются кодом: [Гц, начало с, длина с]
+const TONES := {
+	phone_out = [[520.0, 0.0, 0.05], [780.0, 0.06, 0.07]],
+	phone_in = [[780.0, 0.0, 0.05], [520.0, 0.06, 0.07]],
+	phone_msg = [[1175.0, 0.0, 0.09], [1568.0, 0.11, 0.18]],
+	phone_dial = [[425.0, 0.0, 0.8], [425.0, 1.6, 0.8], [425.0, 3.2, 0.8]], ## гудки вызова, оборвать: hush
+}
+const RATE := 22050
+
 const NAMES := ["step", "swing", "hit", "block", "money", "city"] ## старые файлы: играют, если нового нет
 const NEW := {step = "step_asphalt"}
 const SCREEN := ["ui", "money", "star", "success", "fail", "phone"]
@@ -112,8 +123,32 @@ static func files(name_: String) -> Array:
 			i += 1
 		if list.is_empty() and ResourceLoader.exists(dir + name_ + ".wav"):
 			list.append(load(dir + name_ + ".wav"))
+		if list.is_empty() and ALIAS.has(name_):
+			list = files(ALIAS[name_])
+		if list.is_empty() and TONES.has(name_):
+			list.append(tone(TONES[name_]))
 		_files[name_] = list
 	return _files[name_]
+
+
+## звук из синусов: у каждого куска мягкие начало и конец, без щелчков
+static func tone(parts: Array) -> AudioStreamWAV:
+	var end := 0.0
+	for p: Array in parts:
+		end = maxf(end, p[1] + p[2])
+	var data := PackedByteArray()
+	data.resize(int(end * RATE) * 2)
+	for p: Array in parts:
+		var first := int(p[1] * RATE)
+		var count := mini(int(p[2] * RATE), data.size() / 2 - first)
+		for i in count:
+			var soft := minf(1.0, minf(i, count - i) / (0.008 * RATE))
+			data.encode_s16((first + i) * 2, int(sin(TAU * p[0] * i / RATE) * soft * 9000.0))
+	var out := AudioStreamWAV.new()
+	out.format = AudioStreamWAV.FORMAT_16_BITS
+	out.mix_rate = RATE
+	out.data = data
+	return out
 
 
 static func pick(name_: String) -> AudioStream:
@@ -281,6 +316,14 @@ func screen(name_: String, volume := 1.0) -> void:
 	s.stream = stream
 	s.volume_db = linear_to_db(volume)
 	s.play()
+
+
+## оборвать экранный звук (гудки, когда ответили или положили трубку)
+func hush(name_: String) -> void:
+	var list := files(name_)
+	for s: AudioStreamPlayer in _screens:
+		if s.stream in list:
+			s.stop()
 
 
 ## не чаще раза в sec
