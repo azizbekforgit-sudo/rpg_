@@ -54,6 +54,7 @@ class Rider extends RefCounted:
 	var next := 0 ## куда
 	var kmh := 12.0
 	var stuck := 0.0
+	var crossing := false ## дождался и переезжает: на дороге не останавливается
 	var stage := "" ## "": едет; ask: герой просит; answer: ребёнок отвечает
 	var wait := 0.0
 	var answer := "" ## give, careful, no; бросается один раз
@@ -206,7 +207,14 @@ func _drive(r: Rider, dt: float, people: Node, walker: Node3D) -> void:
 		var next := _onward(r.next, r.node, r.child)
 		r.node = r.next
 		r.next = next
+		r.crossing = false
 		return
+	var link := FootGraph.link_between(r.node, r.next)
+	if not r.crossing and FootGraph.is_crossing(link):
+		if not _may_cross(r, link, people):
+			_halt(r, dt) # stuck не копится: иначе развернётся
+			return
+		r.crossing = true
 	var steer := clampf(-err * 1.8, -1.0, 1.0)
 	# люди впереди: объезжаем, вплотную тормозим
 	var close := false
@@ -235,6 +243,15 @@ func _drive(r: Rider, dt: float, people: Node, walker: Node3D) -> void:
 		r.next = back
 	if absf(bike.speed) < 0.6 and absf(err) > 1.2:
 		bike.rotate_y(clampf(err, -2.0 * dt, 2.0 * dt))
+
+
+## у перехода: по светофору успеть проехать на свой зелёный, без светофора пропустить машину
+func _may_cross(r: Rider, link: int, people: Node) -> bool:
+	var signals := game.sys("signals")
+	var light: Array = FootGraph.light_of.get(link, [])
+	if signals and not light.is_empty():
+		return signals.walk_left(light[0], light[1]) >= FootGraph.cross_width(link, r.node, r.next) / (r.kmh / 3.6) + 1.0
+	return people._walk_allowed("", r.bike.global_position)
 
 
 ## следующий узел: широкие связи, не назад и без переходов через дорогу; некуда: обратно
