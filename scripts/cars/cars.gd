@@ -9,6 +9,7 @@ const LOTS := {"Вокзал": ["oila_sedani", "miniven"], "Центральны
 	"Гостиница «Навои»": ["biznes_sedan", "elektro"], "Гостиница у озера": ["kupe_krossover", "sport_sedan"],
 	"Горный университет": ["quticha", "kichik_xetchbek"], "Стадион": ["oila_jipi", "krossover"],
 	"Детский театр": ["yumaloq_sedan", "universal"], "Управление комбината": ["xetchbek"]}
+const Colors := preload("res://scripts/cars/car_colors.gd")
 const LOT_NEAR := 55.0 ## м: ближе столкновения города уже есть (City.solid)
 const SUNK := -15.0 ## м: ниже этого провалился под карту
 
@@ -81,7 +82,8 @@ func fill_lots(pos: Vector3) -> void:
 			continue
 		var spots := _find_lot(base, LOTS[place])
 		for kind: String in spots:
-			var car := spawn(kind, spots[kind][0], spots[kind][1])
+			var colour: Variant = Colors.of(kind, hash(place + kind))
+			var car := spawn(kind, spots[kind][0], spots[kind][1], {color = colour})
 			_homes[car] = {xform = car.transform, idle = 0.0}
 		if not spots.is_empty():
 			lots.erase(place)

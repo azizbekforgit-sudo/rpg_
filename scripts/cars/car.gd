@@ -92,6 +92,8 @@ static var _parts := {}
 
 var kind := "sedan"
 var driver := "" ## "" | "player" | номер жителя
+var tint: Variant = null ## цвет кузова, которым перекрашена; null: заводской
+static var _paints := {} ## [материал модели, цвет] -> перекрашенный
 var health := 100.0 ## 0..100, меняют только hurt и repair
 var toughness := 1.0 ## во сколько раз крепче обычной: на столько делится урон
 var only_player := false ## машина сюжета: вредят ей только удары машины игрока
@@ -395,17 +397,22 @@ func set_horn(n: int) -> void:
 	extras.horn_kind = clampi(n, 0, CarExtras.HORNS.size() - 1)
 
 
-## перекрасить кузов (копия материала Paint, чужие машины не меняются)
-func paint(color: Color) -> void:
-	var copies := {}
+## перекрасить кузов (свой материал Paint на каждый цвет, общий для всех машин); null: вернуть заводской
+func paint(color: Variant) -> void:
+	tint = color
 	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
-			var m := mi.get_active_material(i) as BaseMaterial3D
-			if m and m.resource_name == "Paint":
-				if not copies.has(m):
-					copies[m] = m.duplicate()
-					copies[m].albedo_color = color
-				mi.set_surface_override_material(i, copies[m])
+			var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if m == null or m.resource_name != "Paint":
+				continue
+			var own: BaseMaterial3D = null
+			if color != null:
+				var key := [m, color]
+				if not _paints.has(key):
+					_paints[key] = m.duplicate()
+					_paints[key].albedo_color = color
+				own = _paints[key]
+			mi.set_surface_override_material(i, own)
 
 
 func control(t: float, s: float, hand: bool) -> void:

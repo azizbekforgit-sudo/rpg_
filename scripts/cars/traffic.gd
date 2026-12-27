@@ -60,6 +60,7 @@ const CUT_SPEED := 30.0 / 3.6 ## м/с
 const CUT_GAP := 4.0 ## м перед носом
 const CUT_WAIT := 20.0
 const Mood := preload("res://scripts/cars/driver_mood.gd")
+const Colors := preload("res://scripts/cars/car_colors.gd")
 # ====================================
 const WALK_NEED := 5.0
 const EMPTY_DIST := 60.0 * M
@@ -414,6 +415,10 @@ func _view(c: Core.Rec) -> Car:
 	car.collision_mask = 0
 	car.driver = "traffic"
 	car.transform = Transform3D(Basis.looking_at(c.look), c.pos * S + Vector3(0, car.height, 0))
+	# служебные и заказанные сюжетом своего цвета; из запаса могла прийти крашеной
+	var colour: Variant = null if _service.has(c.id) else Colors.pick(c.model, c.id, car.position, _views.values())
+	if colour != car.tint:
+		car.paint(colour)
 	add_child(car)
 	car.reset_physics_interpolation()
 	car.extras.set_lights(false)
