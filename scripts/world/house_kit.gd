@@ -6,18 +6,20 @@ class_name HouseKit
 
 const SEC := 17.4
 const WIDTH := 12.0
+const SECTION := SEC ## эти два имени читает blocks.gd
+const DEPTH := WIDTH
 const H := 2.8
 const LOW := 0.9
 const PARAPET := 0.75
 const BOUNDS := [-8.7, -5.5, -2.3, 0.3, 2.9, 6.1, 8.7] ## пролёты 3,2 3,2 2,6(лестница) 2,6 3,2 2,6
 const STAIR_BAY := 2
 const BALCONY_BAYS := [0, 1, 4]
-const DOOR_OFF := -0.63 ## дверь подъезда от середины лестницы (там путь HouseStairs)
+const DOOR_OFF := -0.61 ## дверь подъезда от середины лестницы; в зеркальной секции в другую сторону
 const DOOR_W := 1.1
 const DOOR_H := 2.1
 
 # номера материалов (UV2.x), те же в shaders/house.gdshader
-enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER }
+enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER, FARDOOR }
 
 const WHITE := Color8(232, 232, 228)
 const PLINTH := Color8(138, 130, 120)
@@ -84,15 +86,17 @@ static func stair_origins(_type: String, length: float, width: float, sections :
 	var out := []
 	for i in n:
 		var x := -length / 2 + each * (i + 0.5) + _stretch(1.0 if i % 2 else -1.0, each / SEC, i % 2 == 1)
-		out.append(Vector3(x, 0, width / 2 - 0.25 - HouseStairs.D / 2))
+		out.append(Vector3(x, 0, width / 2 - 0.2 - HouseStairs.D / 2))
 	return out
 
 
 ## петли дверей подъезда в осях дома: сюда ставить door(); открыть наружу = повернуть вокруг Y на -PI/2
 static func doors(type: String, length: float, width: float, sections := 0) -> Array:
 	var out := []
-	for s: Vector3 in stair_origins(type, length, width, sections):
-		out.append(Transform3D(Basis.IDENTITY, Vector3(s.x + DOOR_OFF - DOOR_W / 2, 0, width / 2 - 0.1)))
+	var at := stair_origins(type, length, width, sections)
+	for i in at.size():
+		var x: float = at[i].x + DOOR_OFF * (-1.0 if i % 2 else 1.0)
+		out.append(Transform3D(Basis.IDENTITY, Vector3(x - DOOR_W / 2, 0, width / 2 - 0.1)))
 	return out
 
 
@@ -103,14 +107,16 @@ static func solids(type: String, floors: int, length: float, width: float, secti
 	var out := []
 	var from := -length / 2
 	var stairs_at := stair_origins(type, length, width, sections)
-	for s: Vector3 in stairs_at:
+	for i in stairs_at.size():
+		var s: Vector3 = stairs_at[i]
 		out.append([Vector3((from + s.x - half) / 2, top / 2, 0), Vector3(s.x - half - from, top, width), 0.0]) # квартиры
 		from = s.x + half
 		var back := s.z - HouseStairs.D / 2 + width / 2
 		out.append([Vector3(s.x, top / 2, -width / 2 + back / 2), Vector3(HouseStairs.W, top, back), 0.0])
 		var front := width / 2 - 0.125
-		var lo := DOOR_OFF - DOOR_W / 2
-		var hi := DOOR_OFF + DOOR_W / 2
+		var off := DOOR_OFF * (-1.0 if i % 2 else 1.0)
+		var lo := off - DOOR_W / 2
+		var hi := off + DOOR_W / 2
 		out.append([Vector3(s.x + (-half + lo) / 2, DOOR_H / 2, front), Vector3(lo + half, DOOR_H, 0.25), 0.0])
 		out.append([Vector3(s.x + (hi + half) / 2, DOOR_H / 2, front), Vector3(half - hi, DOOR_H, 0.25), 0.0])
 		out.append([Vector3(s.x, (DOOR_H + top) / 2, front), Vector3(HouseStairs.W, top - DOOR_H, 0.25), 0.0])
@@ -153,7 +159,7 @@ static func _section(b: Build, floors: int, lod: int) -> void:
 	var x0 := -SEC / 2
 	var x1 := SEC / 2
 	var sc := 1.0 if b.mirrored else -1.0 # середина лестницы
-	var dc := sc + DOOR_OFF
+	var dc := sc + DOOR_OFF * (-1.0 if b.mirrored else 1.0)
 	if lod == 2:
 		for side: int in [1, -1]:
 			b.face(side, x0, x1, 0, top, 0, Color.WHITE, PAINT, floors + (100 if side < 0 else 0))
@@ -281,6 +287,7 @@ static func _stair_front(b: Build, floors: int, sc: float, dc: float) -> void:
 	b.face(1, a, d0, LOW, DOOR_H, 0, Color.WHITE, WALL)
 	b.face(1, d1, z, LOW, DOOR_H, 0, Color.WHITE, WALL)
 	b.reveal(1, d0, d1, 0.0, DOOR_H, 0.25, CONCRETE)
+	b.face(1, d0, d1, 0, DOOR_H, -0.12, DARK, FARDOOR) # закрытая дверь вдали; вблизи шейдер убирает
 	var from := DOOR_H
 	for f in floors - 1:
 		var v0 := LOW + H * f + 1.8
@@ -345,8 +352,9 @@ static func door(_type: String) -> ArrayMesh:
 
 # ---------------------------------------------------------------- внутри подъезда
 
-## один этаж (floor), вход (lobby) или верх (top) лестничной клетки. Оси как у HouseStairs:
-## floor ставить на середину клетки + (0, H * этаж, 0) для этажей 0..floors-2, top на этаж floors-1, lobby без подъёма.
+## один этаж (floor), вход (lobby) или верх (top) лестничной клетки. Середина клетки как у HouseStairs.
+## floor и top: ноль на полу этажа, y = LOW + H * этаж (top на этаже floors-1). lobby: ноль на земле.
+## В зеркальной секции отразить по X (MeshInstance3D.scale.x = -1).
 static func stairs(_type: String, part := "floor") -> ArrayMesh:
 	var b := Build.new()
 	match part:
@@ -363,7 +371,7 @@ static func _floor(b: Build, last: bool) -> void:
 	var w := HouseStairs.W / 2
 	var d := HouseStairs.D / 2
 	var r := HouseStairs.RUN / 2
-	var y := LOW
+	var y := 0.0 # ноль на полу этажа
 	var mid := y + H / 2
 	var high := y + H
 	# площадка у квартир
@@ -513,7 +521,10 @@ class Build:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	func commit() -> ArrayMesh:
-		return st.commit() if used else ArrayMesh.new()
+		if not used:
+			return ArrayMesh.new()
+		st.set_material(HouseKit.material())
+		return st.commit()
 
 	func tri(p: Array, uv: Array, outward: Vector3, color: Color, mat: int, slot: int) -> void:
 		var n: Vector3 = (p[2] - p[0]).cross(p[1] - p[0])

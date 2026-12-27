@@ -39,7 +39,9 @@ void vertex() {
 	bool hide = (open && (mat == 3.0 || mat == 5.0)) || (!open && mat == 4.0)
 			|| (mat == 6.0 && pick(slot, 11.0) > 0.25) || (mat == 7.0 && pick(slot, 23.0) > 0.1)
 			|| (mat == 14.0 && pick(floor(MODEL_MATRIX[3].x) + floor(MODEL_MATRIX[3].z), 5.0) > 0.34)
-			|| (mat == 15.0 && pick(1.0, 41.0) > 0.34);
+			|| (mat == 15.0 && pick(1.0, 41.0) > 0.34)
+			// ближе 20 м дверь рисует и открывает blocks.gd
+			|| (mat == 16.0 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) < 20.0);
 	if (hide) {
 		VERTEX = vec3(0.0);
 	} else if (side != 0.0) { // тянем всё, кроме лестничного пролёта
