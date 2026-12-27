@@ -1,6 +1,6 @@
 shader_type spatial;
 // Один материал на все типовые дома (scripts/world/house_kit.gd).
-// COLOR: цвет вершины (линейный), a: растяжение секции (0 нет, 0.5 mid, 1 mirror).
+// COLOR: цвет вершины (линейный), a: растяжение секции (0 нет, 0.15 галерейный дом, 0.5 mid, 1 mirror).
 // UV: метры по грани; UV2: номер материала и номер окна. INSTANCE_CUSTOM: цвет стен и случайное число.
 uniform float night = 0.0; // 0 день, 1 ночь: City.set_night
 
@@ -58,8 +58,13 @@ void vertex() {
 			|| (mat == 14.0 && pick(floor(MODEL_MATRIX[3].x) + floor(MODEL_MATRIX[3].z), 5.0) > 0.34)
 			|| (mat == 15.0 && pick(1.0, 41.0) > 0.34)
 			|| (mat == 18.0 && pick(slot, 37.0) < 0.25) // у четверти окон решётки сняли
+			|| (mat == 19.0 && pick(slot, 47.0) > 0.2) // лоджии и белые рамы кое-где
 			// ближе 20 м дверь рисует и открывает blocks.gd
 			|| (mat == 16.0 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) < 20.0);
+	if (COLOR.a > 0.1 && COLOR.a < 0.25) { // галерея, башня и окна остаются у своей стены, тянется середина
+		float deep = length(MODEL_MATRIX[2].xyz);
+		VERTEX.z = sign(VERTEX.z) * (6.0 * deep - 6.0 + abs(VERTEX.z)) / deep;
+	}
 	if (hide) {
 		VERTEX = vec3(0.0);
 	} else if (side != 0.0) { // тянем всё, кроме лестничного пролёта
@@ -178,6 +183,26 @@ void fragment() {
 	} else if (mat == 18.0) { // решётки: чёрные, белые, ржавые, голубые
 		float c = pick(slot, 43.0);
 		base = lin(c < 0.5 ? vec3(0.18, 0.18, 0.2) : (c < 0.7 ? vec3(0.84, 0.84, 0.82) : (c < 0.88 ? vec3(0.45, 0.24, 0.16) : vec3(0.2, 0.42, 0.62))));
+	} else if (mat == 19.0) {
+		rough = 0.4;
+	} else if (mat >= 20.0 && mat <= 22.0) { // D8: кремовая плитка; у Восхода (серый цвет стен) белые стены и бирюза
+		bool white = max(paint.r, max(paint.g, paint.b)) - min(paint.r, min(paint.g, paint.b)) < 0.08;
+		if (mat == 20.0) {
+			vec2 t = abs(fract(UV / 0.6) - 0.5);
+			float joint = smoothstep(0.47, 0.5, max(t.x, t.y)) * (1.0 - smoothstep(0.03, 0.15, w.x + w.y));
+			base = wall * (1.0 - 0.15 * joint);
+		} else if (mat == 21.0) {
+			base = white ? lin(vec3(0.16, 0.62, 0.62)) * (0.6 + COLOR.r * 3.0) : base;
+		} else {
+			base = white ? wall : base;
+		}
+	} else if (mat == 23.0) { // панели с галькой, швы через 3 м
+		base *= 0.82 + 0.36 * mix(hash(floor(UV * 14.0)), 0.5, smoothstep(0.03, 0.15, w.x + w.y));
+		float du = abs(mod(UV.x, 3.0) - 1.5);
+		base *= 1.0 - 0.2 * (1.0 - smoothstep(0.012, 0.012 + w.x, 1.5 - du)) * (1.0 - smoothstep(0.05, 0.25, w.x));
+	} else if (mat == 24.0) { // волнистый лист
+		base *= mix(0.78 + 0.3 * abs(sin(UV.x * 3.14159 / 0.16)), 0.97, smoothstep(0.02, 0.08, w.x));
+		rough = 0.55;
 	}
 	if (glass > 0.0) {
 		vec3 tone = lin(vec3(0.19, 0.29, 0.41)) * (0.75 + 0.5 * pick(glass_slot, 13.0));

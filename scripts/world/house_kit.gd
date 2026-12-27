@@ -1,5 +1,6 @@
 class_name HouseKit
-## Типовые дома Навои кодом (план 16, задачи 1 и 2). Пока только P5.
+## Типовые дома Навои кодом (план 16). P5 здесь; G7, K4, D8 (галереи и башня) в gallery_kit.gd, вызываются отсюда же.
+## У G7, K4, D8 аргумент sections это сторона башни (-1: торец -X, иначе +X), подъезд один.
 ## Оси дома: ноль на земле, +X вдоль дома, +Z во двор. Поворот дома в мир: HouseKit.basis(yaw, yard).
 ## Модель секции 17,4 x 12 м. Под длину и ширину дома её тянут масштабом из parts(); шейдер тянет все пролёты, кроме лестницы.
 ## INSTANCE_CUSTOM у каждой секции и торца: (цвет стен r, g, b 0..1, случайное число 0..1).
@@ -19,7 +20,7 @@ const DOOR_W := 1.1
 const DOOR_H := 2.1
 
 # номера материалов (UV2.x), те же в shaders/house.gdshader
-enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER, FARDOOR, WFRAME, BARS }
+enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER, FARDOOR, WFRAME, BARS, LOGGIA, TILE, SUNWOOD, STRIP, PEBBLE, SHEET }
 const TINTED := 32 ## прибавка к номеру стены P5: шейдер подмешивает один из 6 цветов (задача 9)
 
 const WHITE := Color8(232, 232, 228)
@@ -67,7 +68,9 @@ static func _stretch(x: float, s: float, mirrored: bool) -> float:
 
 
 ## -> [[part, Transform3D в осях дома], ...]: секции (mid и mirror по очереди) и два торца
-static func parts(_type: String, length: float, width: float, sections := 0) -> Array:
+static func parts(type: String, length: float, width: float, sections := 0) -> Array:
+	if type in GalleryKit.TYPES:
+		return GalleryKit.parts(type, length, width, sections)
 	var n := count(length, sections)
 	var each := length / n
 	var z := width / WIDTH
@@ -81,7 +84,9 @@ static func parts(_type: String, length: float, width: float, sections := 0) -> 
 
 
 ## середины лестничных клеток на земле (ноль для HouseStairs и stairs()), в осях дома
-static func stair_origins(_type: String, length: float, width: float, sections := 0) -> Array:
+static func stair_origins(type: String, length: float, width: float, sections := 0) -> Array:
+	if type in GalleryKit.TYPES:
+		return GalleryKit.stair_origins(length, width, sections)
 	var n := count(length, sections)
 	var each := length / n
 	var out := []
@@ -93,6 +98,8 @@ static func stair_origins(_type: String, length: float, width: float, sections :
 
 ## петли дверей подъезда в осях дома: сюда ставить door(); открыть наружу = повернуть вокруг Y на -PI/2
 static func doors(type: String, length: float, width: float, sections := 0) -> Array:
+	if type in GalleryKit.TYPES:
+		return GalleryKit.doors(type, length, width, sections)
 	var out := []
 	var at := stair_origins(type, length, width, sections)
 	for i in at.size():
@@ -103,6 +110,8 @@ static func doors(type: String, length: float, width: float, sections := 0) -> A
 
 ## коробки снаружи [[середина, размер, наклон X], ...]; лестницы и проёмы дверей свободны (внутри HouseStairs.solids)
 static func solids(type: String, floors: int, length: float, width: float, sections := 0) -> Array:
+	if type in GalleryKit.TYPES:
+		return GalleryKit.solids(type, floors, length, width, sections)
 	var top := LOW + H * floors + PARAPET
 	var half := HouseStairs.W / 2
 	var out := []
@@ -138,8 +147,10 @@ static func solids(type: String, floors: int, length: float, width: float, secti
 
 # ---------------------------------------------------------------- модели
 
-## lod: 0 всё, 1 стены и балконы, 2 коробка. part: mid, mirror, end, tower (у P5 башни нет)
+## lod: 0 всё, 1 стены и балконы, 2 коробка. part: имена из parts() (mid, mirror, end; у галерейных ещё end_r, tower, tower_l)
 static func section(type: String, floors: int, lod: int, part: String) -> ArrayMesh:
+	if type in GalleryKit.TYPES:
+		return GalleryKit.section(type, floors, lod, part)
 	var b := Build.new()
 	b.tinted = type == "P5"
 	match part:
@@ -345,7 +356,9 @@ static func _end(b: Build, floors: int, lod: int) -> void:
 
 
 ## створка двери подъезда: петля в нуле, створка вдоль +X
-static func door(_type: String) -> ArrayMesh:
+static func door(type: String) -> ArrayMesh:
+	if type == "K4": # вход с крыльца без двери
+		return ArrayMesh.new()
 	var b := Build.new()
 	b.box(Vector3(DOOR_W / 2, DOOR_H / 2, 0), Vector3(DOOR_W - 0.02, DOOR_H - 0.02, 0.06), Color8(38, 38, 42), FIXED)
 	for turn: int in [1, -1]:
@@ -359,19 +372,20 @@ static func door(_type: String) -> ArrayMesh:
 ## один этаж (floor), вход (lobby) или верх (top) лестничной клетки. Середина клетки как у HouseStairs.
 ## floor и top: ноль на полу этажа, y = LOW + H * этаж (top на этаже floors-1). lobby: ноль на земле.
 ## В зеркальной секции отразить по X (MeshInstance3D.scale.x = -1).
-static func stairs(_type: String, part := "floor") -> ArrayMesh:
+static func stairs(type: String, part := "floor") -> ArrayMesh:
 	var b := Build.new()
+	var tower := type in GalleryKit.TYPES # в башне нет квартир, сбоку выход в тамбур
 	match part:
 		"lobby":
-			_lobby(b)
+			_lobby(b, type != "K4")
 		"top":
-			_floor(b, true)
+			_floor(b, true, tower)
 		_:
-			_floor(b, false)
+			_floor(b, false, tower)
 	return b.commit()
 
 
-static func _floor(b: Build, last: bool) -> void:
+static func _floor(b: Build, last: bool, tower := false) -> void:
 	var w := HouseStairs.W / 2
 	var d := HouseStairs.D / 2
 	var r := HouseStairs.RUN / 2
@@ -385,7 +399,8 @@ static func _floor(b: Build, last: bool) -> void:
 		var x := sx * w
 		var front := mid
 		var back_ramp := y if sx > 0 else high # пол у z = -r (по кругу этажа это одно и то же)
-		b.wall(Vector3(x, y, -d), Vector3(x, y, -r), Vector3(x, high, -r), Vector3(x, high, -d), -sx, [0.0, 0.0, H, H])
+		var from := 2.2 if tower and sx < 0 else 0.0 # проём в тамбур
+		b.wall(Vector3(x, y + from, -d), Vector3(x, y + from, -r), Vector3(x, high, -r), Vector3(x, high, -d), -sx, [from, from, H, H])
 		b.wall(Vector3(x, y, -r), Vector3(x, y, r), Vector3(x, high, r), Vector3(x, high, -r), -sx,
 				[y - back_ramp, y - front, high - front, high - back_ramp])
 		b.wall(Vector3(x, y, r), Vector3(x, y, d), Vector3(x, high, d), Vector3(x, high, r), -sx,
@@ -409,10 +424,11 @@ static func _floor(b: Build, last: bool) -> void:
 			b.face(-1, u, u + 0.06, v0, v1, 0, WHITE, INSIDE, 0, -(d - 0.02))
 	# четыре двери
 	var dz := -d + HouseStairs.LAND / 2
-	_flat_door(b, Vector3(-w, y, dz), Vector3(0, 0, -1), Vector3(1, 0, 0), 0)
-	_flat_door(b, Vector3(-0.56, y, -d), Vector3(1, 0, 0), Vector3(0, 0, 1), 1)
-	_flat_door(b, Vector3(0.56, y, -d), Vector3(1, 0, 0), Vector3(0, 0, 1), 2)
-	_flat_door(b, Vector3(w, y, dz), Vector3(0, 0, 1), Vector3(-1, 0, 0), 3)
+	if not tower:
+		_flat_door(b, Vector3(-w, y, dz), Vector3(0, 0, -1), Vector3(1, 0, 0), 0)
+		_flat_door(b, Vector3(-0.56, y, -d), Vector3(1, 0, 0), Vector3(0, 0, 1), 1)
+		_flat_door(b, Vector3(0.56, y, -d), Vector3(1, 0, 0), Vector3(0, 0, 1), 2)
+		_flat_door(b, Vector3(w, y, dz), Vector3(0, 0, 1), Vector3(-1, 0, 0), 3)
 	var fw := (HouseStairs.W - HouseStairs.RAIL) / 2.0
 	var side := fw / 2.0 + HouseStairs.RAIL / 2.0
 	if last:
@@ -482,7 +498,7 @@ static func _rail(b: Build, a: Vector3, c: Vector3) -> void:
 			c + high + Vector3(0, 0.07, 0) + across * 0.03, a + high + Vector3(0, 0.07, 0) + across * 0.03, Vector3.UP, WOOD, INSIDE)
 
 
-static func _lobby(b: Build) -> void:
+static func _lobby(b: Build, door := true) -> void:
 	var w := HouseStairs.W / 2
 	var d := HouseStairs.D / 2
 	var r := HouseStairs.RUN / 2
@@ -496,6 +512,8 @@ static func _lobby(b: Build) -> void:
 	var hi := DOOR_OFF + DOOR_W / 2
 	_front(b, -w, lo, 0.0, DOOR_H, d, 0.0)
 	_front(b, hi, w, 0.0, DOOR_H, d, 0.0)
+	if not door:
+		_front(b, lo, hi, 0.0, DOOR_H, d, 0.0)
 	var fw := (HouseStairs.W - HouseStairs.RAIL) / 2.0
 	_flight(b, -(fw / 2.0 + HouseStairs.RAIL / 2.0), fw, LOW, 0.0, -r, -r + 1.8, 6)
 	# почтовые ящики и щит счётчиков
@@ -521,6 +539,7 @@ class Build:
 	var stretch := 0.0 ## COLOR.a: 0 не тянуть, 0.5 секция mid, 1 секция mirror
 	var used := false
 	var tinted := false
+	var flip := false ## отразить по X (башня у другого торца)
 
 	func _init() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -532,6 +551,10 @@ class Build:
 		return st.commit()
 
 	func tri(p: Array, uv: Array, outward: Vector3, color: Color, mat: int, slot: int) -> void:
+		if flip:
+			var m := Vector3(-1, 1, 1)
+			p = [p[0] * m, p[1] * m, p[2] * m]
+			outward *= m
 		var n: Vector3 = (p[2] - p[0]).cross(p[1] - p[0])
 		var order := [0, 1, 2]
 		if n.dot(outward) < 0.0: # лицевая сторона в Godot идёт по часовой
