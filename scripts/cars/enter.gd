@@ -868,8 +868,8 @@ func _drive_bike(p: Node) -> void:
 		gas += t.y
 	_bike.control(gas, turn, Input.is_action_pressed("handbrake"))
 	_bike.sprint = Input.is_action_pressed("sprint")
-	if Input.is_action_just_pressed("jump"):
-		_bike.jump()
+	if Input.is_action_just_pressed("handbrake"):
+		_bike.jump() # только скейт
 	if Input.is_action_just_pressed("lights"):
 		_bike.set_lights(not _bike.lights)
 	if InputMap.has_action("horn") and Input.is_action_just_pressed("horn"):

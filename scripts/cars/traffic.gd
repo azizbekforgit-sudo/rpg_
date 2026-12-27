@@ -61,6 +61,7 @@ const CUT_GAP := 4.0 ## м перед носом
 const CUT_WAIT := 20.0
 const Mood := preload("res://scripts/cars/driver_mood.gd")
 const Colors := preload("res://scripts/cars/car_colors.gd")
+const Mopeds := preload("res://scripts/cars/mopeds.gd")
 # ====================================
 const WALK_NEED := 5.0
 const EMPTY_DIST := 60.0 * M
@@ -82,6 +83,7 @@ const WEIGHTS := {sedan = 17, city = 14, coupe = 11, van = 9, truck = 6, taxi = 
 var game: Game
 var enabled := true
 var core := Core.new()
+var mopeds: Node3D ## скутеры в потоке (mopeds.gd)
 var _views := {} ## id -> Car
 var _pool := {} ## вид -> Array[Car]
 var _born := {}
@@ -112,6 +114,9 @@ var _lean := {} ## id -> Vector3(клевок, крен, поворот колё
 
 func start() -> void:
 	core.rnd.randomize()
+	mopeds = Mopeds.new()
+	mopeds.traffic = self
+	add_child(mopeds)
 	core.can_vanish = func(c: Core.Rec) -> bool: return not _seen(c.pos)
 	var city_roads := main_part() # на отрезанных кусках машины крутятся на месте
 	for id in range(1, G.links.size()):
@@ -1000,6 +1005,10 @@ func _physics_process(dt: float) -> void:
 		_grumble(mine)
 		_headlights()
 		_slow = 0.0
+	if enabled:
+		mopeds.step(dt)
+	else:
+		mopeds.clear()
 	_show(dt)
 
 
