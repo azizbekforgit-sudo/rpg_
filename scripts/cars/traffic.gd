@@ -13,11 +13,12 @@ const S := U.STUD
 const M := Core.M ## studs в метре по старой мерке
 ## сколько машин потока держать вокруг игрока, [меньше, больше]: какая улица, такое и число
 const YARD_CARS := [0, 1] ## двор, очень узкий проезд
-const NARROW_CARS := [2, 3] ## жилая улица
-const ROAD_CARS := [6, 8] ## обычная улица
-const AVENUE_CARS := [12, 14] ## проспект
+const NARROW_CARS := [1, 2] ## жилая улица
+const ROAD_CARS := [9, 11] ## обычная улица
+const AVENUE_CARS := [20, 24] ## проспект
 const YARD_WIDTH := 2.8 / 0.28 ## studs: полоса у́же этой уже дворовый проезд
 const NARROW_MOST := 3 ## на узких улицах машин разом в радиусе NARROW_NEAR
+const AVENUE_WEIGHT := 3.0 ## во столько раз чаще машина появляется на проспекте, чем во дворе рядом
 const MISSION_SHARE := 0.6 ## в миссии и при розыске остаётся такая доля
 const ROAD_WAIT := 3.0 ## с: столько едем по новой улице, прежде чем сменить число
 const YARD := 14.0 * M ## дальше от дороги считаем двором
@@ -637,13 +638,17 @@ func _pick_link(at: Vector3, a: float, b: float) -> int:
 				var d := _flat((G.nodes[l.a].pos + G.nodes[l.b].pos) * 0.5 - at)
 				if d + l.len / 2.0 >= a and d - l.len / 2.0 <= b: # середина может быть и вне кольца: точку на улице проверит _try_spawn
 					list.append(id)
-					total += l.spawn
+					total += _spawn_weight(id)
 	var x := randf() * total
 	for id: int in list:
-		x -= G.links[id].spawn
+		x -= _spawn_weight(id)
 		if x <= 0.0:
 			return id
 	return 0
+
+
+static func _spawn_weight(id: int) -> float:
+	return G.links[id].spawn * (AVENUE_WEIGHT if Core.avenue(id) else 1.0)
 
 
 static func pick_model(x: float, narrow: bool) -> String:
