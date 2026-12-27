@@ -44,6 +44,7 @@ const URGENT := 12.0 ## м: здесь столкновения нужны ср�
 const STEP := 4.0 ## м: через столько пройденного пути заново смотрим, что грузить
 
 var signs: Signs
+var _blocks: Blocks
 var is_prop := Callable() ## (точка, м) -> bool: деталь предмета, а не дома. Ставит props.gd
 var chunk := 64.0
 var classes: Array = []
@@ -136,6 +137,10 @@ func _ready() -> void:
 	streets.name = "Streets"
 	streets.city = self
 	add_child(streets)
+	_blocks = Blocks.new() # типовые дома с подъездами (tools/port/blocks.py)
+	_blocks.name = "Blocks"
+	_blocks.city = self
+	add_child(_blocks)
 	var trees := Trees.new() # старые деревья из карты убраны, ставим новые модели
 	trees.name = "Trees"
 	trees.city = self
@@ -232,7 +237,7 @@ func _process(_dt: float) -> void:
 	_build_solid(at, from + budget)
 	worst.solid = maxf(worst.solid, (Time.get_ticks_usec() - from) / 1000.0)
 	worst.frame = maxf(worst.frame, (Time.get_ticks_usec() - began) / 1000.0)
-	if not _told and _want.is_empty() and _busy.is_empty() and _raw.is_empty() and warm.is_empty() and _planned != Vector2.INF:
+	if not _told and _want.is_empty() and _busy.is_empty() and _raw.is_empty() and warm.is_empty() and _planned != Vector2.INF and _blocks.idle():
 		_told = true
 		ready_around.emit()
 
