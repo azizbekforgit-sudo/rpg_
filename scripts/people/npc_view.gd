@@ -159,13 +159,21 @@ func _limit(from: Vector3) -> void:
 			s.hidden = i >= most
 
 
+## пол города сделан через PhysicsServer3D и телом не является (это Node3D); комнаты это StaticBody3D.
+## Машины и игрок: тела, но не статичные
+static func _floor(collider: Object) -> bool:
+	return collider is StaticBody3D or not collider is PhysicsBody3D
+
+
 func _ground(npc: Variant) -> float:
 	var at: Vector3 = npc.pos
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.7, at + Vector3.DOWN * 0.9, Layers.CITY)
 	var got := space.intersect_ray(q)
 	# только пол и тротуар: на крышу машины и на игрока не залезаем
-	if not got.is_empty() and got.collider is StaticBody3D and absf(got.position.y - at.y) <= 0.6:
+	if not got.is_empty() and _floor(got.collider) and absf(got.position.y - at.y) <= 0.6:
+		npc.pos.y = got.position.y
+		npc.base.y = got.position.y
 		return got.position.y
 	# пола рядом нет (провалился или завис): все поверхности от +3 до -3 м, берём ближнюю к человеку
 	var best := INF
@@ -177,7 +185,7 @@ func _ground(npc: Variant) -> float:
 		if got.is_empty():
 			break
 		var hit: Vector3 = got.position
-		if got.collider is StaticBody3D and absf(hit.y - at.y) < absf(best - at.y):
+		if _floor(got.collider) and absf(hit.y - at.y) < absf(best - at.y):
 			# над полом 1,7 м свободно, иначе встанет под стол или внутрь крыши
 			var up := PhysicsRayQueryParameters3D.create(hit + Vector3.UP * 1.7, hit + Vector3.UP * 0.05, Layers.CITY)
 			if space.intersect_ray(up).is_empty():
