@@ -529,7 +529,7 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 	if d.get("slide", INF) < INF:
 		speed = minf(speed, maxf(9.0, sqrt(2.0 * STOPS * maxf(0.0, d.slide - 1.5)) / U.STUD))
 	_unstick(d, car, want, dt)
-	var out := Logic.maneuver(d.stuck, rel.x, rel.z, car.speed / U.STUD, speed, car.linear_velocity.length() / U.STUD, dt, PATIENCE_WALL if d.wall < 1.2 else PATIENCE)
+	var out := Logic.maneuver(d.stuck, rel.x, rel.z, car.speed / U.STUD, speed, car.linear_velocity.length() / U.STUD, dt, PATIENCE_WALL if d.wall < 1.2 else PATIENCE, d.wall)
 	if d.stuck.jams > was: # после заднего хода маршрут заново; назад с рулём так, чтобы нос смотрел туда, где свободно
 		d.points = []
 		d.stuck.since = 0.0

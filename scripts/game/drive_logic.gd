@@ -40,8 +40,8 @@ static func stuck(state: Dictionary, speed: float, dt: float) -> bool:
 
 
 ## езда без тупиков: цель сзади - разворот в три приёма, упёрлись - назад с рулём, каждый раз дольше.
-## state: {slow, back, turn, jams, side}; машина и робот-игрок ездят этим же
-static func maneuver(state: Dictionary, x: float, z: float, forward: float, speed: float, real: float, dt: float, patience := STUCK) -> Array:
+## state: {slow, back, turn, jams, side}; машина и робот-игрок ездят этим же. room: м свободно перед носом
+static func maneuver(state: Dictionary, x: float, z: float, forward: float, speed: float, real: float, dt: float, patience := STUCK, room := 0.0) -> Array:
 	var angle := atan2(x, -z)
 	var out := drive(x, z, forward, speed)
 	if state.back > 0.0:
@@ -51,7 +51,7 @@ static func maneuver(state: Dictionary, x: float, z: float, forward: float, spee
 		state.jams = 0
 	if absf(angle) > 1.9 and absf(forward) < 45.0:
 		state.turn += dt
-		if state.turn > 1.7: # вперёд уже повернули, теперь назад с обратным рулём
+		if state.turn > 1.7 and room <= 4.0: # вперёд уже повернули, а места нет: назад с обратным рулём
 			state.turn = 0.0
 			state.back = 1.3
 			state.side = -signf(x)
