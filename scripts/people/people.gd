@@ -43,7 +43,6 @@ const FPS_GOOD := 55.0 ## больше этого 10 с подряд: снова
 const SHARE_MIN := 0.4
 const CROSS_WAIT := 15.0 ## с у перехода без светофора, потом идёт в другую сторону
 const LIGHT_WAIT := 60.0 ## с у светофора: цикл 50 с, дольше значит он не переключается
-const SIGNAL_NEAR := 25.0 ## м: переход ближе к перекрёстку слушает его светофор
 const LOOK := 0.5 ## с смотрит по сторонам перед переходом без светофора
 const NEED_MOST := 7.0 ## с: пешеходам горит 8 с, широкую дорогу начинают с начала и добегают
 const JAY := 12 ## каждый двенадцатый перебегает на красный
@@ -588,27 +587,16 @@ func _signals() -> Node:
 	return s if s and s.has_method("near") and s.has_method("walk_left") else null
 
 
-## ближайший к переходу перекрёсток со светофором, 0: нет
-func _junction(at: Vector3) -> int:
-	var s := _signals()
-	if not s:
-		return 0
-	var best := 0
-	var bd := INF
-	for j: Variant in s.near(at, SIGNAL_NEAR):
-		var id: int = j.id if j is Dictionary else j
-		var d := Vector2(j.x - at.x, j.z - at.z).length_squared() if j is Dictionary else 0.0
-		if d < bd:
-			best = id
-			bd = d
-	return best
+## перекрёсток, чей светофор слушает переход, 0: нет
+func _junction(link: int) -> int:
+	return FootGraph.light_of.get(link, 0) if _signals() else 0
 
 
 ## true: стоит у края и ждёт (свет, машины, осматривается)
 func _hold(n: Npc, link: int, to: int, dt: float) -> bool:
 	var begin := FootGraph.pos[n.from]
 	var end := FootGraph.pos[to]
-	var j := 0 if n.story else _junction(begin.lerp(end, 0.5))
+	var j := 0 if n.story else _junction(link)
 	var jay := n.id % JAY == 0 and n.role != "child" and not n.story
 	# есть signals: старые фазы foot_graph машины больше не соблюдают
 	var phase := FootGraph.cross_phase(link) if not _signals() or n.story else ""

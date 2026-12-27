@@ -18,10 +18,13 @@ static var adj_link: Array = []
 static var flags: PackedInt32Array = []
 static var crossed := {} ## переход -> {w: ширина дороги под ним, м, hits: [[м от узла a, полуширина м]]}
 static var dear := {} ## переходы широкой дороги далеко от зебры: в DEAR раз дороже
+static var light_of := {} ## переход -> номер перекрёстка, чей светофор он слушает
 static var _grid := {}
 const SIGNALS := "res://assets/data/signals.json"
 const ZEBRA_NEAR := 12.0 ## м
 const DEAR := 5.0
+const LIGHT_ZEBRA := 8.0 ## м: зебра этого перекрёстка не дальше от перехода
+const LIGHT_NEAR := 25.0 ## м: иначе середина перекрёстка не дальше от середины перехода
 
 
 static func ensure() -> void:
@@ -35,6 +38,37 @@ static func ensure() -> void:
 		_add_walks(blocks.get("walks", []))
 	var signals: Variant = JSON.parse_string(FileAccess.get_file_as_string(SIGNALS)) if FileAccess.file_exists(SIGNALS) else null
 	_mark_crossings(data.links, signals.get("zebras", []) if signals is Dictionary else [])
+	if signals is Dictionary:
+		_mark_lights(data.links, signals.get("zebras", []), signals.get("junctions", []))
+
+
+static func _mark_lights(links: Array, zebras: Array, junctions: Array) -> void:
+	for i in links.size():
+		var li := i + 1
+		if not is_crossing(li):
+			continue
+		var a := Vector2(pos[int(links[i][0])].x, pos[int(links[i][0])].z)
+		var b := Vector2(pos[int(links[i][1])].x, pos[int(links[i][1])].z)
+		var best := 0
+		var bd := LIGHT_ZEBRA
+		for z: Array in zebras:
+			if z.size() < 5 or int(z[4]) == 0:
+				continue
+			var c := Vector2(z[0], z[1])
+			var d := Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c)
+			if d <= bd:
+				best = int(z[4])
+				bd = d
+		if best == 0:
+			var mid := (a + b) / 2.0
+			bd = LIGHT_NEAR
+			for j: Dictionary in junctions:
+				var d := mid.distance_to(Vector2(j.x, j.z))
+				if d <= bd:
+					best = int(j.id)
+					bd = d
+		if best:
+			light_of[li] = best
 
 
 ## какую дорогу пересекает каждый переход и есть ли рядом зебра
@@ -188,6 +222,7 @@ static func load_data(d: Dictionary) -> void:
 	_grid = {}
 	crossed = {}
 	dear = {}
+	light_of = {}
 	for n: Array in d.nodes:
 		var p := U.p(n[0], n[1], n[2])
 		var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
