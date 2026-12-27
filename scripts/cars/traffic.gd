@@ -49,6 +49,17 @@ const HOME_STUCK := 1.2 ## с на месте: сдаёт назад
 const HOME_BACK := 1.3 ## с заднего хода
 const HOME_ROOM := 2.5 ## м до бампера впереди: ближе стоит и ждёт
 const HOME_LONG := 10.0 ## с вдали и вне кадра: такую просто убираем
+const HOME_LAST := 20.0 ## с после удара: всё ещё не в потоке и не в кадре, убираем
+const HOME_AROUND := 3.5 ## м вбок: так объезжает того, кто встал на пути
+# ===== злой водитель (driver_mood.gd) =====
+const HIT_AGAIN := 1.5 ## с: ближе этого тот же самый удар
+const HIT_MEMORY := 60.0 ## с: три удара за это время, и водитель удирает
+const FLEE := 2.5 ## во столько раз быстрее возвращается на полосу, когда удирает
+const WAIT_HONK := [4.0, 8.0] ## с: стоит позади из-за аварии; гудит не чаще
+const CUT_SPEED := 30.0 / 3.6 ## м/с
+const CUT_GAP := 4.0 ## м перед носом
+const CUT_WAIT := 20.0
+const Mood := preload("res://scripts/cars/driver_mood.gd")
 # ====================================
 const WALK_NEED := 5.0
 const EMPTY_DIST := 60.0 * M
@@ -76,7 +87,10 @@ var _born := {}
 var _unseen := {}
 var _service := {} ## id -> {target, since, arrived (время или -1)}
 var _promoted := {} ## Car -> сколько пустует
-var _shaken := {} ## Car -> {id, calm, stuck, back}: задели, водитель ещё не вернулся в поток
+var _shaken := {} ## Car -> {id, calm, stuck, back, since, around, side, flee, mood}: задели, водитель ещё не вернулся в поток
+var _hits := {} ## id -> когда игрок его бил
+var _honked := {} ## id -> когда гудел из-за затора
+var _cut_at := -INF
 var _quiet: Array = [] ## {pos, r, until}
 var _spots := {} ## Vector2i -> Array связей
 var _clock := 0.0
@@ -470,15 +484,78 @@ func promote(id: int) -> Car:
 	var registry := game.sys("registry")
 	if registry:
 		registry.became(id, car)
-	_shaken[car] = {id = id, calm = 0.0, stuck = 0.0, back = 0.0}
+	_shaken[car] = {id = id, calm = 0.0, stuck = 0.0, back = 0.0, since = 0.0, around = 0.0, side = 0.0, flee = false, mood = null}
 	if not car.crashed.is_connected(_on_crashed):
 		car.crashed.connect(_on_crashed)
 	return car
 
 
-func _on_crashed(car: Car, _other: Object, _zone: String, _dv: float) -> void:
-	if _shaken.has(car):
-		_shaken[car].calm = 0.0
+func _on_crashed(car: Car, other: Object, _zone: String, dv: float) -> void:
+	if not _shaken.has(car):
+		return
+	var h: Dictionary = _shaken[car]
+	h.calm = 0.0
+	h.since = 0.0
+	var focus := game.focus()
+	if other is Car and (other as Car).driver == "player" and car.driver.is_valid_int() and focus and car.global_position.distance_to(focus.global_position) < Mood.NEAR:
+		_hit_by_player(car, h, dv * 3.6)
+
+
+func _hit_by_player(car: Car, h: Dictionary, kmh: float) -> void:
+	var list: Array = _hits.get_or_add(h.id, [])
+	if not list.is_empty() and _clock - list[-1] < HIT_AGAIN:
+		return
+	list.assign(list.filter(func(t: float) -> bool: return _clock - t < HIT_MEMORY))
+	list.append(_clock)
+	if list.size() < 3:
+		h.mood = Mood.new(kmh, list.size() > 1)
+		return
+	# третий раз: не до разговоров, уезжает и жалуется в 102
+	list.clear()
+	h.mood = null
+	h.flee = true
+	h.calm = CALM_DOWN
+	car.extras.honk(Mood.LONG, Mood.tone(h.id))
+	var wanted := game.sys("wanted")
+	if wanted:
+		wanted.call_service("102", car.global_position)
+
+
+## рядом уже кричит другой водитель
+func _shouting_near(car: Car) -> bool:
+	for other: Car in _shaken:
+		var mood: Variant = _shaken[other].mood
+		if other != car and is_instance_valid(other) and mood != null and mood.talking > 0.0 and other.global_position.distance_to(car.global_position) < Mood.APART:
+			return true
+	return false
+
+
+## гудки без удара: стоит позади из-за аварии или игрок подрезал
+func _grumble(mine: Car) -> void:
+	var people := game.sys("people")
+	var fast := mine != null and mine.linear_velocity.length() > CUT_SPEED
+	for c: Core.Rec in core.cars.values():
+		var car: Car = _views.get(c.id)
+		if car == null or not car.driver.is_valid_int():
+			continue
+		var reason := ""
+		if fast and _clock - _cut_at >= CUT_WAIT and c.speed * S > 3.0 and c.acc < -Core.COMFORT * 0.5:
+			var d := mine.global_position - car.global_position
+			var gap := d.dot(c.look) - car.half.z - mine.half.z
+			if gap > -1.0 and gap < CUT_GAP and absf(d.dot(car.global_basis.x)) < car.half.x + mine.half.x:
+				reason = "cut_off"
+				_cut_at = _clock
+		if reason == "" and c.stopped > WAIT_HONK[0] and c.reason != "Light" and c.state in ["Blocked", "Follow"] and _clock - _honked.get(c.id, -INF) >= WAIT_HONK[1] and _by_crash(car):
+			reason = "honk_wait"
+			_honked[c.id] = _clock
+		if reason != "":
+			car.extras.honk(Mood.SHORT * 2.0, Mood.tone(c.id))
+			Mood.speak(people, int(car.driver), reason, "argue")
+
+
+func _by_crash(car: Car) -> bool:
+	return _shaken.keys().any(func(o: Variant) -> bool:
+		return is_instance_valid(o) and _shaken[o].since < HOME_LAST and (o as Car).global_position.distance_to(car.global_position) < 25.0)
 
 
 ## водители задетых машин: сначала тормозят, потом сами возвращаются на полосу и снова едут в потоке
@@ -496,10 +573,27 @@ func _lead_home(dt: float) -> void:
 		if enter and enter._car == car: # её угоняют
 			h.calm = 0.0
 		h.calm += dt
-		if h.calm < CALM_DOWN or not enabled:
+		h.since += dt
+		h.around = maxf(0.0, h.around - dt)
+		if h.mood != null and (enter == null or enter._car != car):
+			car.control(0.0, 0.0, true)
+			var focus := game.focus()
+			if focus:
+				h.mood.step(dt, car, int(car.driver), game.sys("people"), focus.global_position, _shouting_near(car))
+			if h.mood.done:
+				h.mood = null
+				h.calm = CALM_DOWN
+		elif h.since > HOME_LAST and enabled and not _seen(car.global_position / S) and not (enter and enter._car == car):
+			_shaken.erase(car) # так и не выбралась, а никто не видит: вместо неё появится новая
+			_promoted.erase(car)
+			_drop_driver(car)
+			cars.remove(car)
+		elif h.calm < CALM_DOWN or not enabled:
 			car.control(0.0, 0.0, h.calm > CALM_ROLL)
 		elif not _give_back(car, h.id):
 			_drive_home(car, h, dt)
+		elif h.flee:
+			core.cars[h.id].panic = 20.0
 
 
 ## та же машина с тем же водителем и номером снова копия потока
@@ -537,6 +631,8 @@ func _drive_home(car: Car, h: Dictionary, dt: float) -> void:
 		car.control(0.0, 0.0, true)
 		return
 	var to := car.to_local(goal)
+	if h.around > 0.0:
+		to.x += h.side * HOME_AROUND
 	var turn := clampf(atan2(to.x, -to.z) * 1.6, -1.0, 1.0)
 	var back: bool = h.back > 0.0
 	h.back = maxf(0.0, h.back - dt)
@@ -544,12 +640,16 @@ func _drive_home(car: Car, h: Dictionary, dt: float) -> void:
 		car.control(0.0, 0.0, true)
 		h.stuck += dt * 0.4 # ждёт терпеливее, чем когда упёрся в стену
 	else:
-		var want := -HOME_SPEED * 0.6 if back else HOME_SPEED
+		var want := -HOME_SPEED * 0.6 if back else HOME_SPEED * (FLEE if h.flee else 1.0)
 		car.control(clampf((want - car.speed) * 0.4, -0.6, 0.6), -turn if back else turn, false)
 		h.stuck = h.stuck + dt if absf(car.speed) < 0.5 else 0.0
 	if h.stuck > HOME_STUCK:
 		h.stuck = 0.0
 		h.back = 0.0 if back else HOME_BACK
+		if not back: # упёрся: сдаст назад и объедет с той стороны, где игрока нет
+			var focus := game.focus()
+			h.side = -1.0 if focus and car.to_local(focus.global_position).x > 0.0 else 1.0
+			h.around = HOME_BACK + 3.0
 
 
 ## точка впереди на своей полосе; null: дорог рядом нет
@@ -887,6 +987,7 @@ func _physics_process(dt: float) -> void:
 				remove(id)
 		if game.sys("cars"):
 			_clean_promoted(_slow)
+		_grumble(mine)
 		_headlights()
 		_slow = 0.0
 	_show(dt)

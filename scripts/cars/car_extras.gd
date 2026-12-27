@@ -184,12 +184,36 @@ func _on_crash(_car: Car, _other: Object, _zone: String, dv: float) -> void:
 
 func horn() -> void:
 	if _once("horn", 0.6):
-		var sound_: String = HORNS[horn_kind][1]
-		if sound_ == "":
-			sound_ = "horn_" + {mini = "mini", truck = "truck"}.get(motor(car.kind), "sedan")
 		var tones: Array = HORNS[horn_kind][2]
 		for pitch: float in tones:
-			_say(sound_, 0.9 / sqrt(tones.size()), pitch)
+			_say(_horn_name(), 0.9 / sqrt(tones.size()), pitch)
+
+
+func _horn_name() -> String:
+	var own: String = HORNS[horn_kind][1]
+	return own if own != "" else "horn_" + {mini = "mini", truck = "truck"}.get(motor(car.kind), "sedan")
+
+
+## гудок водителя: тянется sec секунд (звук по кругу), tone: своя высота машины
+func honk(sec: float, tone := 1.0) -> void:
+	if not car.is_inside_tree():
+		return
+	if _library == null:
+		_library = load(LIBRARY)
+	var stream: AudioStream = _library.pick(_horn_name())
+	if stream == null:
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream
+	p.bus = &"Cars"
+	p.unit_size = 14.0
+	p.max_distance = 110.0
+	p.volume_db = -1.0
+	p.pitch_scale = tone * (HORNS[horn_kind][2][0] as float)
+	car.add_child(p)
+	p.finished.connect(p.play)
+	p.play()
+	car.get_tree().create_timer(sec, false).timeout.connect(p.queue_free)
 
 
 ## петля сама нарастает и стихает, поэтому без щелчка
