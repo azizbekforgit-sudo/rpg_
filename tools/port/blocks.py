@@ -24,7 +24,9 @@ def sections(h):
 def doors(h):
     """середины дверей вдоль дома (местная X модели), как у HouseKit и blocks_check.py"""
     t=h.get('tower',0)
-    if t:return [math.copysign(h['length']/2+(TOWER_X/2 if abs(t)==1 else -TOWER_X/2),t)]
+    if t:                                        # вход в 3,17 м от стыка башни с корпусом, у K4 в 1,25 м (GalleryKit.doors)
+        joint=h['length']/2-(TOWER_X if abs(t)==2 else 0)
+        return [math.copysign(joint+(1.25 if h['type']=='K4' else 3.17),t)]
     n=h['sections'];s=h['length']/n;at=6.4*(s-2.6)/14.8+1.3-s/2-.61
     return [-h['length']/2+s*(i+.5)+(-at if i%2 else at) for i in range(n)]
 
@@ -143,6 +145,7 @@ def main():
             s=sorted(size[i])
             if 2*half[i]>2 and s[2]>2:col[tuple(int(round(float(c))) for c in srgb(P[i,12:15]))]+=s[2]*2*half[i]
         rgb=col.most_common(1)[0][0] if col else DEFAULT
+        if h['type']=='D8':rgb=(228,228,224) if h['id'].startswith('vosxod') else (230,218,186)    # белые стены Восхода, кремовая плитка общежитий
         if not len(idx):empty.append(h['id'])
         cells['%d_%d'%(math.floor(h['x']/CELL),math.floor(h['z']/CELL))].append(
             [h['id'],h['type'],h['x'],round(y,3),h['z'],h['yaw'],h['length'],h['width'],h['floors'],h['sections'],h['yard'],*rgb,zlib.crc32(h['id'].encode())%65536,h['tower']])
