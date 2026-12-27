@@ -20,7 +20,7 @@ const DOOR_W := 1.1
 const DOOR_H := 2.1
 
 # номера материалов (UV2.x), те же в shaders/house.gdshader
-enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER, FARDOOR, WFRAME, BARS, LOGGIA, TILE, SUNWOOD, STRIP, PEBBLE, SHEET }
+enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER, FARDOOR, WFRAME, BARS, LOGGIA, TILE, SUNWOOD, STRIP, PEBBLE, SHEET, CORNICE, STAIRGLASS, SLIT }
 const TINTED := 32 ## прибавка к номеру стены P5: шейдер подмешивает один из 6 цветов (задача 9)
 
 const WHITE := Color8(232, 232, 228)
@@ -32,6 +32,7 @@ const BRICK := Color8(164, 84, 60)
 const PIPE := Color8(222, 180, 40)
 const RAIL_BLUE := Color8(44, 143, 184)
 const WOOD := Color8(128, 88, 54)
+const LED := Color8(255, 176, 84) ## тёплая линия под карнизом, как у домов плана 15
 
 static var _material: ShaderMaterial
 
@@ -190,6 +191,7 @@ static func _section(b: Build, floors: int, lod: int) -> void:
 		b.face(side, x0, x1, roof, top, 0, Color(0.93, 0.93, 0.9), WALL) # бортик
 		b.flat(x0, x1, side * (w - 0.25), side * (w + 0.04), top, METAL, FIXED)
 		b.face(-side, x0, x1, roof, top, 0, CONCRETE, FIXED, 0, -(w - 0.25))
+		b.face(side, x0, x1, roof, roof + 0.1, 0.03, LED, CORNICE)
 	if lod == 1:
 		for side: int in [1, -1]:
 			b.face(side, x0, x1, 0, LOW, 0, PLINTH, FIXED)
@@ -320,7 +322,7 @@ static func _stair_front(b: Build, floors: int, sc: float, dc: float) -> void:
 		b.face(1, a, u0, v0, v1, 0, Color.WHITE, WALL)
 		b.face(1, u1, z, v0, v1, 0, Color.WHITE, WALL)
 		b.reveal(1, u0, u1, v0, v1, 0.12, WHITE)
-		b.face(1, u0, u1, v0, v1, -0.12, Color.WHITE, GLASS, f * 16 + STAIR_BAY)
+		b.face(1, u0, u1, v0, v1, -0.12, Color.WHITE, STAIRGLASS, f * 16 + STAIR_BAY)
 		for u: float in [u0, sc - 0.03, u1 - 0.06]:
 			b.face(1, u, u + 0.06, v0, v1, -0.1, WHITE, FIXED)
 		b.face(1, u0, u1, v0 + 0.47, v0 + 0.53, -0.095, WHITE, FIXED)
@@ -360,6 +362,7 @@ static func _end(b: Build, floors: int, lod: int) -> void:
 	b.side(0, -w, w, roof, top, 1, Color(0.93, 0.93, 0.9), WALL)
 	b.side(-0.25, -w, w, roof, top, -1, CONCRETE, FIXED)
 	b.flat(-0.25, 0.04, -w, w, top + 0.005, METAL, FIXED)
+	b.side(0.03, -w, w, roof, roof + 0.1, 1, LED, CORNICE)
 
 
 ## створка двери подъезда: петля в нуле, створка вдоль +X

@@ -3,6 +3,7 @@ shader_type spatial;
 // COLOR: цвет вершины (линейный), a: растяжение секции (0 нет, 0.15 галерейный дом, 0.5 mid, 1 mirror).
 // UV: метры по грани; UV2: номер материала и номер окна. INSTANCE_CUSTOM: цвет стен и случайное число.
 uniform float night = 0.0; // 0 день, 1 ночь: City.set_night
+uniform float hour = 16.6; // час суток: night.gd
 
 varying flat float mat;
 varying flat float slot;
@@ -36,6 +37,35 @@ vec3 lin(vec3 c) {
 vec3 frame_tone(float n) {
 	float c = pick(n, 29.0);
 	return lin(c < 0.6 ? vec3(0.9, 0.9, 0.88) : (c < 0.85 ? vec3(0.42, 0.27, 0.17) : vec3(0.36, 0.56, 0.66)));
+}
+
+// доля горящих квартирных окон по часам: вечером много, после полуночи единицы, утром часть
+float awake() {
+	float h = hour;
+	if (h < 2.0) {
+		return mix(0.18, 0.04, h / 2.0);
+	}
+	if (h < 5.0) {
+		return 0.04;
+	}
+	if (h < 12.0) {
+		return mix(0.04, 0.3, smoothstep(5.0, 6.5, h));
+	}
+	if (h < 21.5) {
+		return mix(0.3, 0.6, smoothstep(17.0, 19.5, h));
+	}
+	return mix(0.6, 0.18, smoothstep(21.5, 24.0, h));
+}
+
+// окно лестницы: лампа с датчиком движения, горит секунд восемь, когда кто-то прошёл
+float stair_lamp(float n) {
+	float tick = floor(TIME / 8.0 + pick(n, 53.0));
+	return step(hash(vec2(tick + n, rnd * 613.0)), 0.1 + awake());
+}
+
+// тёплая линия под карнизом: с сумерек до часу ночи
+float led() {
+	return night * (hour > 12.0 || hour < 1.0 ? 1.0 : 0.0);
 }
 
 void vertex() {
@@ -92,8 +122,9 @@ void fragment() {
 	float metal = 0.0;
 	vec3 glow = vec3(0.0);
 	vec2 w = fwidth(UV) + vec2(0.0001);
-	float lit_share = 0.45;
+	float lit_share = 1.0; // от awake()
 	float glass = 0.0;
+	bool stairwell = false;
 	float glass_slot = slot;
 	if (mat == 0.0) { // панельная стена: швы между панелями
 		base = wall * COLOR.rgb;
@@ -119,7 +150,7 @@ void fragment() {
 	} else if (mat == 5.0) {
 		glass = 1.0;
 		glass_slot = slot + 512.0;
-		lit_share = 0.3;
+		lit_share = 0.65;
 	} else if (mat == 8.0) { // дальний фасад целиком рисунком
 		float code = slot;
 		bool end_wall = code >= 200.0;
@@ -131,6 +162,10 @@ void fragment() {
 			base = lin(vec3(0.54, 0.51, 0.47));
 		} else if (UV.y > roof) {
 			base = wall * 0.86;
+			if (UV.y < roof + 0.2) { // та же линия, что у ближних моделей
+				base = mix(base, COLOR.rgb * vec3(1.0, 0.43, 0.09), led());
+				glow = lin(vec3(1.0, 0.69, 0.33)) * led() * 2.0;
+			}
 		} else if (!end_wall) {
 			float f = floor((UV.y - 0.9) / 2.8);
 			float fv = UV.y - 0.9 - f * 2.8;
@@ -150,6 +185,7 @@ void fragment() {
 			float pane = rect(p, half_size - 0.05, w) * (1.0 - rect(p, vec2(0.035, 2.0), w)) * there;
 			base = mix(base, frame_tone(f * 16.0 + float(bay) + (back ? 8.0 : 0.0)), frame);
 			glass = pane;
+			stairwell = stair;
 			glass_slot = f * 16.0 + float(bay) + (back ? 8.0 : 0.0);
 		}
 	} else if (mat == 9.0) { // рубероид со швами через метр
@@ -203,15 +239,27 @@ void fragment() {
 	} else if (mat == 24.0) { // волнистый лист
 		base *= mix(0.78 + 0.3 * abs(sin(UV.x * 3.14159 / 0.16)), 0.97, smoothstep(0.02, 0.08, w.x));
 		rough = 0.55;
+	} else if (mat == 25.0) { // карниз: днём светлый короб, вечером светится
+		base = mix(lin(vec3(0.8, 0.78, 0.72)), base, led());
+		glow = base * led() * 2.0;
+	} else if (mat == 26.0) {
+		glass = 1.0;
+		stairwell = true;
+	} else if (mat == 27.0) { // щели и решётки башни: светятся изнутри
+		glow = lin(vec3(1.0, 0.8, 0.55)) * night * stair_lamp(slot) * (0.15 + 0.5 * step(0.5, base.r));
 	}
 	if (glass > 0.0) {
 		vec3 tone = lin(vec3(0.19, 0.29, 0.41)) * (0.75 + 0.5 * pick(glass_slot, 13.0));
 		base = mix(base, tone, glass);
 		rough = mix(rough, 0.08, glass);
 		metal = 0.35 * glass;
-		float on = step(1.0 - lit_share, pick(glass_slot, 17.0)) * night * glass;
+		float on = step(1.0 - awake() * lit_share, pick(glass_slot, 17.0));
+		if (stairwell) {
+			on = stair_lamp(glass_slot) * 0.6;
+		}
+		on *= night * glass;
 		vec3 tint = mix(vec3(1.0, 0.72, 0.38), vec3(0.85, 0.9, 1.0), step(0.8, pick(glass_slot, 19.0)));
-		glow = lin(tint) * on * 1.4;
+		glow += lin(tint) * on * 1.4;
 	}
 	ALBEDO = base;
 	ROUGHNESS = rough;

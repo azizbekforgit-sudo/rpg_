@@ -100,6 +100,7 @@ func apply(h: float) -> void:
 	if city:
 		city.set_glow("neon", lerpf(0.35, 2.4, k)) # вывески, плафоны и гирлянды из неона
 		city.set_night(k) # окна домов
+		HouseKit.material().set_shader_parameter("hour", h) # по часам: окна и карниз типовых домов
 		var lamps: Node = city.get_node_or_null("Lamps")
 		if lamps:
 			lamps.set_glow(lerpf(0.25, 2.5, k))

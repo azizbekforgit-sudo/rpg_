@@ -248,6 +248,7 @@ static func _front(b: HouseKit.Build, type: String, floors: int, lod: int) -> vo
 	var deep := depth(type)
 	var g := HALF - deep
 	b.flat(a, z, -HALF, HALF - 0.25, roof + 0.005, Color.WHITE, HouseKit.ROOF)
+	b.face(1, a, z, roof, roof + 0.1, 0.02, HouseKit.LED, HouseKit.CORNICE)
 	if type == "D8":
 		_front_d8(b, floors, lod)
 		return
@@ -350,6 +351,7 @@ static func _back(b: HouseKit.Build, type: String, floors: int, lod: int) -> voi
 	var skin := _skin(type)
 	b.face(-1, a, z, 0, HouseKit.LOW, 0, DARKBASE if type == "D8" else HouseKit.PLINTH, HouseKit.FIXED)
 	b.face(-1, a, z, HouseKit.LOW, top, 0, skin[0], skin[1])
+	b.face(-1, a, z, roof, roof + 0.1, 0.02, HouseKit.LED, HouseKit.CORNICE)
 	for f in floors:
 		var y := HouseKit.LOW + HouseKit.H * f
 		if type == "G7":
@@ -380,6 +382,7 @@ static func _end(b: HouseKit.Build, type: String, floors: int, lod: int) -> void
 	var top := roof + HouseKit.PARAPET
 	var g := HALF - depth(type)
 	var skin := _skin(type)
+	b.side(-0.02, -HALF, HALF, roof, roof + 0.1, -1, HouseKit.LED, HouseKit.CORNICE)
 	if type == "D8":
 		b.side(0, -HALF, HALF, 0, top, -1, skin[0], skin[1])
 		if lod == 0: # изнутри коридора
@@ -449,7 +452,7 @@ static func _tower(b: HouseKit.Build, type: String, floors: int, lod: int) -> vo
 			for f in floors:
 				var y := 2.7 + HouseKit.H * f
 				for u: float in [1.1, 3.75]:
-					b.face(1, u, u + 0.35, y, minf(y + 2.45, high - 0.6), 0.02, HouseKit.DARK, HouseKit.FIXED)
+					b.face(1, u, u + 0.35, y, minf(y + 2.45, high - 0.6), 0.02, HouseKit.DARK, HouseKit.SLIT, f * 16 + 2)
 		"K4":
 			_lattices(b, lod)
 			_porch(b)
@@ -474,7 +477,7 @@ static func _tower(b: HouseKit.Build, type: String, floors: int, lod: int) -> vo
 static func _lattices(b: HouseKit.Build, lod: int) -> void:
 	for i in 3:
 		var y := 3.9 + HouseKit.H * i
-		b.face(1, 2.5, 4.6, y, y + 2.35, 0.02, HouseKit.WHITE, HouseKit.FIXED)
+		b.face(1, 2.5, 4.6, y, y + 2.35, 0.02, HouseKit.WHITE, HouseKit.SLIT, i * 16 + 2)
 		if lod == 2:
 			continue
 		for row in 6:
