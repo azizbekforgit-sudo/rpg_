@@ -5,6 +5,7 @@ extends CanvasLayer
 const Words := preload("res://scripts/game/words.gd")
 const Guide := preload("res://scripts/game/guide.gd")
 const Meter := preload("res://scripts/game/meter.gd")
+const MyRide := preload("res://scripts/game/my_ride.gd")
 const CARD_TIME := 5.0 ## с: сколько висит подсказка в начале этапа
 const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг вырос
 const RATING_TIME := 4.0 ## с: столько виден рейтинг после изменения
@@ -55,6 +56,7 @@ var _guide: Node
 var _next := {} ## куда ехать, пока миссии нет: {pos, text}
 var way: Variant = null ## своя точка на карте, м; ставит bigmap.gd
 var way_name := "" ## метка места из bigmap.NAMES, если точка на нём
+var my_ride: Node ## свой велик или скейт; читает bigmap.gd
 var _angle := 0.0 ## стрелка сверху, рад: плавно идёт к нужному
 var _flash := 0.0
 var _flashed := false
@@ -343,6 +345,10 @@ func start() -> void:
 	_beam = _make_beam()
 	game.add_child(_beam)
 	_take_way()
+	my_ride = MyRide.new()
+	my_ride.game = game
+	add_child(my_ride)
+	my_ride.restore()
 	var people := game.sys("people")
 	if people and people.has_signal("spoke"):
 		people.spoke.connect(_on_spoke)
@@ -442,6 +448,8 @@ func _process(dt: float) -> void:
 		_money = money
 	_watch_rating(dt)
 	var car := _car()
+	if car == null:
+		car = MyRide.of(game)
 	var speed := 0.0
 	if car:
 		speed = absf(float(car.get("speed"))) if car.get("speed") != null else 0.0
@@ -544,6 +552,8 @@ func _paint() -> void:
 	scale = Vector2(s, s)
 	var v := _ui.size / s
 	var car := _car()
+	if car == null:
+		car = MyRide.of(game)
 	var driving := car != null or _demo == "car"
 	_paint_talks()
 	_paint_goal(v, phone)
@@ -914,7 +924,9 @@ func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 	var c := Vector2(v.x / 2, 56) if phone else Vector2(v.x - r - 18, v.y - r - 14)
 	_ui.draw_circle(c, r, BG)
 	var top := 180.0
-	if car is Car:
+	if car is Bike:
+		top = speed_top(Bike.CFG[(car as Bike).kind].sprint)
+	elif car is Car:
 		top = speed_top((car as Car).max_speed * 3.6 * (NITRO if Car.INFO[car.kind].get("boost", false) else 1.0))
 	var lit := int(roundf(clampf(_kmh / top, 0.0, 1.0) * 36))
 	for i in 37:
@@ -924,6 +936,10 @@ func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 	_text(c + Vector2(0, size * 0.34), str(int(roundf(_kmh))), size, Color.WHITE, 0)
 	_text(c + Vector2(0, r * 0.62), Words.t("км/ч"), 11 if phone else 15, DIM, 0)
 	if car == null:
+		return
+	if car is Bike: # коробки передач нет, только отдых после спринта
+		if (car as Bike).tired > 0.0:
+			_text(c + Vector2(0, -r * 0.4), Words.t("ОТДЫХ"), 10 if phone else 14, DIM, 0)
 		return
 	var forward := 0.0
 	if car is RigidBody3D:
@@ -943,6 +959,8 @@ func _fighting() -> bool:
 
 ## кнопки этой машины: нитро, занос и сирену показываем только там, где они есть
 func _car_hints(car: Node3D) -> Array:
+	if car is Bike:
+		return Keys.TABLE[(car as Bike).kind]
 	var kind: String = car.kind if car else "gentra"
 	return Keys.TABLE.car.filter(func(row: Array) -> bool:
 		return row[2] == "" or (kind in ["police", "fire"] if row[2] == "siren" else Car.INFO[kind].get(row[2], false)))

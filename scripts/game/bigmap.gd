@@ -25,7 +25,7 @@ const ORDER := Color(0.35, 0.86, 0.47)
 ## подписи списка слева: метка -> [по-русски, по-узбекски]
 const NAMES := {
 	"!": ["Цель", "Manzil"], "1": ["Миссии", "Missiyalar"], "Т": ["Такси: пассажир", "Taksi: yo'lovchi"], "К": ["Курьер: заказы", "Kuryer: buyurtmalar"],
-	"Я": ["Твоё такси", "Taksingiz"], "Р": ["Ремонт и мойка", "Ta'mir va moyka"], "Г": ["Автосалон и гараж", "Avtosalon va garaj"], "М": ["Магазины", "Do'konlar"],
+	"Я": ["Твоё такси", "Taksingiz"], "Б": ["Мой транспорт", "Mening ulovim"], "Р": ["Ремонт и мойка", "Ta'mir va moyka"], "Г": ["Автосалон и гараж", "Avtosalon va garaj"], "М": ["Магазины", "Do'konlar"],
 	"П": ["Полиция", "Politsiya"], "Д": ["Двор: спрятаться", "Hovli: yashirinish"], "С": ["Сад: сюда людей", "Bog': odamlar shu yerga"],
 	"В": ["Вокзал", "Vokzal"], "Х": ["Хокимият", "Hokimiyat"],
 }
@@ -199,6 +199,9 @@ func _collect(hud: Node) -> Array:
 	var enter := game.sys("enter")
 	if own and not (enter and enter.car_of_player() == own):
 		out.append(["Я", Vector2(own.global_position.x, own.global_position.z), YELLOW, 10.0])
+	var ride: Node3D = hud.my_ride.parked() if hud.my_ride else null
+	if ride:
+		out.append(["Б", Vector2(ride.global_position.x, ride.global_position.z), YELLOW, 10.0])
 	if taxi and not taxi.offer.is_empty(): # предложен, но ещё не взят
 		var stop: Vector3 = taxi.offer.from.stop
 		out.append(["Т", Vector2(stop.x, stop.z), YELLOW, 11.0])

@@ -4,6 +4,7 @@ extends Node
 
 const Words := preload("res://scripts/game/words.gd")
 const Sounds := preload("res://scripts/game/sounds.gd")
+const MyRide := preload("res://scripts/game/my_ride.gd")
 const STATIONS := {navoiy_fm = "Navoiy FM", estrada = "Estrada", yangi = "Yangi", rock = "Rock"}
 const MIX := "mix" ## все подряд, жанры чередуются
 const OFF := "off"
@@ -256,7 +257,11 @@ func _process(dt: float) -> void:
 	if car and (not _inside or car != _car):
 		_car = car
 		_show = station != OFF
-	_inside = car != null
+	var bike := MyRide.of(game) # на скутере радио есть, на велике, самокате и скейте нет
+	var moped := bike != null and bike.kind == "moped"
+	if moped and not _inside:
+		_show = station != OFF
+	_inside = car != null or moped
 	var state := game.sys("state")
 	var quiet: bool = state != null and state.mode() in SILENT
 	if _inside and not quiet:

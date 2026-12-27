@@ -2,6 +2,7 @@ extends Node
 ## Курьер: заказ у двери, доставка к другой за время. Старое: MissionService, Courier. Расчёты в studs.
 
 const Words := preload("res://scripts/game/words.gd")
+const MyRide := preload("res://scripts/game/my_ride.gd")
 const REACH := 14.0
 const PROMPT := 10.0 ## с такой дали берут заказ
 const COOLDOWN := 10.0
@@ -157,6 +158,9 @@ func step(dt: float) -> void:
 		var car: Variant = enter.car_of_player() if enter and enter.has_method("car_of_player") else null
 		var own: Variant = car.get("max_speed") if car else null
 		top = own / U.STUD if own != null else CAR_SPEED
+		var bike := MyRide.of(game)
+		if bike:
+			top = Bike.CFG[bike.kind].sprint / 3.6 / U.STUD
 		job.speed = maxf(job.speed, top) # для срока всей поездки
 	var at := _at()
 	if jumped(flat(at, job.last), dt, top):

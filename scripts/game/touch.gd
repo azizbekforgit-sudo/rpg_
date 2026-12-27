@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Кнопка жмёт обычное действие управления. Камеру пальцем крутит game_camera (правая половина).
 ## visible снаружи выключают меню и ролик.
 
+const MyRide := preload("res://scripts/game/my_ride.gd")
 const DP_HEIGHT := 400.0 ## высота экрана телефона в dp
 const STICK := 60.0
 ## имя: [ax, ay, dx, dy, размер, действие, подпись, режим]. Середина экрана (30 % ширины) всегда свободна,
@@ -24,6 +25,7 @@ const ITEMS := {
 	taxi_yes = [0, 1, 100, -296, 64, "taxi_yes", "ТАКСИ", "car"], # подписи и показ решает taxi.gd, buttons()
 	taxi_no = [0, 1, 172, -296, 60, "taxi_no", "ОТМЕНА", "car"],
 	radio = [1, 1, -140, -292, 56, "radio_next", "РАДИО", "car"],
+	pedal = [0, 1, 188, -164, 64, "sprint", "СПРИНТ", "car"], bell = [0, 1, 44, -164, 64, "horn", "ЗВОНОК", "car"], # только велик и скутер
 	pause = [0, 0, 36, 108, 48, "pause", "II", "any"], # под целью слева: на телефоне нет клавиши Esc
 	phone = [0, 0, 36, 164, 48, "phone", "ТЕЛ", "any"],
 }
@@ -80,12 +82,22 @@ func _send(action: String, strength: float) -> void:
 	Input.parse_input_event(e)
 
 
+## что остаётся от кнопок езды на велике, по видам
+const BIKE := {
+	bike = ["left", "right", "gas", "brake", "camera", "exit", "pause", "phone", "pedal", "bell"],
+	moped = ["left", "right", "gas", "brake", "camera", "exit", "pause", "phone", "bell", "radio", "lights"],
+	kick = ["left", "right", "gas", "brake", "camera", "exit", "pause", "phone"],
+	skate = ["left", "right", "gas", "brake", "camera", "exit", "pause", "phone", "hand"],
+}
+
+
 ## какие кнопки сейчас на экране
 func _current() -> Dictionary:
 	var out := {}
 	var player := game.sys("player")
 	var enter := game.sys("enter")
 	var car: Object = enter.car_of_player() if enter else null
+	var bike: Bike = MyRide.of(game) if car == null else null
 	var hud := game.sys("hud")
 	var prompt: String = hud.get("_prompt") if hud else ""
 	var story := game.sys("story")
@@ -96,9 +108,21 @@ func _current() -> Dictionary:
 	var armed: bool = car == null and fight_ != null and fight_.weapons != null and fight_.weapons.armed
 	for name_: String in ITEMS:
 		var i: Array = ITEMS[name_]
-		if i[7] != "any" and i[7] != ("car" if car else "foot"):
+		if i[7] != "any" and i[7] != ("car" if car or bike else "foot"):
 			continue
 		var label: String = i[6]
+		if bike:
+			if name_ in BIKE[bike.kind]:
+				if name_ == "exit":
+					label = "СЛЕЗТЬ"
+				elif name_ == "hand":
+					label = "ПРЫЖОК"
+				elif name_ == "bell" and bike.kind == "moped":
+					label = "ГУДОК"
+				out[name_] = label
+			continue
+		if name_ in ["pedal", "bell"]:
+			continue
 		if name_ == "water" and not wanted_.has("water"):
 			continue
 		if name_ == "punch" and wanted_.has("water"): # пешком огнетушитель на месте удара
@@ -130,7 +154,7 @@ func _current() -> Dictionary:
 				label = "ЗАБРАТЬ"
 			elif "заказ" in low:
 				label = "ЗАКАЗ"
-			elif "сесть" in low or "угнать" in low:
+			elif "сесть" in low or "угнать" in low or "o'tirish ·" in low or "olib qochish" in low:
 				label = "СЕСТЬ"
 		elif armed and name_ in ["punch", "block", "dodge"]:
 			label = {punch = "ОГОНЬ", block = "ПРИЦЕЛ", dodge = "ЗАРЯД"}[name_]
@@ -157,6 +181,8 @@ func _release(finger: int) -> void:
 	_fingers.erase(finger)
 	if name_ not in _fingers.values():
 		_send(ITEMS[name_][5], 0.0)
+		if name_ == "hand": # на скейте эта кнопка ещё и прыжок
+			_send("jump", 0.0)
 
 
 func release_all() -> void:
@@ -189,6 +215,8 @@ func _input(event: InputEvent) -> void:
 			if at.distance_to(r.get_center()) <= r.size.x / 2.0:
 				_fingers[event.index] = name_
 				_send(ITEMS[name_][5], 1.0)
+				if name_ == "hand" and _shown[name_] == "ПРЫЖОК":
+					_send("jump", 1.0)
 				get_viewport().set_input_as_handled()
 				return
 		var size := _size()
