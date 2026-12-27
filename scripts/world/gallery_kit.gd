@@ -1,7 +1,8 @@
 class_name GalleryKit
 ## Дома с галереями и башней (план 16, задачи 12-14): G7 семиэтажки, K4 у кинотеатра, D8 общежития и Восход.
 ## Зовётся только из HouseKit. Оси дома те же: ноль на земле, +X вдоль, +Z во двор (галерея там).
-## Аргумент sections у этих типов это сторона башни: -1 торец -X, иначе торец +X. Башня стоит снаружи длины дома.
+## Аргумент tower (16-е поле places.json): +1 башня снаружи торца +X, -1 снаружи торца -X, +2 / -2 внутри длины у этого торца
+## (корпус с галереями тогда короче на 5,2). 0 считается как +1.
 ## Модели построены для ширины 12 м; шейдер держит всё у своей стены (COLOR.a = ANCHOR), тянется только середина.
 
 const TYPES := ["G7", "K4", "D8"]
@@ -36,8 +37,16 @@ const OCHRE := Color8(196, 154, 62)
 const DARKBASE := Color8(62, 62, 68)
 
 
-static func side_of(sections: int) -> float:
-	return -1.0 if sections < 0 else 1.0
+static func side_of(tower: int) -> float:
+	return -1.0 if tower < 0 else 1.0
+
+
+## [сторона башни, середина корпуса по X, половина его длины]: башня начинается у x = середина + сторона * половина
+static func frame(length: float, tower: int) -> Array:
+	var s := side_of(tower)
+	if absi(tower) == 2:
+		return [s, -s * TOWER_W / 2.0, (length - TOWER_W) / 2.0]
+	return [s, 0.0, length / 2.0]
 
 
 static func depth(type: String) -> float:
@@ -60,31 +69,36 @@ static func _skin(type: String) -> Array:
 
 # ---------------------------------------------------------------- расстановка
 
-static func parts(_type: String, length: float, width: float, sections: int) -> Array:
-	var s := side_of(sections)
-	var n := maxi(1, roundi(length / BAY))
-	var each := length / n
+static func parts(_type: String, length: float, width: float, tower: int) -> Array:
+	var fr := frame(length, tower)
+	var s: float = fr[0]
+	var c: float = fr[1]
+	var half: float = fr[2]
+	var n := maxi(1, roundi(half * 2 / BAY))
+	var each := half * 2 / n
 	var z := width / HouseKit.WIDTH
 	var out := []
 	for i in n:
-		var at := Vector3(-length / 2 + each * (i + 0.5), 0, 0)
+		var at := Vector3(c - half + each * (i + 0.5), 0, 0)
 		var xf := Transform3D(Basis.from_scale(Vector3(each / BAY, 1, z)), at)
 		out.append(["mid", xf]) # галерея и крыша
 		out.append(["mirror", xf]) # задняя сторона
 	var wide := Basis.from_scale(Vector3(1, 1, z))
-	out.append(["end" if s > 0 else "end_r", Transform3D(wide, Vector3(-s * length / 2, 0, 0))])
-	out.append(["tower" if s > 0 else "tower_l", Transform3D(wide, Vector3(s * length / 2, 0, 0))])
+	out.append(["end" if s > 0 else "end_r", Transform3D(wide, Vector3(c - s * half, 0, 0))])
+	out.append(["tower" if s > 0 else "tower_l", Transform3D(wide, Vector3(c + s * half, 0, 0))])
 	return out
 
 
-static func stair_origins(length: float, width: float, sections: int) -> Array:
-	var x := side_of(sections) * (length / 2 + STAIR_X)
+static func stair_origins(length: float, width: float, tower: int) -> Array:
+	var fr := frame(length, tower)
+	var x: float = fr[1] + fr[0] * (fr[2] + STAIR_X)
 	return [Vector3(x, 0, width / 2 - HALF + IN1 - HouseStairs.D / 2)]
 
 
-static func doors(type: String, length: float, width: float, sections: int) -> Array:
+static func doors(type: String, length: float, width: float, tower: int) -> Array:
 	var at := PORCH_X if type == "K4" else STAIR_X + HouseKit.DOOR_OFF
-	var x := side_of(sections) * (length / 2 + at)
+	var fr := frame(length, tower)
+	var x: float = fr[1] + fr[0] * (fr[2] + at)
 	return [Transform3D(Basis.IDENTITY, Vector3(x - HouseKit.DOOR_W / 2, 0, width / 2 - 0.1))]
 
 
@@ -95,13 +109,15 @@ static func _bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float
 
 
 ## тело дома, полы и перила галерей (у D8 стены коридора), башня с выходом на каждый этаж. Лестницу даёт HouseStairs
-static func solids(type: String, floors: int, length: float, width: float, sections: int) -> Array:
-	var s := side_of(sections)
+static func solids(type: String, floors: int, length: float, width: float, tower: int) -> Array:
+	var fr := frame(length, tower)
+	var s: float = fr[0]
+	var c: float = fr[1]
 	var roof := HouseKit.LOW + HouseKit.H * floors
 	var top := roof + HouseKit.PARAPET
 	var high := tower_top(type, floors)
 	var w := width / 2
-	var l := length / 2
+	var l: float = fr[2]
 	var g := w - depth(type)
 	var out := []
 	out.append(_bx(-l, l, 0, top, -w, g))
@@ -120,6 +136,9 @@ static func solids(type: String, floors: int, length: float, width: float, secti
 			out.append(_bx(-l, l, y, y + 1.05, w - 0.08, w))
 			out.append(_bx(minf(far, far + s * 0.08), maxf(far, far + s * 0.08), y, y + 1.05, g, w))
 
+	for box: Array in out: # корпус стоит со сдвигом, когда башня внутри длины
+		box[0].x += c
+
 	var t := [] # башня в своих осях
 	var door0 := STAIR_X + HouseKit.DOOR_OFF - HouseKit.DOOR_W / 2
 	var door1 := door0 + HouseKit.DOOR_W
@@ -134,6 +153,7 @@ static func solids(type: String, floors: int, length: float, width: float, secti
 		t.append(_bx(p0, p1, 3.0, high, IN1, HALF))
 		t.append(_bx(CAV0, cav1, 0, high, IN1, HALF))
 		t.append(_bx(0, 3.0, 0, HouseKit.LOW, HALF, 7.0)) # крыльцо
+		t.append(_bx(p0, p1, 0, HouseKit.LOW, IN1, HALF))
 		t.append(HouseStairs._ramp(Vector3(1.5, 0, 8.8), Vector3(1.5, HouseKit.LOW, 7.0), 3.0))
 	else:
 		t.append(_bx(0, CAV0, 0, high, IN1, HALF))
@@ -149,9 +169,33 @@ static func solids(type: String, floors: int, length: float, width: float, secti
 		t.append(_bx(CAV0 - 0.12, CAV0, y + 2.2, y + HouseKit.H, IN0, LAND_END))
 	t.append(_bx(0, cav1, roof, roof + 0.2, IN0, IN1))
 	for box: Array in t:
-		box[0].x = s * (l + box[0].x)
+		box[0].x = c + s * (l + box[0].x)
 		box[0].z += w - HALF
 		out.append(box)
+	return out
+
+
+## путь для проверки капсулой: от земли у входа до двери квартиры на верхнем этаже, точки в осях дома
+static func walk_path(type: String, floors: int, length: float, width: float, tower: int) -> Array:
+	var fr := frame(length, tower)
+	var s: float = fr[0]
+	var end: float = fr[1] + s * fr[2] # торец корпуса у башни
+	var shift := width / 2 - HALF
+	var at := func(tx: float, y: float, mz: float) -> Vector3: return Vector3(end + s * tx, y, shift + mz)
+	var stair: Vector3 = stair_origins(length, width, tower)[0]
+	var steps := HouseStairs.path(floors)
+	var out: Array = []
+	if type == "K4":
+		out += [at.call(PORCH_X, 0.0, 9.4), at.call(PORCH_X, HouseKit.LOW, 6.7), at.call(PORCH_X, HouseKit.LOW, 4.0)]
+		steps = steps.slice(1) # вход сразу на первый этаж
+		out.append(at.call(1.8, HouseKit.LOW, 1.3))
+	else:
+		out.append(at.call(STAIR_X + HouseKit.DOOR_OFF, 0.0, HALF + 1.0))
+	for p: Vector3 in steps:
+		out.append(stair + Vector3(p.x * s, p.y, p.z))
+	var y := HouseKit.LOW + HouseKit.H * (floors - 1)
+	var mid := HALF - depth(type) / 2.0 - 0.1
+	out += [at.call(1.8, y, 1.3), at.call(1.8, y, mid), at.call(-1.0, y, mid), at.call(-4.0, y, mid)]
 	return out
 
 

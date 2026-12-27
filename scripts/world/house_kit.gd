@@ -1,6 +1,6 @@
 class_name HouseKit
 ## Типовые дома Навои кодом (план 16). P5 здесь; G7, K4, D8 (галереи и башня) в gallery_kit.gd, вызываются отсюда же.
-## У G7, K4, D8 аргумент sections это сторона башни (-1: торец -X, иначе +X), подъезд один.
+## У G7, K4, D8 есть последний аргумент tower (где башня, см. gallery_kit.gd), подъезд один.
 ## Оси дома: ноль на земле, +X вдоль дома, +Z во двор. Поворот дома в мир: HouseKit.basis(yaw, yard).
 ## Модель секции 17,4 x 12 м. Под длину и ширину дома её тянут масштабом из parts(); шейдер тянет все пролёты, кроме лестницы.
 ## INSTANCE_CUSTOM у каждой секции и торца: (цвет стен r, g, b 0..1, случайное число 0..1).
@@ -68,9 +68,9 @@ static func _stretch(x: float, s: float, mirrored: bool) -> float:
 
 
 ## -> [[part, Transform3D в осях дома], ...]: секции (mid и mirror по очереди) и два торца
-static func parts(type: String, length: float, width: float, sections := 0) -> Array:
+static func parts(type: String, length: float, width: float, sections := 0, tower := 0) -> Array:
 	if type in GalleryKit.TYPES:
-		return GalleryKit.parts(type, length, width, sections)
+		return GalleryKit.parts(type, length, width, tower)
 	var n := count(length, sections)
 	var each := length / n
 	var z := width / WIDTH
@@ -84,9 +84,9 @@ static func parts(type: String, length: float, width: float, sections := 0) -> A
 
 
 ## середины лестничных клеток на земле (ноль для HouseStairs и stairs()), в осях дома
-static func stair_origins(type: String, length: float, width: float, sections := 0) -> Array:
+static func stair_origins(type: String, length: float, width: float, sections := 0, tower := 0) -> Array:
 	if type in GalleryKit.TYPES:
-		return GalleryKit.stair_origins(length, width, sections)
+		return GalleryKit.stair_origins(length, width, tower)
 	var n := count(length, sections)
 	var each := length / n
 	var out := []
@@ -97,9 +97,9 @@ static func stair_origins(type: String, length: float, width: float, sections :=
 
 
 ## петли дверей подъезда в осях дома: сюда ставить door(); открыть наружу = повернуть вокруг Y на -PI/2
-static func doors(type: String, length: float, width: float, sections := 0) -> Array:
+static func doors(type: String, length: float, width: float, sections := 0, tower := 0) -> Array:
 	if type in GalleryKit.TYPES:
-		return GalleryKit.doors(type, length, width, sections)
+		return GalleryKit.doors(type, length, width, tower)
 	var out := []
 	var at := stair_origins(type, length, width, sections)
 	for i in at.size():
@@ -108,10 +108,17 @@ static func doors(type: String, length: float, width: float, sections := 0) -> A
 	return out
 
 
-## коробки снаружи [[середина, размер, наклон X], ...]; лестницы и проёмы дверей свободны (внутри HouseStairs.solids)
-static func solids(type: String, floors: int, length: float, width: float, sections := 0) -> Array:
+## путь от входа до двери на верхнем этаже у G7, K4, D8 (для проверки капсулой)
+static func walk_path(type: String, floors: int, length: float, width: float, _sections := 0, tower := 0) -> Array:
 	if type in GalleryKit.TYPES:
-		return GalleryKit.solids(type, floors, length, width, sections)
+		return GalleryKit.walk_path(type, floors, length, width, tower)
+	return []
+
+
+## коробки снаружи [[середина, размер, наклон X], ...]; лестницы и проёмы дверей свободны (внутри HouseStairs.solids)
+static func solids(type: String, floors: int, length: float, width: float, sections := 0, tower := 0) -> Array:
+	if type in GalleryKit.TYPES:
+		return GalleryKit.solids(type, floors, length, width, tower)
 	var top := LOW + H * floors + PARAPET
 	var half := HouseStairs.W / 2
 	var out := []
