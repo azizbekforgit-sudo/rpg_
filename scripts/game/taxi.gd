@@ -10,6 +10,7 @@ const Logic := preload("res://scripts/game/drive_logic.gd")
 const Graph := preload("res://scripts/cars/road_graph.gd")
 const S := U.STUD
 const Crew := preload("res://scripts/game/passengers.gd")
+const Sounds := preload("res://scripts/game/sounds.gd")
 # ===== деньги =====
 const BASE := 10000 ## сум за посадку
 const PER_METRE := 25 ## сум за метр поездки; 1 км = 35 000
@@ -47,6 +48,14 @@ const RESULT_FOR := 3.0 ## с на экране итог
 const LEFT_FOR := 25.0 ## с: вышел из машины и не вернулся
 const LEAST_HEALTH := 10.0 ## с пассажиром машину сильнее не разбить
 const SURE := 3.0 ## с: второе нажатие «отменить»
+# ===== звонки клиентов (память о них: clients.gd) =====
+const CALL_ANSWER := 25.0 ## с на ответ
+const CALL_RETRY := 20.0 ## с: места для клиента не нашлось
+const RING_EVERY := 3.0 ## с между звонками
+const LEVELS := {1: "Знакомый", 2: "Постоянный клиент", 3: "Друг"}
+const FROM := {student = "Мадины", grandpa = "Дедушки Равшана", accountant = "Гульноры Каримовны", groom = "Сардора",
+	grandma = "Бабушки Зулайхо", worker = "Бахтиёра", coach = "Тренера Фарруха", musician = "Жасура", doctor = "Доктора Нигоры",
+	tourist = "Шерзода из Самарканда"} ## «подарок от кого»
 # ===== оценка =====
 const HIT_FROM := 15.0 / 3.6 ## м/с: удар слабее не считается
 const HIT_GAP := 1.5 ## с: один удар считаем один раз
@@ -92,6 +101,9 @@ var _verdict := "" ## «за той машиной»: done или fail, оста
 var _call_in := 0.0 ## с до новой попытки позвать пассажира
 var _task := -1
 var _found := {}
+var _calling := "" ## кому из клиентов ищет место задача; "" обычный заказ
+var _call_wait := 0.0 ## с до новой попытки позвонить
+var _ring_in := 0.0
 var _off_in := OFF_WAIT
 var _solo := false ## заказ взят не на линии: после него снова «off»
 var _faces: Array = [] ## пассажиры из ride_talks.json: {name, models}
@@ -300,9 +312,36 @@ func profile() -> Dictionary:
 	return {count = int(d.get("count", 0)), earned = int(d.get("earned", 0)), list = list, avg = average(list)}
 
 
-## сколько заплатят за заказ без чаевых и серии
+## сколько заплатят за заказ без чаевых и серии; got.k: прибавка клиента
 func price(got: Dictionary) -> int:
-	return int(roundf(fare(got.ride, got.kind) * price_k(profile().avg) / 1000.0)) * 1000
+	return int(roundf(fare(got.ride, got.kind) * price_k(profile().avg) * float(got.get("k", 1.0)) / 1000.0)) * 1000
+
+
+## 0..1: сколько осталось подумать над предложенным заказом
+func answer_left() -> float:
+	return _answer / (CALL_ANSWER if offer.get("call", false) else ANSWER)
+
+
+## имя без пояснения: «Мадина, студентка» это «Мадина»
+func first_name(got: Dictionary) -> String:
+	return name_of(got).get_slice(",", 0)
+
+
+func _clients() -> Node:
+	var clients := game.sys("clients")
+	return clients if clients and clients.has_method("level") else null
+
+
+func _level(who: String) -> int:
+	var clients := _clients()
+	return clients.level(who) if clients and who != "" else 0
+
+
+func _face(who: String) -> Dictionary:
+	for face: Dictionary in _faces:
+		if face.get("id") == who:
+			return face
+	return {}
 
 
 func way_now(got: Dictionary) -> float:
@@ -340,7 +379,17 @@ func card() -> Dictionary:
 		head += " · " + Words.far(offer.ride)
 		if offer.ride >= FAR_FROM:
 			title += " · " + Words.t("Далеко, хорошая цена")
-	return {head = head, k = _answer / ANSWER, lines = [
+	if offer.get("call", false):
+		var level := Words.t(LEVELS.get(_level(offer.who), LEVELS[1]))
+		if offer.ride >= FAR_FROM:
+			level += " · " + Words.t("Далеко, хорошая цена")
+		return {head = head, k = answer_left(), lines = [
+			Words.f("Звонит %s", [name_of(offer)]),
+			level,
+			Words.f("Забрать: %s", [Words.far(offer.get("now", offer.way))]),
+			Words.f("Везти: %s, %s", [Words.far(offer.ride), Words.t(offer.title)]),
+			Words.f("%s ответить, %s сбросить", [Keys.label("taxi_yes"), Keys.label("taxi_no")])]}
+	return {head = head, k = answer_left(), lines = [
 		title,
 		Words.f("Забрать: %s", [Words.far(offer.get("now", offer.way))]),
 		Words.t("Не упусти чужую машину") if offer.kind == "follow" else Words.f("Везти: %s, %s", [Words.far(offer.ride), Words.t(offer.title)]),
@@ -350,7 +399,7 @@ func card() -> Dictionary:
 ## подписи кнопок телефона: {taxi_yes, taxi_no}; нет подписи: нет кнопки
 func buttons() -> Dictionary:
 	if not offer.is_empty():
-		return {taxi_yes = "ВЗЯТЬ", taxi_no = "НЕТ"}
+		return {taxi_yes = "ОТВЕТ", taxi_no = "СБРОС"} if offer.get("call", false) else {taxi_yes = "ВЗЯТЬ", taxi_no = "НЕТ"}
 	match state:
 		"off":
 			return {taxi_yes = "ТАКСИ"} if _why_not() == "" else {}
@@ -403,7 +452,7 @@ func press_yes() -> void:
 
 func press_no() -> void:
 	if not offer.is_empty():
-		offer = {}
+		_clear_offer()
 		_rest()
 	elif state == "line":
 		drop()
@@ -435,9 +484,22 @@ func _to_line() -> void:
 	_screen("", null)
 
 
+## предложение снято: звонок замолкает
+func _clear_offer() -> void:
+	if offer.get("call", false):
+		var phone := game.sys("phone")
+		if phone:
+			phone.hush("phone_ring")
+	offer = {}
+
+
 func _take() -> void:
 	var got := offer
-	offer = {}
+	_clear_offer()
+	if got.get("call", false):
+		var talk := game.sys("ride_talk")
+		if talk and talk.has_method("phone_call"):
+			talk.phone_call(got.who)
 	if state in ["line", "off"]:
 		_solo = state == "off"
 		_begin(got)
@@ -519,7 +581,7 @@ func _result() -> void:
 	else:
 		var verdict_ := _talked()
 		var got := clampi(int(verdict_.get("stars", _stars())), 1, 5)
-		var sum := int(roundf(pay(order.ride, order.kind, got, streak if clean else 0) * price_k(profile().avg) / 1000.0)) * 1000
+		var sum := int(roundf(pay(order.ride, order.kind, got, streak if clean else 0) * price_k(profile().avg) * float(order.get("k", 1.0)) / 1000.0)) * 1000
 		_record(got, sum, verdict_)
 		var economy := game.sys("economy")
 		if economy:
@@ -535,11 +597,42 @@ func _result() -> void:
 			if clean and bonus(streak) > 1.0:
 				note += ", " + Words.f("серия x%s", [_times(streak)])
 			hud.title("+%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")], RESULT_FOR, note)
+		_remember(got, str(verdict_.get("reason", "")))
 	if not clean:
 		streak = 0
 	elif not _ran and _verdict != "fail":
 		streak += 1
 	_screen("", null)
+
+
+## память о клиенте: сердца, уровень, подарок
+func _remember(got: int, reason: String) -> void:
+	var who := str(order.get("who", ""))
+	var clients := _clients()
+	if clients == null or who == "":
+		return
+	var res: Dictionary = clients.ride_done(who, got, reason, int(order.get("model", 0)))
+	var phone := game.sys("phone")
+	var name_ := first_name(order)
+	var lines := []
+	if res.get("lost", false):
+		lines.append(Words.f("%s больше не позвонит", [name_]))
+	elif res.get("up", false):
+		var said: String = {1: "%s сохранил твой номер", 2: "%s теперь постоянный клиент: платит на 15 %% больше",
+			3: "%s теперь друг: платит на 30 %% больше"}.get(int(res.get("level", 0)), "")
+		if int(res.get("level", 0)) == 1 and Sounds.sex(int(order.get("model", 0))) == "f":
+			said = "%s сохранила твой номер"
+		if said != "":
+			lines.append(Words.f(said, [name_]))
+	var gift := int(res.get("gift", 0))
+	var economy := game.sys("economy")
+	if gift > 0 and economy:
+		economy.add(gift, "taxi")
+		lines.append(Words.f("Подарок от %s: %s сум", [name_ if Words.uz else str(FROM.get(who, name_)),
+			preload("res://scripts/game/economy.gd").format_sum(gift)]))
+	if phone:
+		for line: String in lines:
+			phone.message(line)
 
 
 ## оценка и отзыв из разговора с пассажиром; {}: разговора не было
@@ -595,10 +688,10 @@ func _let_go() -> void:
 func drop() -> void:
 	_solo = false
 	if state == "off":
-		offer = {}
+		_clear_offer()
 		return
 	_let_go()
-	offer = {}
+	_clear_offer()
 	order = {}
 	_next = {}
 	_car = null
@@ -726,12 +819,19 @@ func _physics_process(dt: float) -> void:
 ## не на линии: раз в OFF_WAIT телефон сам звенит, если сейчас можно взять заказ
 func _idle(dt: float) -> void:
 	_off_in -= dt
-	if offer.is_empty() and _task < 0 and _off_in > 0.0:
+	_call_wait -= dt
+	if offer.is_empty() and _task < 0 and _off_in > 0.0 and _due() == "":
 		return
 	if _why_not() == "":
 		_offer(dt)
 	else:
-		offer = {}
+		_clear_offer()
+
+
+## кто из клиентов сейчас хочет позвонить; "" никто или ещё рано пробовать
+func _due() -> String:
+	var clients := game.sys("clients")
+	return str(clients.due()) if _call_wait <= 0.0 and clients and clients.has_method("due") else ""
 
 
 func step(dt: float) -> void:
@@ -740,6 +840,7 @@ func step(dt: float) -> void:
 		drop()
 		return
 	_sure = maxf(0.0, _sure - dt)
+	_call_wait -= dt
 	_hit_ago += dt
 	_left -= dt
 	_offer(dt)
@@ -766,15 +867,26 @@ func _offer(dt: float) -> void:
 	if not offer.is_empty():
 		_answer -= dt
 		if _answer <= 0.0:
-			offer = {}
+			if offer.get("call", false):
+				var phone := game.sys("phone")
+				if phone:
+					phone.message(Words.f("Пропущенный звонок: %s", [first_name(offer)]))
+			_clear_offer()
 			_rest()
 			return
+		if offer.get("call", false):
+			_ring_in -= dt
+			if _ring_in <= 0.0:
+				_ring_in = RING_EVERY
+				var phone := game.sys("phone")
+				if phone:
+					phone.sound("phone_ring")
 		_fresh -= dt
 		if _fresh <= 0.0:
 			_fresh = 1.0
 			offer.now = way_now(offer)
 			if offer.now > GONE:
-				offer = {}
+				_clear_offer()
 				_rest()
 				_toast("Заказ взял другой водитель")
 		return
@@ -783,6 +895,9 @@ func _offer(dt: float) -> void:
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		if _calling != "":
+			_call(_calling)
+			return
 		if _found.is_empty() or state in ["line", "off"] and _flat(game.focus().global_position, _found.from.stop) > DRIVE_MAX:
 			_wait = 2.0 # рядом ничего или искали с прежнего места: спросим с другого места
 		elif _can_offer() and _next.is_empty():
@@ -796,9 +911,11 @@ func _offer(dt: float) -> void:
 		return
 	if not _can_offer() or not _next.is_empty():
 		return
-	_wait -= dt
-	if _wait > 0.0:
-		return
+	var who := _due() if state in ["line", "off"] else ""
+	if who == "":
+		_wait -= dt
+		if _wait > 0.0 or (state == "off" and _off_in > 0.0):
+			return
 	var from: Vector3 = (order.to.stop if state == "drive" else game.focus().global_position) / S
 	var marks: Array = game.sys("story").map_marks().map(func(m: Dictionary) -> Vector3: return m.pos)
 	var crew := _crew()
@@ -808,23 +925,59 @@ func _offer(dt: float) -> void:
 	if kind == "simple" and profile().avg > 4.7: # отличному таксисту особые заказы чаще
 		kind = pick_kind(level, randf(), crew != null)
 	var seed_ := randi()
-	_rest()
+	_calling = who
+	if who != "":
+		kind = "simple"
+	else:
+		_rest()
 	_task = WorkerThreadPool.add_task(func() -> void:
 		if _stops.is_empty():
 			_stops = curbs(Graph.new(), _pois, _areas)
 		_found = make(_stops, marks, from, kind, seed_))
 
 
+## место для клиента нашлось: телефон звонит
+func _call(who: String) -> void:
+	_calling = ""
+	var clients := _clients()
+	var face := _face(who)
+	if _found.is_empty() or clients == null or face.is_empty() or not _can_offer() or state not in ["line", "off"] \
+			or _flat(game.focus().global_position, _found.from.stop) > DRIVE_MAX:
+		_call_wait = CALL_RETRY
+		return
+	offer = _found
+	offer.merge({who = who, call = true, name = face.get("name"), model = clients.look(who), k = clients.price_k(who)}, true)
+	if offer.model <= 0 and not face.get("models", []).is_empty():
+		offer.model = int(face.models.pick_random())
+	offer.now = way_now(offer)
+	_fresh = 1.0
+	_answer = CALL_ANSWER
+	_ring_in = 0.0
+	_off_in = OFF_WAIT
+	clients.called(who)
+
+
 ## имя и внешность пассажира из ride_talks.json: по модели ride_talk узнаёт, кто сел
 func _dress(got: Dictionary) -> void:
 	if got.kind not in ["simple", "hurry"] or _faces.is_empty():
 		return
-	var face: Dictionary = _faces.pick_random()
+	var clients := _clients()
+	var list := []
+	for f: Dictionary in _faces: # кого ещё не возил, вдвое чаще
+		list.append(f)
+		if clients and clients.rides(str(f.get("id", ""))) == 0:
+			list.append(f)
+	var face: Dictionary = list.pick_random()
 	var models: Array = face.get("models", [])
 	if models.is_empty():
 		return
+	got.who = str(face.get("id", ""))
 	got.name = face.get("name")
 	got.model = int(models.pick_random())
+	if clients: # знакомый приходит с тем же лицом
+		if clients.look(got.who) > 0:
+			got.model = clients.look(got.who)
+		got.k = clients.price_k(got.who)
 
 
 func _ring() -> void:
@@ -884,6 +1037,8 @@ func _pickup() -> void:
 		_call_in = 1.0
 		_id = crew.call_at(order.from.walk, order.kind, order.get("model", 0))
 		if _id > 0: # он сам нашёл край дороги: метка на полосе напротив него
+			if _level(str(order.get("who", ""))) > 0:
+				crew.befriend(_id)
 			order.from = {stop = crew.stop_at(_id), walk = crew.spot(_id)}
 			far = _flat(_car.global_position, order.from.stop)
 	_screen(Words.t("Забери пассажира и остановись рядом"), order.from.stop)

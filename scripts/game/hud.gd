@@ -855,7 +855,7 @@ func _paint_order(v: Vector2, phone: bool) -> void:
 		var size := fs
 		while size > 9 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width - 28:
 			size -= 1
-		_text(at + Vector2(14, fs * 2.2 + (i + 1) * fs * 1.45), text, size, Color.WHITE if i < 3 else ACCENT)
+		_text(at + Vector2(14, fs * 2.2 + (i + 1) * fs * 1.45), text, size, Color.WHITE if phone or i < rows.size() - 1 else ACCENT)
 	_box(Rect2(at + Vector2(14, h - 9), Vector2((width - 28) * clampf(card_.k, 0.0, 1.0), 4)), ACCENT, 2)
 
 

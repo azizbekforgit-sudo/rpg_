@@ -129,6 +129,7 @@ class Ride extends RefCounted:
 	var runs := false
 	var bothered := 0 ## сколько раз задели или напугали, пока ждал и садился
 	var shaken_until := -INF
+	var friend := false ## знакомый клиент: зовёт по имени и без оплаты не убегает
 	# пьяный
 	var vel := Vector3.ZERO
 	var sick := 0.0
@@ -198,6 +199,12 @@ func stop_at(id: int) -> Vector3:
 	return _rides[id].stop if _rides.has(id) else Vector3.INF
 
 
+## это знакомый клиент (зовёт taxi.gd сразу после call_at)
+func befriend(id: int) -> void:
+	if _rides.has(id):
+		_rides[id].friend = true
+
+
 ## пассажир приходит в себя после толчка или испуга: taxi.gd не торопит с посадкой
 func shaken(id: int) -> bool:
 	var r: Ride = _rides.get(id)
@@ -235,7 +242,7 @@ func leave(id: int, pos: Vector3) -> void:
 	r.goal = pos
 	r.time = 0.0
 	_served += 1
-	r.runs = _served > HONEST and not r.last.has("cancel") and randf() < RUN_CHANCE[r.kind]
+	r.runs = not r.friend and _served > HONEST and not r.last.has("cancel") and randf() < RUN_CHANCE[r.kind]
 
 
 ## отмена из любого состояния, без сигналов
@@ -267,6 +274,8 @@ func say(id: int, reason: String) -> void:
 	if list.is_empty() or n == null:
 		return
 	var texts: Array = list[1 if Words.uz else 0]
+	if reason == "here" and r.friend:
+		texts = ["Aziz, shu yerdaman!" if Words.uz else "Азиз, я здесь!"]
 	var i := randi() % texts.size()
 	if i == r.last.get(reason, -1): # не повторять прошлую
 		i = (i + 1) % texts.size()
