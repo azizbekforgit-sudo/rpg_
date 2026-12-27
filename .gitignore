@@ -14,3 +14,6 @@ assets/districts/
 /music/*/*
 # OHANG.UZ: файлы нельзя выкладывать на другие площадки (их оферта, п. 5.2)
 assets/music/estrada/OHANG*
+assets/streets/
+tools/port/streets_lib/cache/
+.agents/streets_base/

@@ -34,9 +34,14 @@ func _ready() -> void:
 	_material = ShaderMaterial.new()
 	_material.shader = preload("res://shaders/tree.gdshader")
 	_material.set_shader_parameter("wind", 0.0 if _phone else WIND)
-	_blob = TreeMesh.build_far()
+	var picture := (load("res://assets/trees/leaves.png") as Texture2D).get_image()
+	if picture.is_compressed():
+		picture.decompress()
+	picture.generate_mipmaps()
+	_material.set_shader_parameter("leaves", ImageTexture.create_from_image(picture))
+	_blob = TreeModel.build_far()
 	for key: String in raw:
-		var rows: Array = (raw[key].t as Array).filter(func(r: Array) -> bool: return not (Hide.point(r[1], r[3]) or Hide.on_road(r[1], r[3])))
+		var rows: Array = (raw[key].t as Array).filter(func(r: Array) -> bool: return true or Hide.point(r[1], r[3]))
 		if rows.is_empty():
 			continue
 		chunks[key] = pack(rows)
@@ -61,14 +66,16 @@ func prepare(big: Vector2i, detailed: bool) -> Variant:
 		var street := street_trunk(chunks[key])
 		for t: PackedFloat64Array in chunks[key]:
 			var id := int(t[0])
-			var kind := TreeMesh.species(id, int(t[6]), street)
+			var kind := TreeModel.species(id, int(t[6]), street)
 			var color := tint(id, kind)
 			if detailed:
 				for g: Array in [[kind, id % 3, 0], [kind, 0, 1]]:
 					if not groups.has(g):
 						groups[g] = [PackedFloat32Array(), PackedInt32Array()]
 					_row(groups[g], _place(t, kind, false), color, id)
-			_row(far, _place(t, kind, true), color * (Color(0.6, 0.65, 0.8) if kind == TreeMesh.SPRUCE else Color.WHITE), id)
+			var distant := color * (Color(0.45, 0.6, 0.7) if kind == TreeModel.SPRUCE else Color.WHITE)
+			distant.a = TreeModel.CELL[kind]
+			_row(far, _place(t, kind, true), distant, id)
 		for g: Array in groups:
 			close.append([g[0], g[1], g[2], corner, groups[g]])
 	return [far, close]
@@ -117,11 +124,11 @@ static func size_of(id: int) -> float:
 
 ## где стоит дерево: ближняя и средняя модели в метрах, дальняя вытянута из единичной
 static func _place(t: PackedFloat64Array, kind: int, distant: bool) -> Transform3D:
-	var scale := 0.85 + 0.35 * size_of(int(t[0]))
+	var scale := (0.85 + 0.35 * size_of(int(t[0]))) * clampf(t[5], 0.5, 1.4)
 	var turn := Basis(Vector3.UP, t[4])
 	var at := Vector3(t[1], t[2], t[3])
 	if distant:
-		return Transform3D(turn.scaled_local(Vector3(TreeMesh.WIDTH[kind], TreeMesh.HEIGHT[kind], TreeMesh.WIDTH[kind]) * scale), at)
+		return Transform3D(turn.scaled_local(Vector3(TreeModel.WIDTH[kind] * (2.4 if kind == TreeModel.POPLAR else 1.12), TreeModel.HEIGHT[kind], TreeModel.WIDTH[kind] * (2.4 if kind == TreeModel.POPLAR else 1.12)) * scale), at)
 	return Transform3D(turn.scaled(Vector3.ONE * scale), at)
 
 
@@ -161,7 +168,7 @@ func piece(key: String, id: int) -> MultiMeshInstance3D:
 	for t: PackedFloat64Array in chunks.get(key, []):
 		if int(t[0]) != id:
 			continue
-		var kind := TreeMesh.species(id, int(t[6]), street)
+		var kind := TreeModel.species(id, int(t[6]), street)
 		var one := [PackedFloat32Array(), PackedInt32Array()]
 		_row(one, Transform3D(_place(t, kind, false).basis, Vector3.ZERO), tint(id, kind), id)
 		var mi := _spawn(_mesh(kind, id % 3, 0), one, AABB(Vector3(-6, -6, -6), Vector3(12, 18, 12)), true)
@@ -184,7 +191,7 @@ func set_hidden(key: String, id: int, on: bool) -> void:
 		var street := street_trunk(chunks[key])
 		for t: PackedFloat64Array in chunks[key]:
 			if int(t[0]) == id:
-				var kind := TreeMesh.species(id, int(t[6]), street)
+				var kind := TreeModel.species(id, int(t[6]), street)
 				for mi: MultiMeshInstance3D in _built[big].near:
 					_show(mi, id, NONE if on else _place(t, kind, false).basis)
 				for mi: MultiMeshInstance3D in _built[big].far:
@@ -225,9 +232,9 @@ static func street_trunk(rows: Array) -> float:
 ## оттенок листвы: разброс ±6 %, у 1 из 14 золотая осень
 static func tint(id: int, kind: int) -> Color:
 	var k := 0.94 + 0.12 * fmod(id * 0.7548, 1.0)
-	if id % 14 == 9 and kind != TreeMesh.SPRUCE and kind != TreeMesh.BUSH:
+	if id % 14 == 9 and kind != TreeModel.SPRUCE and kind != TreeModel.BUSH:
 		var gold := Color8(190, 140, 50).srgb_to_linear()
-		var mid := TreeMesh.MID.srgb_to_linear()
+		var mid := TreeModel.MID.srgb_to_linear()
 		return Color(gold.r / mid.r, gold.g / mid.g, gold.b / mid.b) * k
 	return Color(k, k, 2.0 - k)
 
@@ -241,7 +248,7 @@ static func _push(into: Dictionary, key: Variant, row: Variant) -> void:
 func _mesh(kind: int, variant: int, lod: int) -> Mesh:
 	var key := kind * 100 + variant * 10 + lod
 	if not _meshes.has(key):
-		_meshes[key] = TreeMesh.build(kind, variant, lod)
+		_meshes[key] = TreeModel.build(kind, variant, lod)
 	return _meshes[key]
 
 
@@ -283,11 +290,11 @@ func _solid(key: String) -> void:
 	var ids := PackedInt32Array()
 	var street := street_trunk(chunks[key])
 	for t: PackedFloat64Array in chunks[key]:
-		var kind := TreeMesh.species(int(t[0]), int(t[6]), street)
-		if TreeMesh.TRUNK_R[kind] <= 0.0:
+		var kind := TreeModel.species(int(t[0]), int(t[6]), street)
+		if TreeModel.TRUNK_R[kind] <= 0.0:
 			continue
 		var shape := PhysicsServer3D.cylinder_shape_create()
-		PhysicsServer3D.shape_set_data(shape, {radius = TreeMesh.TRUNK_R[kind], height = 3.0})
+		PhysicsServer3D.shape_set_data(shape, {radius = TreeModel.TRUNK_R[kind], height = 3.0})
 		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis.IDENTITY, Vector3(t[1], float(t[2]) + 1.5, t[3])), hidden.has(int(t[0])))
 		shapes.append(shape)
 		ids.append(int(t[0]))

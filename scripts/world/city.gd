@@ -132,6 +132,10 @@ func _ready() -> void:
 	_accept("big", _read("big"))
 	if chunks.has(D + "big"):
 		_accept(D + "big", _read(D + "big"))
+	var streets := Streets.new() # проезжая часть, бордюры, тротуары (tools/port/build_streets.py)
+	streets.name = "Streets"
+	streets.city = self
+	add_child(streets)
 	var trees := Trees.new() # старые деревья из карты убраны, ставим новые модели
 	trees.name = "Trees"
 	trees.city = self
