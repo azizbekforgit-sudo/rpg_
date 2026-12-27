@@ -38,6 +38,7 @@ const ZEBRA_DEEP := 4.0 * M ## зебра вдоль движения
 const ZEBRA_STOP := 1.0 * M ## бампером за столько до зебры
 const ZEBRA_NEAR := 1.5 * M ## пешеход ближе этого уже переходит
 const ZEBRA_WAIT := 8.0 ## с: дольше не ждём
+const SQUEEZE := 8.0 / 3.6 * M ## скорость, когда протискивается мимо того, в кого упёрся
 
 
 class Turn:
@@ -85,6 +86,9 @@ class Rec:
 	var reason := ""
 	var stopped := 0.0
 	var yielding := 0.0 ## сколько стоит НЕ из-за красного
+	var pass_id := 0 ## мимо кого разрешено протиснуться
+	var foe := 0 ## в кого упёрся
+	var behind := 0 ## за кем стоит вплотную
 	var light_at := -1000.0 ## когда в голове очереди был красный
 	var blocked := 0.0
 	var panic := 0.0
@@ -642,13 +646,18 @@ static func _can_stop(c: Rec, room: float) -> bool:
 	return c.speed < 1.0 or c.speed * c.speed / (2.0 * COMFORT) + 1.0 <= room
 
 
+## свет в конце полосы. Полоса короче машины: два светофора вплотную, ждать обоих зелёных нельзя
+func _light(l: Lane) -> String:
+	return "" if _span(l)[1] < LEN else signals.way_light(l.link, l.dir)
+
+
 ## разрешение было, а свет сменился: пока не въехал и успевает встать, отбираем
 func _revoke(c: Rec) -> void:
 	var st := c.ahead[0]
 	var len_: float = _span(c.lane)[1]
 	if not st.granted or c.siren or c.s >= len_:
 		return
-	var now: String = signals.way_light(c.lane.link, c.lane.dir)
+	var now: String = _light(c.lane)
 	if (now != "red" and now != "yellow") or not _can_stop(c, len_ - c.extra - c.s):
 		return
 	var e := _ends(c.lane)
@@ -665,7 +674,7 @@ func _revoke(c: Rec) -> void:
 func _next_line(c: Rec, d: float) -> float:
 	var st := c.ahead[0]
 	var room: float = d + st.turn.len + _span(st.lane)[1] - c.extra
-	var now: String = signals.way_light(st.lane.link, st.lane.dir)
+	var now: String = _light(st.lane)
 	if (now != "red" and now != "yellow") or c.siren:
 		return INF
 	return sqrt(2.0 * COMFORT * maxf(0.0, room - 0.5))
@@ -678,7 +687,7 @@ func _may_enter(c: Rec, t: float) -> String:
 	var cluster: int = _cluster.get(e[1], 0)
 	var inside: bool = cluster != 0 and _cluster.get(e[0], 0) == cluster and c.held.has(cluster)
 	if not inside and not c.siren and signals:
-		var now: String = signals.way_light(c.lane.link, c.lane.dir)
+		var now: String = _light(c.lane)
 		var room: float = _span(c.lane)[1] - c.extra - c.s
 		if now == "red" or (now == "yellow" and _can_stop(c, room)):
 			return "Light"
@@ -746,6 +755,8 @@ func _hit_after(c: Rec, move: float) -> Rec:
 	for o: Rec in cars.values():
 		var dx := o.pos.x - c.pos.x
 		var dz := o.pos.z - c.pos.z
+		if o.id == c.pass_id or o.pass_id == c.id: # один протискивается мимо другого
+			continue
 		if o != c and dx * dx + dz * dz < pow(18.0 + move, 2):
 			near.append(o)
 	if near.is_empty():
@@ -799,6 +810,12 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 		if c.s >= 0.0 and not _turning(c) and c.side == 0.0 and _obstacle_gap(c, obstacles, SIDE_RIGHT) == INF:
 			c.side = SIDE_RIGHT
 	want = minf(want, c.cap)
+	if c.pass_id:
+		var other: Rec = cars.get(c.pass_id)
+		if other == null or other.pos.distance_to(c.pos) > 17.0:
+			c.pass_id = 0
+		else:
+			want = minf(want, SQUEEZE)
 	var state := "Panic" if c.panic > 0.0 else "Cruise"
 	var reason := ""
 	if c.hold:
@@ -814,6 +831,7 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	var limit := INF # сколько ещё можно проехать
 	var lead := _leader(c)
 	var gap: float = lead[0]
+	c.behind = (lead[2] as Rec).id if gap < 10.0 and lead[2] else 0
 	if gap < INF:
 		var v := maxf(0.0, lead[1] + (gap - MIN_GAP - c.speed * HEADWAY) * 0.8)
 		if v < want:
@@ -909,7 +927,11 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	var move := minf(c.speed * dt, limit)
 	if move > 0.0:
 		var o := _hit_after(c, move)
+		c.foe = o.id if o else 0
 		if o:
+			# упёрлись друг в друга и оба давно стоят: один протискивается
+			if c.yielding > 4.0 and o.yielding > 4.0 and o.pass_id == 0 and (o.behind == c.id or (o.foe == c.id and c.id < o.id)):
+				c.pass_id = o.id
 			move = 0.0
 			state = "Yield"
 			reason = "Yield"
