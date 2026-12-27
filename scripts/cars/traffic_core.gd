@@ -39,6 +39,9 @@ const ZEBRA_STOP := 1.0 * M ## бампером за столько до зеб�
 const ZEBRA_NEAR := 1.5 * M ## пешеход ближе этого уже переходит
 const ZEBRA_WAIT := 8.0 ## с: дольше не ждём
 const SQUEEZE := 8.0 / 3.6 * M ## скорость, когда протискивается мимо того, в кого упёрся
+const BLIND := 200.0 * M ## тупик без ответвлений ближе этого: туда почти не сворачивают
+
+static var _blind := {} ## связь * 2 + (dir > 0) -> ведёт ли в близкий тупик
 
 
 class Turn:
@@ -190,6 +193,28 @@ static func dead_end(link: int, dir: int) -> bool:
 	return G.open_exits(l.b if dir > 0 else l.a, link).is_empty()
 
 
+## дорога по связи в эту сторону без ответвлений кончается тупиком ближе BLIND
+static func blind_end(link: int, dir: int) -> bool:
+	var key := link * 2 + (1 if dir > 0 else 0)
+	if _blind.has(key):
+		return _blind[key]
+	var id := link
+	var node: int = G.links[link].b if dir > 0 else G.links[link].a
+	var gone_: float = G.links[link].len
+	var found := false
+	while gone_ < BLIND:
+		var links: Array = G.nodes[node].links
+		if links.size() != 2:
+			found = links.size() < 2
+			break
+		id = links[1] if links[0] == id else links[0]
+		var l: Dictionary = G.links[id]
+		node = l.b if l.a == node else l.a
+		gone_ += maxf(l.len, 0.1)
+	_blind[key] = found
+	return found
+
+
 ## отступ стоп-линии от узла
 static func _setback(node: int, link: int) -> float:
 	var n: Dictionary = G.nodes[node]
@@ -320,6 +345,8 @@ func _choose(l: Lane, forced: Lane) -> Step:
 			w *= 0.02 # на полосе дом или разделитель: только если другого пути нет
 		if narrow(e.link) and not narrow(l.link): # поток держится больших дорог
 			w *= NARROW_CHANCE * (0.01 if _busy_narrow(e.link) else 1.0)
+		if blind_end(e.link, e.dir): # хвост из тупика запирает перекрёсток
+			w *= 0.001
 		if forced and forced.link == e.link and forced.dir == e.dir:
 			opts = [[e, side, 1.0]]
 			total = 1.0
@@ -646,9 +673,9 @@ static func _can_stop(c: Rec, room: float) -> bool:
 	return c.speed < 1.0 or c.speed * c.speed / (2.0 * COMFORT) + 1.0 <= room
 
 
-## свет в конце полосы. Полоса короче машины: два светофора вплотную, ждать обоих зелёных нельзя
+## свет в конце полосы. Короткая полоса перед перекрёстком тоже слушает: иначе машины едут на красный
 func _light(l: Lane) -> String:
-	return "" if _span(l)[1] < LEN else signals.way_light(l.link, l.dir)
+	return signals.way_light(l.link, l.dir)
 
 
 ## разрешение было, а свет сменился: пока не въехал и успевает встать, отбираем
