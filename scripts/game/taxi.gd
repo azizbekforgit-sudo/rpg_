@@ -26,8 +26,11 @@ const NAMED := 70.0 ## м: место ближе даёт заказу имя
 const EMPTY := 350.0 ## м: вокруг нет ни домов, ни остановок
 const PACE := 11.0 ## м/с: с такой средней скоростью (40 км/ч) успеваешь
 const SPARE := 25.0 ## с сверху к сроку
-const WAIT := [3.0, 8.0] ## с до предложения заказа
-const ANSWER := 10.0 ## с на ответ
+const WAIT := [30.0, 60.0] ## с до предложения заказа
+const ANSWER := 120.0 ## с на ответ
+const OFF_WAIT := 600.0 ## с: не на линии телефон сам звенит с заказом
+const RATED := 50 ## поездок в средней оценке
+const TALKS := "res://assets/data/ride_talks.json"
 const NEXT_FROM := 350.0 ## м до конца поездки: предлагаем следующий заказ
 const STOP_NEAR := 9.0 ## м от метки до машины
 const SLOW := 1.5 ## м/с: остановился
@@ -83,6 +86,9 @@ var _verdict := "" ## «за той машиной»: done или fail, оста
 var _call_in := 0.0 ## с до новой попытки позвать пассажира
 var _task := -1
 var _found := {}
+var _off_in := OFF_WAIT
+var _solo := false ## заказ взят не на линии: после него снова «off»
+var _faces: Array = [] ## пассажиры из ride_talks.json: {name, models}
 
 
 # ---------- чистые функции ----------
@@ -121,6 +127,23 @@ static func pick_kind(level: int, roll: float, follow: bool) -> String:
 			for i in KINDS[k].often:
 				list.append(k)
 	return list[clampi(int(roll * list.size()), 0, list.size() - 1)]
+
+
+## средняя оценка списка поездок [{stars}]; 0: пока нет
+static func average(list: Array) -> float:
+	if list.is_empty():
+		return 0.0
+	var sum := 0.0
+	for r: Dictionary in list:
+		sum += float(r.get("stars", 0))
+	return sum / list.size()
+
+
+## плохая средняя: дешевле на 20 %, отличная: дороже на 15 %
+static func price_k(avg: float) -> float:
+	if avg <= 0.0:
+		return 1.0
+	return 0.8 if avg < 3.5 else (1.15 if avg > 4.7 else 1.0)
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
@@ -220,6 +243,9 @@ func start() -> void:
 	if FileAccess.file_exists(file):
 		for d: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(file)):
 			_areas.append({name = (d.name as String).get_slice(" (", 0), box = d.box})
+	var talks: Variant = JSON.parse_string(FileAccess.get_file_as_string(TALKS)) if FileAccess.file_exists(TALKS) else null
+	if talks is Dictionary and talks.get("passengers") is Array:
+		_faces = talks.passengers
 	var player := game.sys("player")
 	if player:
 		player.died.connect(drop)
@@ -254,6 +280,27 @@ func working() -> bool:
 	return state != "off"
 
 
+## {count, earned, list: [{name, stars, ru, uz, sum}] новые в конце, avg}
+func profile() -> Dictionary:
+	var save := game.sys("save") if game else null
+	var kept: Variant = save.take("rides", {}) if save else {}
+	var d: Dictionary = kept if kept is Dictionary else {}
+	var list: Array = d.get("list") if d.get("list") is Array else []
+	return {count = int(d.get("count", 0)), earned = int(d.get("earned", 0)), list = list, avg = average(list)}
+
+
+## сколько заплатят за заказ без чаевых и серии
+func price(got: Dictionary) -> int:
+	return int(roundf(fare(got.ride, got.kind) * price_k(profile().avg) / 1000.0)) * 1000
+
+
+func name_of(got: Dictionary) -> String:
+	var n: Variant = got.get("name")
+	if n is Dictionary:
+		return str(n.get("uz" if Words.uz else "ru", ""))
+	return Words.t("Пассажир") if n == null else str(n)
+
+
 func map_marks() -> Array:
 	if state in ["pickup", "board"]:
 		return [{text = "Т", pos = order.from.stop, color = Color(1.0, 0.77, 0.18)}]
@@ -269,7 +316,7 @@ func map_marks() -> Array:
 func card() -> Dictionary:
 	if offer.is_empty():
 		return {}
-	var sum := fare(offer.ride, offer.kind)
+	var sum := price(offer)
 	return {head = "%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")], k = _answer / ANSWER, lines = [
 		Words.t(KINDS[offer.kind].title),
 		Words.f("Забрать: %s", [Words.far(offer.way)]),
@@ -353,6 +400,10 @@ func _rest() -> void:
 
 
 func _to_line() -> void:
+	if _solo: # заказ был вне линии: после него такси снова свободно
+		state = "line"
+		drop()
+		return
 	state = "line"
 	order = {}
 	_next = {}
@@ -364,7 +415,8 @@ func _to_line() -> void:
 func _take() -> void:
 	var got := offer
 	offer = {}
-	if state == "line":
+	if state in ["line", "off"]:
+		_solo = state == "off"
 		_begin(got)
 	else:
 		_next = got
@@ -397,6 +449,9 @@ func _start_ride() -> void:
 	_wait = 0.0
 	_listen(_car)
 	_say("hello")
+	var phone := game.sys("phone")
+	if phone:
+		phone.message(Words.f("Везём: %s", [name_of(order)]))
 
 
 ## удары этой машины идут в оценку; null: больше не слушаем
@@ -437,8 +492,12 @@ func _result() -> void:
 		if hud:
 			hud.title("Упустили", RESULT_FOR, Words.t("Без оплаты"))
 	else:
-		var got := _stars()
-		var sum := pay(order.ride, order.kind, got, streak if clean else 0)
+		var talk := game.sys("ride_talk")
+		var said: Variant = talk.result() if talk and talk.has_method("result") else null
+		var verdict_: Dictionary = said if said is Dictionary else {}
+		var got := clampi(int(verdict_.get("stars", _stars())), 1, 5)
+		var sum := int(roundf(pay(order.ride, order.kind, got, streak if clean else 0) * price_k(profile().avg) / 1000.0)) * 1000
+		_record(got, sum, verdict_)
 		var economy := game.sys("economy")
 		if economy:
 			economy.add(sum, "taxi")
@@ -458,6 +517,27 @@ func _result() -> void:
 	elif not _ran and _verdict != "fail":
 		streak += 1
 	_screen("", null)
+
+
+## в профиль и сообщением в телефон
+func _record(got: int, sum: int, said: Dictionary) -> void:
+	var comment: Array = said.comment if said.get("comment") is Array and said.comment.size() == 2 else ["", ""]
+	var who := str(said.get("name", "")) if said.get("name") is String else ""
+	if who == "":
+		who = name_of(order)
+	var was := profile()
+	var list: Array = was.list.duplicate()
+	list.append({name = who, stars = got, ru = str(comment[0]), uz = str(comment[1]), sum = sum})
+	if list.size() > RATED:
+		list = list.slice(list.size() - RATED)
+	var save := game.sys("save")
+	if save:
+		save.store("rides", {count = was.count + 1, earned = was.earned + sum, list = list})
+	var phone := game.sys("phone")
+	if phone:
+		var text := "%s: %s" % [who, Words.f("Оценка %d из 5", [got])]
+		var words_ := str(comment[1 if Words.uz else 0])
+		phone.message(text + (". " + words_ if words_ != "" else "") + " +%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")])
 
 
 ## заказ сорвался, но игрок ещё на линии
@@ -483,7 +563,9 @@ func _let_go() -> void:
 
 ## убрать всё и уйти с линии
 func drop() -> void:
+	_solo = false
 	if state == "off":
+		offer = {}
 		return
 	_let_go()
 	offer = {}
@@ -607,6 +689,19 @@ func _physics_process(dt: float) -> void:
 			press_no()
 	if state != "off":
 		step(dt)
+	else:
+		_idle(dt)
+
+
+## не на линии: раз в OFF_WAIT телефон сам звенит, если сейчас можно взять заказ
+func _idle(dt: float) -> void:
+	_off_in -= dt
+	if offer.is_empty() and _task < 0 and _off_in > 0.0:
+		return
+	if _why_not() == "":
+		_offer(dt)
+	else:
+		offer = {}
 
 
 func step(dt: float) -> void:
@@ -649,14 +744,14 @@ func _offer(dt: float) -> void:
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-		if _found.is_empty() or state == "line" and _flat(game.focus().global_position, _found.from.stop) > DRIVE_MAX:
+		if _found.is_empty() or state in ["line", "off"] and _flat(game.focus().global_position, _found.from.stop) > DRIVE_MAX:
 			_wait = 2.0 # рядом ничего или искали с прежнего места: спросим с другого места
 		elif _can_offer() and _next.is_empty():
 			offer = _found
+			_dress(offer)
 			_answer = ANSWER
-			var sounds := game.sys("sounds")
-			if sounds:
-				sounds.play("money", game.focus().global_position, 0.5)
+			_off_in = OFF_WAIT
+			_ring()
 		return
 	if not _can_offer() or not _next.is_empty():
 		return
@@ -667,7 +762,10 @@ func _offer(dt: float) -> void:
 	var marks: Array = game.sys("story").map_marks().map(func(m: Dictionary) -> Vector3: return m.pos)
 	var crew := _crew()
 	var economy := game.sys("economy")
-	var kind := pick_kind(economy.level() if economy else 1, randf(), crew != null)
+	var level: int = economy.level() if economy else 1
+	var kind := pick_kind(level, randf(), crew != null)
+	if kind == "simple" and profile().avg > 4.7: # отличному таксисту особые заказы чаще
+		kind = pick_kind(level, randf(), crew != null)
 	var seed_ := randi()
 	_rest()
 	_task = WorkerThreadPool.add_task(func() -> void:
@@ -676,14 +774,36 @@ func _offer(dt: float) -> void:
 		_found = make(_stops, marks, from, kind, seed_))
 
 
+## имя и внешность пассажира из ride_talks.json: по модели ride_talk узнаёт, кто сел
+func _dress(got: Dictionary) -> void:
+	if got.kind not in ["simple", "hurry"] or _faces.is_empty():
+		return
+	var face: Dictionary = _faces.pick_random()
+	var models: Array = face.get("models", [])
+	if models.is_empty():
+		return
+	got.name = face.get("name")
+	got.model = int(models.pick_random())
+
+
+func _ring() -> void:
+	var phone := game.sys("phone")
+	if phone == null:
+		return
+	phone.sound("phone")
+	var hud := game.sys("hud")
+	if not phone.opened() and hud:
+		hud.toast(Words.f("Новый заказ, %s", [Keys.label("phone")]), 3.0)
+
+
 func _can_offer() -> bool:
 	if _driven() == null or _driven().health <= 0.0: # на разбитой новый заказ сорвался бы сразу
 		return false
-	if state == "line":
+	if state in ["line", "off"]:
 		var wanted := game.sys("wanted")
 		return wanted == null or wanted.stars == 0
 	# «за той машиной» кончается неизвестно где
-	return state == "drive" and order.kind != "follow" and _flat(game.focus().global_position, order.to.stop) < NEXT_FROM
+	return state == "drive" and not _solo and order.kind != "follow" and _flat(game.focus().global_position, order.to.stop) < NEXT_FROM
 
 
 ## машина заказа на месте и игрок за рулём
@@ -720,7 +840,7 @@ func _pickup() -> void:
 	_call_in -= get_physics_process_delta_time()
 	if _id == 0 and crew and far < SEE and _call_in <= 0.0:
 		_call_in = 1.0
-		_id = crew.call_at(order.from.walk, order.kind)
+		_id = crew.call_at(order.from.walk, order.kind, order.get("model", 0))
 		if _id > 0: # он сам нашёл край дороги: метка на полосе напротив него
 			order.from = {stop = crew.stop_at(_id), walk = crew.spot(_id)}
 			far = _flat(_car.global_position, order.from.stop)

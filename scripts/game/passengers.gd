@@ -151,7 +151,7 @@ func start() -> void:
 # ---------- что зовёт taxi.gd ----------
 
 ## человек встаёт у края дороги рядом с pos; 0: не вышло
-func call_at(pos: Vector3, kind := "simple") -> int:
+func call_at(pos: Vector3, kind := "simple", model := 0) -> int:
 	var people := game.sys("people")
 	var brain := game.sys("brain")
 	if people == null or brain == null:
@@ -163,7 +163,7 @@ func call_at(pos: Vector3, kind := "simple") -> int:
 	var wall := space.intersect_ray(q)
 	if not wall.is_empty(): # за краем дороги стена: встаёт перед ней
 		place_.pos = place_.kerb + place_.out * maxf(0.0, _flat(wall.position, place_.kerb) - 0.4)
-	var models := _models(kind, place_.pos)
+	var models := [model] if model > 0 else _models(kind, place_.pos)
 	var r := Ride.new()
 	r.kind = kind if LINES.has(kind) else "simple"
 	r.spot = place_.pos
@@ -233,6 +233,10 @@ func cancel(id: int) -> void:
 
 
 func say(id: int, reason: String) -> void:
+	if reason == "chat":
+		var talk := game.sys("ride_talk")
+		if talk and talk.has_method("talking") and talk.talking():
+			return
 	var r: Ride = _rides.get(id)
 	var hud := game.sys("hud")
 	var people := game.sys("people")

@@ -815,7 +815,8 @@ func _paint_bars(phone: bool) -> void:
 ## предложенный заказ такси: справа, на телефоне посередине. Полоска: сколько осталось подумать
 func _paint_order(v: Vector2, phone: bool) -> void:
 	var taxi := game.sys("taxi")
-	var card_: Dictionary = taxi.card() if taxi else {}
+	var held := game.sys("phone")
+	var card_: Dictionary = taxi.card() if taxi and not (held and held.opened()) else {}
 	if card_.is_empty():
 		return
 	var fs := 12 if phone else 17

@@ -326,6 +326,8 @@ func _process(dt: float) -> void:
 			_show_settings(false)
 		elif mode == "pause":
 			close()
+		elif mode == "" and game.sys("phone") and game.sys("phone").opened(): # сначала назад в телефоне, потом убрать
+			game.sys("phone").back()
 		elif mode == "" and (game.sys("state").mode() == "SHOP" or game.sys("state").holds("map")): # Esc сначала закрывает магазин или карту
 			get_tree().call_group("windows", "close_window")
 		elif mode == "":

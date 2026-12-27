@@ -25,6 +25,7 @@ const ITEMS := {
 	taxi_no = [0, 1, 172, -296, 60, "taxi_no", "ОТМЕНА", "car"],
 	radio = [1, 1, -140, -292, 56, "radio_next", "РАДИО", "car"],
 	pause = [0, 0, 36, 108, 48, "pause", "II", "any"], # под целью слева: на телефоне нет клавиши Esc
+	phone = [0, 0, 36, 164, 48, "phone", "ТЕЛ", "any"],
 }
 
 var game: Game
@@ -105,7 +106,7 @@ func _current() -> Dictionary:
 		if car:
 			var info: Dictionary = Car.INFO[car.kind]
 			var driver: bool = car.seats[enter.get("_seat")].driver
-			if name_ not in ["camera", "exit", "pause", "water", "radio"] and not driver:
+			if name_ not in ["camera", "exit", "pause", "water", "radio", "phone"] and not driver:
 				continue
 			if name_ in ["taxi_yes", "taxi_no"]:
 				if not taxi_.has(name_):
@@ -180,6 +181,9 @@ func _input(event: InputEvent) -> void:
 			_release(event.index)
 			return
 		var at: Vector2 = event.position / scale.x
+		var held := game.sys("phone")
+		if held and held.rect().has_point(event.position): # палец по открытому телефону
+			return
 		for name_: String in _shown:
 			var r := rect(name_, _size())
 			if at.distance_to(r.get_center()) <= r.size.x / 2.0:
