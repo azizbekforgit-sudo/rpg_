@@ -243,7 +243,7 @@ func step(dt: float) -> void:
 			return
 		if r.s > mine:
 			place += 1
-		_pilot.tune(name_, _ctx.stage.base * r.pace * band(r.s - mine, _ctx.stage.rubber_band), 0.0, false)
+		_pilot.tune(name_, _ctx.stage.base * r.pace * band(r.s - mine, _ctx.stage.rubber_band, mine / (_len * _ctx.stage.laps)), 0.0, false)
 	if not _event and mine >= _len * _ctx.stage.laps * _ctx.stage.event.at_part:
 		_stall(mine)
 	var lap: int = mini(int(_ctx.stage.laps), _passed / _gates + 1)
@@ -269,10 +269,12 @@ static func crossed(away: float, along: float, was: float) -> bool:
 	return away < GATE_NEAR or was < 0.0 and along >= 0.0 and away < GATE_WIDE
 
 
-## резинка: отстал от игрока - быстрее, ушёл вперёд - медленнее. ahead: на сколько впереди, studs
-static func band(ahead: float, rule: Dictionary) -> float:
+## резинка: отстал от игрока - быстрее, ушёл вперёд - медленнее. ahead: на сколько впереди, studs.
+## share: доля пути игрока; к финишу (0,8-0,9) прибавка отставшим пропадает, иначе догоняют на последних метрах
+static func band(ahead: float, rule: Dictionary, share := 0.0) -> float:
 	if ahead < 0.0:
-		return lerpf(1.0, rule.behind, clampf(-ahead / 120.0, 0.0, 1.0))
+		var boost := lerpf(rule.behind, 1.0, clampf((share - 0.8) / 0.1, 0.0, 1.0))
+		return lerpf(1.0, boost, clampf(-ahead / 120.0, 0.0, 1.0))
 	return lerpf(1.0, rule.ahead, clampf(ahead / 120.0, 0.0, 1.0))
 
 
