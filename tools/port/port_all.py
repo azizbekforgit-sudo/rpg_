@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Перенос всех файлов старой игры одной командой. Старая папка только читается. Можно запускать повторно.
   python tools/port/port_all.py [путь к navoi-gta]
+В конце сам ставит районы, улицы и дома (districts.py, build_streets.py --fresh, узкие места дорог): ещё 10-20 минут.
 Итог и сверка: docs/port/PORT_REPORT.json. Чего не нашлось, то в списке "missing", молча ничего не пропускается."""
 import json, os, pathlib, shutil, subprocess, sys, time
 for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
@@ -21,7 +22,8 @@ def copy(src, dst, group):
 
 def main():
     if not (OLD / 'src').exists(): raise SystemExit(f'СТОП: нет старой игры в {OLD}')
-    print('1/6 библиотеки'); [need(*x) for x in (('numpy', 'numpy'), ('lz4', 'lz4'), ('zstandard', 'zstandard'), ('imageio_ffmpeg', 'imageio-ffmpeg'))]
+    print('1/6 библиотеки'); [need(*x) for x in (('numpy', 'numpy'), ('lz4', 'lz4'), ('zstandard', 'zstandard'), ('imageio_ffmpeg', 'imageio-ffmpeg'),
+        ('scipy', 'scipy'), ('shapely', 'shapely'), ('cv2', 'opencv-python'), ('PIL', 'pillow'))]
     env = {**os.environ, 'PYTHONIOENCODING': 'utf-8'}
     print('2/6 карта: 1,38 млн деталей', flush=True)
     place = next((OLD / 'tools/push/out' / n for n in ('game_fix.rbxl', 'game.rbxl') if (OLD / 'tools/push/out' / n).exists()), None)
@@ -71,6 +73,11 @@ def main():
     ig = ROOT / '.gitignore'; have = ig.read_text(encoding='utf-8') if ig.exists() else ''
     add = [x for x in ('.godot/', 'archive/', 'assets/map/', 'assets/story/*.ogv', '.agents/team1/tmp/', '__pycache__/') if x not in have]
     if add: ig.write_text(have.rstrip() + '\n' + '\n'.join(add) + '\n', encoding='utf-8')
+    # районы заново: иначе --fresh запомнит за чистую карту районы, из которых прошлая сборка уже сняла старые дома
+    print('районы, улицы и дома, 10-20 минут', flush=True)
+    for cmd in (['districts.py'], ['build_streets.py', '--fresh'], ['district_roads.py', '--narrow']):
+        subprocess.run([sys.executable, HERE / cmd[0], *cmd[1:]], check=True, env=env, cwd=ROOT)
+    rep['done']['streets'] = ['assets/streets', 'assets/blocks/places.json']
     rep['time'] = time.strftime('%d.%m.%Y %H:%M'); out = ROOT / 'docs/port/PORT_REPORT.json'; out.parent.mkdir(parents=True, exist_ok=True)
     json.dump(rep, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print('ГОТОВО.', {k: len(v) for k, v in rep['done'].items()}); print('Не найдено:', rep['missing'] or 'нет'); print('Не вышло:', rep['failed'] or 'нет')
