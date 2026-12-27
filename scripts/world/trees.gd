@@ -36,7 +36,7 @@ func _ready() -> void:
 	_material.set_shader_parameter("wind", 0.0 if _phone else WIND)
 	_blob = TreeMesh.build_far()
 	for key: String in raw:
-		var rows: Array = (raw[key].t as Array).filter(func(r: Array) -> bool: return not Hide.point(r[1], r[3]))
+		var rows: Array = (raw[key].t as Array).filter(func(r: Array) -> bool: return not (Hide.point(r[1], r[3]) or Hide.on_road(r[1], r[3])))
 		if rows.is_empty():
 			continue
 		chunks[key] = pack(rows)

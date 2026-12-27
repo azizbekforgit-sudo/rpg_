@@ -3,6 +3,9 @@ class_name Hide
 ## {"boxes": [[x0,z0,x1,z1]], "keep": [[x0,z0,x1,z1]]}, метры. Читает City._ready, дальше только чтение (его читают потоки).
 
 const FILE := "res://assets/districts/hide.json"
+const BLOCKS := "res://assets/data/road_blocks.json" ## tools/road_audit.py; здесь нужны posts
+const ON_ROAD := 1.2 ## м: деталь ближе к столбу или дереву с полосы это он сам
+const POST_WIDE := 3.0 ## м: шире этого уже не столб (асфальт под ним остаётся)
 const SLAB_THIN := 0.6 ## м: тоньше этого и шире SLAB_WIDE с обеих сторон это земля, под ней дыра
 const SLAB_WIDE := 30.0
 const SLAB_TOP := 1.0 ## м: выше центра это уже не земля, а полоса крыши
@@ -13,11 +16,23 @@ const STEP := 4.0 ## м: так проверяем площадь длинной
 ## клетка -> прямоугольники, которые в неё заходят
 static var _boxes := {}
 static var _keep := {}
+## клетка -> точки Vector2 столбов и деревьев на полосах
+static var _posts := {}
 
 
 static func open() -> void:
 	_boxes = {}
 	_keep = {}
+	_posts = {}
+	var blocks: Variant = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS)) if FileAccess.file_exists(BLOCKS) else null
+	if blocks is Dictionary:
+		for q: Array in blocks.get("posts", []):
+			var p := Vector2(q[0], q[1])
+			var from := Vector2i(((p - Vector2.ONE * ON_ROAD) / CELL).floor())
+			var to := Vector2i(((p + Vector2.ONE * ON_ROAD) / CELL).floor())
+			for x in range(from.x, to.x + 1):
+				for y in range(from.y, to.y + 1):
+					_posts.get_or_add(Vector2i(x, y), []).append(p)
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
 	if data is Dictionary:
 		_fill(_boxes, data.get("boxes", []))
@@ -46,12 +61,29 @@ static func point(x: float, z: float) -> bool:
 	return _in(_boxes, p) and not _in(_keep, p)
 
 
+## точка на месте столба или дерева, стоящего на полосе
+static func on_road(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	for q: Vector2 in _posts.get(Vector2i((p / CELL).floor()), []):
+		if p.distance_squared_to(q) < ON_ROAD * ON_ROAD:
+			return true
+	return false
+
+
+static func touches_posts(area: Rect2) -> bool:
+	return _any(_posts, area)
+
+
 static func touches(area: Rect2) -> bool:
+	return _any(_boxes, area)
+
+
+static func _any(grid: Dictionary, area: Rect2) -> bool:
 	var from := Vector2i((area.position / CELL).floor())
 	var to := Vector2i((area.end / CELL).floor())
 	for x in range(from.x, to.x + 1):
 		for y in range(from.y, to.y + 1):
-			if _boxes.has(Vector2i(x, y)):
+			if grid.has(Vector2i(x, y)):
 				return true
 	return false
 
@@ -71,7 +103,8 @@ static func covers(area: Rect2) -> bool:
 
 ## строки куска карты (по 16 чисел) без спрятанных. solid: размеры лежат в 12..14, иначе внутри базиса.
 ## whole: деталь общего куска прячется, только если спрятана вся её площадь: она может быть длиной в полкарты
-static func cut(rows: PackedFloat32Array, corner: Vector3, solid: bool, whole: bool) -> PackedFloat32Array:
+## boxes: false у кусков районов: у них прячем только столбы с полос
+static func cut(rows: PackedFloat32Array, corner: Vector3, solid: bool, whole: bool, boxes := true) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for o in range(0, rows.size(), 16):
 		var size := Vector3(rows[o + 12], rows[o + 13], rows[o + 14]) if solid else Vector3.ONE
@@ -81,8 +114,10 @@ static func cut(rows: PackedFloat32Array, corner: Vector3, solid: bool, whole: b
 		var x := rows[o + 3] + corner.x
 		var z := rows[o + 11] + corner.z
 		var gone := false
-		if not (high < SLAB_THIN and minf(wide, deep) > SLAB_WIDE and rows[o + 7] < SLAB_TOP):
+		if boxes and not (high < SLAB_THIN and minf(wide, deep) > SLAB_WIDE and rows[o + 7] < SLAB_TOP):
 			gone = covers(Rect2(x - wide / 2, z - deep / 2, wide, deep)) if whole else point(x, z)
+		if not gone and wide <= POST_WIDE and deep <= POST_WIDE and (high > 0.9 or rows[o + 7] - high / 2 > 0.5):
+			gone = on_road(x, z)
 		if not gone:
 			out.append_array(rows.slice(o, o + 16))
 	return out

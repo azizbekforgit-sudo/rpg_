@@ -350,12 +350,14 @@ func _read(n: String) -> Dictionary:
 	if district:
 		for g: Array in groups:
 			g[1] = maxi(0, classes.find(_dclasses[g[1]]))
-	elif n == "big" or Hide.touches(Rect2(corner.x, corner.z, chunk, chunk).grow(chunk / 2)):
+	var area := Rect2(corner.x, corner.z, chunk, chunk).grow(chunk / 2)
+	var boxes := not district and (n == "big" or Hide.touches(area))
+	if boxes or n.ends_with("big") or Hide.touches_posts(area):
 		for g: Array in groups:
-			g[4] = Hide.cut(g[4], corner, false, n == "big")
+			g[4] = Hide.cut(g[4], corner, false, n == "big", boxes)
 			g[3] = (g[4] as PackedFloat32Array).size() / 16
 		groups = groups.filter(func(g: Array) -> bool: return g[3] > 0)
-		solid_rows = Hide.cut(solid_rows, corner, true, n == "big")
+		solid_rows = Hide.cut(solid_rows, corner, true, n == "big", boxes)
 	return {groups = merge(split(groups, classes, corner, _shores), classes), solid = solid_rows}
 
 
