@@ -7,6 +7,7 @@
 junctions: {id, name, x, z, cycle, shift, plan, ways, walks}
   plan   [[с, свет A, свет B, пешеходам через A, пешеходам через B, что происходит]]; свет: green, blink, yellow, red, redyellow
   ways   подъезды машин: {link, dir, stop, phase, poles: [[x, z, yaw], ...]}; stop: м от конца связи до стоп-линии, там передний бампер
+  mast   в каждом подъезде: [x, z, yaw, размер 1..3] столб светофора-арки, он на 4,6 м дальше стоп-линии; poles: старые места, на них не ставить
   walks  переходы: {phase: какую дорогу пересекает, a, b: концы [x, z], width, heads: [[x, z, yaw], [x, z, yaw]]}
 zebras: [[x, z, yaw, ширина, id или 0]]; signs как раньше
 foot: {close: [связи foot_graph убрать], nodes: [[x, z]], links: [[a, b, переход 0/1, id, фаза]]}; a, b: больше 0 узел foot_graph, меньше 0 новый узел (-1 первый)"""
@@ -229,10 +230,23 @@ def feet(s,add):
             p,q=s['walks'][wa][ea],s['walks'][wb][eb]
             if math.dist(p,q)<32 and not over(p,q) and all(off(p[0]+(q[0]-p[0])*t/8,p[1]+(q[1]-p[1])*t/8)>-.3 for t in range(9)): add['links'].append([ia,ib,0]);joined[ia]+=1;joined[ib]+=1
     return cl,[k for k,v in ids.items() if not joined[v]]
+MIDDLE = {1: 3.0, 2: 4.6, 3: 7.9}   # м от столба до середины табло, как в tools/signals_arka.py
+def mast(w, heads):
+    """место арки: у края дороги, за переходом; не на дороге, не в фонаре, не вплотную к пешеходному столбу"""
+    x0, z0, y = w['poles'][0]; ux, uz = -math.sin(y), -math.cos(y); rx, rz = math.cos(y), -math.sin(y); l = R.L[w['link']]; n = l['fwd'] if w['dir'] > 0 else l['back']; wide = n*l['w']; best = None
+    for fwd in (4.6, 4.0, 5.2, 3.4, 2.6, 1.8, 0):
+        for side in (0, .5, 1, 1.5, 2):
+            x, z = x0-ux*fwd-rx*side, z0-uz*fwd-rz*side
+            if off(x, z) < .5 or busy(x, z) or any(math.hypot(x-a, z-b) < 1.2 for a, b in heads): continue
+            k = abs(fwd-4.6)+side*.6
+            if best is None or k < best[0]: best = (k, x, z)
+    _, x, z = best or (0, x0, z0); size = 1 if n == 1 else 2 if wide < 9 else 3
+    assert off(x+rx*MIDDLE[size], z+rz*MIDDLE[size]) < 0, 'табло не над дорогой'
+    return [round(x, 2), round(z, 2), y, size]
 def make():
     add=dict(nodes=[],links=[]);js=[];shut=set()
     for jid,r in REAL.items():
-        s=solve(jid);ga,gb,clr=times(s);cl,alone=feet(s,add);shut|=cl
+        s=solve(jid);hd=[h[:2] for w in s['walks'] for h in w['heads']];[w.update(mast=mast(w,hd)) for w in s['ways']];ga,gb,clr=times(s);cl,alone=feet(s,add);shut|=cl
         plan=[[ga-3,'green','red',False,True,'едет А, пешеходы идут через Б'],[3,'blink','red',False,True,'зелёный А мигает'],[3,'yellow','red',False,False,'жёлтый А'],[clr,'red','redyellow',False,False,'все стоят, Б готовится'],
               [gb-3,'red','green',True,False,'едет Б, пешеходы идут через А'],[3,'red','blink',True,False,'зелёный Б мигает'],[3,'red','yellow',False,False,'жёлтый Б'],[clr,'redyellow','red',False,False,'все стоят, А готовится']]
         cyc=sum(r[0] for r in plan);lat=LAT0-s['z']/KZ;lon=LON0+s['x']/KX
