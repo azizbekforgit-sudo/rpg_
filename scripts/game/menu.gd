@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Главное меню (камера облетает хокимият), пауза по Esc и настройки. В снимках и тестах главного меню нет.
-## Настройки лежат в save: settings = {quality, volume, voice, cars, other, sensitivity, lang}. quality: 0 авто, 1..3 (world/quality.gd).
+## Настройки лежат в save: settings = {quality, volume, voice, cars, other, radio, sensitivity, lang}. quality: 0 авто, 1..3 (world/quality.gd).
 
 const CENTER := Vector2(-17, 8) ## хокимият, studs
 const ORBIT := 55.0 ## м
@@ -10,7 +10,8 @@ const ACCENT := Color(1.0, 0.77, 0.18)
 const GameCamera := preload("res://scripts/cars/game_camera.gd")
 const Words := preload("res://scripts/game/words.gd")
 const Sounds := preload("res://scripts/game/sounds.gd")
-const DEFAULTS := {quality = 0, volume = 0.8, voice = 1.0, cars = 1.0, other = 1.0, sensitivity = 1.0, lang = "ru"}
+const MUSIC_CREDITS := "res://assets/music/CREDITS.md"
+const DEFAULTS := {quality = 0, volume = 0.8, voice = 1.0, cars = 1.0, other = 1.0, radio = 0.8, sensitivity = 1.0, lang = "ru"}
 
 var game: Game
 var settings := DEFAULTS.duplicate()
@@ -27,6 +28,7 @@ var _bar: ProgressBar
 var _loading: Label
 var _was_pause := false
 var _in_settings := false
+var _in_credits := false
 
 
 func _ready() -> void:
@@ -99,6 +101,7 @@ func open_pause() -> void:
 func close() -> void:
 	mode = ""
 	_in_settings = false
+	_in_credits = false
 	if _cam:
 		_cam.clear_current()
 		_cam.queue_free()
@@ -204,7 +207,9 @@ func _build() -> void:
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 10)
 	_panel.add_child(_box)
-	if _in_settings:
+	if _in_credits:
+		_build_credits()
+	elif _in_settings:
 		_build_settings()
 	elif mode == "main":
 		_label("ЕДИНЫЙ ГОРОД · ГЛАВА 1", 13, Color(0.63, 0.67, 0.73))
@@ -252,7 +257,8 @@ func _build_settings() -> void:
 		_change("lang", "ru" if settings.lang == "uz" else "uz")
 		_build.call_deferred())
 	for row: Array in [["Громкость", "volume", 0.0, 1.0], [Words.t("Голоса"), "voice", 0.0, 1.0], [Words.t("Машины"), "cars", 0.0, 1.0],
-			[Words.t("Остальное"), "other", 0.0, 1.0], ["Чувствительность", "sensitivity", 0.3, 2.5]]:
+			[Words.t("Остальное"), "other", 0.0, 1.0], [Words.t("Радио"), "radio", 0.0, 1.0],
+			["Чувствительность", "sensitivity", 0.3, 2.5]]:
 		_label(row[0], 16)
 		var s := HSlider.new()
 		s.min_value = row[2]
@@ -262,7 +268,29 @@ func _build_settings() -> void:
 		s.custom_minimum_size = Vector2(300, 24)
 		s.value_changed.connect(func(v: float) -> void: _change(row[1], v))
 		_box.add_child(s)
+	if FileAccess.file_exists(MUSIC_CREDITS):
+		_button(Words.t("Музыка"), _show_credits.bind(true))
 	_button("Назад", _show_settings.bind(false), true).grab_focus.call_deferred()
+
+
+func _show_credits(on: bool) -> void:
+	_in_credits = on
+	_build()
+
+
+## авторы и лицензии песен радио: список ведёт A4 в assets/music/CREDITS.md
+func _build_credits() -> void:
+	_label(Words.t("Музыка"), 32, ACCENT)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(520, minf(360.0, get_viewport().get_visible_rect().size.y - 200.0))
+	_box.add_child(scroll)
+	var text := Label.new()
+	text.text = FileAccess.get_file_as_string(MUSIC_CREDITS)
+	text.custom_minimum_size.x = 500
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.add_theme_font_size_override("font_size", 13)
+	scroll.add_child(text)
+	_button("Назад", _show_credits.bind(false), true).grab_focus.call_deferred()
 
 
 func _refresh_loading() -> void:
@@ -292,7 +320,9 @@ func _orbit(dt: float) -> void:
 func _process(dt: float) -> void:
 	var down := Input.is_action_pressed("pause")
 	if down and not _was_pause:
-		if _in_settings:
+		if _in_credits:
+			_show_credits(false)
+		elif _in_settings:
 			_show_settings(false)
 		elif mode == "pause":
 			close()

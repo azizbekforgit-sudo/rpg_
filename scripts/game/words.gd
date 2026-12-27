@@ -11,6 +11,7 @@ const UZ := {
 	"Садись в своё такси": "Taksingizga o'tiring", "Вернись в машину": "Mashinaga qayting",
 	"Въезжай в жёлтый кружок и остановись": "Sariq doiraga kirib to'xtang",
 	"Сейчас повторим этот этап": "Hozir shu bosqichni takrorlaymiz",
+	"Радио": "Radio", "РАДИО": "RADIO", "радио": "radio", "Радио выключено": "Radio o'chiq", "Музыка": "Musiqa",
 	"Голоса": "Ovozlar", "Машины": "Mashinalar", "Остальное": "Qolgan tovushlar",
 	"Прямо": "To'g'ri", "Налево": "Chapga", "Направо": "O'ngga", "Развернись": "Orqaga buriling", "Цель рядом": "Manzil yaqin",
 	"через %d м": "%d m dan keyin", "до цели %s": "manzilgacha %s", "%d м": "%d m", "%.1f км": "%.1f km",

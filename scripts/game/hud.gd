@@ -39,6 +39,9 @@ const MISSION := Color("ff8c33")
 const PLATE := Color(0.055, 0.067, 0.086, 0.88) ## #0E1116, плашка стрелки
 const PLATE_LIT := Color(0.2, 0.25, 0.33, 0.94)
 const FLASH := 0.8 ## с: плашка светлеет перед поворотом
+const RADIO_TIME := 3.0 ## с: станция и песня слева снизу
+const TALK_FAR := 40.0 ## м: дальше подписи реплик не видно
+const TALKS := 3 ## подписей сразу
 
 var game: Game
 
@@ -81,6 +84,8 @@ var _hints_was := false
 var _hint_time := 0.0
 var _redraw := 0.0
 var _demo := ""
+var _radio := ["", "", 0.0] ## станция, песня, осталось секунд
+var _talks: Array = [] ## [{id, text, shout, left}]
 
 
 # ---------- чистые функции ----------
@@ -211,6 +216,24 @@ func _level_up(n: int) -> void:
 	toast(text + ("" if open.is_empty() else " " + Words.t("Открыто") + ": " + ", ".join(PackedStringArray(open))), LEVEL_TIME)
 
 
+## карточка радио: станция и песня
+func radio(head: String, sub: String) -> void:
+	_radio = [head, sub, RADIO_TIME]
+
+
+## подпись новой реплики: над головой, у водителя над машиной. line: {uz, ru, file, n}
+func _on_spoke(id: int, line: Dictionary) -> void:
+	var text := str(line.get("uz" if Words.uz else "ru", ""))
+	var marks := RegEx.create_from_string("\\[[^\\]]*\\]\\s*") # пометки голоса на экран не идут
+	text = marks.sub(text, "", true).strip_edges()
+	if text == "":
+		return
+	_talks = _talks.filter(func(t: Dictionary) -> bool: return t.id != id)
+	_talks.append({id = id, text = text, shout = "crash_shout" in str(line.get("file", "")), left = clampf(text.length() / 14.0, 2.0, 4.5)})
+	if _talks.size() > TALKS:
+		_talks.pop_front()
+
+
 ## строка под деньгами (заказ курьера); "" убрать
 func info(text: String) -> void:
 	_info = text
@@ -320,6 +343,9 @@ func start() -> void:
 	_beam = _make_beam()
 	game.add_child(_beam)
 	_take_way()
+	var people := game.sys("people")
+	if people and people.has_signal("spoke"):
+		people.spoke.connect(_on_spoke)
 	var economy := game.sys("economy")
 	if economy:
 		economy.level_up.connect(_level_up)
@@ -404,6 +430,10 @@ func _process(dt: float) -> void:
 	_busted = maxf(0.0, _busted - dt)
 	_toast_left = maxf(0.0, _toast_left - dt)
 	_gain_left = maxf(0.0, _gain_left - dt)
+	_radio[2] = maxf(0.0, _radio[2] - dt)
+	for t: Dictionary in _talks:
+		t.left -= dt
+	_talks = _talks.filter(func(t: Dictionary) -> bool: return t.left > 0.0)
 	var money: int = _value("economy", "money", -1)
 	if money != _money:
 		if _money >= 0 and money > _money:
@@ -515,6 +545,7 @@ func _paint() -> void:
 	var v := _ui.size / s
 	var car := _car()
 	var driving := car != null or _demo == "car"
+	_paint_talks()
 	_paint_goal(v, phone)
 	_paint_marker(v)
 	_paint_guide(v, phone)
@@ -529,6 +560,7 @@ func _paint() -> void:
 	elif not phone and _hints_on and _fighting():
 		_paint_hints(v, Keys.TABLE.fight)
 	_paint_bottom(v, phone)
+	_paint_radio(v, phone)
 	_paint_center(v)
 
 
@@ -917,12 +949,55 @@ func _car_hints(car: Node3D) -> Array:
 
 func _paint_hints(v: Vector2, rows: Array) -> void:
 	var alpha := 0.45 if _hint_time > 12.0 else 1.0
-	var y := v.y - 236.0 - rows.size() * 24.0
+	var y := v.y - 236.0 - rows.size() * 24.0 - (50.0 if _radio[2] > 0.0 else 0.0) # снизу карточка радио
 	for row: Array in rows:
 		_box(Rect2(18, y, 66, 21), Color(BG, 0.7 * alpha), 6)
 		_text(Vector2(51, y + 15), Words.t(Keys.labels(row[0], " / ")), 12, Color(ACCENT, alpha), 0)
 		_text(Vector2(92, y + 15), Words.t(row[1]), 13, Color(1, 1, 1, alpha), -1, alpha > 0.9)
 		y += 24
+
+
+## слева снизу над мини-картой; на телефоне внизу слева кнопки, поэтому рядом с паузой, не доходя до стрелки
+func _paint_radio(v: Vector2, phone: bool) -> void:
+	if _radio[2] <= 0.0:
+		return
+	var fs := 12 if phone else 15
+	var at := Vector2(PAUSE_AREA.end.x + 8.0, PAUSE_AREA.position.y + 2.0) if phone else Vector2(18, v.y - 262.0)
+	var room := guide_rect(v, phone).position.x - at.x - 8.0 if phone else 420.0
+	var sub := str(_radio[1])
+	while sub.length() > 4 and _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2).x > room - 24.0:
+		sub = sub.left(-4) + "..."
+	var w := maxf(_font.get_string_size(_radio[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2).x) + 24.0
+	_box(Rect2(at, Vector2(w, fs * 2.0 + (16.0 if sub != "" else 2.0))))
+	_text(at + Vector2(12, fs + 6), _radio[0], fs, ACCENT)
+	if sub != "":
+		_text(at + Vector2(12, fs * 2.0 + 8), sub, fs - 2)
+
+
+## реплики жителей: над головой или над машиной водителя, крик крупнее
+func _paint_talks() -> void:
+	var people := game.sys("people")
+	var cam := get_viewport().get_camera_3d()
+	var me := game.focus()
+	if _talks.is_empty() or people == null or cam == null or me == null:
+		return
+	for t: Dictionary in _talks:
+		var npc: Variant = people.get_npc(t.id)
+		if npc == null:
+			continue
+		var at: Vector3 = npc.pos + Vector3.UP * 2.25
+		if npc.seat >= 0 and is_instance_valid(npc.ride):
+			at = (npc.ride as Node3D).global_position + Vector3.UP * 2.4
+		if me.global_position.distance_to(at) > TALK_FAR or cam.is_position_behind(at):
+			continue
+		var p := cam.unproject_position(at) / scale.x
+		var size := (18 if t.shout else 13) if _phone() else (24 if t.shout else 16)
+		var width := 220.0 if _phone() else 300.0
+		var box := _font.get_multiline_string_size(t.text, HORIZONTAL_ALIGNMENT_CENTER, width, size)
+		var top := p - Vector2(width / 2.0, box.y)
+		var base := top + Vector2(0, _font.get_ascent(size))
+		_ui.draw_multiline_string_outline(_font, base, t.text, HORIZONTAL_ALIGNMENT_CENTER, width, size, -1, 6, Color(0, 0, 0, 0.8))
+		_ui.draw_multiline_string(_font, base, t.text, HORIZONTAL_ALIGNMENT_CENTER, width, size, -1, ACCENT if t.shout else Color.WHITE)
 
 
 func _paint_bottom(v: Vector2, phone: bool) -> void:

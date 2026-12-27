@@ -23,6 +23,7 @@ const ITEMS := {
 	water = [1, 1, -62, -238, 64, "attack", "ВОДА", "car"], # пушка пожарной: только когда просит этап
 	taxi_yes = [0, 1, 100, -296, 64, "taxi_yes", "ТАКСИ", "car"], # подписи и показ решает taxi.gd, buttons()
 	taxi_no = [0, 1, 172, -296, 60, "taxi_no", "ОТМЕНА", "car"],
+	radio = [1, 1, -140, -292, 56, "radio_next", "РАДИО", "car"],
 	pause = [0, 0, 36, 108, 48, "pause", "II", "any"], # под целью слева: на телефоне нет клавиши Esc
 }
 
@@ -104,7 +105,7 @@ func _current() -> Dictionary:
 		if car:
 			var info: Dictionary = Car.INFO[car.kind]
 			var driver: bool = car.seats[enter.get("_seat")].driver
-			if name_ not in ["camera", "exit", "pause", "water"] and not driver:
+			if name_ not in ["camera", "exit", "pause", "water", "radio"] and not driver:
 				continue
 			if name_ in ["taxi_yes", "taxi_no"]:
 				if not taxi_.has(name_):

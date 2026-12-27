@@ -20,7 +20,7 @@ const TABLE := {
 	car = [
 		[["move_forward", "move_back"], "газ / тормоз и назад", ""], [["move_left", "move_right"], "руль", ""],
 		[["handbrake"], "сильный тормоз", ""], [["drift"], "занос", "drift"], [["boost"], "нитро", "boost"], [["hop"], "прыжок", "hop"],
-		[["roof"], "крыша", "roof"], [["siren"], "сирена", "siren"], [["horn"], "гудок", ""], [["camera"], "камера: 1-е / 3-е лицо", ""],
+		[["roof"], "крыша", "roof"], [["siren"], "сирена", "siren"], [["horn"], "гудок", ""], [["radio_next", "radio_prev"], "радио", ""], [["camera"], "камера: 1-е / 3-е лицо", ""],
 		[["look_back"], "взгляд назад", ""], [["interact"], "выйти", ""], [["lights"], "фары", ""], [["flip"], "на колёса", ""],
 		[["taxi_yes"], "такси: на линию, взять", ""], [["taxi_no"], "такси: отказ, отмена", ""], [["map"], "карта", ""],
 		[["hints"], "скрыть подсказки", ""],
@@ -34,7 +34,7 @@ const TAGS := {
 	act = [["interact"], "", "E"], exit = [["interact"], "", "ВЫЙТИ"], hit = [["attack"], "", "УДАР"], block = [["block"], "", "БЛОК"],
 	take = [["interact"], "", "ЗАБРАТЬ"], water = [["attack"], "", "ВОДА"], run = [["sprint"], "", "БЕГ"],
 }
-const NAMES := {"Space": "Пробел", "Escape": "Esc"}
+const NAMES := {"Space": "Пробел", "Escape": "Esc", "Period": ".", "Comma": ","}
 const MOUSE := {MOUSE_BUTTON_LEFT: "ЛКМ", MOUSE_BUTTON_RIGHT: "ПКМ"}
 
 static var _at := {} ## действие -> когда нажали, мс
