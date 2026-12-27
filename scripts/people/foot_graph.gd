@@ -250,6 +250,9 @@ static func load_data(d: Dictionary) -> void:
 		adj_link[a].append(li)
 		adj[b].append(a)
 		adj_link[b].append(li)
+	for id in range(1, pos.size()): # узлы без связей (убраны с проезжей части): номер живёт, но его не находят
+		if adj[id].is_empty():
+			_grid[Vector2i(floori(pos[id].x / CELL), floori(pos[id].z / CELL))].erase(id)
 
 
 static func count() -> int:
