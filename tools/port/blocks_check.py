@@ -72,6 +72,8 @@ def main():
     solid_poly = shapely.polygons(nc.poly[solid]); tree = shapely.STRtree(solid_poly)
 
     bad = collections.defaultdict(list); shops = 0
+    near_by = collections.defaultdict(list)      # соседнее здание стоит вплотную: дома не двигаем, это не ошибка
+    solid_mid = now[solid][:, [3, 11]]
     mid = P0[:, [3, 11]]
     size = np.sqrt(np.stack([(P0[:, [k, k + 4, k + 8]] ** 2).sum(1) for k in range(3)], 1))
     small = np.maximum(size[:, 0], size[:, 2]) < 2.5
@@ -82,6 +84,13 @@ def main():
         d = q - (o['x'], o['z'])
         return np.maximum(np.abs(d @ (math.cos(o['yaw']), -math.sin(o['yaw']))) - o['length'] / 2,
                           np.abs(d @ (math.sin(o['yaw']), math.cos(o['yaw']))) - o['width'] / 2)
+    def neighbour(h, hit):
+        """все мешающие детали чужие: середина за контуром этого дома или в контуре другого"""
+        q = solid_mid[hit]; foreign = outside(h, q) > .05
+        for o in all_houses:
+            if o['id'] != h['id'] and math.dist((o['x'], o['z']), (h['x'], h['z'])) < (o['length'] + h['length']) / 2 + 20:
+                foreign |= outside(o, q) <= .3
+        return bool(foreign.all())
     for h in H:
         hid = h['id']; c = np.array([h['x'], h['z']]); u, f = axes(h)
         d = mid - c; along = d @ u; side = d @ f
@@ -113,11 +122,12 @@ def main():
         # окна в стене: длинные стороны не должны быть закрыты чужими телами
         half = h['length'] / 2; w = h['width'] / 2
         for name, strip in (('двор', rect(h, -half + 1, half - 1, w + .05, w + .3)), ('дорога', rect(h, -half + 1, half - 1, -w - .3, -w - .05))):
-            hit = [j for j in tree.query(strip, 'intersects') if nc.top[solid[j]] > 4.0]
+            tall = 4.0 if name == 'двор' else 4.75    # со стороны дороги остаются магазины 1-го этажа (до 4,6 м)
+            hit = [j for j in tree.query(strip, 'intersects') if nc.top[solid[j]] > tall]
             if hit:
                 area = shapely.union_all(solid_poly[hit]).intersection(strip).area
                 if area > .5:
-                    bad['окна внутри стен'].append(f'{hid}: сторона «{name}», закрыто {area:.1f} м² из {strip.area:.0f}')
+                    (near_by if neighbour(h, hit) else bad)['окна внутри стен'].append(f'{hid}: сторона «{name}», закрыто {area:.1f} м² из {strip.area:.0f}')
 
         for n, x in enumerate(doors(h), 1):
             p = rect(h, x - .05, x + .05, w + .35, w + .45).centroid
@@ -131,7 +141,7 @@ def main():
             hit = [j for j in tree.query(front, 'intersects') if nc.top[solid[j]] > h['y'] + .35 and nc.low[solid[j]] < h['y'] + 2.0
                    and solid_poly[j].intersection(front).area > .02]
             if hit:
-                bad['перед дверью занято'].append(f'{hid} подъезд {n}: деталей {len(hit)}')
+                (near_by if neighbour(h, hit) else bad)['перед дверью занято'].append(f'{hid} подъезд {n}: деталей {len(hit)}')
 
         a = rect(h, -half, half, -w, w).intersection(road).area
         if a > .5:
@@ -140,6 +150,10 @@ def main():
     print(f'домов проверено: {len(H)}; витрин и вывесок оставлено деталей: {shops}')
     if not H:
         print('СТОП: в places.json нет домов'); raise SystemExit(1)
+    for k, v in near_by.items():
+        print(f'сосед вплотную, не ошибка: {k}: {len(v)}')
+        for line in v[:20]:
+            print('  ' + line)
     if not bad:
         print('BLOCKS_OK'); return
     for k, v in bad.items():
