@@ -42,9 +42,9 @@ const FPS_LOW := 45.0 ## кадров меньше этого 5 с подряд:
 const FPS_GOOD := 55.0 ## больше этого 10 с подряд: снова прибавляем
 const SHARE_MIN := 0.4
 const CROSS_WAIT := 15.0 ## с у перехода без светофора, потом идёт в другую сторону
-const LIGHT_WAIT := 60.0 ## с у светофора: цикл 50 с, дольше значит он не переключается
+const LIGHT_WAIT := 75.0 ## с у светофора: цикл 60 с, дольше значит он не переключается
 const LOOK := 0.5 ## с смотрит по сторонам перед переходом без светофора
-const NEED_MOST := 7.0 ## с: пешеходам горит 8 с, широкую дорогу начинают с начала и добегают
+const PACE_MOST := 2.0 ## быстрее этого на переходе не идут
 const JAY := 12 ## каждый двенадцатый перебегает на красный
 const HURRY := 1.5 ## загорелся красный на дороге: во столько раз быстрее
 const EDGE := 0.7 ## м: ждёт в стольких метрах от проезжей части
@@ -118,6 +118,7 @@ class Npc extends RefCounted:
 	var no_cross_until := 0.0 ## до этого времени переходы не выбирает
 	var on_link := 0 ## переход, на который уже вышел
 	var cross_j := 0 ## его светофор из signals, 0 нет
+	var cross_pace := 1.0 ## темп на этом переходе, выбран при выходе на дорогу
 	var wait_link := 0 ## переход, у которого стоит
 	var slot := -1 ## место в ряду ждущих
 	var keep := false ## человек из заведения
@@ -605,10 +606,17 @@ func _hold(n: Npc, link: int, to: int, dt: float) -> bool:
 		n.wait_from = _clock
 	var free := true
 	var look := false
+	var quick := 1.0
 	if jay:
 		free = _walk_allowed("", n.base, 5.0)
 	elif j > 0:
-		var need := minf(FootGraph.cross_width(link, n.from, to) / maxf(n.speed, 0.1), NEED_MOST)
+		var wide := FootGraph.cross_width(link, n.from, to)
+		var full: float = _signals().walk_full(j) if _signals().has_method("walk_full") else 0.0
+		if full > 1.5:
+			quick = clampf(wide / (maxf(n.speed, 0.1) * (full - 1.5)), 1.0, PACE_MOST)
+		var need := wide / (maxf(n.speed, 0.1) * quick) + 0.5
+		if full > 1.0: # самые широкие начинают в первую секунду
+			need = minf(need, full - 1.0)
 		free = _signals().walk_left(j) >= need
 	else:
 		free = _walk_allowed(phase, n.base)
@@ -616,6 +624,7 @@ func _hold(n: Npc, link: int, to: int, dt: float) -> bool:
 	if free and not look:
 		n.on_link = link
 		n.cross_j = j
+		n.cross_pace = quick
 		n.wait_link = 0
 		n.slot = -1
 		return false
@@ -675,8 +684,10 @@ func _advance(n: Npc, dt: float) -> void:
 			if n.on_link == link:
 				if n.id % JAY == 0 and n.role != "child" and not n.story:
 					pace = 2.0
-				elif n.cross_j > 0 and _signals() and _signals().walk_left(n.cross_j) <= 0.0:
-					pace = HURRY
+				elif n.cross_j > 0:
+					pace = n.cross_pace
+					if _signals() and _signals().walk_left(n.cross_j) <= 0.0:
+						pace = maxf(pace, HURRY)
 	n.wait_from = -1.0
 	var d := target - n.base
 	var flat := Vector3(d.x, 0, d.z)
