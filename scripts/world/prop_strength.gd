@@ -28,7 +28,6 @@ const KINDS := {
 	flagpole = {from = POST_FROM, fall = "fall", r = 0.4, reach = 4.0},
 	lamp_post = {from = POST_FROM, fall = "fall", r = 0.5, reach = 2.5},
 	lamp_double = {from = POST_FROM, fall = "fall", r = 0.5, reach = 4.0},
-	traffic_light = {from = POST_FROM, fall = "fall", r = 0.5, reach = 3.0},
 	lamp_palm = {from = POST_FROM, fall = "fall", r = 0.6, reach = 5.0},
 	bus_stop = {from = TREE_FROM, fall = "bend", r = 4.0, reach = 9.0},
 	billboard = {from = TREE_FROM, fall = "bend", r = 2.5, reach = 7.0},

@@ -1,29 +1,31 @@
 extends Node3D
-## Столбы светофоров и знаки по assets/data/signals.json (план 11, пункты 41 и 43). Система "signal_posts".
+## Светофоры и знаки по assets/data/signals.json (планы 11 и 13). Система "signal_posts".
 ## Все столбы записаны в props.gd (source "Posts"), поэтому сбивание, полёт, звук и возврат готовые.
 
 const DATA := "res://assets/data/signals.json"
-const POLE := "res://assets/props/new/svetofor.glb"
+const CAR_POLE := "res://assets/props/new/svetofor_mashina.glb"
+const WALK_POLE := "res://assets/props/new/svetofor_piyoda.glb"
 const SIGN := "res://assets/props/new/yol_belgisi.glb"
 const SHOW := 140.0 ## м: столбы светофоров
 const SIGN_SHOW := 100.0 ## м: знаки
-const MOST := {pc = 40, phone = 16} ## столбов сразу
+const MOST := {pc = 48, phone = 24} ## столбов светофоров сразу
 const SIGNS_MOST := {pc = 30, phone = 12}
 const FIRST_ID := -2000000 ## номера в props.gd идут отсюда вниз
 const ROAD := 0.17 ## м: высота, пока под столбом ещё нет столкновений
 const GROUNDED := 55.0 ## м: ближе земля точно есть, ставим по лучу
-const MEDIAN := 1.5 ## м: на таком разделителе второй столб слева
 const LAMPS := ["LampRed", "LampYellow", "LampGreen"]
-const G := preload("res://scripts/cars/road_graph.gd")
+const WALK_LAMPS := ["WalkRed", "WalkGreen"]
+const TICK := 0.1 ## с между проверками ламп
+const HURRY := 3.0 ## с: столько в конце зелёная фигурка мигает
+const FRONT := 0.004 ## м: цифры чуть впереди экрана (лицо модели смотрит в -Z)
 
 var game: Game
-var ways: Array = [] ## {junction, link, dir, pole: Vector2, forward: Vector2}
-var _rows: Array = [] ## {kind: "signal"|"sign", sign, x, z, yaw, way, node, down, grounded}
+## {kind: "signal" (машинный) | "walk" (пешеходный) | "sign", sign, x, z, yaw, way, junction, phase, node, down, grounded}
+var _rows: Array = []
 var _broken := {} ## [junction, link, dir] -> сколько столбов этого подъезда лежит
 var _queue: Array = [] ## номера в _rows, ближние первыми
 var _scan := 0.0
 var _tick := 0.0
-var _walk_box: BoxMesh
 var _clear: StandardMaterial3D
 var _panel: ArrayMesh
 
@@ -32,62 +34,36 @@ func start() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA)) if FileAccess.file_exists(DATA) else null
 	if not data is Dictionary:
 		return
-	_walk_box = BoxMesh.new()
-	_walk_box.size = Vector3(0.04, 0.25, 0.25)
 	_clear = StandardMaterial3D.new()
 	_clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_clear.albedo_color = Color(0, 0, 0, 0)
 	_panel = _yield_panel()
 	for j: Dictionary in data.get("junctions", []):
+		var junction := int(j.id)
 		for w: Dictionary in j.ways:
-			_way(int(j.id), w)
+			var way := {junction = junction, link = int(w.link), dir = int(w.dir)}
+			for q: Array in w.poles: # второй столб на разделителе уже здесь
+				_row("signal", q, way, junction, String(w.phase))
+		for c: Dictionary in j.walks:
+			for q: Array in c.heads:
+				_row("walk", q, {}, junction, String(c.phase))
 	for s: Array in data.get("signs", []):
 		if s[0] == "walk" or s[0] == "yield":
-			_rows.append({kind = "sign", sign = s[0], x = float(s[1]), z = float(s[2]), yaw = float(s[3]), way = {}, node = null, down = false, grounded = false})
+			_rows.append({kind = "sign", sign = s[0], x = float(s[1]), z = float(s[2]), yaw = float(s[3]), way = {}, junction = 0, phase = "", node = null, down = false, grounded = false})
 	var props: Node = game.sys("props")
 	if props:
 		for i in _rows.size():
 			var r: Dictionary = _rows[i]
-			props._add({id = FIRST_ID - i, kind = "signal_new" if r.kind == "signal" else "sign_new", at = Vector2(r.x, r.z) / U.STUD,
+			props._add({id = FIRST_ID - i, kind = "sign_new" if r.kind == "sign" else "signal_new", at = Vector2(r.x, r.z) / U.STUD,
 				y = NAN, yaw = r.yaw, trunk = 0.0, source = "Posts", key = ""})
 	var city: City = game.sys("city")
 	if city and not game.is_ready: # модели читаем на экране загрузки
-		for file: String in [POLE, SIGN]:
+		for file: String in [CAR_POLE, WALK_POLE, SIGN]:
 			city.warm.append(func() -> void: load(file))
 
 
-func _way(junction: int, w: Dictionary) -> void:
-	var link := int(w.link)
-	var dir := int(w.dir)
-	if link <= 0 or link >= G.links.size():
-		return
-	var l: Dictionary = G.links[link]
-	var to: Vector3 = G.nodes[l.b if dir > 0 else l.a].pos
-	var from: Vector3 = G.nodes[l.a if dir > 0 else l.b].pos
-	var forward := Vector2(to.x - from.x, to.z - from.z).normalized()
-	var way := {junction = junction, link = link, dir = dir, pole = Vector2(w.pole[0], w.pole[1]), forward = forward}
-	ways.append(way)
-	if int(w.has) != 0:
-		return # столб этого подъезда уже стоит на карте
-	var yaw := float(w.pole[2])
-	_rows.append({kind = "signal", sign = "", x = float(w.pole[0]), z = float(w.pole[1]), yaw = yaw, way = way, node = null, down = false, grounded = false})
-	if l.fwd > 0 and l.back > 0 and G.lane_count(link, dir) >= 2 and l.median * U.STUD >= MEDIAN:
-		var at := Vector2(to.x, to.z) * U.STUD - forward * float(w.stop) # середина разделителя у стоп-линии
-		_rows.append({kind = "signal", sign = "", x = at.x, z = at.y, yaw = yaw, way = way, node = null, down = false, grounded = false})
-
-
-## подъезд, чей столб ближе всего к точке и кому смотрит лампа (normal пустой: любой). {} если дальше reach
-func way_at(pos: Vector3, normal := Vector3.ZERO, reach := 12.0) -> Dictionary:
-	var best := {}
-	var near := reach
-	var at := Vector2(pos.x, pos.z)
-	var face := Vector2(normal.x, normal.z).normalized()
-	for w: Dictionary in ways:
-		var d: float = at.distance_to(w.pole)
-		if d < near and (face == Vector2.ZERO or absf(face.dot(w.forward)) > 0.7):
-			near = d
-			best = w
-	return best
+func _row(kind: String, q: Array, way: Dictionary, junction: int, phase: String) -> void:
+	_rows.append({kind = kind, sign = "", x = float(q[0]), z = float(q[1]), yaw = float(q[2]), way = way, junction = junction, phase = phase, node = null, down = false, grounded = false})
 
 
 func broke(way: Dictionary) -> void:
@@ -127,13 +103,12 @@ func take(id: int) -> Node3D:
 		return null
 	r.node = null
 	r.down = true
-	if r.kind == "signal":
+	if r.kind != "sign":
 		var paint := SignalLamps.paint()
 		var lamps: Array = node.get_meta("lamps")
 		for i in lamps.size():
-			(lamps[i] as MeshInstance3D).material_override = paint[i][0]
-		for part: Node in node.get_meta("walk"):
-			part.queue_free()
+			_wear(lamps[i], paint[i if r.kind == "signal" else i * 2][0])
+		(node.get_meta("digits") as Label3D).text = ""
 	var body := node.get_node("Body_")
 	node.remove_child(body)
 	body.queue_free()
@@ -167,12 +142,13 @@ func _process(dt: float) -> void:
 
 func _plan(at: Vector3) -> void:
 	var here := Vector2(at.x, at.z)
-	var near := {"signal": [], "sign": []}
+	var near := {"signal": [], "sign": []} ## пешеходные столбы считаются вместе с машинными
 	for i in _rows.size():
 		var r: Dictionary = _rows[i]
 		var d := here.distance_to(Vector2(r.x, r.z))
-		if d < (SHOW if r.kind == "signal" else SIGN_SHOW) and not r.down:
-			near[r.kind].append([d, i])
+		var group := "sign" if r.kind == "sign" else "signal"
+		if d < (SHOW if group == "signal" else SIGN_SHOW) and not r.down:
+			near[group].append([d, i])
 	var want := {}
 	var most := {"signal": MOST, "sign": SIGNS_MOST}
 	for kind: String in near:
@@ -200,7 +176,7 @@ func _ground(r: Dictionary) -> void:
 
 
 func _make(r: Dictionary) -> Node3D:
-	var node: Node3D = (load(POLE if r.kind == "signal" else SIGN) as PackedScene).instantiate()
+	var node: Node3D = (load({"signal": CAR_POLE, "walk": WALK_POLE, "sign": SIGN}[r.kind]) as PackedScene).instantiate()
 	node.position = Vector3(r.x, ROAD, r.z)
 	node.rotation.y = r.yaw
 	for mesh: Node in node.find_children("*", "MeshInstance3D", true, false):
@@ -216,12 +192,12 @@ func _make(r: Dictionary) -> Node3D:
 	shape.position.y = 1.5
 	body.add_child(shape)
 	node.add_child(body)
-	if r.kind == "signal":
-		_add_walk(node)
+	if r.kind != "sign":
 		var lamps: Array = []
-		for n: String in LAMPS:
+		for n: String in (LAMPS if r.kind == "signal" else WALK_LAMPS):
 			lamps.append(node.find_child(n, true, false))
 		node.set_meta("lamps", lamps)
+		_add_digits(node, r.kind == "signal")
 	elif r.sign == "yield":
 		_make_yield(node)
 	add_child(node)
@@ -230,21 +206,19 @@ func _make(r: Dictionary) -> Node3D:
 	return node
 
 
-## пешеходный сигнал сбоку со стороны дороги (+X) и секунды под ним
-func _add_walk(node: Node3D) -> void:
-	var box := MeshInstance3D.new()
-	box.mesh = _walk_box
-	box.position = Vector3(0.2, 2.3, 0)
-	box.visibility_range_end = 60.0
-	node.add_child(box)
+## секунды на табло: место берём из пустого узла Digits
+func _add_digits(node: Node3D, car: bool) -> void:
 	var label := Label3D.new()
-	label.position = Vector3(0.22, 2.03, 0)
-	label.rotation.y = PI / 2
-	label.pixel_size = 0.004
-	label.font_size = 48
-	label.visibility_range_end = 40.0
+	label.position = (node.find_child("Digits", true, false) as Node3D).position + Vector3(0, 0, -FRONT)
+	label.rotation.y = PI
+	label.font_size = 96
+	label.outline_size = 0
+	label.pixel_size = 0.0032 if car else 0.002
+	label.shaded = false
+	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	label.visibility_range_end = 90.0 if car else 45.0
 	node.add_child(label)
-	node.set_meta("walk", [box, label])
+	node.set_meta("digits", label)
 
 
 ## знак 5.16 у модели уже нарисован; для «Уступи дорогу» прячем табличку модели и ставим свою
@@ -284,32 +258,40 @@ static func _yield_panel() -> ArrayMesh:
 	return mesh
 
 
-## лампы по way_light, пешеходный квадрат по walk_left. Возвращает, через сколько секунд красить снова
+## лампы и цифры. Возвращает, через сколько секунд проверить снова
 func _light() -> float:
-	var next := 0.25
 	var signals := game.sys("signals")
 	var paint := SignalLamps.paint()
 	var blink := Time.get_ticks_msec() / 500 % 2 == 0
 	for r: Dictionary in _rows:
-		if r.kind != "signal" or r.node == null:
+		if r.kind == "sign" or r.node == null:
 			continue
-		var state: String = signals.way_light(r.way.link, r.way.dir) if signals and signals.has_method("way_light") else ""
-		var on: int = SignalLamps.ORDER.get(state, -1)
-		if state == "off" or state == "":
-			on = 1 if blink else -1
-		elif state == "green":
-			var ends := SignalLamps.ending(signals, r.way.link, r.way.dir)
-			if ends > 0.0:
-				next = minf(next, SignalLamps.toggle_in(ends))
-				if not SignalLamps.lit(ends):
-					on = -1
 		var lamps: Array = r.node.get_meta("lamps")
+		var digits: Label3D = r.node.get_meta("digits")
+		if r.kind == "walk":
+			var left: float = signals.walk_left(r.junction, r.phase) if signals else 0.0
+			var go := left > 0.0
+			_wear(lamps[0], paint[0][0 if go else 1])
+			_wear(lamps[1], paint[2][1 if go and (left > HURRY or blink) else 0])
+			_show(digits, str(signals.walk_count(r.junction, r.phase)) if signals else "", SignalLamps.ON[2 if go else 0])
+			continue
+		var state: String = signals.way_lamp(r.way.link, r.way.dir) if signals else ""
+		var off := state == "off" or state == ""
+		var on := [state == "red" or state == "redyellow", state == "yellow" or state == "redyellow" or (off and blink), state == "green" or (state == "blink" and blink)]
 		for i in lamps.size():
-			(lamps[i] as MeshInstance3D).material_override = paint[i][1 if i == on else 0]
-		var left: float = signals.walk_left(r.way.junction, "A") if signals and signals.has_method("walk_left") else 0.0
-		var walk: Array = r.node.get_meta("walk")
-		var go := left > 0.0
-		(walk[0] as MeshInstance3D).material_override = paint[2 if go else 0][1]
-		(walk[1] as Label3D).text = str(ceili(left)) if go else ""
-		(walk[1] as Label3D).modulate = SignalLamps.ON[2]
-	return next
+			_wear(lamps[i], paint[i][1 if on[i] else 0])
+		var text := "" if off or state == "yellow" else str(signals.way_count(r.way.link, r.way.dir))
+		_show(digits, text, SignalLamps.ON[2 if state == "green" or state == "blink" else 0])
+	return TICK
+
+
+static func _wear(mesh: MeshInstance3D, material: Material) -> void:
+	if mesh.material_override != material:
+		mesh.material_override = material
+
+
+static func _show(label: Label3D, text: String, colour: Color) -> void:
+	if label.text != text:
+		label.text = text
+	if label.modulate != colour:
+		label.modulate = colour

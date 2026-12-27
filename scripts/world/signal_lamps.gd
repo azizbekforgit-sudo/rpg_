@@ -5,9 +5,6 @@ extends RefCounted
 const OFF := [Color(0.22, 0.05, 0.04), Color(0.2, 0.16, 0.04), Color(0.04, 0.16, 0.08)]
 const ON := [Color(1.0, 0.18, 0.12), Color(1.0, 0.72, 0.1), Color(0.15, 1.0, 0.45)]
 const SHINE := 1.5 ## во столько раз ярче белого горящая лампа: вокруг неё появляется ореол
-const ORDER := {red = 0, yellow = 1, green = 2}
-const ENDING := 3.0 ## с: столько зелёный мигает перед жёлтым
-const HALF := 0.25 ## с горит, столько же нет
 
 static var _paint: Array = [] ## [цвет][горит] -> материал
 
@@ -24,22 +21,6 @@ static func paint() -> Array:
 			pair.append(m)
 		_paint.append(pair)
 	return _paint
-
-
-## с до жёлтого, если зелёный уже мигает; 0: горит ровно (рано, не зелёный или служба без way_left)
-static func ending(signals: Node, link: int, dir: int) -> float:
-	var left: float = signals.way_left(link, dir) if signals and signals.has_method("way_left") else 0.0
-	return left if left < ENDING else 0.0
-
-
-## горит ли мигающая лампа, когда до жёлтого left секунд
-static func lit(left: float) -> bool:
-	return int(left / HALF) % 2 == 0
-
-
-## через сколько секунд она переключится: тогда и красить снова, иначе мигает неровно
-static func toggle_in(left: float) -> float:
-	return fmod(left, HALF) + 0.005
 
 
 ## 0 красная, 1 жёлтая, 2 зелёная: по краске секции карты
