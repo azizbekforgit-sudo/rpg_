@@ -57,12 +57,14 @@ def main():
     names = [str(o) for o in own]
     old = friend_parts(own, P0) | np.array([bool(OLD.search(o)) for o in names])
     clean = City(P0, cl)
-    ground = City(P0[~old], cl)               # земля без самих домов
     if len(sys.argv) > 2:
         load.A = pathlib.Path(sys.argv[2]) / 'assets'
     now, _ = load.visible()                   # что сейчас лежит в assets
     nc = City(now, cl)
     now_keys = {tuple(k) for k in np.round(now[:, [3, 7, 11]] * 20).astype(int).tolist()}
+    # земля без самих домов и без всего, что уже снято: пол старой комнаты не земля перед новой дверью
+    left_over = np.array([tuple(k) in now_keys for k in np.round(P0[:, [3, 7, 11]] * 20).astype(int).tolist()])
+    ground = City(P0[~old & left_over], cl)
     street = pickle.load(open(CACHE / 'street.pkl', 'rb'))
     road = street['road']; shapely.prepare(road)
     walk = street['street']; shapely.prepare(walk)
