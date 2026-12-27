@@ -109,7 +109,7 @@ static func config(kind: String) -> Dictionary:
 		var slow := kind in ["truck", "fire"]
 		_cfg[kind] = {
 			mass = t[8], gripFront = float(t[4]), gripRear = float(t[5]), slip = 0.25, maxSpeed = float(t[0]), maxReverse = float(t[1]), accel = float(t[2]), accelTop = t[2] * 0.2,
-			drive = t[6], brake = float(t[3]), hand = HAND_BRAKE, brakeBias = 0.55, coast = 5.0,
+			drive = t[6], brake = float(t[3]), hand = HAND_BRAKE / pow(maxf(t[8], 1.0), 0.36), brakeBias = 0.55, coast = 5.0,
 			steerMax = float(t[7]), steerMin = 8.0 if slow else 7.0, steerFade = 120.0, steerSpeed = 3.5 if slow else 4.5,
 			x0 = soft[0], rest = soft[1], zc = soft[2], zr = soft[3], antiRoll = 0.2 if Car.BASE.get(kind, kind) == "hill_suv" else 0.35,
 		}
