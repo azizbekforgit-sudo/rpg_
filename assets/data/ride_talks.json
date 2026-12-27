@@ -1,0 +1,1483 @@
+{
+ "passengers": [
+  {
+   "id": "student",
+   "name": {
+    "ru": "Мадина, студентка",
+    "uz": "Madina, talaba"
+   },
+   "voice": "f1",
+   "models": [
+    29,
+    37,
+    64,
+    68
+   ],
+   "mood": "chatty",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[cheerful] Va alaykum assalom! Tezroq, aka.",
+     "ru": "Здравствуйте! Побыстрее, пожалуйста."
+    },
+    {
+     "key": "meet",
+     "uz": "Madinaman. Bugun imtihonim bor, voy!",
+     "ru": "Я Мадина. У меня сегодня экзамен, ой!"
+    },
+    {
+     "key": "rude",
+     "uz": "[offended] Institutga. Muncha qo'pol gapirasiz?",
+     "ru": "В институт. Чего так грубо?"
+    },
+    {
+     "key": "silent",
+     "uz": "[quietly] Mayli, daftarimni o'qib ketaman.",
+     "ru": "Ладно, поеду конспект читать."
+    },
+    {
+     "key": "topic",
+     "uz": "[nervous] Imtihondan yiqilsam, nima qilaman?",
+     "ru": "А если завалю экзамен, что мне делать?"
+    },
+    {
+     "key": "mid_support",
+     "uz": "[happy] Rostdanmi? Endi ancha yengil bo'ldim.",
+     "ru": "Правда? Сразу легче стало."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[laughing] Voy, kuldirdingiz! Qo'rquv ketdi.",
+     "ru": "Ой, насмешили! Страх прошёл."
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[calm] Ha, to'g'ri. Takrorlab olaman.",
+     "ru": "Да, верно. Повторю пока."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[happy] Sizga ham! Duo qiling, a?",
+     "ru": "И вам! Пожелайте ни пуха!"
+    },
+    {
+     "key": "end_stars",
+     "uz": "[playful] Besh yulduz! Menga ham besh qo'yishsin.",
+     "ru": "Пять звёзд! И мне бы пятёрку."
+    },
+    {
+     "key": "end_silent",
+     "uz": "[quietly] Xayr. Daftarim qayerda...",
+     "ru": "Пока. Где мой конспект..."
+    },
+    {
+     "key": "hit",
+     "uz": "[scared] Voy! Daftarim uchib ketdi!",
+     "ru": "Ой! Конспект улетел!"
+    },
+    {
+     "key": "fast",
+     "uz": "[scared] Sekinroq! Imtihongacha yashay!",
+     "ru": "Тише! Дайте до экзамена дожить!"
+    },
+    {
+     "key": "late",
+     "uz": "[upset] Kechikdim! Domla kiritmaydi endi.",
+     "ru": "Опоздала! Преподаватель не пустит."
+    },
+    {
+     "key": "great",
+     "uz": "[excited] Zo'r! Endi baho ham besh bo'ladi!",
+     "ru": "Супер! Теперь и оценка будет пять!"
+    }
+   ]
+  },
+  {
+   "id": "grandpa",
+   "name": {
+    "ru": "Дедушка Равшан",
+    "uz": "Ravshan bobo"
+   },
+   "voice": "m5",
+   "models": [
+    27,
+    40,
+    49,
+    53,
+    79,
+    97
+   ],
+   "mood": "proud",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[warm] Va alaykum assalom, o'g'lim. Barakalla.",
+     "ru": "Ва алейкум ассалом, сынок. Молодец."
+    },
+    {
+     "key": "meet",
+     "uz": "Men Ravshan boboman. Qirq yil ustalik qildim.",
+     "ru": "Я дед Равшан. Сорок лет был мастером."
+    },
+    {
+     "key": "rude",
+     "uz": "[stern] Kattaga shunday gapirasanmi, bolam?",
+     "ru": "Разве так говорят со старшими, сынок?"
+    },
+    {
+     "key": "silent",
+     "uz": "[sighs] Ha, yaxshi. Dam olib ketaman.",
+     "ru": "Ну и хорошо. Отдохну."
+    },
+    {
+     "key": "topic",
+     "uz": "[proud] Bu shaharni biz qurganmiz, bilasanmi?",
+     "ru": "Этот город мы строили, знаешь?"
+    },
+    {
+     "key": "mid_support",
+     "uz": "[pleased] Ha-ya! Aqlli yigit ekansan.",
+     "ru": "Вот-вот! Толковый ты парень."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[laughing] He-he! Yoshligimda shunaqa edim.",
+     "ru": "Хе-хе! Я в молодости таким же был."
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[calm] Sukut ham oltin, o'g'lim.",
+     "ru": "Молчание тоже золото, сынок."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[warm] Umring uzoq bo'lsin, bolam.",
+     "ru": "Долгих тебе лет, сынок."
+    },
+    {
+     "key": "end_stars",
+     "uz": "[chuckling] Besh deysanmi? Mayli, so'ragan olsin.",
+     "ru": "Пять, говоришь? Ладно, кто просит, получит."
+    },
+    {
+     "key": "end_silent",
+     "uz": "[quietly] Ha, mayli. Omon bo'l.",
+     "ru": "Ну что ж. Бывай."
+    },
+    {
+     "key": "hit",
+     "uz": "[scolding] Ehtiyot bo'l! Belim sinadi!",
+     "ru": "Осторожней! Спину сломаешь!"
+    },
+    {
+     "key": "fast",
+     "uz": "[scared] Sekin! Men otda ham shoshmaganman!",
+     "ru": "Тише! Я и на коне не гонял!"
+    },
+    {
+     "key": "late",
+     "uz": "[grumbling] Kechikdik. Qovunlar sotilib ketdi.",
+     "ru": "Опоздали. Дыни уже раскупили."
+    },
+    {
+     "key": "great",
+     "uz": "[happy] Ofarin! Haydovchi degani shunday bo'ladi.",
+     "ru": "Браво! Вот так надо водить."
+    }
+   ]
+  },
+  {
+   "id": "accountant",
+   "name": {
+    "ru": "Гульнора Каримовна",
+    "uz": "Gulnora Karimovna"
+   },
+   "voice": "f2",
+   "models": [
+    1,
+    14,
+    16,
+    18,
+    23,
+    114
+   ],
+   "mood": "quiet",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[dry] Assalomu alaykum. Aniq manzilga, iltimos.",
+     "ru": "Здравствуйте. Точно по адресу, пожалуйста."
+    },
+    {
+     "key": "meet",
+     "uz": "[dry] Gulnora. Buxgalterman. Yetarli.",
+     "ru": "Гульнора. Бухгалтер. Достаточно."
+    },
+    {
+     "key": "rude",
+     "uz": "[cold] Ohangingizni tekshirib oling.",
+     "ru": "Проверьте свой тон."
+    },
+    {
+     "key": "silent",
+     "uz": "[pleased] Mana bu boshqa gap. Jimlik.",
+     "ru": "Вот это другое дело. Тишина."
+    },
+    {
+     "key": "topic",
+     "uz": "[tired] Hisobot yopilyapti, boshim g'uvillaydi.",
+     "ru": "Сдаём отчёт, голова гудит."
+    },
+    {
+     "key": "mid_support",
+     "uz": "[calm] Rahmat. Buni kutmagan edim.",
+     "ru": "Спасибо. Не ожидала."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[dry] Hazil hisobotga kirmaydi.",
+     "ru": "Шутки в отчёт не входят."
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[relieved] Eng to'g'ri taklif shu.",
+     "ru": "Самое верное предложение."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[calm] Rahmat, sizga ham omad.",
+     "ru": "Спасибо, и вам удачи."
+    },
+    {
+     "key": "end_stars",
+     "uz": "[dry] Yulduz so'ralmaydi, hisoblanadi.",
+     "ru": "Звёзды не просят, их считают."
+    },
+    {
+     "key": "end_silent",
+     "uz": "[dry] Xo'p. Xayr.",
+     "ru": "Что ж. До свидания."
+    },
+    {
+     "key": "hit",
+     "uz": "[stern] Ehtiyot bo'ling! Hujjatlarim sochildi!",
+     "ru": "Аккуратнее! Документы рассыпались!"
+    },
+    {
+     "key": "fast",
+     "uz": "[stern] Tezlik me'yordan oshdi. Sekin.",
+     "ru": "Превышение. Медленнее."
+    },
+    {
+     "key": "late",
+     "uz": "[cold] Kechikdik. Buni yozib qo'yaman.",
+     "ru": "Опоздали. Я это запишу."
+    },
+    {
+     "key": "great",
+     "uz": "[pleased] Hammasi joyida. Balans to'g'ri.",
+     "ru": "Всё в порядке. Баланс сошёлся."
+    }
+   ]
+  },
+  {
+   "id": "groom",
+   "name": {
+    "ru": "Сардор, жених",
+    "uz": "Sardor, kuyov bola"
+   },
+   "voice": "m3",
+   "models": [
+    36,
+    51,
+    58,
+    115,
+    119
+   ],
+   "mood": "sad",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[nervous] Assalomu alaykum... qo'lim titrayapti.",
+     "ru": "Здравствуйте... руки трясутся."
+    },
+    {
+     "key": "meet",
+     "uz": "Sardorman. Qizning uyiga ketyapman.",
+     "ru": "Я Сардор. Еду к родителям невесты."
+    },
+    {
+     "key": "rude",
+     "uz": "[hurt] Aka, shundoq ham asabim joyida emas.",
+     "ru": "Брат, я и так на нервах."
+    },
+    {
+     "key": "silent",
+     "uz": "[quietly] Ha, jim ketganim ma'qul.",
+     "ru": "Да, лучше помолчу."
+    },
+    {
+     "key": "topic",
+     "uz": "[worried] Qaynotam meni yoqtirmasa-chi?",
+     "ru": "А если будущий тесть меня не примет?"
+    },
+    {
+     "key": "mid_support",
+     "uz": "[relieved] Rahmat, aka! Ko'nglim tinchidi.",
+     "ru": "Спасибо, брат! Отлегло."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[laughing] Ha-ha! Shuni ularga ham aytaman!",
+     "ru": "Ха-ха! Им тоже так расскажу!"
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[sighs] Mayli, gapni ichimda tayyorlayman.",
+     "ru": "Ладно, отрепетирую про себя."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[happy] Rahmat! To'yga albatta keling!",
+     "ru": "Спасибо! Приходите на свадьбу!"
+    },
+    {
+     "key": "end_stars",
+     "uz": "[playful] Besh yulduz! Siz ham menga duo qiling.",
+     "ru": "Пять звёзд! А вы за меня помолитесь."
+    },
+    {
+     "key": "end_silent",
+     "uz": "[quietly] Xayr. Bo'ldi, kirdim...",
+     "ru": "Пока. Всё, иду..."
+    },
+    {
+     "key": "hit",
+     "uz": "[scared] Voy! Tortim ezilib qoldi!",
+     "ru": "Ой! Торт помялся!"
+    },
+    {
+     "key": "fast",
+     "uz": "[scared] Aka, sekin! Uylanmay o'lmayin!",
+     "ru": "Брат, тише! Не дайте умереть холостым!"
+    },
+    {
+     "key": "late",
+     "uz": "[upset] Kechikdim! Birinchi kundan uyat bo'ldi.",
+     "ru": "Опоздал! Опозорился в первый же день."
+    },
+    {
+     "key": "great",
+     "uz": "[excited] Vaqtida keldik! Omadim bor ekan!",
+     "ru": "Успели! Значит, повезёт!"
+    }
+   ]
+  },
+  {
+   "id": "grandma",
+   "name": {
+    "ru": "Бабушка Зулайхо",
+    "uz": "Zulayho buvi"
+   },
+   "voice": "f3",
+   "models": [
+    28,
+    48,
+    76,
+    93
+   ],
+   "mood": "chatty",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[warm] Voy, aylanay, va alaykum assalom!",
+     "ru": "Ой, родной, ва алейкум ассалом!"
+    },
+    {
+     "key": "meet",
+     "uz": "Zulayho buvingman. Qovunlarni ushlab tur.",
+     "ru": "Я бабушка Зулайхо. Дыни придерживай."
+    },
+    {
+     "key": "rude",
+     "uz": "[scolding] Voy, tarbiyasiz! Onang eshitsa-chi!",
+     "ru": "Ой, невоспитанный! Мать бы услышала!"
+    },
+    {
+     "key": "silent",
+     "uz": "[sighs] Indamasang, o'zim gapiraveraman.",
+     "ru": "Молчишь? Тогда я сама буду говорить."
+    },
+    {
+     "key": "topic",
+     "uz": "[cheerful] Nevaram uylanmayapti, nima qilay?",
+     "ru": "Внук не женится, что мне делать?"
+    },
+    {
+     "key": "mid_support",
+     "uz": "[happy] Ana! Sen tushunasan, bolaginam.",
+     "ru": "Вот! Ты понимаешь, дитя моё."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[laughing] Voy, o'ldim kulib! Shumsan-da!",
+     "ru": "Ой, умру со смеху! Ну и хитрец!"
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[warm] Xo'p, xo'p. Buving jim o'tiradi.",
+     "ru": "Ладно, ладно. Бабушка помолчит."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[warm] Baraka top! Qovun ol, mana.",
+     "ru": "Дай тебе бог! На, возьми дыню."
+    },
+    {
+     "key": "end_stars",
+     "uz": "[playful] O'nta yulduz beraman, bolam!",
+     "ru": "Десять звёзд поставлю, сынок!"
+    },
+    {
+     "key": "end_silent",
+     "uz": "[quietly] Mayli, yaxshi bor.",
+     "ru": "Ну, ступай с миром."
+    },
+    {
+     "key": "hit",
+     "uz": "[scared] Voy! Qovunim yorildi!",
+     "ru": "Ой! Дыня треснула!"
+    },
+    {
+     "key": "fast",
+     "uz": "[scared] Sekin! Yuragim og'zimga keldi!",
+     "ru": "Тише! Сердце в пятки ушло!"
+    },
+    {
+     "key": "late",
+     "uz": "[upset] Kech qoldik. Kelinim urishadi endi.",
+     "ru": "Опоздали. Невестка заругает."
+    },
+    {
+     "key": "great",
+     "uz": "[happy] Qo'ling dard ko'rmasin! Yumshoq keldik.",
+     "ru": "Дай бог тебе здоровья! Мягко доехали."
+    }
+   ]
+  },
+  {
+   "id": "worker",
+   "name": {
+    "ru": "Бахтиёр, с комбината",
+    "uz": "Baxtiyor, kombinatdan"
+   },
+   "voice": "m2",
+   "models": [
+    11,
+    12,
+    65,
+    72,
+    112,
+    121
+   ],
+   "mood": "sad",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[tired] Vaalaykum. Uyga, aka. Charchadim.",
+     "ru": "Здорово. Домой, брат. Устал."
+    },
+    {
+     "key": "meet",
+     "uz": "[tired] Baxtiyor. Kombinatda ishlayman.",
+     "ru": "Бахтиёр. Работаю на комбинате."
+    },
+    {
+     "key": "rude",
+     "uz": "[angry] Meni ham nachalnik deb o'ylama!",
+     "ru": "Не путай меня с начальником!"
+    },
+    {
+     "key": "silent",
+     "uz": "[sighs] Zo'r. Biroz ko'zimni yumaman.",
+     "ru": "Отлично. Прикрою глаза."
+    },
+    {
+     "key": "topic",
+     "uz": "[upset] Yana tungi smenaga qo'yishdi, uka.",
+     "ru": "Опять поставили в ночную, браток."
+    },
+    {
+     "key": "mid_support",
+     "uz": "[warm] Eh, rahmat. Hech kim so'ramagan edi.",
+     "ru": "Эх, спасибо. Никто даже не спрашивал."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[laughing] Ha-ha! Charchoq ham qochdi!",
+     "ru": "Ха-ха! Даже усталость прошла!"
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[calm] Ha, jimjitlik yaxshi narsa.",
+     "ru": "Да, тишина хорошая штука."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[warm] Sen ham charchama, uka.",
+     "ru": "И ты не уставай, браток."
+    },
+    {
+     "key": "end_stars",
+     "uz": "[chuckling] Mayli, mukofot o'rniga besh!",
+     "ru": "Ладно, вместо премии пять!"
+    },
+    {
+     "key": "end_silent",
+     "uz": "[tired] Xayr. Uxlagani ketdim.",
+     "ru": "Пока. Пошёл спать."
+    },
+    {
+     "key": "hit",
+     "uz": "[angry] Hoy! Ko'zingni och, uka!",
+     "ru": "Эй! Глаза разуй, браток!"
+    },
+    {
+     "key": "fast",
+     "uz": "[angry] Qayoqqa uchyapsan?! Sekin!",
+     "ru": "Куда летишь?! Тише!"
+    },
+    {
+     "key": "late",
+     "uz": "[upset] Kech qoldik. Ovqat sovib bo'ldi.",
+     "ru": "Опоздали. Ужин уже остыл."
+    },
+    {
+     "key": "great",
+     "uz": "[happy] Eh, mazza! Dam olgandek bo'ldim.",
+     "ru": "Эх, красота! Будто отдохнул."
+    }
+   ]
+  },
+  {
+   "id": "coach",
+   "name": {
+    "ru": "Тренер Фаррух",
+    "uz": "Farrux murabbiy"
+   },
+   "voice": "m4",
+   "models": [
+    32,
+    38,
+    75,
+    77,
+    130
+   ],
+   "mood": "proud",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[cheerful] Assalomu alaykum! Sport salomatlik!",
+     "ru": "Здравствуйте! Спорт это здоровье!"
+    },
+    {
+     "key": "meet",
+     "uz": "Farruxman. Bolalarni kurashga o'rgataman.",
+     "ru": "Я Фаррух. Учу ребят борьбе."
+    },
+    {
+     "key": "rude",
+     "uz": "[offended] Gilamda bunday gapirmaydilar, aka.",
+     "ru": "На ковре так не разговаривают."
+    },
+    {
+     "key": "silent",
+     "uz": "[calm] Yaxshi. Nafasni tiklab olaman.",
+     "ru": "Хорошо. Восстановлю дыхание."
+    },
+    {
+     "key": "topic",
+     "uz": "[proud] Shogirdim viloyatda birinchi bo'ldi!",
+     "ru": "Мой ученик стал первым в области!"
+    },
+    {
+     "key": "mid_support",
+     "uz": "[happy] Rahmat! Unga ham yetkazaman.",
+     "ru": "Спасибо! Передам и ему."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[laughing] Sizni ham kurashga yozaman!",
+     "ru": "Запишу и вас на борьбу!"
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[calm] Mayli. Chempion ham jim yuradi.",
+     "ru": "Ладно. Чемпионы тоже молчат."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[warm] Sog' bo'ling! Zaryadka qiling!",
+     "ru": "Будьте здоровы! Делайте зарядку!"
+    },
+    {
+     "key": "end_stars",
+     "uz": "[playful] Toza g'alaba! Besh yulduz!",
+     "ru": "Чистая победа! Пять звёзд!"
+    },
+    {
+     "key": "end_silent",
+     "uz": "[calm] Xayr. Sog'lik bo'lsin.",
+     "ru": "Пока. Здоровья."
+    },
+    {
+     "key": "hit",
+     "uz": "[stern] Bu kurash emas, ehtiyot bo'ling!",
+     "ru": "Это не борьба, осторожнее!"
+    },
+    {
+     "key": "fast",
+     "uz": "[stern] Poyga boshqa sport! Sekinroq!",
+     "ru": "Гонки это другой спорт! Тише!"
+    },
+    {
+     "key": "late",
+     "uz": "[upset] Mashg'ulot boshlandi. Uyat bo'ldi.",
+     "ru": "Тренировка началась. Неловко."
+    },
+    {
+     "key": "great",
+     "uz": "[excited] Rekord! Sizga medal kerak!",
+     "ru": "Рекорд! Вам нужна медаль!"
+    }
+   ]
+  },
+  {
+   "id": "musician",
+   "name": {
+    "ru": "Жасур, музыкант",
+    "uz": "Jasur, sozanda"
+   },
+   "voice": "m1",
+   "models": [
+    35,
+    60,
+    101,
+    106
+   ],
+   "mood": "joker",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[cheerful] Va alaykum! Karnay bagajda, ketdik!",
+     "ru": "Здорово! Карнай в багажнике, поехали!"
+    },
+    {
+     "key": "meet",
+     "uz": "Jasurman. To'yda doira chalaman.",
+     "ru": "Я Жасур. Играю на дойре на свадьбах."
+    },
+    {
+     "key": "rude",
+     "uz": "[sarcastic] Voy, muncha issiq kutib olish!",
+     "ru": "Ого, какой тёплый приём!"
+    },
+    {
+     "key": "silent",
+     "uz": "[playful] Jimlikmi? Men pauza chalaman.",
+     "ru": "Тишина? Тогда я играю паузу."
+    },
+    {
+     "key": "topic",
+     "uz": "[cheerful] Kecha kuyov o'rniga men raqsga tushdim.",
+     "ru": "Вчера я плясал вместо жениха."
+    },
+    {
+     "key": "mid_support",
+     "uz": "[happy] Ana tinglovchi! Sizga bepul chalaman.",
+     "ru": "Вот это слушатель! Сыграю вам бесплатно."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[laughing] Zo'r hazil! Uni to'yda aytaman!",
+     "ru": "Отличная шутка! Расскажу на свадьбе!"
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[quietly] Xo'p, doiram ham jim bo'ladi.",
+     "ru": "Ладно, и дойра помолчит."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[warm] To'yingiz ko'p bo'lsin, aka!",
+     "ru": "Побольше вам свадеб, брат!"
+    },
+    {
+     "key": "end_stars",
+     "uz": "[playful] Besh! Olti bo'lsa olti berardim!",
+     "ru": "Пять! Было бы шесть, дал бы шесть!"
+    },
+    {
+     "key": "end_silent",
+     "uz": "[calm] Xayr, finalsiz tugadi.",
+     "ru": "Пока, обошлось без финала."
+    },
+    {
+     "key": "hit",
+     "uz": "[shouting] Voy! Doiram! Uni urmang!",
+     "ru": "Ой! Дойра! Только не её!"
+    },
+    {
+     "key": "fast",
+     "uz": "[scared] Sekin! Bu to'y karvoni emas!",
+     "ru": "Тише! Это не свадебный кортеж!"
+    },
+    {
+     "key": "late",
+     "uz": "[upset] Kechikdik. To'y musiqasiz boshlandi.",
+     "ru": "Опоздали. Свадьба началась без музыки."
+    },
+    {
+     "key": "great",
+     "uz": "[excited] Ajoyib! Bunga kuy bastalayman!",
+     "ru": "Чудесно! Напишу об этом мелодию!"
+    }
+   ]
+  },
+  {
+   "id": "doctor",
+   "name": {
+    "ru": "Доктор Нигора",
+    "uz": "Nigora doktor"
+   },
+   "voice": "f1",
+   "models": [
+    2,
+    3,
+    100,
+    63,
+    126
+   ],
+   "mood": "quiet",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[tired] Assalomu alaykum. Uyga, iltimos.",
+     "ru": "Здравствуйте. Домой, пожалуйста."
+    },
+    {
+     "key": "meet",
+     "uz": "[tired] Nigora. Shifoxonadan, tungi navbat.",
+     "ru": "Нигора. Из больницы, после ночи."
+    },
+    {
+     "key": "rude",
+     "uz": "[upset] Tun bo'yi shuni eshitdim. Yetar.",
+     "ru": "Всю ночь это слушала. Хватит."
+    },
+    {
+     "key": "silent",
+     "uz": "[relieved] Jimlik... eng yaxshi dori.",
+     "ru": "Тишина... лучшее лекарство."
+    },
+    {
+     "key": "topic",
+     "uz": "[sighs] Bugun uchta odamni oyoqqa turg'azdik.",
+     "ru": "Сегодня троих поставили на ноги."
+    },
+    {
+     "key": "mid_support",
+     "uz": "[warm] Rahmat. Shu gap menga kerak edi.",
+     "ru": "Спасибо. Мне это было нужно."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[laughing] Kulgi ham davo, to'g'ri.",
+     "ru": "Смех тоже лечит, верно."
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[relieved] Rahmat, biroz ko'z yumaman.",
+     "ru": "Спасибо, вздремну немного."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[warm] Sog' bo'ling, o'zingizni asrang.",
+     "ru": "Будьте здоровы, берегите себя."
+    },
+    {
+     "key": "end_stars",
+     "uz": "[chuckling] Mayli, retsept: besh yulduz.",
+     "ru": "Ладно, рецепт: пять звёзд."
+    },
+    {
+     "key": "end_silent",
+     "uz": "[tired] Xayr.",
+     "ru": "До свидания."
+    },
+    {
+     "key": "hit",
+     "uz": "[stern] Ehtiyot bo'ling! Kasalim ko'payadi!",
+     "ru": "Осторожнее! Пациентов прибавится!"
+    },
+    {
+     "key": "fast",
+     "uz": "[stern] Sekin! Navbatim tugagan, yordam yo'q.",
+     "ru": "Тише! Смена кончилась, лечить не буду."
+    },
+    {
+     "key": "late",
+     "uz": "[tired] Kechikdik. Uyqum ham qochdi.",
+     "ru": "Опоздали. И сон пропал."
+    },
+    {
+     "key": "great",
+     "uz": "[happy] Juda yumshoq. Uxlab qolibman!",
+     "ru": "Так мягко. Я даже уснула!"
+    }
+   ]
+  },
+  {
+   "id": "tourist",
+   "name": {
+    "ru": "Шерзод из Самарканда",
+    "uz": "Sherzod, samarqandlik"
+   },
+   "voice": "m4",
+   "models": [
+    33,
+    104,
+    110,
+    62
+   ],
+   "mood": "chatty",
+   "lines": [
+    {
+     "key": "polite",
+     "uz": "[cheerful] Assalomu alaykum! Men mehmonman!",
+     "ru": "Здравствуйте! Я гость!"
+    },
+    {
+     "key": "meet",
+     "uz": "Sherzodman, Samarqanddan. Tanishganimdan!",
+     "ru": "Я Шерзод из Самарканда. Очень рад!"
+    },
+    {
+     "key": "rude",
+     "uz": "[offended] Mehmonga shunaqami? Qiziq ekan.",
+     "ru": "Так вы встречаете гостей? Интересно."
+    },
+    {
+     "key": "silent",
+     "uz": "[calm] Mayli, derazadan tomosha qilaman.",
+     "ru": "Ладно, посмотрю в окно."
+    },
+    {
+     "key": "topic",
+     "uz": "[curious] Navoiyda qayerda yaxshi osh bor?",
+     "ru": "Где в Навои хороший плов?"
+    },
+    {
+     "key": "mid_support",
+     "uz": "[happy] Albatta boraman! Rahmat, do'stim.",
+     "ru": "Обязательно схожу! Спасибо, друг."
+    },
+    {
+     "key": "mid_joke",
+     "uz": "[laughing] Samarqandda ham shunaqa kulamiz!",
+     "ru": "У нас в Самарканде так же смеются!"
+    },
+    {
+     "key": "mid_silent",
+     "uz": "[calm] Ha, shaharni jimgina ko'raman.",
+     "ru": "Да, молча посмотрю на город."
+    },
+    {
+     "key": "end_wish",
+     "uz": "[warm] Samarqandga keling, mehmon qilaman!",
+     "ru": "Приезжайте в Самарканд, угощу!"
+    },
+    {
+     "key": "end_stars",
+     "uz": "[playful] Mehmon yaxshi bahoni ayamaydi!",
+     "ru": "Гость на хорошую оценку не скупится!"
+    },
+    {
+     "key": "end_silent",
+     "uz": "[calm] Xayr, yaxshi qoling.",
+     "ru": "Всего доброго."
+    },
+    {
+     "key": "hit",
+     "uz": "[scared] Voy! Fotoapparatim!",
+     "ru": "Ой! Мой фотоаппарат!"
+    },
+    {
+     "key": "fast",
+     "uz": "[scared] Sekin! Hech narsani ko'rmay qoldim!",
+     "ru": "Тише! Я ничего не успеваю увидеть!"
+    },
+    {
+     "key": "late",
+     "uz": "[upset] Kechikdik. Muzey yopilib qoldi.",
+     "ru": "Опоздали. Музей уже закрыт."
+    },
+    {
+     "key": "great",
+     "uz": "[excited] Navoiy zo'r, haydovchisi undan zo'r!",
+     "ru": "Навои прекрасен, а водитель ещё лучше!"
+    }
+   ]
+  }
+ ],
+ "player": [
+  {
+   "key": "polite",
+   "uz": "[friendly] Assalomu alaykum! Xush kelibsiz.",
+   "ru": "Здравствуйте! Добро пожаловать."
+  },
+  {
+   "key": "polite",
+   "uz": "[friendly] Yaxshimisiz? O'tiring, bemalol.",
+   "ru": "Как вы? Садитесь удобнее."
+  },
+  {
+   "key": "polite",
+   "uz": "[friendly] Salom! Hozir yetkazib qo'yamiz.",
+   "ru": "Привет! Сейчас довезём."
+  },
+  {
+   "key": "meet",
+   "uz": "[cheerful] Men Azizman. Siz-chi?",
+   "ru": "Я Азиз. А вы?"
+  },
+  {
+   "key": "meet",
+   "uz": "[cheerful] Tanishaylik, ismim Aziz.",
+   "ru": "Давайте знакомиться, я Азиз."
+  },
+  {
+   "key": "meet",
+   "uz": "[cheerful] Yo'l uzoq, tanishib olaylik.",
+   "ru": "Дорога длинная, давайте знакомиться."
+  },
+  {
+   "key": "rude",
+   "uz": "[annoyed] Xo'sh, qayoqqa?",
+   "ru": "Ну, куда?"
+  },
+  {
+   "key": "rude",
+   "uz": "[annoyed] Tez ayting, vaqtim yo'q.",
+   "ru": "Говорите быстрее, мне некогда."
+  },
+  {
+   "key": "rude",
+   "uz": "[annoyed] O'tirdingizmi? Eshikni qattiq yopmang.",
+   "ru": "Сели? Дверью не хлопайте."
+  },
+  {
+   "key": "silent",
+   "uz": "[quietly] Hmm.",
+   "ru": "Хм."
+  },
+  {
+   "key": "silent",
+   "uz": "[quietly] Mm-hm.",
+   "ru": "Угу."
+  },
+  {
+   "key": "silent",
+   "uz": "[clears throat] Ehm.",
+   "ru": "Кхм."
+  },
+  {
+   "key": "support",
+   "uz": "[warm] Ha, sizni tushunaman.",
+   "ru": "Да, я вас понимаю."
+  },
+  {
+   "key": "support",
+   "uz": "[warm] Hammasi yaxshi bo'ladi, ko'rasiz.",
+   "ru": "Всё будет хорошо, увидите."
+  },
+  {
+   "key": "support",
+   "uz": "[warm] To'g'ri aytasiz, qoyil.",
+   "ru": "Верно говорите, уважаю."
+  },
+  {
+   "key": "support",
+   "uz": "[warm] Xafa bo'lmang, o'tib ketadi.",
+   "ru": "Не расстраивайтесь, пройдёт."
+  },
+  {
+   "key": "support",
+   "uz": "[curious] Qiziq ekan, davom eting.",
+   "ru": "Интересно, продолжайте."
+  },
+  {
+   "key": "joke",
+   "uz": "[playful] Mendagi muammo benzin, xolos!",
+   "ru": "А у меня одна беда: бензин!"
+  },
+  {
+   "key": "joke",
+   "uz": "[playful] Osh yesangiz, hammasi hal bo'ladi!",
+   "ru": "Поешьте плова, и всё решится!"
+  },
+  {
+   "key": "joke",
+   "uz": "[playful] Men ham shunaqa, faqat har kuni!",
+   "ru": "У меня так же, только каждый день!"
+  },
+  {
+   "key": "joke",
+   "uz": "[playful] Taksida aytilgan gap taksida qoladi!",
+   "ru": "Что сказано в такси, остаётся в такси!"
+  },
+  {
+   "key": "joke",
+   "uz": "[playful] Kuling, hisoblagich hisoblamaydi!",
+   "ru": "Смейтесь, счётчик за это не берёт!"
+  },
+  {
+   "key": "quiet",
+   "uz": "[calm] Keling, biroz jim ketaylik.",
+   "ru": "Давайте немного помолчим."
+  },
+  {
+   "key": "quiet",
+   "uz": "[calm] Dam oling, men indamayman.",
+   "ru": "Отдыхайте, я помолчу."
+  },
+  {
+   "key": "quiet",
+   "uz": "[calm] Yo'lga qarab ketay, xo'pmi?",
+   "ru": "Я на дорогу посмотрю, ладно?"
+  },
+  {
+   "key": "quiet",
+   "uz": "[calm] Ko'zingizni yumib oling.",
+   "ru": "Прикройте глаза."
+  },
+  {
+   "key": "quiet",
+   "uz": "[calm] Jimlik ham yaxshi narsa.",
+   "ru": "Тишина тоже хорошее дело."
+  },
+  {
+   "key": "wish",
+   "uz": "[friendly] Kuningiz xayrli o'tsin!",
+   "ru": "Хорошего вам дня!"
+  },
+  {
+   "key": "wish",
+   "uz": "[friendly] Omad! Yana chiqing.",
+   "ru": "Удачи! Садитесь ещё."
+  },
+  {
+   "key": "wish",
+   "uz": "[friendly] Sog' bo'ling, yaxshi boring!",
+   "ru": "Будьте здоровы, счастливо!"
+  },
+  {
+   "key": "stars",
+   "uz": "[playful] Besh yulduz qo'ysangiz, xursand bo'laman.",
+   "ru": "Поставите пять звёзд, буду рад."
+  },
+  {
+   "key": "stars",
+   "uz": "[playful] Yulduzchani unutmang, a?",
+   "ru": "Про звёздочку не забудьте, а?"
+  },
+  {
+   "key": "stars",
+   "uz": "[playful] Besh bo'lsa, tushlik meniki!",
+   "ru": "Будет пять, я сытый!"
+  },
+  {
+   "key": "bye",
+   "uz": "[quietly] Ha-a.",
+   "ru": "Да-а."
+  },
+  {
+   "key": "bye",
+   "uz": "[quietly] Mayli.",
+   "ru": "Ладно."
+  },
+  {
+   "key": "bye",
+   "uz": "[quietly] Xo'p.",
+   "ru": "Хорошо."
+  },
+  {
+   "key": "spare",
+   "uz": "[calm] Ha, shunaqa gaplar.",
+   "ru": "Да, такие вот дела."
+  },
+  {
+   "key": "spare",
+   "uz": "[calm] Qarang, yetay deyapmiz.",
+   "ru": "Смотрите, почти приехали."
+  },
+  {
+   "key": "spare",
+   "uz": "[surprised] Voy, qiziq-ku!",
+   "ru": "Ого, любопытно!"
+  },
+  {
+   "key": "spare",
+   "uz": "[calm] Mayli, yo'lda davom etamiz.",
+   "ru": "Ладно, едем дальше."
+  }
+ ],
+ "comments": {
+  "little": [
+   {
+    "uz": "Butun yo'l jim bo'ldi.",
+    "ru": "Всю дорогу молчал."
+   },
+   {
+    "uz": "Gapirsa ham bo'lardi.",
+    "ru": "Мог бы и поговорить."
+   },
+   {
+    "uz": "Haydovchi emas, haykal.",
+    "ru": "Не водитель, а памятник."
+   },
+   {
+    "uz": "Bir og'iz so'z eshitmadim.",
+    "ru": "Ни словечка не услышал."
+   },
+   {
+    "uz": "Zerikdim, rostini aytsam.",
+    "ru": "Честно говоря, было скучно."
+   },
+   {
+    "uz": "Radio ham, haydovchi ham jim.",
+    "ru": "Молчали и радио, и водитель."
+   }
+  ],
+  "much": [
+   {
+    "uz": "Juda ko'p gapirdi.",
+    "ru": "Слишком много говорил."
+   },
+   {
+    "uz": "Boshim shishib ketdi.",
+    "ru": "Голова распухла."
+   },
+   {
+    "uz": "Tinch ketmoqchi edim.",
+    "ru": "Хотелось тишины."
+   },
+   {
+    "uz": "Jim bo'lishni bilmas ekan.",
+    "ru": "Молчать не умеет."
+   },
+   {
+    "uz": "Yo'l qisqa, gap uzun.",
+    "ru": "Дорога короткая, речи длинные."
+   },
+   {
+    "uz": "Keyingi safar quloqchin olaman.",
+    "ru": "В следующий раз возьму наушники."
+   }
+  ],
+  "rude": [
+   {
+    "uz": "Muomalasi qo'pol.",
+    "ru": "Грубо общается."
+   },
+   {
+    "uz": "Salomni ham bilmaydi.",
+    "ru": "Даже здороваться не умеет."
+   },
+   {
+    "uz": "Gapirishi yoqmadi.",
+    "ru": "Не понравился тон."
+   },
+   {
+    "uz": "Mijozga bunday gapirilmaydi.",
+    "ru": "С клиентом так не говорят."
+   },
+   {
+    "uz": "Kayfiyatimni buzdi.",
+    "ru": "Испортил настроение."
+   },
+   {
+    "uz": "Odob darsiga yozilsin.",
+    "ru": "Пусть запишется на урок вежливости."
+   }
+  ],
+  "fast": [
+   {
+    "uz": "Juda tez haydadi.",
+    "ru": "Гнал слишком быстро."
+   },
+   {
+    "uz": "Qo'rqib o'tirdim.",
+    "ru": "Всю дорогу было страшно."
+   },
+   {
+    "uz": "Bu taksimi yo samolyot?",
+    "ru": "Это такси или самолёт?"
+   },
+   {
+    "uz": "Burilishlarda uchib ketay dedim.",
+    "ru": "На поворотах чуть не улетел."
+   },
+   {
+    "uz": "Sekinroq yursa bo'lardi.",
+    "ru": "Можно было помедленнее."
+   },
+   {
+    "uz": "Yuragim hali ham urib turibdi.",
+    "ru": "Сердце до сих пор колотится."
+   }
+  ],
+  "hit": [
+   {
+    "uz": "Mashinani urib haydaydi.",
+    "ru": "Ездит, собирая удары."
+   },
+   {
+    "uz": "Yo'lda hamma narsaga tegdi.",
+    "ru": "Задел всё по дороге."
+   },
+   {
+    "uz": "Belim og'rib qoldi.",
+    "ru": "Спина теперь болит."
+   },
+   {
+    "uz": "Ko'zini yumib haydaydimi?",
+    "ru": "Он с закрытыми глазами водит?"
+   },
+   {
+    "uz": "Qo'rqinchli safar bo'ldi.",
+    "ru": "Поездка вышла страшной."
+   },
+   {
+    "uz": "Kuzovga achindim.",
+    "ru": "Жалко машину."
+   }
+  ],
+  "late": [
+   {
+    "uz": "Kechikib keldik.",
+    "ru": "Приехали с опозданием."
+   },
+   {
+    "uz": "Vaqtim behuda ketdi.",
+    "ru": "Зря потерял время."
+   },
+   {
+    "uz": "Piyoda tezroq bo'lardi.",
+    "ru": "Пешком было бы быстрее."
+   },
+   {
+    "uz": "Yo'lni yaxshi bilmas ekan.",
+    "ru": "Плохо знает дорогу."
+   },
+   {
+    "uz": "Meni kutib qolishdi.",
+    "ru": "Меня заждались."
+   },
+   {
+    "uz": "Soatga ham qarab tursin.",
+    "ru": "Пусть на часы поглядывает."
+   }
+  ],
+  "friendly": [
+   {
+    "uz": "Juda xushmuomala haydovchi.",
+    "ru": "Очень приветливый водитель."
+   },
+   {
+    "uz": "Samimiy odam ekan.",
+    "ru": "Душевный человек."
+   },
+   {
+    "uz": "Ko'nglim ko'tarildi.",
+    "ru": "Поднял настроение."
+   },
+   {
+    "uz": "Uydagidek his qildim.",
+    "ru": "Чувствовал себя как дома."
+   },
+   {
+    "uz": "Muomalasi a'lo.",
+    "ru": "Обращение отличное."
+   },
+   {
+    "uz": "Shunday haydovchilar ko'paysin.",
+    "ru": "Побольше бы таких водителей."
+   }
+  ],
+  "fun": [
+   {
+    "uz": "Kulib-kulib yetib keldim.",
+    "ru": "Доехал, насмеявшись."
+   },
+   {
+    "uz": "Hazili zo'r ekan.",
+    "ru": "Шутит отлично."
+   },
+   {
+    "uz": "Yo'l qanday o'tganini bilmadim.",
+    "ru": "Не заметил, как доехал."
+   },
+   {
+    "uz": "Taksida konsert bo'ldi.",
+    "ru": "Не такси, а концерт."
+   },
+   {
+    "uz": "Juda quvnoq yigit.",
+    "ru": "Очень весёлый парень."
+   },
+   {
+    "uz": "Qornim og'riguncha kuldim.",
+    "ru": "Смеялся до колик."
+   }
+  ],
+  "calm": [
+   {
+    "uz": "Tinch va osoyishta safar.",
+    "ru": "Тихая спокойная поездка."
+   },
+   {
+    "uz": "Dam olib keldim.",
+    "ru": "Доехал отдохнувшим."
+   },
+   {
+    "uz": "Ortiqcha gap yo'q, zo'r.",
+    "ru": "Без лишних слов, супер."
+   },
+   {
+    "uz": "Yumshoq haydaydi.",
+    "ru": "Ведёт мягко."
+   },
+   {
+    "uz": "Hatto mizg'ib oldim.",
+    "ru": "Даже вздремнул."
+   },
+   {
+    "uz": "Sukutni qadrlaydigan haydovchi.",
+    "ru": "Водитель, ценящий тишину."
+   }
+  ],
+  "quick": [
+   {
+    "uz": "Tez yetib keldik.",
+    "ru": "Доехали быстро."
+   },
+   {
+    "uz": "Vaqtidan oldin keldik!",
+    "ru": "Приехали раньше срока!"
+   },
+   {
+    "uz": "Yo'lni besh qo'ldek biladi.",
+    "ru": "Дорогу знает как свои пять пальцев."
+   },
+   {
+    "uz": "Chaqqon haydovchi.",
+    "ru": "Шустрый водитель."
+   },
+   {
+    "uz": "Hammasiga ulgurdim.",
+    "ru": "Всё успел."
+   },
+   {
+    "uz": "Yashil chiroqdek o'tdik.",
+    "ru": "Пролетели как по зелёной волне."
+   }
+  ]
+ },
+ "family": {
+  "mom": {
+   "name": {
+    "ru": "Мама",
+    "uz": "Oyim"
+   },
+   "voice": "f1",
+   "lines": [
+    {
+     "uz": "[warm] Bolam, ovqat yedingmi?",
+     "ru": "Сынок, ты поел?"
+    },
+    {
+     "uz": "[worried] Sekin haydayapsanmi, o'g'lim?",
+     "ru": "Ты не гоняешь, сынок?"
+    },
+    {
+     "uz": "[warm] Kechqurun non olib kel, xo'pmi?",
+     "ru": "Вечером хлеба купи, ладно?"
+    }
+   ]
+  },
+  "dad": {
+   "name": {
+    "ru": "Папа",
+    "uz": "Dadam"
+   },
+   "voice": "m4",
+   "lines": [
+    {
+     "uz": "[calm] Ha, o'g'lim. Ishlar qalay?",
+     "ru": "Да, сынок. Как дела?"
+    },
+    {
+     "uz": "[stern] Moyini tekshirib tur, unutma.",
+     "ru": "Масло проверяй, не забывай."
+    },
+    {
+     "uz": "[calm] Band edim. Keyin gaplashamiz.",
+     "ru": "Я занят был. Потом поговорим."
+    }
+   ]
+  },
+  "brother": {
+   "name": {
+    "ru": "Мелкий",
+    "uz": "Ukam"
+   },
+   "voice": "m3",
+   "lines": [
+    {
+     "uz": "[excited] Aka! Menga muzqaymoq olib kel!",
+     "ru": "Брат! Мороженое мне привези!"
+    },
+    {
+     "uz": "[pleading] Meni ham mashinada aylantir!",
+     "ru": "Покатай меня тоже на машине!"
+    },
+    {
+     "uz": "[whispering] Onamga aytma, deraza sindi.",
+     "ru": "Маме не говори, окно разбилось."
+    }
+   ]
+  },
+  "friends": {
+   "name": {
+    "ru": "Друзья",
+    "uz": "Do'stlar"
+   },
+   "voice": "m1",
+   "lines": [
+    {
+     "uz": "[cheerful] Og'ayni, kechqurun choyxonaga!",
+     "ru": "Дружище, вечером в чайхану!"
+    },
+    {
+     "uz": "[laughing] Taksichi boyvachcha, qayerdasan?",
+     "ru": "Эй, богач-таксист, ты где?"
+    },
+    {
+     "uz": "[playful] Futbolga kelasanmi yo qo'rqdingmi?",
+     "ru": "На футбол придёшь или струсил?"
+    }
+   ]
+  }
+ }
+}
