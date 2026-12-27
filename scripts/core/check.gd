@@ -13,6 +13,7 @@ const FILES := ["car_parts", "film_street", "fleet", "foot_graph", "new_places",
 	"objects", "places", "prop_index", "road_graph", "road_signals", "story_places"]
 const PLACE_KEYS := ["place", "home"] ## в этапе и в его launch
 const WHO_KEYS := ["who", "waits", "passenger"]
+const LATER := ["signals", "ride_talk", "riders", "signal_posts", "road_paint", "bike_parking", "radio", "phone"] ## план 11: пока файла нет, это не пропажа
 
 var game: Game
 var found := {} ## "вид: что" -> true
@@ -157,7 +158,7 @@ func _systems() -> void:
 	if game == null:
 		return
 	for n: String in game._state:
-		if game._state[n] != "ok":
+		if game._state[n] != "ok" and not (n in LATER and game._state[n] == "нет файла"):
 			missing("система", "%s: %s" % [n, game._state[n]])
 
 
