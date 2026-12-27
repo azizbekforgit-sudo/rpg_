@@ -455,7 +455,8 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 			d.routed -= dt
 			if d.routed <= 0 or d.points.is_empty():
 				d.routed = 1.0
-				d.points = Logic.route(graph, pos, look, at)
+				var space: PhysicsDirectSpaceState3D = car.get_world_3d().direct_space_state
+				d.points = Logic.route(graph, pos, look, at, [Logic.roads_at(graph, pos, space), Logic.roads_at(graph, at, space)])
 			while d.points.size() > 1 and Logic.passed(pos, look, d.points[0]):
 				d.points.pop_front()
 			goal = along(pos, d.points, clampf(car.linear_velocity.length() / U.STUD * 0.45, 16.0, 48.0)) if not d.points.is_empty() else at

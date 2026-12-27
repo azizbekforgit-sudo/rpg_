@@ -56,7 +56,10 @@ func step(dt: float, me: Vector3, look: Vector3) -> void:
 		_off = 0.0
 		_made_for = target
 		var goal: Vector3 = target
-		_task = WorkerThreadPool.add_task(func() -> void: _result = Logic.route(_graph, me / U.STUD, look, goal / U.STUD))
+		# стены между машиной и соседними дорогами меряем здесь: в другом потоке лучи пускать нельзя
+		var space: PhysicsDirectSpaceState3D = get_viewport().find_world_3d().direct_space_state if is_inside_tree() else null
+		var ends := [Logic.roads_at(_graph, me / U.STUD, space), Logic.roads_at(_graph, goal / U.STUD, space)]
+		_task = WorkerThreadPool.add_task(func() -> void: _result = Logic.route(_graph, me / U.STUD, look, goal / U.STUD, ends))
 	direct = straight < DIRECT or path.size() < 2
 	if direct:
 		left = straight

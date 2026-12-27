@@ -6,6 +6,7 @@ const NEAR := 40.0 ## ближе этого едем прямо на цель
 const LOST := 200.0 ## дальше: переставить за спину игрока
 const STUCK := 2.0
 const BACK := 1.0
+const AROUND := 125.0 ## 35 м: с этих дорог можно начать маршрут и на этих закончить
 
 
 static func enemy_speed(speed: float, try_n: int) -> float:
@@ -88,27 +89,68 @@ static func heading(graph: Variant, link: int, look: Vector3) -> int:
 	return dir
 
 
-## точки по полосам от from до to (кратчайший путь по связям); последняя = to
-static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3) -> Array:
+## дороги, с которых можно начать (или кончить) у pos: {link: расстояние до неё}. Ближайшая всегда, соседние
+## в AROUND, если до них нет стены. space null (тесты, поток) - стены не проверяются
+static func roads_at(graph: Variant, pos: Vector3, space: PhysicsDirectSpaceState3D = null) -> Dictionary:
+	var near: Dictionary = graph.nearest_link(pos)
+	if near.is_empty():
+		return {}
+	var out := {near.link: near.dist}
+	var at := Vector2(pos.x, pos.z)
+	var cell: float = graph.CELL
+	var seen_ := {near.link: true}
+	for cx in range(floori((pos.x - AROUND) / cell), floori((pos.x + AROUND) / cell) + 1):
+		for cz in range(floori((pos.z - AROUND) / cell), floori((pos.z + AROUND) / cell) + 1):
+			for id: int in graph._grid.get(Vector2i(cx, cz), []):
+				if seen_.has(id):
+					continue
+				seen_[id] = true
+				var l: Variant = graph.links[id]
+				if int(l.get("flags", 0)) & 16:
+					continue
+				var a: Vector3 = graph.nodes[l.a].pos
+				var b: Vector3 = graph.nodes[l.b].pos
+				var on := Geometry2D.get_closest_point_to_segment(at, Vector2(a.x, a.z), Vector2(b.x, b.z))
+				var far := at.distance_to(on)
+				if far > AROUND:
+					continue
+				if space:
+					var up := Vector3.UP * 0.7
+					var q := PhysicsRayQueryParameters3D.create(pos * U.STUD + up, Vector3(on.x, pos.y, on.y) * U.STUD + up, Layers.CITY)
+					if not space.intersect_ray(q).is_empty():
+						continue
+				out[id] = far
+	return out
+
+
+## точки по полосам от from до to (кратчайший путь по связям); последняя = to.
+## ends: [roads_at(from), roads_at(to)], если стены проверены заранее
+static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3, ends := []) -> Array:
 	var first: Dictionary = graph.nearest_link(from)
 	var goal: Dictionary = graph.nearest_link(to)
 	if first.is_empty() or goal.is_empty() or first.link == goal.link:
 		return [to]
-	var start := {link = first.link, dir = heading(graph, first.link, look), d = 0.0, f = 0.0, up = null}
-	var open := [start]
-	var cost := {start.link * start.dir: 0.0}
-	if graph.lane_count(start.link, -start.dir) > 0: # развернуться на месте часто короче, чем ехать вокруг
-		cost[-start.link * start.dir] = 260.0
-		open.push_front({link = start.link, dir = -start.dir, d = 260.0, f = 260.0, up = null})
+	var starts: Dictionary = ends[0] if ends.size() == 2 else roads_at(graph, from)
+	var goals: Dictionary = ends[1] if ends.size() == 2 else roads_at(graph, to)
+	var open := []
+	var cost := {}
+	for link: int in starts:
+		var dir := heading(graph, link, look)
+		# развернуться на месте часто короче, чем ехать вокруг
+		for turned: Array in [[dir, 0.0], [-dir, 260.0]]:
+			if turned[1] > 0.0 and graph.lane_count(link, turned[0]) == 0:
+				continue
+			var d: float = turned[1] + starts[link] * 2.0
+			cost[link * turned[0]] = d
+			var begin := {link = link, dir = turned[0], d = d, f = d, up = null, end = false}
+			open.insert(open.bsearch_custom(begin, _farther), begin)
 	for i in 12000:
 		if open.is_empty():
 			break
 		var cur: Dictionary = open.pop_back() # список по убыванию f: ближайший в конце
-		if cur.d > cost[cur.link * cur.dir]:
-			continue
-		if cur.link == goal.link:
+		if cur.end:
 			var path := []
-			var at: Variant = cur
+			var at: Variant = cur.up
 			while at != null:
 				path.push_front(at)
 				at = at.up
@@ -120,13 +162,19 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3) -> 
 				points.append(pair[1])
 			points.append(to)
 			return points
+		if cur.d > cost[cur.link * cur.dir]:
+			continue
+		if goals.has(cur.link): # конец пути с платой за то, сколько от дороги до цели
+			var total: float = cur.d + goals[cur.link] * 2.0
+			var done := {link = cur.link, dir = cur.dir, d = total, f = total, up = cur, end = true}
+			open.insert(open.bsearch_custom(done, _farther), done)
 		var node := far_node(graph, cur.link, cur.dir)
 		var exits: Array = graph.exits(node, cur.link)
 		if exits.is_empty():
 			exits = graph.exits(node, 0) # тупик: разворот
 		for e: Dictionary in exits:
 			var flags: Variant = graph.links[e.link].get("flags")
-			if flags != null and int(flags) & 16 and e.link != goal.link: # дорогу перекрыло здание; ошибочные пометки снимает tools/port/city_life.py open_streets()
+			if flags != null and int(flags) & 16 and not goals.has(e.link): # дорогу перекрыло здание; ошибочные пометки снимает tools/port/city_life.py open_streets()
 				continue
 			var key: int = e.link * e.dir
 			# дворы дороже, крутой поворот тоже: едем по улицам, как люди
@@ -135,7 +183,7 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3) -> 
 			if not cost.has(key) or d < cost[key]:
 				cost[key] = d
 				var far: Vector3 = graph.nodes[far_node(graph, e.link, e.dir)].pos
-				var next := {link = e.link, dir = e.dir, d = d, f = d + far.distance_to(to), up = cur}
+				var next := {link = e.link, dir = e.dir, d = d, f = d + far.distance_to(to), up = cur, end = false}
 				open.insert(open.bsearch_custom(next, _farther), next)
 	return [to]
 
