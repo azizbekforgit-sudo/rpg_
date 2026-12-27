@@ -1,14 +1,12 @@
 class_name Blocks
 extends Node3D
 ## Типовые дома из assets/blocks/places.json (пишет tools/port/blocks.py). План 16, задачи 4 и 5.
-## Дом рисуется секциями через MultiMesh, по клетке 192 м. Модели даёт HouseKit (school_kit.gd для школ),
-## столкновения снаружи тоже он, внутри HouseStairs. Вблизи: дверь подъезда, лампа с датчиком.
+## Дом рисуется секциями через MultiMesh, по клетке 192 м. Модели и расстановку даёт HouseKit (school_kit.gd для школ),
+## столкновения снаружи тоже он, внутри HouseStairs. Вблизи: двери подъездов, лестница, лампа с датчиком.
 ## Местные оси дома: ноль на земле в середине, X вдоль дома, +Z во двор.
 
 const FILE := "res://assets/blocks/places.json"
-const KIT := "res://scripts/world/house_kit.gd"
 const SCHOOL := "res://scripts/world/school_kit.gd"
-const STAIRS := "res://scripts/world/house_stairs.gd"
 # ===== что можно крутить =====
 const NEAR := 60.0 ## м: подробный вид (телефон: NEAR_PHONE)
 const NEAR_PHONE := 30.0
@@ -23,10 +21,6 @@ const DOOR_TIME := 0.5 ## с
 const LAMP_TIME := 8.0 ## с горит после ухода
 # ==============================
 const BUDGET := 2000 ## мкс за кадр на столкновения и расстановку
-# те же числа, что в house_stairs.gd
-const LOW := 0.9 ## первый этаж выше земли
-const STAIR_W := 2.44
-const STAIR_D := 5.3
 
 var city: City
 var houses: Array = [] ## {id, type, pos, yaw, length, width, floors, sections, color, seed, xf, cell, lod, body}
@@ -38,11 +32,9 @@ var _meshes := {} ## ключ "тип|этажи|вид|часть" -> Mesh ил
 var _want_mesh := {} ## ключ -> [тип, этажи, вид, часть]
 var _bodies: Array = [] ## номера домов, которым нужно тело
 var _active := {} ## номер дома -> true: дома с телом или с подробным видом
-var _near := {} ## "дом:секция" -> {house, section, door: Vector3, body, leaf, open, shape, inside, lamp_left, lamp}
+var _near := {} ## "дом:секция" -> {house, section, root, stair, door: Vector3, open, shape, lamp, lamp_left, view}
 var _at := Vector2.INF
-var _kit: GDScript
 var _school: GDScript
-var _stairs: GDScript
 var _phone := false
 
 
@@ -51,9 +43,7 @@ func _ready() -> void:
 	if not FileAccess.file_exists(FILE):
 		set_process(false)
 		return
-	_kit = load(KIT) if ResourceLoader.exists(KIT) else null
 	_school = load(SCHOOL) if ResourceLoader.exists(SCHOOL) else null
-	_stairs = load(STAIRS) if ResourceLoader.exists(STAIRS) else null
 	read(JSON.parse_string(FileAccess.get_file_as_string(FILE)))
 
 
@@ -64,14 +54,14 @@ func read(data: Dictionary) -> void:
 		var p := key.split("_")
 		var cell := Vector2i(p[0].to_int(), p[1].to_int())
 		for r: Array in data.cells[key]:
-			var yaw := float(r[5]) + (PI if int(r[10]) < 0 else 0.0)
+			var turn := HouseKit.basis(float(r[5]), int(r[10]))
 			var pos := Vector3(r[2], r[3], r[4])
 			if not _cells.has(cell):
 				_cells[cell] = []
 			_cells[cell].append(houses.size())
-			houses.append({id = str(r[0]), type = str(r[1]), pos = pos, yaw = yaw, length = float(r[6]), width = float(r[7]),
+			houses.append({id = str(r[0]), type = str(r[1]), pos = pos, length = float(r[6]), width = float(r[7]),
 				floors = int(r[8]), sections = maxi(1, int(r[9])), color = Color8(int(r[11]), int(r[12]), int(r[13])),
-				seed = int(r[14]), xf = Transform3D(Basis(Vector3.UP, yaw), pos), cell = cell, lod = -1, body = null})
+				seed = int(r[14]), xf = Transform3D(turn, pos), cell = cell, lod = -1, body = null, leaves = []})
 
 
 # ===== что снаружи =====
@@ -103,7 +93,7 @@ func house_at(pos: Vector3) -> int:
 
 
 static func height(floors: int) -> float:
-	return LOW + 2.8 * floors + 0.75
+	return HouseKit.LOW + HouseKit.H * floors + HouseKit.PARAPET
 
 
 ## ближайшая дверь подъезда в пределах 30 м: {id, pos, out (наружу), house, section} или пусто
@@ -112,6 +102,8 @@ func door_near(pos: Vector3) -> Dictionary:
 	var near := 30.0
 	for i: int in _active:
 		var h: Dictionary = houses[i]
+		if h.type == "S": # у школ вход свой
+			continue
 		for s in h.sections:
 			var door := door_pos(h, s)
 			var d := door.distance_to(pos)
@@ -123,40 +115,10 @@ func door_near(pos: Vector3) -> Dictionary:
 
 # ===== геометрия =====
 
-## постоянная из HouseKit, пока его нет: запасное число
-func _const(name_: String, fallback: float) -> float:
-	if _kit == null:
-		return fallback
-	return float(_kit.get_script_constant_map().get(name_, fallback))
-
-
-## середина секции вдоль дома
-static func section_x(length: float, sections: int, s: int) -> float:
-	return -length / 2.0 + (s + 0.5) * length / sections
-
-
-## середина лестничной клетки секции в местных осях дома. Пролёты тянутся, лестница нет
-## (та же формула, что в tools/port/blocks_check.py); зеркальная секция: сдвиг в другую сторону
-func stair_pos(h: Dictionary, s: int) -> Vector3:
-	var length: float = h.length / h.sections
-	var at := 6.4 * (length - 2.6) / 14.8 + 1.3 - length / 2.0
-	var z: float = _const("STAIR_Z", h.width / 2.0 - 0.2 - STAIR_D / 2.0)
-	return Vector3(section_x(h.length, h.sections, s) + at * _side(s), 0, z)
-
-
-## -1 у зеркальной секции
-static func _side(s: int) -> float:
-	return -1.0 if s % 2 == 1 else 1.0
-
-
-## дверь: слева в клетке, под вторым маршем (HouseStairs.path начинается здесь)
-func _door_local(h: Dictionary, s: int) -> Vector3:
-	var c := stair_pos(h, s)
-	return Vector3(c.x - 0.61 * _side(s), 0, h.width / 2.0 - 0.1)
-
-
+## двери подъезда в мире: середина проёма
 func door_pos(h: Dictionary, s: int) -> Vector3:
-	return h.xf * _door_local(h, s)
+	var hinges: Array = _kit_of(h.type).doors(h.type, h.length, h.width, h.sections)
+	return h.xf * ((hinges[s] as Transform3D).origin + Vector3(HouseKit.DOOR_W / 2.0, 0, 0))
 
 
 ## расстояние на плоскости от точки до контура дома
@@ -217,6 +179,7 @@ func _plan(p: Vector3) -> void:
 					changed[h.cell] = true
 					if lod >= 0:
 						_need(h, lod)
+					_leaves(h, lod == 0)
 				if lod >= 0:
 					seen[i] = true
 				if d < city.solid and h.body == null and not _bodies.has(i):
@@ -227,6 +190,7 @@ func _plan(p: Vector3) -> void:
 	for i: int in _active.keys(): # уехали целиком: телепорт
 		if not seen.has(i):
 			var h: Dictionary = houses[i]
+			_leaves(h, false)
 			if h.lod >= 0:
 				h.lod = -1
 				changed[h.cell] = true
@@ -240,21 +204,27 @@ func _plan(p: Vector3) -> void:
 
 
 func _kit_of(type: String) -> GDScript:
-	return _school if type == "S" else _kit
+	return _school if type == "S" else HouseKit
 
 
-## части дома: [имя части, место в доме]
-func _parts(h: Dictionary) -> Array:
-	var stretch: float = h.length / h.sections / _const("SECTION", 17.4)
-	var deep: float = h.width / _const("DEPTH", h.width)
-	var size := Basis.from_scale(Vector3(stretch, 1, deep))
-	var out := []
-	for s in h.sections:
-		out.append(["mirror" if s % 2 == 1 else "mid", Transform3D(size, Vector3(section_x(h.length, h.sections, s), 0, 0))])
-	var end := Basis.from_scale(Vector3(1, 1, deep))
-	out.append(["end", Transform3D(end, Vector3(h.length / 2.0, 0, 0))])
-	out.append(["end", Transform3D(Basis(Vector3.UP, PI) * end, Vector3(-h.length / 2.0, 0, 0))])
-	return out
+## створки дверей подъездов: в ближней модели проём пустой. Подъезд рядом их открывает
+func _leaves(h: Dictionary, on: bool) -> void:
+	var kit := _kit_of(h.type)
+	if on == (not h.leaves.is_empty()) or kit == null:
+		return
+	if not on:
+		for leaf: MeshInstance3D in h.leaves:
+			leaf.queue_free()
+		h.leaves = []
+		return
+	var mesh: Mesh = kit.door(h.type)
+	for hinge: Transform3D in kit.doors(h.type, h.length, h.width, h.sections):
+		var leaf := MeshInstance3D.new()
+		leaf.mesh = mesh
+		leaf.material_override = kit.material()
+		leaf.transform = h.xf * hinge
+		add_child(leaf)
+		h.leaves.append(leaf)
 
 
 static func _key(type: String, floors: int, lod: int, part: String) -> String:
@@ -290,8 +260,11 @@ func _build(cell: Vector2i) -> void:
 		var h: Dictionary = houses[i]
 		if h.lod < 0:
 			continue
-		var data := Color(h.color.r, h.color.g, h.color.b, h.floors + fposmod(h.seed * 0.618034, 1.0) * 0.99)
-		for part: Array in _parts(h):
+		var data := Color(h.color.r, h.color.g, h.color.b, fposmod(h.seed * 0.618034, 1.0))
+		var kit := _kit_of(h.type)
+		if kit == null:
+			continue
+		for part: Array in kit.parts(h.type, h.length, h.width, h.sections):
 			var key := _key(h.type, h.floors, h.lod, part[0])
 			if _meshes.get(key) == null:
 				continue
@@ -314,6 +287,7 @@ func _build(cell: Vector2i) -> void:
 			mm.set_instance_custom_data(n, g[2][n])
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
+		mi.material_override = HouseKit.material()
 		if g[0] == 2 or (g[0] == 1 and _phone):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(mi)
@@ -343,7 +317,7 @@ func _solid(i: int) -> void:
 	var kit := _kit_of(h.type)
 	if h.body != null or kit == null:
 		return
-	h.body = _body(kit.solids(h.type, h.floors, h.length, h.width), h.xf)
+	h.body = _body(kit.solids(h.type, h.floors, h.length, h.width, h.sections), h.xf)
 	_active[i] = true
 
 
@@ -351,8 +325,6 @@ func _solid(i: int) -> void:
 
 ## лестницы рядом с игроком: столкновения, вид, дверь и лампа
 func _entrances(p: Vector3, dt: float) -> void:
-	if _stairs == null:
-		return
 	var close: Array = [] ## [м, ключ, дом, секция]
 	for i: int in _active:
 		var h: Dictionary = houses[i]
@@ -373,7 +345,7 @@ func _entrances(p: Vector3, dt: float) -> void:
 		_show_stairs(_near[c[1]], n < INTERIORS and c[0] < INTERIOR)
 	for key: String in _near.keys():
 		if not keep.has(key):
-			_near[key].root.queue_free()
+			_close_entrance(_near[key])
 			_near.erase(key)
 	var lit := false # на телефоне горит только одна лампа
 	for c: Array in close:
@@ -385,35 +357,16 @@ func _entrances(p: Vector3, dt: float) -> void:
 
 func _open_entrance(i: int, s: int) -> Dictionary:
 	var h: Dictionary = houses[i]
+	var kit := _kit_of(h.type)
 	var root := Node3D.new()
 	root.transform = h.xf
 	add_child(root)
-	var stair := stair_pos(h, s)
-	var boxes: Array = _stairs.solids(h.floors)
-	if s % 2 == 1:
-		for b: Array in boxes:
-			b[0].x = -b[0].x
-	var body := _body(boxes, Transform3D.IDENTITY, stair)
+	var stair: Vector3 = kit.stair_origins(h.type, h.length, h.width, h.sections)[s]
+	var body := _body(HouseStairs.solids(h.floors), Transform3D.IDENTITY, stair)
 	remove_child(body)
 	root.add_child(body)
-	# дверь: чёрная железная, петля слева
-	var local := _door_local(h, s)
-	var size := Vector3(_const("DOOR_W", 1.1), _const("DOOR_H", 2.05), 0.06)
-	var side := _side(s)
-	var hinge := Node3D.new()
-	hinge.position = local - Vector3(size.x / 2.0 * side, 0, 0)
-	root.add_child(hinge)
-	var leaf := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color8(34, 34, 36)
-	paint.metallic = 0.6
-	paint.roughness = 0.5
-	box.material = paint
-	leaf.mesh = box
-	leaf.position = Vector3(size.x / 2.0 * side, size.y / 2.0, 0)
-	hinge.add_child(leaf)
+	var hinge: Transform3D = kit.doors(h.type, h.length, h.width, h.sections)[s]
+	var size := Vector3(HouseKit.DOOR_W, HouseKit.DOOR_H, 0.06)
 	var wall := StaticBody3D.new()
 	wall.collision_layer = Layers.CITY
 	wall.collision_mask = 0
@@ -422,7 +375,7 @@ func _open_entrance(i: int, s: int) -> Dictionary:
 	form.size = size
 	shape.shape = form
 	wall.add_child(shape)
-	wall.position = local + Vector3(0, size.y / 2.0, 0)
+	wall.position = hinge.origin + Vector3(size.x / 2.0, size.y / 2.0, 0)
 	root.add_child(wall)
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.86, 0.62)
@@ -431,9 +384,16 @@ func _open_entrance(i: int, s: int) -> Dictionary:
 	lamp.shadow_enabled = false
 	lamp.visible = false
 	root.add_child(lamp)
-	return {house = i, section = s, root = root, stair = stair, door = h.xf * local, hinge = hinge, shape = shape, open = 0.0, lamp = lamp, lamp_left = 0.0, view = null}
+	return {house = i, section = s, root = root, stair = stair, door = door_pos(h, s), shape = shape, open = 0.0, lamp = lamp, lamp_left = 0.0, view = null}
 
 
+## подъезд уходит: дверь оставляем закрытой
+func _close_entrance(e: Dictionary) -> void:
+	_swing(e, 0.0)
+	e.root.queue_free()
+
+
+## лестница внутри: вход, этажи и верх (без масштаба, как у HouseStairs)
 func _show_stairs(e: Dictionary, on: bool) -> void:
 	if on == (e.view != null):
 		return
@@ -443,15 +403,16 @@ func _show_stairs(e: Dictionary, on: bool) -> void:
 		return
 	var h: Dictionary = houses[e.house]
 	var kit := _kit_of(h.type)
-	if kit == null:
-		return
-	var mesh: Mesh = kit.stairs(h.type)
+	var floor_mesh: Mesh = kit.stairs(h.type)
+	var list := [[kit.stairs(h.type, "lobby"), 0.0], [kit.stairs(h.type, "top"), HouseKit.H * (h.floors - 1)]]
+	for f in h.floors - 1:
+		list.append([floor_mesh, HouseKit.H * f])
 	var view := Node3D.new()
-	for f in h.floors:
+	for part: Array in list:
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.position = e.stair + Vector3(0, LOW + 2.8 * f, 0)
-		mi.scale.x = _side(e.section)
+		mi.mesh = part[0]
+		mi.material_override = kit.material()
+		mi.position = e.stair + Vector3(0, part[1], 0)
 		if _phone:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view.add_child(mi)
@@ -461,22 +422,29 @@ func _show_stairs(e: Dictionary, on: bool) -> void:
 
 func _door(e: Dictionary, p: Vector3, dt: float) -> void:
 	var near: bool = absf(p.y - e.door.y) < 2.0 and Vector2(p.x - e.door.x, p.z - e.door.z).length() < DOOR_OPEN
-	var was: float = e.open
-	e.open = move_toward(was, 1.0 if near else 0.0, dt / DOOR_TIME)
-	if e.open == was:
-		return
-	e.hinge.rotation.y = -smoothstep(0.0, 1.0, e.open) * deg_to_rad(100.0) * _side(e.section) # наружу, во двор
-	e.shape.disabled = e.open > 0.3
+	var k := move_toward(e.open, 1.0 if near else 0.0, dt / DOOR_TIME)
+	if k != e.open:
+		_swing(e, k)
+
+
+## 0 закрыта, 1 открыта наружу, во двор
+func _swing(e: Dictionary, k: float) -> void:
+	e.open = k
+	e.shape.disabled = k > 0.3
+	var h: Dictionary = houses[e.house]
+	if e.section < h.leaves.size():
+		var hinge: Transform3D = _kit_of(h.type).doors(h.type, h.length, h.width, h.sections)[e.section]
+		h.leaves[e.section].transform = h.xf * hinge * Transform3D(Basis(Vector3.UP, -smoothstep(0.0, 1.0, k) * PI / 2.0), Vector3.ZERO)
 
 
 ## лампа с датчиком движения: горит на этаже игрока и ещё LAMP_TIME после
 func _lamp(e: Dictionary, p: Vector3, dt: float, off: bool) -> void:
 	var h: Dictionary = houses[e.house]
 	var at: Vector3 = h.xf.affine_inverse() * p - e.stair
-	if absf(at.x) < STAIR_W / 2.0 + 0.3 and absf(at.z) < STAIR_D / 2.0 + 0.3 and at.y > -0.5 and at.y < height(h.floors):
+	if absf(at.x) < HouseStairs.W / 2.0 + 0.3 and absf(at.z) < HouseStairs.D / 2.0 + 0.3 and at.y > -0.5 and at.y < height(h.floors):
 		e.lamp_left = LAMP_TIME
-		var level := clampi(floori((at.y - LOW + 0.3) / 2.8), 0, h.floors - 1)
-		var y := LOW + 2.8 * level + 2.4 if at.y > LOW - 0.3 else 2.0
+		var level := clampi(floori((at.y - HouseStairs.LOW + 0.3) / HouseKit.H), 0, h.floors - 1)
+		var y := HouseStairs.LOW + HouseKit.H * level + 2.4 if at.y > HouseStairs.LOW - 0.3 else 2.0
 		e.lamp.position = e.stair + Vector3(0, y, 0)
 	else:
 		e.lamp_left = maxf(0.0, e.lamp_left - dt)

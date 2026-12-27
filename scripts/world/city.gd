@@ -200,6 +200,7 @@ func _open_water() -> void:
 func set_night(k: float) -> void:
 	dark = k
 	_window.set_shader_parameter("night", k)
+	HouseKit.material().set_shader_parameter("night", k)
 
 
 func _process(_dt: float) -> void:
