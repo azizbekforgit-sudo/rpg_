@@ -41,6 +41,7 @@ const BOARD_AWAY := 15.0 ## м: уехал, пока садился
 const OUT_FOR := 4.0 ## с ждём, пока выйдет
 const RESULT_FOR := 3.0 ## с на экране итог
 const LEFT_FOR := 25.0 ## с: вышел из машины и не вернулся
+const LEAST_HEALTH := 10.0 ## с пассажиром машину сильнее не разбить
 const SURE := 3.0 ## с: второе нажатие «отменить»
 # ===== оценка =====
 const HIT_FROM := 15.0 / 3.6 ## м/с: удар слабее не считается
@@ -454,13 +455,15 @@ func _start_ride() -> void:
 		phone.message(Words.f("Везём: %s", [name_of(order)]))
 
 
-## удары этой машины идут в оценку; null: больше не слушаем
+## пассажир в этой машине: её удары идут в оценку и не разбивают её в ноль; null: поездка кончилась
 func _listen(car: Object) -> void:
 	if _rode != null and is_instance_valid(_rode) and _rode.crashed.is_connected(_on_crash):
 		_rode.crashed.disconnect(_on_crash)
+		_rode.set("least_health", 0.0)
 	_rode = car
 	if car:
 		car.crashed.connect(_on_crash)
+		car.set("least_health", LEAST_HEALTH)
 
 
 func _arrived() -> void:
@@ -813,7 +816,8 @@ func _in_car() -> bool:
 
 ## вышел или разбил: true, если заказа больше нет или надо ждать игрока
 func _lost(dt: float) -> bool:
-	if _car == null or not is_instance_valid(_car) or _car.health <= 0.0:
+	# в пути разбитая машина пассажира не высаживает
+	if _car == null or not is_instance_valid(_car) or (state != "drive" and _car.health <= 0.0):
 		_cancel("Машина разбита")
 		return true
 	if _in_car():
@@ -863,6 +867,9 @@ func _board() -> void:
 	if _lost(get_physics_process_delta_time()):
 		return
 	_screen(Words.t("Подожди, пассажир садится"), order.from.stop)
+	var crew := _crew()
+	if crew and crew.shaken(_id):
+		_left = maxf(_left, BOARD_FOR)
 	if _left <= 0.0 or _flat(_car.global_position, order.from.stop) > BOARD_AWAY:
 		_cancel("Пассажир не сел")
 

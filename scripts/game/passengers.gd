@@ -23,6 +23,9 @@ const BOARD_FAR := 20.0 ## м: к машине дальше этого сам н
 const STOPPED := 1.0 ## м/с: медленнее машина считается стоящей
 const PACE := 2.2 ## м/с: идёт к машине
 const BOARD_MOST := 9.0 ## с: не дошёл до двери, садится сразу (taxi.gd ждёт 12)
+const PATIENT := 2 ## столько раз стерпит, что толкнули или напугали до посадки
+const SHAKEN_FOR := 3.0 ## с: приходит в себя; столько же ждём запоздалый испуг от того же случая
+const SCARED := ["Fall", "Flee", "Cower", "HandsUp", "Fight", "Report"]
 const OUT_GAP := 0.8 ## с между двумя выходящими
 const CHAT := [16.0, 30.0] ## с между фразами в пути
 const SAY_GAP := 4.0 ## с: чаще не говорит
@@ -41,7 +44,7 @@ const LEAD_TRY := 20.0 ## с: столько ищем ей место на до�
 ## кто заказывает; пусто: любой прохожий этого места. Туристы: пары
 const MODELS := {hurry = [86, 17, 23, 55, 62, 113], drunk = [42, 46, 67, 72, 77, 121], tourists = [[33, 34], [104, 82], [61, 52]], follow = [18, 45, 62, 109, 113]}
 const NOT_RIDERS := ["police", "guard", "medic", "fireman", "taxi", "criminal", "story"]
-const ALWAYS := ["hello", "cancel", "thanks", "bad", "run", "sick", "missed", "noticed", "arrived"] ## говорит, даже если только что говорил
+const ALWAYS := ["bumped", "hello", "cancel", "thanks", "bad", "run", "sick", "missed", "noticed", "arrived"] ## говорит, даже если только что говорил
 ## повод -> [по-русски, по-узбекски]. Список для чтения: docs/plan7/TEXTS.md
 const LINES := {
 	simple = {
@@ -53,6 +56,7 @@ const LINES := {
 		person = [["Вы человека сбили!", "Стойте, там человек!"], ["Odamni urib yubordingiz!", "To'xtang, u yerda odam bor!"]],
 		fast = [["Куда так гоните?", "Потише, я ещё пожить хочу!", "Мы взлетаем?"], ["Qayoqqa shoshyapsiz?", "Sekinroq, hali yashagim bor!", "Uchib ketyapmizmi?"]],
 		late = [["Опоздали. Меня уже ждут.", "Долго едем.", "Пешком было бы быстрее."], ["Kechikdik. Meni kutib qolishdi.", "Uzoq ketyapmiz.", "Piyoda tezroq bo'lardi."]],
+		bumped = [["Осторожнее! Я же тут стою!"], ["Ehtiyot bo'ling! Men shu yerdaman!"]],
 		cancel = [["А ехать кто будет?", "Ладно, поймаю другого.", "Вот тебе и такси."], ["Kim olib boradi endi?", "Mayli, boshqasini topaman.", "Taksi deganlari shu ekan-da."]],
 		near = [["Вот здесь, остановите.", "Почти приехали.", "Мне у того дома."], ["Shu yerda to'xtating.", "Yetib keldik hisob.", "Menga anavi uyning oldida."]],
 		thanks = [["Спасибо, отлично доехали!", "Вот это водитель! Держите.", "Лёгкой вам дороги!"], ["Rahmat, zo'r keldik!", "Mana bu haydovchi! Oling.", "Yo'lingiz oq bo'lsin!"]],
@@ -123,6 +127,8 @@ class Ride extends RefCounted:
 	var last := {} ## повод -> номер прошлой фразы
 	var goal := Vector3.ZERO
 	var runs := false
+	var bothered := 0 ## сколько раз задели или напугали, пока ждал и садился
+	var shaken_until := -INF
 	# пьяный
 	var vel := Vector3.ZERO
 	var sick := 0.0
@@ -146,6 +152,7 @@ func start() -> void:
 	var people := game.sys("people")
 	if people:
 		people.despawned.connect(_on_gone)
+		people.stimulus.connect(_on_stimulus)
 
 
 # ---------- что зовёт taxi.gd ----------
@@ -189,6 +196,12 @@ func spot(id: int) -> Vector3:
 
 func stop_at(id: int) -> Vector3:
 	return _rides[id].stop if _rides.has(id) else Vector3.INF
+
+
+## пассажир приходит в себя после толчка или испуга: taxi.gd не торопит с посадкой
+func shaken(id: int) -> bool:
+	var r: Ride = _rides.get(id)
+	return r != null and _clock < r.shaken_until
 
 
 ## машина подъехала. false: такого пассажира нет или в машине негде сесть
@@ -367,14 +380,58 @@ func _calm(n: Variant) -> bool:
 	return n.state == "Walk"
 
 
-## сбит, убежал или исчез; true: поездки больше нет
+## лежит без сознания или исчез: поездки нет. Толкнули или напугали: встаёт, ворчит и всё равно едет,
+## но не больше PATIENT раз. true: сейчас ему не до поездки
 func _broken(r: Ride) -> bool:
+	var people := game.sys("people")
+	var busy := false
 	for m: Dictionary in r.members:
-		var n: Variant = game.sys("people").get_npc(m.id)
-		if n == null or (n.seat < 0 and n.state in ["Down", "Fall", "Flee", "Cower", "HandsUp", "Fight", "Report"]):
+		var n: Variant = people.get_npc(m.id)
+		if n == null or (n.seat < 0 and n.state == "Down"):
 			_lose(r)
 			return true
-	return false
+		if n.seat >= 0:
+			continue
+		if n.state in SCARED:
+			if _clock >= r.shaken_until and not _bother(r, 1):
+				return true
+			r.shaken_until = maxf(r.shaken_until, _clock + 0.5)
+			if n.state != "Fall": # упал: сначала встанет сам
+				people.stop(m.id)
+				game.sys("brain").force(m.id, "Walk")
+		busy = busy or n.state in ["Fall", "Stagger", "Dodge"]
+	busy = busy or _clock < r.shaken_until
+	if busy and r.walking: # шёл к двери: потом пойдёт заново
+		r.walking = false
+		for m: Dictionary in r.members:
+			if people.get_npc(m.id).seat < 0:
+				people.stop(m.id)
+	return busy
+
+
+## ещё один раз задели; false: терпение кончилось, пассажир ушёл
+func _bother(r: Ride, stars: int) -> bool:
+	r.bothered += 1
+	if r.bothered > PATIENT:
+		_lose(r)
+		return false
+	r.shaken_until = _clock + SHAKEN_FOR
+	say(r.id, "bumped")
+	var talk := game.sys("ride_talk")
+	if talk and talk.has_method("bothered"):
+		talk.bothered(stars)
+	return true
+
+
+## удар самого игрока до посадки
+func _on_stimulus(kind: String, _pos: Vector3, data: Dictionary) -> void:
+	if kind != "hit" or data.get("source", {}).get("kind") != "player":
+		return
+	var id: int = data.get("victim", {}).get("id", 0)
+	for r: Ride in _rides.values():
+		if r.state in ["wait", "board"] and r.members.any(func(m: Dictionary) -> bool: return m.id == id):
+			_bother(r, 2)
+			return
 
 
 func _wait(r: Ride, dt: float) -> void:
