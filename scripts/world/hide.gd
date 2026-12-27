@@ -4,6 +4,8 @@ class_name Hide
 
 const FILE := "res://assets/districts/hide.json"
 const BLOCKS := "res://assets/data/road_blocks.json" ## tools/road_audit.py; здесь нужны posts
+const LIGHTS := "res://assets/data/signals_hide.json" ## [[x, y, z]]: центры деталей всех светофоров старой карты
+const SAME := 0.06 ## м: деталь с центром ближе к такой точке это она и есть
 const ON_ROAD := 1.2 ## м: деталь ближе к столбу или дереву с полосы это он сам
 const POST_WIDE := 3.0 ## м: шире этого уже не столб (асфальт под ним остаётся)
 const SLAB_THIN := 0.6 ## м: тоньше этого и шире SLAB_WIDE с обеих сторон это земля, под ней дыра
@@ -18,12 +20,25 @@ static var _boxes := {}
 static var _keep := {}
 ## клетка -> точки Vector2 столбов и деревьев на полосах
 static var _posts := {}
+## клетка -> точки Vector3 деталей старых светофоров
+static var _lights := {}
 
 
 static func open() -> void:
 	_boxes = {}
 	_keep = {}
 	_posts = {}
+	_lights = {}
+	var lights: Variant = JSON.parse_string(FileAccess.get_file_as_string(LIGHTS)) if FileAccess.file_exists(LIGHTS) else null
+	if lights is Array:
+		for q: Array in lights:
+			var p := Vector3(q[0], q[1], q[2])
+			var flat := Vector2(p.x, p.z)
+			var from := Vector2i(((flat - Vector2.ONE * SAME) / CELL).floor())
+			var to := Vector2i(((flat + Vector2.ONE * SAME) / CELL).floor())
+			for x in range(from.x, to.x + 1):
+				for y in range(from.y, to.y + 1):
+					_lights.get_or_add(Vector2i(x, y), []).append(p)
 	var blocks: Variant = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS)) if FileAccess.file_exists(BLOCKS) else null
 	if blocks is Dictionary:
 		for q: Array in blocks.get("posts", []):
@@ -74,6 +89,18 @@ static func touches_posts(area: Rect2) -> bool:
 	return _any(_posts, area)
 
 
+static func touches_lights(area: Rect2) -> bool:
+	return _any(_lights, area)
+
+
+## деталь с центром p это деталь старого светофора
+static func light_part(p: Vector3) -> bool:
+	for q: Vector3 in _lights.get(Vector2i((Vector2(p.x, p.z) / CELL).floor()), []):
+		if p.distance_squared_to(q) < SAME * SAME:
+			return true
+	return false
+
+
 static func touches(area: Rect2) -> bool:
 	return _any(_boxes, area)
 
@@ -103,7 +130,7 @@ static func covers(area: Rect2) -> bool:
 
 ## строки куска карты (по 16 чисел) без спрятанных. solid: размеры лежат в 12..14, иначе внутри базиса.
 ## whole: деталь общего куска прячется, только если спрятана вся её площадь: она может быть длиной в полкарты
-## boxes: false у кусков районов: у них прячем только столбы с полос
+## boxes: false у кусков районов: у них прячем только столбы с полос и старые светофоры
 static func cut(rows: PackedFloat32Array, corner: Vector3, solid: bool, whole: bool, boxes := true) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for o in range(0, rows.size(), 16):
@@ -118,6 +145,6 @@ static func cut(rows: PackedFloat32Array, corner: Vector3, solid: bool, whole: b
 			gone = covers(Rect2(x - wide / 2, z - deep / 2, wide, deep)) if whole else point(x, z)
 		if not gone and wide <= POST_WIDE and deep <= POST_WIDE and (high > 0.9 or rows[o + 7] - high / 2 > 0.5):
 			gone = on_road(x, z)
-		if not gone:
+		if not gone and not light_part(Vector3(x, rows[o + 7], z)):
 			out.append_array(rows.slice(o, o + 16))
 	return out

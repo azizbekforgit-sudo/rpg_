@@ -13,7 +13,6 @@ const BACK := 90.0 ## с до возврата
 const CLEAR := 120.0 ## м: возвращаем, когда игрока рядом нет
 const GONE := 250.0 ## м: уехал так далеко: всё сбитое там возвращается сразу
 const FLYING := 12
-const ARM := 3.5 ## м над дорогой: выше этого рядом со столбом висит только его штанга
 const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
 
 signal knocked(kind: String, pos: Vector3, kg: float, speed: float) ## сбит предмет; speed машины, м/с (для звука)
@@ -36,9 +35,6 @@ func _ready() -> void:
 	var city: City = game.sys("city") if game else null
 	if city:
 		city.is_prop = is_map_prop
-	var signals := SignalLamps.new()
-	signals.name = "SignalLamps"
-	add_child(signals)
 
 
 ## запись: at и trunk в studs (как в старой игре), pos в метрах. Деревья и фонари берём из green.json: их подвинули.
@@ -47,7 +43,7 @@ func load_index() -> void:
 	for row: Array in JSON.parse_string(FileAccess.get_file_as_string(FILE)):
 		var id := int(row[0])
 		kinds[id] = row[1]
-		if row[1] != "tree" and not str(row[1]).begins_with("lamp_") and not (Hide.point(row[2] * U.STUD, row[3] * U.STUD) or Hide.on_road(row[2] * U.STUD, row[3] * U.STUD)):
+		if row[1] != "tree" and row[1] != "traffic_light" and not str(row[1]).begins_with("lamp_") and not (Hide.point(row[2] * U.STUD, row[3] * U.STUD) or Hide.on_road(row[2] * U.STUD, row[3] * U.STUD)):
 			_add({id = id, kind = row[1], at = Vector2(row[2], row[3]), y = NAN, yaw = row[4], trunk = float(row[5]), source = "", key = ""})
 	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	for key: String in chunks:
@@ -242,17 +238,9 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 		var reach: float = PropStrength.KINDS[record.kind].reach
 		var others := _around(record.at, reach * 2.0).filter(func(o: Dictionary) -> bool: return o.source != "Posts")
 		var wide := reach * U.STUD ## м
-		if record.kind == "traffic_light": # штанга и дальняя головка уходят дальше reach
-			wide = SignalLamps.HEAD
-			# деревья и фонари рисуются отдельно: их «досягаемость» не должна отбирать головку
-			others = _around(record.at, SignalLamps.HEAD / U.STUD * 2.0).filter(func(o: Dictionary) -> bool: return o.source == "")
-		var high: float = record.pos.y + ARM # не от машины: на столбе она подпрыгивает
 		var mine := func(p: Vector3) -> bool:
-			var flat := Vector2(p.x, p.z) / U.STUD
-			var best: Variant = PropStrength.owner(flat, others)
-			if best != null:
-				return best.id == record.id
-			return record.kind == "traffic_light" and p.y > high and flat.distance_to(record.at) * U.STUD <= SignalLamps.HEAD
+			var best: Variant = PropStrength.owner(Vector2(p.x, p.z) / U.STUD, others)
+			return best != null and best.id == record.id
 		taken = city.take(base, wide, mine)
 		var seen := taken.filter(func(d: Dictionary) -> bool: return not d.has("solid")) # остальное это столкновения
 		if taken.is_empty(): # ни вида, ни столкновения: мешать нечему
@@ -315,8 +303,8 @@ func knock(record: Dictionary, car: RigidBody3D, velocity: Vector3) -> bool:
 				mesh.hide()
 	_down[record.id] = lifted
 	var posts: Node = game.sys("signal_posts")
-	if posts and (record.kind == "traffic_light" or record.kind == "signal_new"): # светофор этого подъезда гаснет
-		lifted.way = posts.way_of(record.id) if record.source == "Posts" else posts.way_at(record.pos)
+	if posts and record.source == "Posts" and record.kind == "signal_new": # светофор этого подъезда гаснет
+		lifted.way = posts.way_of(record.id)
 		posts.broke(lifted.way)
 	return true
 
