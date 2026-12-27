@@ -111,7 +111,7 @@ func _orders(phone: Node, box: VBoxContainer, taxi: Node) -> void:
 			phone.refresh()))
 	if not taxi.offer.is_empty():
 		_offer_card(phone, box, taxi)
-	elif taxi.state in ["pickup", "board", "drive"]:
+	elif taxi.state in ["pickup", "board", "drive", "bye"]:
 		var column: VBoxContainer = phone.card(box)
 		phone.label(column, taxi.name_of(taxi.order), 26)
 		phone.label(column, Words.f("Отвези пассажира: %s", [Words.t(taxi.order.title)]), 20, GREY)

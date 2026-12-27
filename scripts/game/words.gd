@@ -30,7 +30,7 @@ const UZ := {
 	"Заказ сорван: вы не дошли": "Buyurtma barbod: yetib bormadingiz", "Заказ сорван: вас задержали": "Buyurtma barbod: sizni ushlashdi",
 	"Заказ снят: началась глава": "Buyurtma bekor: bob boshlandi", "Заказ снят: вы слишком быстро переместились": "Buyurtma bekor: juda tez ko'chdingiz",
 	"Заказ отменён": "Buyurtma bekor qilindi", "Нажми ещё раз, чтобы отменить заказ": "Bekor qilish uchun yana bosing", "Следующий заказ взят": "Keyingi buyurtma olindi",
-	"Пассажир выходит": "Yo'lovchi tushyapti", "Пассажир убежал, не заплатив": "Yo'lovchi pul bermay qochdi", "Пассажир не дождался": "Yo'lovchi kutmadi", "Пассажир ушёл": "Yo'lovchi ketib qoldi", "Пассажир не сел": "Yo'lovchi o'tirmadi",
+	"Пассажир выходит": "Yo'lovchi tushyapti", "Подъезжай ближе, осталось %d м": "Yaqinroq keling, %d m qoldi", "Пассажир убежал, не заплатив": "Yo'lovchi pul bermay qochdi", "Пассажир не дождался": "Yo'lovchi kutmadi", "Пассажир ушёл": "Yo'lovchi ketib qoldi", "Пассажир не сел": "Yo'lovchi o'tirmadi",
 	"Заказ взял другой водитель": "Buyurtmani boshqa haydovchi oldi", "Далеко, хорошая цена": "Uzoq, yaxshi narx",
 	"Звонит %s": "%s qo'ng'iroq qilyapti", "%s ответить, %s сбросить": "%s javob berish, %s rad etish", "ОТВЕТ": "JAVOB", "СБРОС": "RAD", "Пропущенный звонок: %s": "Javobsiz qo'ng'iroq: %s",
 	"Знакомый": "Tanish", "Постоянный клиент": "Doimiy mijoz", "Друг": "Do'st",

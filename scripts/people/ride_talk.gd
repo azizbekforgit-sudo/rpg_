@@ -15,7 +15,7 @@ const THINK := 5.0 ## с на выбор
 const START_IN := 1.0 ## с после посадки
 const MIDDLE := 0.35 ## доля пути, где пассажир заводит тему
 const AGAIN := 15.0 ## с: поддержал, ещё один круг
-const END_NEAR := 100.0 ## м до места
+const QUIET_NEAR := 100.0 ## м до места: новую тему уже не начинают
 const GAP := 0.4 ## с между репликами
 const HIT_FROM := 15.0 / 3.6 ## м/с, как в taxi.gd
 const HIT_GAP := 1.5
@@ -125,6 +125,35 @@ func phone_call(id: String) -> float:
 	return 0.0
 
 
+## машина на месте (зовёт taxi.gd): на пять звёзд сначала «great», потом выбор, что сказать на прощание.
+## false: прощаться не с кем
+func farewell() -> bool:
+	if not talking():
+		return false
+	_close()
+	_queue.clear()
+	_r.ask = false
+	_r.before = _r.stage
+	_r.stage = "bye"
+	if result().stars == 5:
+		_queue.append({at = _clock, who = "rider", key = "great"})
+	return true
+
+
+## ещё прощаются
+func parting() -> bool:
+	return talking() and (_r.stage == "bye" or _pick != "" or not _queue.is_empty() or _clock < _busy_until)
+
+
+## отъехал, не попрощавшись: поездка продолжается
+func stay() -> void:
+	if not talking() or not _r.has("before"):
+		return
+	_close()
+	_queue.clear()
+	_r.stage = _r.before
+
+
 ## {passenger, name, stars, reason, comment: [ru, uz]}; {} если разговора не было
 func result() -> Dictionary:
 	if _r.is_empty():
@@ -217,8 +246,6 @@ func _on_left(id: int) -> void:
 	if not talking() or id != _r.id:
 		return
 	_end()
-	if result().stars == 5:
-		_queue.append({at = _clock, who = "rider", key = "great"})
 
 
 func _on_ran(id: int) -> void:
@@ -316,7 +343,7 @@ func _ride(dt: float) -> void:
 		_on_lost(_r.id)
 		return
 	var taxi := game.sys("taxi")
-	if taxi == null or taxi.state != "drive":
+	if taxi == null or taxi.state not in ["drive", "bye"]:
 		return
 	_r.late = _r.late or bool(taxi.get("_late"))
 	if _r.late and not _r.get("late_said", false):
@@ -330,6 +357,8 @@ func _ride(dt: float) -> void:
 	if wanted and wanted.stars > 0: # погоня: не до разговоров
 		_close()
 		_r.ask = false
+		if _r.stage == "bye":
+			_r.stage = "done"
 		return
 	var to: Vector3 = taxi.order.to.stop
 	var far := Vector2(_car.global_position.x - to.x, _car.global_position.z - to.z).length()
@@ -344,7 +373,7 @@ func _ride(dt: float) -> void:
 		return
 	if not _queue.is_empty() or _clock < _busy_until:
 		return
-	if far < END_NEAR and _r.stage in ["start", "middle", "wait"]:
+	if _r.stage == "bye":
 		_r.stage = "done"
 		_open("end")
 	elif _r.stage == "start" and _clock >= _r.at:
@@ -353,7 +382,7 @@ func _ride(dt: float) -> void:
 			_queue.append({at = _clock, who = "rider", key = "again"})
 		else:
 			_open("start")
-	elif _r.stage == "middle" and _r.total > 0.0 and 1.0 - far / _r.total >= MIDDLE:
+	elif _r.stage == "middle" and far >= QUIET_NEAR and _r.total > 0.0 and 1.0 - far / _r.total >= MIDDLE:
 		_r.stage = "wait"
 		_queue.append({at = _clock, who = "rider", key = _r.topic})
 		if _r.known:

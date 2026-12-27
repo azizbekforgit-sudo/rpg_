@@ -1,6 +1,6 @@
 extends Node
 ## Работа такси. Состояния: off → line (на линии) → offer (предложен заказ) → pickup (еду к пассажиру)
-## → board (садится) → drive (везу) → out (высадил) → done (итог) → line или сразу следующий заказ.
+## → board (садится) → drive (везу) → bye (стоим у места, прощаемся) → out (высадил) → done (итог) → line или сразу следующий заказ.
 ## Этот файл ведёт заказ, оценку и деньги. Человека ведёт passengers.gd: call_at, board, leave, cancel, say;
 ## шлёт seated, left, ran_away, lost, upset.
 ## drop(): всё убрать и уйти с линии. Зовут смерть, арест и story.gd перед миссией.
@@ -37,7 +37,13 @@ const RATED := 50 ## поездок в средней оценке
 const GONE := 1000.0 ## м до пассажира: уехал дальше, заказ взял другой
 const TALKS := "res://assets/data/ride_talks.json"
 const NEXT_FROM := 350.0 ## м до конца поездки: предлагаем следующий заказ
-const STOP_NEAR := 9.0 ## м от метки до машины
+const STOP_NEAR := 9.0 ## м от метки до машины: посадка
+const DROP_NEAR := 3.0 ## м от метки до машины: высадка
+const CLOSER := 15.0 ## м: встал ближе этого, но не на месте: просим подъехать
+const STUCK_FOR := 6.0 ## с стоит ближе STOP_NEAR и не на месте (занято чужой машиной): выходит здесь
+const BYE_FOR := 14.0 ## с: дольше не прощаемся
+const BYE_AWAY := 6.0 ## м: отъехал, пока прощались
+const HERE := 20.0 ## м: «вот здесь, остановите»
 const SLOW := 1.5 ## м/с: остановился
 const SEE := 100.0 ## м: ближе пассажир уже стоит на тротуаре
 const PATIENCE := 150.0 ## с сверху к дороге: столько ждёт пассажир
@@ -99,6 +105,10 @@ var _people := 0
 var _late := false
 var _hit_ago := 0.0
 var _said := {} ## что пассажир уже сказал в этой поездке
+var _short := 0.0 ## с стоит, не доехав до метки
+var _bye_left := 0.0 ## с на прощание
+var _bye_at := Vector3.ZERO ## где встали прощаться
+var _parted := false ## прощание было: второе «спасибо» не нужно
 var _ran := false
 var _sick := 0 ## сколько раз пьяного укачало
 var _verdict := "" ## «за той машиной»: done или fail, осталось остановиться
@@ -356,7 +366,7 @@ func _face(who: String) -> Dictionary:
 
 func way_now(got: Dictionary) -> float:
 	# в поездке следующий заказ меряем от конца этой: оттуда за ним и поедут
-	var at: Vector3 = order.to.stop if state == "drive" else game.focus().global_position
+	var at: Vector3 = order.to.stop if state in ["drive", "bye"] else game.focus().global_position
 	return _flat(at, got.from.stop) * float(got.get("bend", 1.0))
 
 
@@ -370,7 +380,7 @@ func name_of(got: Dictionary) -> String:
 func map_marks() -> Array:
 	if state in ["pickup", "board"]:
 		return [{text = "Т", pos = order.from.stop, color = Color(1.0, 0.77, 0.18)}]
-	if state == "drive":
+	if state in ["drive", "bye"]:
 		var at: Variant = order.to.stop
 		if order.kind == "follow":
 			at = _crew().target(_id) if _crew() else null
@@ -434,7 +444,7 @@ func buttons() -> Dictionary:
 			return {taxi_yes = "ТАКСИ"} if _why_not() == "" else {}
 		"line":
 			return {taxi_no = "ХВАТИТ"}
-		"pickup", "board", "drive":
+		"pickup", "board", "drive", "bye":
 			return {taxi_no = "ОТМЕНА"}
 	return {}
 
@@ -489,7 +499,7 @@ func press_no() -> void:
 	elif state == "line":
 		drop()
 		_toast("Работа такси закончена")
-	elif state in ["pickup", "board", "drive"]:
+	elif state in ["pickup", "board", "drive", "bye"]:
 		if _sure > 0.0:
 			_cancel("Заказ отменён")
 		else:
@@ -564,6 +574,8 @@ func _start_ride() -> void:
 	_late = false
 	_hit_ago = HIT_GAP
 	_said = {}
+	_short = 0.0
+	_parted = false
 	_wait = 0.0
 	_listen(_car)
 	_say("hello")
@@ -597,7 +609,10 @@ func _arrived() -> void:
 	_listen(null)
 	_protect(null)
 	if _verdict != "fail":
-		_say("thanks" if int(_talked().get("stars", _stars())) >= 4 else "bad") # как оценит, так и прощается
+		if int(_talked().get("stars", _stars())) < 4: # как оценит, так и прощается
+			_say("bad")
+		elif not _parted:
+			_say("thanks")
 	_screen("Пассажир выходит", null)
 	var crew := _crew()
 	if crew and _id > 0:
@@ -706,7 +721,7 @@ func _record(got: int, sum: int, said: Dictionary) -> void:
 
 ## заказ сорвался, но игрок ещё на линии
 func _cancel(why: String) -> void:
-	if state == "drive":
+	if state in ["drive", "bye"]:
 		_say("cancel")
 	_let_go()
 	_to_line()
@@ -722,7 +737,7 @@ func _let_go() -> void:
 	_id = 0
 	if crew and id > 0:
 		crew.cancel(id)
-	if state == "drive":
+	if state in ["drive", "bye"]:
 		streak = 0
 
 
@@ -827,7 +842,7 @@ func _info() -> String:
 			return Words.t("Такси: жду заказ") if _driven() else Words.t("Такси: сядь в свою машину")
 		"pickup":
 			return Words.f("Пассажир ждёт %s", [_clock_text(_left)])
-		"drive":
+		"drive", "bye":
 			var text := Words.f("Оценка %d", [_stars()])
 			if order.kind != "follow":
 				text += " · " + (Words.t("опаздываем") if _late else _clock_text(_left))
@@ -978,6 +993,7 @@ func step(dt: float) -> void:
 		"pickup": _pickup()
 		"board": _board()
 		"drive": _drive(dt)
+		"bye": _bye(dt)
 		"out":
 			if _left <= 0.0: # так и не вышел: считаем, что вышел
 				_result()
@@ -1050,7 +1066,7 @@ func _offer(dt: float) -> void:
 		_wait -= dt
 		if _wait > 0.0 or (state == "off" and _off_in > 0.0):
 			return
-	var from: Vector3 = (order.to.stop if state == "drive" else game.focus().global_position) / S
+	var from: Vector3 = (order.to.stop if state in ["drive", "bye"] else game.focus().global_position) / S
 	var marks: Array = game.sys("story").map_marks().map(func(m: Dictionary) -> Vector3: return m.pos)
 	var crew := _crew()
 	var economy := game.sys("economy")
@@ -1131,7 +1147,7 @@ func _can_offer() -> bool:
 		var wanted := game.sys("wanted")
 		return wanted == null or wanted.stars == 0
 	# «за той машиной» кончается неизвестно где
-	return state == "drive" and not _solo and order.kind != "follow" and _flat(game.focus().global_position, order.to.stop) < NEXT_FROM
+	return state in ["drive", "bye"] and not _solo and order.kind != "follow" and _flat(game.focus().global_position, order.to.stop) < NEXT_FROM
 
 
 ## машина заказа на месте и игрок за рулём
@@ -1218,7 +1234,44 @@ func _drive(dt: float) -> void:
 	_screen(Words.f("Отвези пассажира: %s", [Words.t(order.title)]), order.to.stop)
 	if far < 120.0:
 		_say("near")
-	if far <= STOP_NEAR and speed <= SLOW:
+	if far < HERE:
+		_say("here_stop")
+	if speed > SLOW or far > CLOSER:
+		_short = 0.0
+		return
+	if far > DROP_NEAR:
+		_screen(Words.f("Подъезжай ближе, осталось %d м", [ceili(far)]), order.to.stop)
+		_short += dt
+		if _short < STUCK_FOR or far >= STOP_NEAR:
+			return
+	_say_bye()
+
+
+## машина на месте: сначала прощаемся, потом выходит
+func _say_bye() -> void:
+	_short = 0.0
+	var talk := game.sys("ride_talk")
+	_parted = talk != null and talk.has_method("farewell") and talk.farewell()
+	if not _parted:
+		_arrived()
+		return
+	state = "bye"
+	_bye_left = BYE_FOR
+	_bye_at = _car.global_position
+
+
+func _bye(dt: float) -> void:
+	if _lost(dt):
+		return
+	var talk := game.sys("ride_talk")
+	if _flat(_car.global_position, _bye_at) > BYE_AWAY: # поехал дальше: прощание потом начнётся снова
+		state = "drive"
+		_parted = false
+		talk.stay()
+		return
+	_screen(Words.t("Пассажир выходит"), null)
+	_bye_left -= dt
+	if _bye_left <= 0.0 or not talk.parting():
 		_arrived()
 
 

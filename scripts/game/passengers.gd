@@ -45,7 +45,7 @@ const LEAD_TRY := 20.0 ## с: столько ищем ей место на до�
 ## кто заказывает; пусто: любой прохожий этого места. Туристы: пары
 const MODELS := {hurry = [86, 17, 23, 55, 62, 113], drunk = [42, 46, 67, 72, 77, 121], tourists = [[33, 34], [104, 82], [61, 52]], follow = [18, 45, 62, 109, 113]}
 const NOT_RIDERS := ["police", "guard", "medic", "fireman", "taxi", "criminal", "story"]
-const ALWAYS := ["bumped", "hello", "cancel", "thanks", "bad", "run", "sick", "missed", "noticed", "arrived"] ## говорит, даже если только что говорил
+const ALWAYS := ["bumped", "hello", "cancel", "thanks", "bad", "run", "sick", "missed", "noticed", "arrived", "here_stop"] ## говорит, даже если только что говорил
 ## повод -> [по-русски, по-узбекски]. Список для чтения: docs/plan7/TEXTS.md
 const LINES := {
 	simple = {
@@ -59,7 +59,8 @@ const LINES := {
 		late = [["Опоздали. Меня уже ждут.", "Долго едем.", "Пешком было бы быстрее."], ["Kechikdik. Meni kutib qolishdi.", "Uzoq ketyapmiz.", "Piyoda tezroq bo'lardi."]],
 		bumped = [["Осторожнее! Я же тут стою!"], ["Ehtiyot bo'ling! Men shu yerdaman!"]],
 		cancel = [["А ехать кто будет?", "Ладно, поймаю другого.", "Вот тебе и такси."], ["Kim olib boradi endi?", "Mayli, boshqasini topaman.", "Taksi deganlari shu ekan-da."]],
-		near = [["Вот здесь, остановите.", "Почти приехали.", "Мне у того дома."], ["Shu yerda to'xtating.", "Yetib keldik hisob.", "Menga anavi uyning oldida."]],
+		near = [["Почти приехали."], ["Yetib keldik hisob."]],
+		here_stop = [["Вот здесь, остановите.", "Мне у того дома."], ["Shu yerda to'xtating.", "Menga anavi uyning oldida."]],
 		thanks = [["Спасибо, отлично доехали!", "Вот это водитель! Держите.", "Лёгкой вам дороги!"], ["Rahmat, zo'r keldik!", "Mana bu haydovchi! Oling.", "Yo'lingiz oq bo'lsin!"]],
 		bad = [["Больше с вами не поеду.", "Доехали, и на том спасибо.", "Жаловаться буду!"], ["Boshqa siz bilan yurmayman.", "Yetib keldik, shunisiga ham shukr.", "Shikoyat qilaman!"]],
 		run = [["Кошелёк дома забыл! Пока!", "Потом отдам!", "Лови ветер, шеф!"], ["Hamyonim uyda qolibdi! Xayr!", "Keyin beraman!", "Shamolni quvib yet, usta!"]],
@@ -90,7 +91,8 @@ const LINES := {
 		chat = [["Смотри, какой дом! Снимай!", "А что это за улица?", "Какое тут синее небо!", "Мы ещё плов не пробовали.", "Батарея садится, а я всё снимаю."],
 			["Qara, qanday uy! Suratga ol!", "Bu qaysi ko'cha?", "Osmon qanday ko'k ekan!", "Biz hali osh yeb ko'rmadik.", "Batareya tugayapti, men esa suratga olyapman."]],
 		hit = [["Это такая традиция?", "Ой, фото смазалось!"], ["Bu shunaqa odatmi?", "Voy, surat xira chiqdi!"]],
-		near = [["Вот это место, как на картинке!", "Остановите, хотим фото!"], ["Mana o'sha joy, rasmdagidek!", "To'xtating, suratga tushamiz!"]],
+		near = [["Вот это место, как на картинке!"], ["Mana o'sha joy, rasmdagidek!"]],
+		here_stop = [["Остановите, хотим фото!"], ["To'xtating, suratga tushamiz!"]],
 		thanks = [["Очень красиво, спасибо!", "Всем друзьям расскажем!"], ["Juda chiroyli, rahmat!", "Hamma do'stlarga aytamiz!"]],
 		bad = [["Красиво, но страшно.", "Обратно пойдём пешком."], ["Chiroyli, lekin qo'rqinchli.", "Orqaga piyoda ketamiz."]],
 	},
