@@ -633,8 +633,17 @@ func _school_floor(f: int, h: Dictionary) -> Node3D:
 		_meshes[key] = _school.interior(h.type, f, h.floors, h.length, h.width, h.sections)
 	node.add_child(_interior(_meshes[key], _school))
 	if _furniture != null:
-		node.add_child(_furniture.floor_node(f, _school.rooms(h.type, h.length, h.width, h.sections),
-				_school.lobby_spot(h.type, h.length, h.width, h.sections)))
+		var up := Vector3(0, _school.floor_y(f), 0) # у SchoolKit ноль кабинета и холла на полу своего этажа
+		var rooms: Array = []
+		for room: Transform3D in _school.rooms(h.type, h.length, h.width, h.sections):
+			rooms.append(room.translated(up))
+		var lobby: Array = []
+		if f == 0:
+			lobby.append(_school.lobby_spot(h.type, h.length, h.width, h.sections).translated(up))
+		node.add_child(_furniture.node(rooms, lobby))
+		var body := _body(_furniture.solids(rooms, lobby), Transform3D.IDENTITY)
+		remove_child(body)
+		node.add_child(body)
 	return node
 
 
