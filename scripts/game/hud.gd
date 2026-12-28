@@ -747,6 +747,9 @@ func _paint() -> void:
 	_paint_signs()
 	_paint_talks()
 	_paint_goal(v, phone)
+	var work := game.sys("work")
+	if work and work.ui: # панель смены под целью
+		_goal_bottom = work.ui.paint(self, v, phone, _goal_bottom)
 	_paint_marker(v)
 	_paint_guide(v, phone)
 	_paint_status(v, phone)
