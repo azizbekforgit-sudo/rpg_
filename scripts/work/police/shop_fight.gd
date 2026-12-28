@@ -16,30 +16,48 @@ var seller := 0
 var _door := Vector3.ZERO
 var _out := Vector3.FORWARD
 var _angry := false
+var _next := 0 ## на кого сейчас надевать наручники
 
 
 func begin() -> void:
 	setup()
+	steps(5)
 	gentle = false
 	phase = "go"
 	_door = spot(data.at)
 	_out = Vector3(data.out[0], 0, data.out[1]).normalized()
-	stage("go", 420.0)
-	work.aim(_door + _out * 3.0, "g_shop")
+	drive_to(1, "g_shop", _door + _out * 3.0)
 
 
 func act(_dt: float) -> void:
 	match phase:
 		"go":
-			if near(_door, SEE):
+			if arrived(_door, SEE):
 				_come_out()
 		"wait":
 			if near(_door + _out * 3.0, ATTACK) and not game.sys("player").seated():
 				_attack()
 		"fight":
 			var down := gang.filter(func(id_: int) -> bool: return arrest.in_hand(id_) or arrest.can_cuff(id_)).size()
-			work.goal("g_fight" if down < gang.size() else "g_cuff_all", down, gang.size())
+			if down < gang.size():
+				guide(3, "g_fight", _door + _out * 3.0, 240.0, true)
+				work.goal("g_fight", down, gang.size())
+			else: # все лежат: круг у каждого по очереди, сначала у ближнего
+				if arrest.in_hand(_next) or npc(_next) == null:
+					_next = _nearest()
+				if npc(_next) != null:
+					guide(4, "g_cuff_all", npc(_next).pos)
+				work.goal("g_cuff_all", gang.filter(arrest.in_hand).size(), gang.size())
 			part = 0.7 * down / gang.size()
+
+
+## кто без наручников и ближе всех к герою
+func _nearest() -> int:
+	var best := 0
+	for id_: int in gang:
+		if not arrest.in_hand(id_) and npc(id_) != null and (best == 0 or flat(npc(id_).pos, hero()) < flat(npc(best).pos, hero())):
+			best = id_
+	return best
 
 
 func _place_of(p: Vector2) -> Vector3:
@@ -49,7 +67,7 @@ func _place_of(p: Vector2) -> Vector3:
 func _come_out() -> void:
 	phase = "wait"
 	part = 0.1
-	stage("wait", 200.0)
+	guide(2, "g_gang", _door + _out * 5.0, 200.0)
 	var many: int = clampi(int(data.get("gang", 3)), 3, 4)
 	for i in many:
 		var id_ := actor(LOOKS[i], _door + _out * 0.6 + _out.cross(Vector3.UP) * (i * 0.7 - 1.0), {safe = false, stat = "criminal", hp = HP[many], wear = "black"})
@@ -61,7 +79,6 @@ func _come_out() -> void:
 		if brain:
 			brain.hold(id_, {punch = PUNCH})
 		game.sys("people").move_to(id_, [_place_of(OUT[i])], 2.4)
-	work.goal("g_gang")
 
 
 func restored(id_: int) -> void:
@@ -75,7 +92,6 @@ func restored(id_: int) -> void:
 func _attack() -> void:
 	phase = "fight"
 	_angry = true
-	stage("fight", 240.0)
 	if not gang.is_empty():
 		work.say(str(gang[0]), "rob_%d" % randi_range(1, 3))
 	var brain := game.sys("brain")

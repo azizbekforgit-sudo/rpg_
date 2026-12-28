@@ -38,6 +38,7 @@ var _baton: Node3D
 
 func begin() -> void:
 	setup()
+	steps(2)
 	phase = "go"
 	post = spot(data.at)
 	path = Rail.through([data.from, data.to])
@@ -53,15 +54,14 @@ func begin() -> void:
 			best = d
 			post_at = s
 		s += 2.0
-	stage("go", 420.0)
-	work.aim(post, "g_radar_go")
+	guide(1, "g_radar_go", post, 420.0) # без прямоугольника: машина на дороге закрыла бы полосу нарушителям
 
 
 func act(dt: float) -> void:
 	if phase == "go":
 		if near(post, POST) and not game.sys("player").seated():
 			phase = "watch"
-			stage("watch", 330.0)
+			guide(2, "g_radar", post, 330.0)
 			_take_baton()
 			work.goal("g_radar", 0, NEED)
 			work.radio("radar_start")
@@ -202,6 +202,7 @@ func mine(pos: Vector3) -> Dictionary:
 
 
 func _wave(f: Dictionary) -> void:
+	_idle_t = 0.0
 	_arms(HERO_WAVES)
 	_arm = 1.6
 	f.state = "stopping"
@@ -223,6 +224,7 @@ func _fine() -> void:
 	if _stopped.is_empty() or _stopped.state != "wait":
 		return
 	_stopped.state = "fined"
+	_idle_t = 0.0
 	fined += 1
 	part = float(fined) / NEED
 	work.goal("g_radar", fined, NEED)

@@ -8,7 +8,9 @@ const Wedding := preload("res://scripts/life/convoy.gd")
 const START := 25.0 ## м: герой подъехал, поехали
 const PACE := {ambulance = 15.0, wedding = 11.0} ## м/с
 const QUIET := 0.7 ## без сирены медленнее
-const LEAD := [90.0, 130.0] ## м: метка впереди колонны
+const LEAD := 55.0 ## м: метка впереди колонны, ближе GAP: едешь к ней, значит не оторвался
+const LEAD_STEP := 8.0 ## м: так часто метка уходит вперёд
+const FRONT := 6.0 ## м от носа первой до прямоугольника
 const GAP := 80.0 ## м: колонна отстала
 const LOST := 14.0 ## с
 const BETWEEN := 5.0 ## м между машинами
@@ -25,6 +27,7 @@ var _still := 0.0
 
 func begin() -> void:
 	setup()
+	steps(2)
 	phase = "go"
 	var path := Rail.through(data.road)
 	var cars := game.sys("cars")
@@ -62,8 +65,11 @@ func begin() -> void:
 		mine_car.crashed.connect(func(_c: Car, other: Object, _z: String, _dv: float) -> void:
 			if friends.has(other):
 				price = maxf(0.4, price - HIT))
-	stage("go", 420.0)
-	work.aim(rails[0].car.global_position, "g_escort_go")
+	step_to(1, "g_escort_go", 420.0)
+	var first: PoliceRail = rails[0]
+	var size := _room()
+	var ahead: Array = Rail.Convoy.point(first.path, first.sums, minf(first.at + first.car.half.z + FRONT + size.y / 2.0, first.sums[-1]))
+	park_zone(ahead[0], atan2(-ahead[1].x, -ahead[1].z), size)
 
 
 ## красные полосы на белом фургоне
@@ -82,15 +88,22 @@ func _ambulance(car: Car) -> void:
 
 func act(dt: float) -> void:
 	if phase == "go":
-		if near(rails[0].car.global_position, START) and (work.in_car() or work.car() == null):
+		if parked() or _in_front() or work.car() == null and near(rails[0].car.global_position, START):
 			phase = "lead"
-			stage("lead", 420.0)
+			step_to(2, "g_escort", 420.0)
 			_next_mark()
 			work.radio("escort_go")
 		return
 	if phase != "lead":
 		return
 	_lead(dt)
+
+
+## встал впереди колонны, но мимо прямоугольника: тоже годится
+func _in_front() -> bool:
+	var car: Car = rails[0].car
+	var to := car.to_local(hero())
+	return work.in_car() and work.car().linear_velocity.length() < PARK_STILL and to.z < -car.half.z and to.z > -START and absf(to.x) < 5.0
 
 
 func _lead(dt: float) -> void:
@@ -123,7 +136,7 @@ func _lead(dt: float) -> void:
 		var room: float = front.at - r.at - front.car.half.z - r.car.half.z
 		r.step(dt, clampf(front.speed + (room - BETWEEN) * 0.8, 0.0, top * 1.3))
 	part = first.at / first.sums[-1]
-	if first.at > _mark_at - LEAD[0]:
+	if first.at > _mark_at - LEAD + LEAD_STEP and _mark_at < first.sums[-1]:
 		_next_mark()
 	# упёрлась и не едет: точка линии ждёт, машину ставим на неё
 	_still = _still + dt if first.moving() < 0.5 and not first.ghost and top > 3.5 and first.left() > 6.0 else 0.0
@@ -141,8 +154,8 @@ func _lead(dt: float) -> void:
 
 func _next_mark() -> void:
 	var first: PoliceRail = rails[0]
-	_mark_at = minf(first.at + LEAD[1], first.sums[-1])
-	work.aim(Rail.Convoy.point(first.path, first.sums, _mark_at)[0], "g_escort")
+	_mark_at = minf(first.at + LEAD, first.sums[-1])
+	work.aim(Rail.Convoy.point(first.path, first.sums, _mark_at)[0])
 
 
 func bot_goal() -> Variant:

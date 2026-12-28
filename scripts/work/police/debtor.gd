@@ -17,12 +17,15 @@ var _hit := false
 
 func begin() -> void:
 	setup()
+	steps(8)
+	cuff_at = 4
+	car_at = 5
 	phase = "go"
 	_home = spot(data.at)
 	man = actor(str(data.look), _home, {safe = false})
 	arrest.watch(man)
-	stage("go", 420.0)
-	work.aim(_home, "g_go")
+	on_ground(man)
+	drive_to(1, "g_go", _home)
 
 
 func act(dt: float) -> void:
@@ -34,23 +37,22 @@ func act(dt: float) -> void:
 		price = 0.5
 	if phase in ["go", "meet", "talk"] and (n.state == "Down" or n.hp <= 0):
 		phase = "caught"
-		stage("cuffs", 120.0)
-		work.goal("g_cuff")
 		return
 	match phase:
 		"go":
 			_stroll(dt)
-			if near(_home, SEE):
+			if arrived(_home, SEE):
 				phase = "meet"
 				part = 0.2
-				stage("meet", 150.0)
-				work.aim(_home, "g_meet")
 		"meet":
+			guide(2, "g_meet", n.pos, 150.0)
 			if flat(hero(), n.pos) > 7.0:
 				_stroll(dt)
 			else:
 				game.sys("people").stop(man)
 				game.sys("people").face(man, hero())
+		"run":
+			guide(3, "g_run", n.pos, 90.0, true)
 
 
 ## гуляет у подъезда, поглядывает в телефон
@@ -85,11 +87,10 @@ func mine(pos: Vector3) -> Dictionary:
 
 func _start() -> void:
 	phase = "talk"
-	stage("talk", 60.0)
 	var people := game.sys("people")
 	people.stop(man)
 	people.face(man, hero())
-	work.goal("g_talk")
+	guide(3, "g_talk", npc(man).pos, 60.0, true)
 	var me := str(man)
 	var key := "debt_" + str(data.id)
 	talk([["player", "debt_ask"], [me, key + "_1"], ["player", "debt_law"]], _decide)
@@ -103,15 +104,12 @@ func _decide() -> void:
 		"argues":
 			talk([[str(man), key + "_2"]], func() -> void:
 				phase = "argue"
-				stage("argue", 60.0)
-				work.goal("g_insist"))
+				guide(3, "g_insist", npc(man).pos, 60.0))
 		_:
 			work.say(str(man), key + "_2")
 			phase = "run"
-			stage("run", 90.0)
 			npc(man).safe = false
 			run_away(man)
-			work.goal("g_run")
 
 
 func _insist() -> void:
@@ -122,14 +120,10 @@ func _insist() -> void:
 func _agree() -> void:
 	phase = "caught"
 	arrest.yields(man, true, true)
-	stage("cuffs", 120.0)
-	work.aim(npc(man).pos, "g_cuff")
 
 
 func caught(id_: int, beaten: bool) -> void:
 	super(id_, beaten)
-	phase = "caught"
-	work.aim(npc(id_).pos, "g_cuff")
 	if not beaten:
 		work.say(str(id_), "debt_" + str(data.id) + "_3")
 

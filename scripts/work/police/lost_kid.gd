@@ -6,6 +6,7 @@ const TALK := 2.4 ## м
 const SEE := 60.0 ## м
 const WRONG := 0.1
 const HOME := 3.5 ## м до мамы
+const BY_CAR := 60.0 ## м: дальше везём на машине
 # ==============================
 
 var mum := 0
@@ -16,6 +17,7 @@ var _wait := 0.0
 
 func begin() -> void:
 	setup()
+	steps(7)
 	phase = "mum"
 	mum = actor("woman_40", work.ground(station("street")))
 	game.sys("people").face(mum, station("door"))
@@ -24,27 +26,41 @@ func begin() -> void:
 		var id_ := actor(str(k.look), spot(k.at), {wear = str(k.get("wear", "")), scale = 0.72})
 		if id_:
 			kids.append({id = id_, right = i == int(data.right), asked = false, at = spot(k.at)})
-	stage("mum", 300.0)
-	work.aim(station("street"), "g_mum")
+	for k: Dictionary in kids:
+		on_ground(k.id)
+	guide(1, "g_mum", station("street"), 300.0)
 
 
 func act(dt: float) -> void:
 	_play(dt)
 	match phase:
 		"go":
-			if near(_park(), SEE):
+			if arrived(_park(), SEE):
 				phase = "look"
 				part = 0.3
-				stage("look", 240.0)
-				work.goal("g_kid_look")
+		"look": # круг у ближнего, кого ещё не спросил: тот ли это, решает игрок по одежде
+			var one := {}
+			for k: Dictionary in kids:
+				if not k.asked and npc(k.id) != null and (one.is_empty() or flat(npc(k.id).pos, hero()) < flat(npc(one.id).pos, hero())):
+					one = k
+			if not one.is_empty():
+				guide(3, "g_kid_look", npc(one.id).pos, 240.0)
 		"home":
 			var n: Variant = npc(kid)
 			if n == null:
 				return
-			if arrest.state(kid) == "stand":
-				_aim(n.pos, "g_kid_take")
-			elif arrest.state(kid) == "led" or arrest.state(kid) == "seated":
-				_aim(station("street"), "g_kid_home")
+			var car := work.car()
+			match arrest.state(kid):
+				"stand":
+					guide(clampi(step_no, 4, 7), "g_kid_take", n.pos)
+				"led": # далеко: к машине; рядом с мамой или без машины: пешком
+					if car != null and flat(n.pos, npc(mum).pos) > BY_CAR and flat(n.pos, car.global_position) < CAR_NEAR:
+						guide(4, "g_to_car", by_door(car))
+					else:
+						guide(7, "g_kid_home", npc(mum).pos, 480.0)
+				"seated":
+					if is_instance_valid(n.ride):
+						bring(n.ride, 5, "g_kid_home", drive_to.bind(5, "g_kid_home", station("street")))
 			if arrest.state(kid) == "led" and flat(n.pos, npc(mum).pos) < HOME:
 				_meet()
 
@@ -93,8 +109,7 @@ func _ask_mum() -> void:
 	talk([[str(mum), "kid_mum_1"], [str(mum), "kid_%s" % data.id], ["player", "kid_promise"]], func() -> void:
 		phase = "go"
 		part = 0.15
-		stage("go", 480.0)
-		work.aim(_park(), "g_kid_go"))
+		drive_to(2, "g_kid_go", _park(), 480.0))
 
 
 func _call(k: Dictionary) -> void:
@@ -110,7 +125,6 @@ func _call(k: Dictionary) -> void:
 	talk([["player", "kid_ask"], [str(kid), "kid_yes"]], func() -> void:
 		phase = "home"
 		part = 0.6
-		stage("home", 480.0)
 		arrest.take_hand(kid))
 
 

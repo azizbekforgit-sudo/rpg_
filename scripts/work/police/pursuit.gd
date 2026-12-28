@@ -41,10 +41,12 @@ var _burst := 0.0
 var _rest := 0.0
 var _wake := 75.0
 var _bumped := 0.0
+var _arrow: MeshInstance3D
 
 
 func begin() -> void:
 	setup()
+	steps(4)
 	gentle = false
 	phase = "go"
 	var top := (work.car().max_speed if work.car() else DEFAULT_TOP)
@@ -71,8 +73,27 @@ func begin() -> void:
 		people.stimulus.connect(_on_stimulus)
 	if work.car():
 		work.car().crashed.connect(_on_crash)
-	stage("go", 420.0)
-	work.aim(car.global_position, "g_pursuit")
+	_point_at_car()
+	guide(1, "g_pursuit", car, 420.0)
+
+
+## красная стрелка над машиной беглеца: видна сквозь дома, едет вместе с ней
+func _point_at_car() -> void:
+	_arrow = MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.75
+	cone.bottom_radius = 0.0
+	cone.height = 1.5
+	cone.radial_segments = 4
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.22, 0.15)
+	mat.no_depth_test = true
+	cone.material = mat
+	_arrow.mesh = cone
+	_arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_arrow.position = Vector3(0, car.half.y + 2.0, 0)
+	car.add_child(_arrow)
 
 
 func act(dt: float) -> void:
@@ -84,9 +105,8 @@ func act(dt: float) -> void:
 			if near(car.global_position, _wake):
 				phase = "chase"
 				part = 0.2
-				stage("chase", TIME + 30.0)
 				work.radio("chase_go")
-				work.aim(car, "g_chase")
+				guide(2, "g_chase", car, TIME + 30.0)
 				work.clock(TIME)
 				car.extras.horn()
 		"chase":
@@ -94,6 +114,8 @@ func act(dt: float) -> void:
 		"out":
 			if driver == 0 or npc(driver) == null:
 				_on_taken()
+			elif arrest.state(driver) == "free":
+				guide(cuff_at, "g_cuff", npc(driver).pos, 150.0)
 
 
 func _chase(dt: float) -> void:
@@ -155,7 +177,8 @@ func _stop(line: String) -> void:
 	phase = "out"
 	part = 0.6
 	work.clock(0.0)
-	stage("cuffs", 150.0)
+	if is_instance_valid(_arrow):
+		_arrow.queue_free()
 	car.halt()
 	car.driver = ""
 	work.radio(line)
@@ -166,7 +189,7 @@ func _stop(line: String) -> void:
 		people.unseat(driver, work.ground(at))
 		npc(driver).keep = true
 		surrender(driver)
-		work.aim(npc(driver).pos, "g_cuff")
+		guide(cuff_at, "g_cuff", npc(driver).pos, 150.0)
 
 
 func _on_cuffed(_id: int) -> void:

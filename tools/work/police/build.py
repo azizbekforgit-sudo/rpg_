@@ -596,7 +596,7 @@ def main():
     points = dict(
         boss=[DOOR, FL, -1.25], desk=[DOOR, FL, .75], inner=[-24.6, FL, RZ + .7], hall=[DOOR, FL, 3.2],
         door=[DOOR, FL, WZ - .15], porch=[DOOR, FL, WZ + 1.8], steps=[DOOR, .1, 12.2], path=[DOOR, .1, 18], street=[DOOR, .3, 27.5],
-        drop=[-10.5, .1, 11.8], yard=[1.5, .1, 14], gate=[sum(GATE) / 2, .1, 20], out=[sum(GATE) / 2, .3, 29], stand=[-28.5, .1, 13.6],
+        drop=[-10.5, .1, 11.8], park=[-5, .1, 17.5], yard=[1.5, .1, 14], gate=[sum(GATE) / 2, .1, 20], out=[sum(GATE) / 2, .3, 29], stand=[-28.5, .1, 13.6],
         barrier=[GATE[0] - .55, 1.3, FZ])
     place = dict(note="Участок. Место: x, z, yaw (градусы, метры карты). Остальное в осях здания: +z к улице", x=X, y=0.0, z=Z, yaw=YAW, floor=FL,
                  ground=[[-FX - .3, -7, FX + .3, -7, FX + .3, FZ + .3, -FX - .3, FZ + .3], [GATE[0] - .3, FZ, GATE[1] + .3, FZ, GATE[1] + .3, 33, GATE[0] - .3, 33]],

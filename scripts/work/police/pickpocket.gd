@@ -2,7 +2,8 @@ extends PoliceTask
 ## Карманник: пеший патруль по базару, крик «O'g'ri!», вор бежит между рядами. Догнать, наручники, кошелёк бабушке.
 
 # ===== что можно крутить =====
-const NEAR := 9.0 ## м до точки обхода
+const SEE := 30.0 ## м: пришёл на базар
+const NEAR := 2.5 ## м до точки обхода
 const CRY := 1.6 ## с от крика до погони
 const HEAD_START := 7.0 ## м
 const FLEE := [80.0, 125.0] ## м бежит
@@ -19,47 +20,59 @@ var _cry := 0.0
 
 func begin() -> void:
 	setup()
+	steps(9)
+	cuff_at = 4
+	car_at = 6
 	phase = "go"
 	_granny_at = spot(data.at)
 	granny = actor("Grandma Rose", _granny_at)
-	stage("go", 420.0)
-	work.aim(spot(data.walk[0]), "g_bazaar")
+	on_ground(granny)
+	drive_to(1, "g_bazaar", spot(data.walk[0]))
 
 
 func act(dt: float) -> void:
 	match phase:
-		"go", "patrol":
+		"go":
+			if arrived(spot(data.walk[0]), SEE):
+				phase = "patrol"
+				_patrol()
+		"patrol":
 			if game.sys("player").seated() or not near(spot(data.walk[walked]), NEAR):
 				return
 			walked += 1
 			if walked < data.walk.size():
-				phase = "patrol"
 				part = 0.1 * walked
-				stage("patrol", 180.0)
-				work.aim(spot(data.walk[walked]), "g_patrol")
+				_patrol()
 			else:
 				_steal()
 		"cry":
 			_cry -= dt
 			if _cry <= 0.0:
 				phase = "run"
-				stage("run", 120.0)
 				run_away(thief, randf_range(FLEE[0], FLEE[1]))
 		"run":
 			var n: Variant = npc(thief)
 			if n != null:
-				_aim(n.pos, "g_thief")
+				guide(3, "g_thief", n.pos, 120.0, true)
+		"wallet":
+			if not _returned:
+				guide(5, "g_wallet", npc(granny).pos if npc(granny) != null else _granny_at)
+
+
+func _patrol() -> void:
+	guide(2, "g_patrol", spot(data.walk[walked]))
+	work.goal("g_patrol", walked, data.walk.size())
 
 
 func _steal() -> void:
 	phase = "cry"
 	_cry = CRY
-	stage("cry", 30.0)
 	var away := _granny_at - hero()
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.5 else Vector3.FORWARD
 	thief = actor("Pickpocket", _granny_at + away * HEAD_START, {safe = false, stat = "criminal", hp = 60.0})
 	arrest.watch(thief)
+	guide(3, "g_thief", npc(thief).pos, 120.0, true)
 	gentle = false
 	game.sys("people").face(granny, npc(thief).pos)
 	game.sys("people").play(granny, "wave")
@@ -68,19 +81,20 @@ func _steal() -> void:
 
 func caught(id_: int, beaten: bool) -> void:
 	super(id_, beaten)
-	phase = "caught"
 	part = 0.4
 	if not beaten:
 		work.say(str(id_), "thief_got")
-	_aimed = ""
-	_aim(npc(id_).pos, "g_cuff")
 
 
 func _on_cuffed(_id: int) -> void:
 	phase = "wallet"
 	part = 0.5
-	stage("wallet", 180.0)
-	work.aim(npc(granny).pos if npc(granny) != null else _granny_at, "g_wallet")
+
+
+## посадил вора раньше, чем отдал кошелёк: сначала кошелёк
+func _on_seated(id_: int) -> void:
+	if phase != "wallet":
+		super(id_)
 
 
 func mine(pos: Vector3) -> Dictionary:

@@ -77,3 +77,20 @@ func test_lost_kid(t: Object) -> void:
 
 func test_escort(t: Object) -> void:
 	await _run(t, "escort")
+
+
+## у каждого шага есть строка и подсказка начальника; у обоих языков и с голосом
+func test_step_lines(t: Object) -> void:
+	var lines: Dictionary = Work_.read_jobs().police.lines
+	var code := ""
+	for f in DirAccess.get_files_at("res://scripts/work/police"):
+		if f.ends_with(".gd"):
+			code += FileAccess.get_file_as_string("res://scripts/work/police/" + f)
+	var seen := {}
+	for m in RegEx.create_from_string("(?:guide|step_to|drive_to|bring)\\([^\"\\n]*\"([a-z_]+)\"").search_all(code):
+		seen[m.get_string(1)] = true
+	t.ok(seen.size() >= 28, "шагов в коде %d" % seen.size())
+	for key: String in seen:
+		t.ok(lines.has(key), "нет строки шага " + key)
+		var help: Dictionary = lines.get("help_" + key, {})
+		t.ok(help.get("uz", "") != "" and help.get("ru", "") != "" and help.has("voice"), "нет подсказки help_" + key)

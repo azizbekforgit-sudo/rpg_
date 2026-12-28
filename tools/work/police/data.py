@@ -159,6 +159,38 @@ SAY = {
     "escort_slow": (*B, "Sekinroq, leytenant! Kolonna orqada qolyapti.", "Потише, лейтенант! Колонна отстаёт."),
     "escort_thanks_ambulance": ("driver", "m2", "Ulgurdik! Rahmat, uka, bir odamning joniga ora kirdingiz.", "Успели! Спасибо, ука, вы человеку жизнь спасли."),
     "escort_thanks_wedding": ("driver", "m4", "Rahmat, o'rtoq kapitan! To'yga kiring, osh tayyor!", "Спасибо, товарищ капитан! Заходите на свадьбу, плов готов!"),
+    # начальник по рации, если игрок стоит без дела: help_<ключ шага>
+    "help_g_go": (*B, "Mashinani yo'l chetidagi ko'k to'rtburchakka qo'y, u shu atrofda yuribdi.", "Поставь машину в синий прямоугольник у дороги, он гуляет рядом."),
+    "help_g_meet": (*B, "Sariq doira o'sha odamning yonida. Mashinadan tush va gaplash.", "Жёлтый круг как раз у него. Выйди из машины и поговори."),
+    "help_g_talk": (*B, "Shoshma, gapini oxirigacha eshit.", "Не спеши, дослушай его."),
+    "help_g_insist": (*B, "Yoniga bor va yana bir marta ayt, ko'nadi.", "Подойди к нему и скажи ещё раз, согласится."),
+    "help_g_run": (*B, "Orqasidan yugur! Uzoqqa bormaydi, charchaydi.", "Беги за ним! Далеко не уйдёт, устанет."),
+    "help_g_cuff": (*B, "Sariq doiraga kirib, unga kishan taq.", "Зайди в жёлтый круг и надень на него наручники."),
+    "help_g_take": (*B, "U seni kutib turibdi. Yoniga qaytib, qo'lidan ol.", "Он стоит и ждёт. Вернись и возьми его под руку."),
+    "help_g_to_car": (*B, "Mashinaning orqa eshigi yonida sariq doira bor, shu yerga olib kel.", "У задней двери машины жёлтый круг, веди его туда."),
+    "help_g_station": (*B, "Hovliga kir, shlagbaum o'zi ochiladi. Ko'k to'rtburchakda to'xta.", "Заезжай во двор, шлагбаум сам откроется. Встань в синий прямоугольник."),
+    "help_e_out": (*B, "Mashinadan tush va orqa eshikdan uni chiqar.", "Выйди из машины и выведи его через заднюю дверь."),
+    "help_g_desk": (*B, "Zinadan ko'tarilib, navbatchi oldidagi sariq doiraga olib kir.", "Поднимись по ступенькам, веди его в жёлтый круг перед дежурным."),
+    "help_st_van": (*B, "Shu yerda tur, furgon yaqin qoldi.", "Стой там, фургон уже близко."),
+    "help_g_shop": (*B, "Do'kon yonida ko'k to'rtburchak bor, mashinani shu yerga qo'y.", "У магазина синий прямоугольник, ставь машину туда."),
+    "help_g_gang": (*B, "Mashinadan tush va eshik oldidagi doiraga yaqinlash.", "Выйди из машины и подойди к кругу у входа."),
+    "help_g_fight": (*B, "O'zingni yo'qotma! Bittadan ur, orqangni ochiq qoldirma.", "Не теряйся! Бей по одному, спину не подставляй."),
+    "help_g_cuff_all": (*B, "Hammasi yotibdi. Doiradan doiraga o'tib, kishan taq.", "Все лежат. Иди от круга к кругу и надевай наручники."),
+    "help_g_pursuit": (*B, "Qizil strelka o'sha mashinaning ustida. Sekin yaqinlash.", "Красная стрелка над его машиной. Подъезжай тихо."),
+    "help_g_chase": (*B, "Oldiga o't va yo'lini to's, yoki chetga qisib to'xtat!", "Обгони и перекрой дорогу, или прижми к обочине!"),
+    "help_g_radar_go": (*B, "Yo'l bo'yida sariq doira bor. Mashinani chetga qo'yib, piyoda kel.", "У дороги жёлтый круг. Оставь машину в стороне и подойди пешком."),
+    "help_g_radar": (*B, "Tepasida qizil raqam yonganini to'xtat, o'zing doiradan chiqma.", "Останавливай тех, у кого над машиной красное число, из круга не уходи."),
+    "help_g_bazaar": (*B, "Mashinani bozor yonidagi ko'k to'rtburchakka qo'y.", "Поставь машину в синий прямоугольник у базара."),
+    "help_g_patrol": (*B, "Piyoda doiradan doiraga yur, atrofga qara.", "Иди пешком от круга к кругу и смотри по сторонам."),
+    "help_g_thief": (*B, "O'g'ri qochyapti, orqasidan yugur! U ham charchaydi.", "Вор убегает, беги за ним! Он тоже устанет."),
+    "help_g_wallet": (*B, "Buvi seni kutyapti, doira uning yonida. Hamyonini ber.", "Бабушка ждёт, круг возле неё. Отдай ей кошелёк."),
+    "help_g_mum": (*B, "Onasi uchastka oldida, ko'chada turibdi. Doiraga bor.", "Мама стоит на улице у участка. Подойди в круг."),
+    "help_g_kid_go": (*B, "Parkka bor, mashinani ko'k to'rtburchakka qo'y.", "Езжай к парку и поставь машину в синий прямоугольник."),
+    "help_g_kid_look": (*B, "Doira eng yaqin bolani ko'rsatadi. Kiyimi to'g'ri kelsa, so'ra.", "Круг показывает ближнего ребёнка. Подходит одежда, тогда спроси."),
+    "help_g_kid_take": (*B, "Bola seni kutib turibdi, qo'lidan ushla.", "Ребёнок ждёт тебя, возьми его за руку."),
+    "help_g_kid_home": (*B, "Onasi uchastka oldida kutyapti, bolani o'shanga olib bor.", "Мама ждёт у участка, веди ребёнка к ней."),
+    "help_g_escort_go": (*B, "Kolonnaning oldida ko'k to'rtburchak bor, o'sha yerga tur.", "Перед колонной синий прямоугольник, вставай туда."),
+    "help_g_escort": (*B, "Belgi ortidan yur, uzoqlashib ketma, sirena yoqilgan bo'lsin.", "Держись метки, не отрывайся, и пусть сирена работает."),
 }
 
 # ---------- подсказки и строки цели ----------
@@ -171,10 +203,11 @@ TEXT = {
     "g_go": ("GPS nuqtasiga bor", "Езжай к точке GPS"), "g_meet": ("Qarzdorni top va gaplash", "Найди должника и поговори"), "g_talk": ("Gaplashyapsan", "Идёт разговор"),
     "g_insist": ("Yana bir bor ayt", "Скажи ещё раз"), "g_run": ("Qochdi! Yetib ol", "Убегает! Догони"), "g_cuff": ("Kishan taq", "Надень наручники"),
     "g_take": ("Uni yoningga ol", "Возьми его под руку"), "g_to_car": ("Xizmat mashinasiga olib bor", "Веди к служебной машине"), "g_station": ("Uchastkaga olib bor", "Вези на участок"),
+    "st_van": ("Furgonni kut", "Подожди фургон"),
     "g_desk": ("Navbatchining oldiga olib kir", "Веди к стойке дежурного"),
     "g_shop": ("Do'konga yetib bor", "Езжай к магазину"), "g_gang": ("Mashinadan tush, ular eshik oldida", "Выйди из машины, они у крыльца"),
     "g_fight": ("Bosqinchilarni yotqiz", "Уложи грабителей"), "g_cuff_all": ("Hammasiga kishan taq", "Надень наручники на всех"),
-    "g_pursuit": ("Qochoqning mashinasiga yaqinlash", "Подъезжай к машине беглеца"), "g_chase": ("Quvib yet va qisib qo'y", "Догони и прижми"),
+    "g_pursuit": ("Qochoqning mashinasiga yaqinlash", "Подъезжай к машине беглеца"), "g_chase": ("Mashinasini to'xtat: yo'lini to's yoki qisib qo'y", "Останови машину: перекрой дорогу или прижми"),
     "g_radar_go": ("Yo'l bo'yidagi postga bor", "Езжай на пост у дороги"), "g_radar": ("60 dan oshganlarni to'xtat", "Останови тех, кто быстрее 60"),
     "g_bazaar": ("Bozorga bor", "Езжай на базар"), "g_patrol": ("Bozorni piyoda aylan", "Обойди базар пешком"), "g_thief": ("O'g'rini ushla", "Догони вора"),
     "g_wallet": ("Hamyonni buviga ber", "Верни кошелёк бабушке"),
@@ -202,7 +235,7 @@ def main():
         tasks=TASKS, lines=lines)
     bad = []
     code = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "scripts/work/police").glob("*.gd"))
-    keys = set(re.findall(r'"((?:e|g|debt|rob|radar|thief|kid|escort|chase)_[a-z_0-9]+)"', code)) | set(re.findall(r'(?:fail|radio)\("([a-z_]+)"', code))
+    keys = set(re.findall(r'"((?:e|g|st|debt|rob|radar|thief|kid|escort|chase)_[a-z_0-9]+)"', code)) | set(re.findall(r'(?:fail|radio)\("([a-z_]+)"', code))
     bad += [f"нет реплики {k}" for k in sorted(keys - set(lines)) if not k.endswith("_")]
     bad += [f"лишняя строка {k}" for k in TEXT if k not in keys]
     import places

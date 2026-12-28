@@ -1338,6 +1338,192 @@
    "uz": "Rahmat, o'rtoq kapitan! To'yga kiring, osh tayyor!",
    "ru": "Спасибо, товарищ капитан! Заходите на свадьбу, плов готов!"
   },
+  "help_g_go": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinani yo'l chetidagi ko'k to'rtburchakka qo'y, u shu atrofda yuribdi.",
+   "ru": "Поставь машину в синий прямоугольник у дороги, он гуляет рядом."
+  },
+  "help_g_meet": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Sariq doira o'sha odamning yonida. Mashinadan tush va gaplash.",
+   "ru": "Жёлтый круг как раз у него. Выйди из машины и поговори."
+  },
+  "help_g_talk": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Shoshma, gapini oxirigacha eshit.",
+   "ru": "Не спеши, дослушай его."
+  },
+  "help_g_insist": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yoniga bor va yana bir marta ayt, ko'nadi.",
+   "ru": "Подойди к нему и скажи ещё раз, согласится."
+  },
+  "help_g_run": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Orqasidan yugur! Uzoqqa bormaydi, charchaydi.",
+   "ru": "Беги за ним! Далеко не уйдёт, устанет."
+  },
+  "help_g_cuff": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Sariq doiraga kirib, unga kishan taq.",
+   "ru": "Зайди в жёлтый круг и надень на него наручники."
+  },
+  "help_g_take": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "U seni kutib turibdi. Yoniga qaytib, qo'lidan ol.",
+   "ru": "Он стоит и ждёт. Вернись и возьми его под руку."
+  },
+  "help_g_to_car": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinaning orqa eshigi yonida sariq doira bor, shu yerga olib kel.",
+   "ru": "У задней двери машины жёлтый круг, веди его туда."
+  },
+  "help_g_station": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Hovliga kir, shlagbaum o'zi ochiladi. Ko'k to'rtburchakda to'xta.",
+   "ru": "Заезжай во двор, шлагбаум сам откроется. Встань в синий прямоугольник."
+  },
+  "help_e_out": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinadan tush va orqa eshikdan uni chiqar.",
+   "ru": "Выйди из машины и выведи его через заднюю дверь."
+  },
+  "help_g_desk": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Zinadan ko'tarilib, navbatchi oldidagi sariq doiraga olib kir.",
+   "ru": "Поднимись по ступенькам, веди его в жёлтый круг перед дежурным."
+  },
+  "help_st_van": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Shu yerda tur, furgon yaqin qoldi.",
+   "ru": "Стой там, фургон уже близко."
+  },
+  "help_g_shop": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Do'kon yonida ko'k to'rtburchak bor, mashinani shu yerga qo'y.",
+   "ru": "У магазина синий прямоугольник, ставь машину туда."
+  },
+  "help_g_gang": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinadan tush va eshik oldidagi doiraga yaqinlash.",
+   "ru": "Выйди из машины и подойди к кругу у входа."
+  },
+  "help_g_fight": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "O'zingni yo'qotma! Bittadan ur, orqangni ochiq qoldirma.",
+   "ru": "Не теряйся! Бей по одному, спину не подставляй."
+  },
+  "help_g_cuff_all": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Hammasi yotibdi. Doiradan doiraga o'tib, kishan taq.",
+   "ru": "Все лежат. Иди от круга к кругу и надевай наручники."
+  },
+  "help_g_pursuit": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qizil strelka o'sha mashinaning ustida. Sekin yaqinlash.",
+   "ru": "Красная стрелка над его машиной. Подъезжай тихо."
+  },
+  "help_g_chase": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Oldiga o't va yo'lini to's, yoki chetga qisib to'xtat!",
+   "ru": "Обгони и перекрой дорогу, или прижми к обочине!"
+  },
+  "help_g_radar_go": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yo'l bo'yida sariq doira bor. Mashinani chetga qo'yib, piyoda kel.",
+   "ru": "У дороги жёлтый круг. Оставь машину в стороне и подойди пешком."
+  },
+  "help_g_radar": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Tepasida qizil raqam yonganini to'xtat, o'zing doiradan chiqma.",
+   "ru": "Останавливай тех, у кого над машиной красное число, из круга не уходи."
+  },
+  "help_g_bazaar": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinani bozor yonidagi ko'k to'rtburchakka qo'y.",
+   "ru": "Поставь машину в синий прямоугольник у базара."
+  },
+  "help_g_patrol": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Piyoda doiradan doiraga yur, atrofga qara.",
+   "ru": "Иди пешком от круга к кругу и смотри по сторонам."
+  },
+  "help_g_thief": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "O'g'ri qochyapti, orqasidan yugur! U ham charchaydi.",
+   "ru": "Вор убегает, беги за ним! Он тоже устанет."
+  },
+  "help_g_wallet": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Buvi seni kutyapti, doira uning yonida. Hamyonini ber.",
+   "ru": "Бабушка ждёт, круг возле неё. Отдай ей кошелёк."
+  },
+  "help_g_mum": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Onasi uchastka oldida, ko'chada turibdi. Doiraga bor.",
+   "ru": "Мама стоит на улице у участка. Подойди в круг."
+  },
+  "help_g_kid_go": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Parkka bor, mashinani ko'k to'rtburchakka qo'y.",
+   "ru": "Езжай к парку и поставь машину в синий прямоугольник."
+  },
+  "help_g_kid_look": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Doira eng yaqin bolani ko'rsatadi. Kiyimi to'g'ri kelsa, so'ra.",
+   "ru": "Круг показывает ближнего ребёнка. Подходит одежда, тогда спроси."
+  },
+  "help_g_kid_take": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Bola seni kutib turibdi, qo'lidan ushla.",
+   "ru": "Ребёнок ждёт тебя, возьми его за руку."
+  },
+  "help_g_kid_home": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Onasi uchastka oldida kutyapti, bolani o'shanga olib bor.",
+   "ru": "Мама ждёт у участка, веди ребёнка к ней."
+  },
+  "help_g_escort_go": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Kolonnaning oldida ko'k to'rtburchak bor, o'sha yerga tur.",
+   "ru": "Перед колонной синий прямоугольник, вставай туда."
+  },
+  "help_g_escort": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Belgi ortidan yur, uzoqlashib ketma, sirena yoqilgan bo'lsin.",
+   "ru": "Держись метки, не отрывайся, и пусть сирена работает."
+  },
   "e_cuff": {
    "uz": "Kishan taqish",
    "ru": "Надеть наручники"
@@ -1426,6 +1612,10 @@
    "uz": "Uchastkaga olib bor",
    "ru": "Вези на участок"
   },
+  "st_van": {
+   "uz": "Furgonni kut",
+   "ru": "Подожди фургон"
+  },
   "g_desk": {
    "uz": "Navbatchining oldiga olib kir",
    "ru": "Веди к стойке дежурного"
@@ -1451,8 +1641,8 @@
    "ru": "Подъезжай к машине беглеца"
   },
   "g_chase": {
-   "uz": "Quvib yet va qisib qo'y",
-   "ru": "Догони и прижми"
+   "uz": "Mashinasini to'xtat: yo'lini to's yoki qisib qo'y",
+   "ru": "Останови машину: перекрой дорогу или прижми"
   },
   "g_radar_go": {
    "uz": "Yo'l bo'yidagi postga bor",

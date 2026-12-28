@@ -20,6 +20,9 @@ var gentle := true ## за побои платят половину; в драк
 var price := 1.0 ## доля платы: побои, наезды
 var runner := {} ## {id, left, node, rest, time}
 var done_line := ""
+var cuff_at := 3 ## номер шага «надень наручники»
+var car_at := 4 ## номер шага «веди к машине»; дальше: на участок, вывести, к стойке
+var _shown := "" ## что уже показано на земле
 var _talk: Array = [] ## [[кто, строка]] подряд
 var _talk_left := 0.0
 var _talk_end := Callable()
@@ -103,6 +106,76 @@ static func _place() -> Dictionary:
 		var got: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/work/police/place.json"))
 		_points = got.points if got is Dictionary else {door = [0, 0, 6]}
 	return _points
+
+
+## правая полоса дороги рядом с точкой: {pos, yaw}, {} дороги нет. Районы ещё не загружены, поэтому по графу
+static func curb(at: Vector3) -> Dictionary:
+	var g := PoliceRail.G
+	var link: Dictionary = g.nearest_link(at / S)
+	var best := {}
+	if link.is_empty():
+		return best
+	for dir: int in [1, -1]:
+		var lanes: int = g.lane_count(link.link, dir)
+		if lanes == 0:
+			continue
+		var lane: Array = g.lane_point(link.link, dir * lanes, clampf(link.t if dir > 0 else 1.0 - link.t, 0.05, 0.95))
+		var pos: Vector3 = lane[0] * S
+		if best.is_empty() or flat(pos, at) < flat(best.pos, at):
+			best = {pos = pos, yaw = atan2(-lane[1].x, -lane[1].z)}
+	return best
+
+
+## шаг и место на земле. pos: точка (жёлтый круг) или машина (метка едет за ней); bare: только метка, без круга.
+## Зови хоть каждый кадр: новое рисуется, когда сменился шаг или цель сдвинулась на метр
+func guide(i: int, key: String, pos: Variant, limit := 180.0, bare := false) -> void:
+	if step_no != i or step_key != key:
+		step_to(i, key, limit)
+		_shown = ""
+	var now: String = str(pos.get_instance_id()) if pos is Object else str((pos as Vector3).snappedf(1.0))
+	if now == _shown:
+		return
+	_shown = now
+	if pos is Vector3 and not bare:
+		walk_zone(pos)
+	else:
+		no_zone()
+		work.aim(pos)
+
+
+## шаг «поставь машину у дороги рядом с точкой»
+func drive_to(i: int, key: String, at: Vector3, limit := 420.0) -> void:
+	step_to(i, key, limit)
+	_shown = ""
+	var road := curb(at)
+	if road.is_empty():
+		walk_zone(at)
+	else:
+		park_zone(road.pos, road.yaw, _room(), true)
+
+
+func _room() -> Vector2:
+	var car := work.car()
+	return Vector2(maxf(3.4, car.half.x * 2.0 + 1.2), car.half.z * 2.0 + 2.4) if car else Vector2(3.4, 8.0)
+
+
+## поставил машину в прямоугольник или пришёл пешком
+func arrived(at: Vector3, r: float) -> bool:
+	return parked() or not game.sys("player").seated() and (near(at, r) or ground_zone.has("pos") and near(ground_zone.pos, 4.0))
+
+
+## где встать у задней двери: слева, а если там стена, справа
+func by_door(car: Car) -> Vector3:
+	var back := 0.0
+	for s: Dictionary in car.seats:
+		back = maxf(back, s.pos.z)
+	var out := Vector3.ZERO
+	for side: float in [1.0, -1.0]: # последней остаётся левая
+		var p := car.to_global(Vector3(side * (car.half.x + 0.9), -car.height, back))
+		if side < 0.0 and out != Vector3.ZERO and not reach(p):
+			break
+		out = p
+	return out
 
 
 ## человек задачи: стоит, драк и машин не боится
@@ -238,7 +311,7 @@ func grab() -> void:
 
 ## беглец больше не бежит. beaten: герой уложил его ударом
 func caught(_id: int, _beaten: bool) -> void:
-	stage("cuffs", 120.0)
+	phase = "caught"
 
 
 # ---------- в машину, на участок, дежурному ----------
@@ -259,13 +332,14 @@ func to_station() -> void:
 		backup()
 		return
 	phase = "car"
-	stage("car", 150.0)
 	work.radio("to_station")
 
 
 func backup() -> void:
 	phase = "van"
-	stage("van", 90.0)
+	step_to(steps_of, "st_van", 90.0)
+	_shown = ""
+	work.aim(null)
 	work.radio("backup")
 	arrest.call_van()
 
@@ -273,8 +347,6 @@ func backup() -> void:
 func _on_seated(_id: int) -> void:
 	phase = "drive"
 	part = 0.6
-	stage("drive", DRIVE_LIMIT)
-	work.aim(station("drop"), "g_station")
 
 
 func _on_delivered(_id: int) -> void:
@@ -287,46 +359,59 @@ func _on_taken() -> void:
 	finish(price, "")
 
 
-## метка и строка задачи следуют за тем, где сейчас задержанный
+## шаг и место на земле следуют за тем, где сейчас задержанный
 func _follow() -> void:
 	if over or arrest.held.is_empty():
 		return
 	var id_: int = arrest.held.keys()[0]
+	var n: Variant = npc(id_)
+	if n == null:
+		return
+	var now := arrest.state(id_)
 	match phase:
+		"caught":
+			if now == "free":
+				guide(cuff_at, "g_cuff", n.pos, 150.0)
 		"car":
 			var car := work.car()
-			if car == null or arrest.state(id_) == "stand" and car.global_position.distance_to(npc(id_).pos) > CAR_NEAR:
+			if now == "seated":
+				phase = "drive"
+			elif car == null or now == "stand" and car.global_position.distance_to(n.pos) > CAR_NEAR:
 				backup()
-			elif arrest.led != 0:
-				_aim(car, "g_to_car")
-			elif arrest.state(id_) == "stand":
-				_aim(npc(id_).pos, "g_take")
+			elif now == "led":
+				guide(car_at, "g_to_car", by_door(car), 150.0)
+			elif now == "stand":
+				guide(car_at, "g_take", n.pos)
 		"drive":
-			if arrest.state(id_) in ["stand", "led"]:
-				var home := flat(npc(id_).pos, station("steps")) < Arrest.STATION + 8.0
+			if now in ["stand", "led"]:
+				var home := flat(n.pos, station("steps")) < Arrest.STATION + 8.0
 				phase = "desk" if home else "car"
 				if home:
 					part = 0.8
-					stage("desk", 150.0)
+			elif now == "seated" and is_instance_valid(n.ride):
+				bring(n.ride, car_at + 1, "g_station", _to_yard)
 		"desk":
-			if arrest.led != 0:
-				_aim(station("desk"), "g_desk")
-			elif arrest.state(id_) == "stand":
-				_aim(npc(id_).pos, "g_take")
-			elif arrest.state(id_) in ["boarding", "seated"]: # посадил обратно
+			if now == "led":
+				guide(car_at + 3, "g_desk", station("hall"), 150.0)
+			elif now == "stand":
+				guide(car_at + 3, "g_take", n.pos)
+			elif now in ["boarding", "seated"]: # посадил обратно
 				phase = "drive"
-				work.aim(station("drop"), "g_station")
 
 
-var _aimed := ""
+## довезти до участка и там вывести из машины. there: рисует, куда ставить машину
+func bring(car: Car, i: int, key: String, there: Callable) -> void:
+	var home := flat(car.global_position, station("steps")) < Arrest.STATION - 1.0
+	if home and step_key != "e_out" and (parked() or not game.sys("player").seated()):
+		guide(i + 1, "e_out", by_door(car), 120.0)
+	elif (step_key != key or step_no != i) and not (home and step_key == "e_out"):
+		there.call()
 
 
-## не чаще, чем сменилась цель: дальность цели считается от этой минуты
-func _aim(pos: Variant, line: String) -> void:
-	var key := line + (str(pos.get_instance_id()) if pos is Object else str((pos as Vector3).snappedf(1.0)))
-	if key != _aimed:
-		_aimed = key
-		work.aim(pos, line)
+func _to_yard() -> void:
+	step_to(car_at + 1, "g_station", DRIVE_LIMIT)
+	_shown = ""
+	park_zone(station("park"), work.place("police").basis.get_euler().y + PI / 2.0, _room(), true)
 
 
 # ---------- бот ----------
@@ -341,7 +426,7 @@ func bot(action: String) -> void:
 				player.teleport(to + Vector3(0.9, 0, 0.3), player.yaw)
 				var car := work.car()
 				if phase == "drive" and car:
-					car.place(Transform3D(car.basis, station("drop") + Vector3(0, car.height, 0)))
+					car.place(Transform3D(car.basis, station("park") + Vector3(0, car.height, 0)))
 					player.teleport(car.global_position + car.global_basis.x * (car.half.x + 0.9) + car.global_basis.z * 0.6, 0.0)
 				elif phase == "car" and car and arrest.led != 0:
 					player.teleport(car.global_position + car.global_basis.x * (car.half.x + 0.9) + car.global_basis.z * 0.6, 0.0)

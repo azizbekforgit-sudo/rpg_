@@ -9,6 +9,7 @@ signal seated(npc: int)
 signal delivered(npc: int)
 signal all_taken ## фургон забрал всех
 
+const Enter := preload("res://scripts/cars/enter.gd")
 const Convoy := preload("res://scripts/life/convoy.gd")
 const S := U.STUD
 # ===== что можно крутить =====
@@ -19,12 +20,12 @@ const AHEAD := 0.12
 const LAG := 3.0 ## м: отстал, подтянуть
 const PULL_UP := 7.5 ## м/с
 const LOSE := 14.0 ## м: герой уехал один, задержанный ждёт на месте
-const DOOR_REACH := 3.2 ## м: от героя до задней двери
+const DOOR_REACH := 5.2 ## м от кузова: дальше, чем «сесть за руль» (enter.gd FIND), значит с задержанным E всегда сажает его
 const PACE := 2.4 ## м/с: сам идёт к двери и к стойке
 const BOARD_MOST := 5.0 ## с: не дошёл, садится сразу
 const STILL := 1.2 ## м/с: медленнее машина стоит
 const STATION := 32.0 ## м от крыльца: тут выводим из машины
-const DESK := 2.8 ## м до стойки
+const DESK := 4.0 ## м до стойки: весь жёлтый круг перед ней
 const VAN := "van"
 const VAN_FAR := [70.0, 120.0] ## м: откуда едет фургон
 const VAN_SPEED := 13.0 ## м/с
@@ -264,7 +265,7 @@ func _go(n: Variant, to: Vector3, pace: float, dt: float) -> bool:
 ## задняя дверь служебной рядом с героем: {car, seat, side, at} или null
 func _door(pos: Vector3) -> Variant:
 	var car := work.car()
-	if car == null or not car.is_inside_tree() or car.linear_velocity.length() > STILL or car.global_position.distance_to(pos) > car.half.z + DOOR_REACH:
+	if car == null or not car.is_inside_tree() or car.linear_velocity.length() > STILL or Enter.hull_distance(car.global_transform, car.half, pos) > DOOR_REACH:
 		return null
 	var people := game.sys("people")
 	var side := -1.0 if car.to_local(pos).x < 0.0 else 1.0
@@ -274,7 +275,7 @@ func _door(pos: Vector3) -> Variant:
 			continue
 		var at := car.to_global(Vector3(side * (car.half.x + 0.45), -car.height, car.seats[i].pos.z))
 		var better: bool = best == null or car.seats[i].pos.x * side > car.seats[best.seat].pos.x * side
-		if _flat(at, pos) < DOOR_REACH and better:
+		if better:
 			best = {car = car, seat = i, side = side, at = at}
 	return best
 
