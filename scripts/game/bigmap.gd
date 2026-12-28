@@ -27,6 +27,8 @@ const NAMES := {
 	"!": ["Цель", "Manzil"], "1": ["Миссии", "Missiyalar"], "Т": ["Такси: пассажир", "Taksi: yo'lovchi"], "К": ["Курьер: заказы", "Kuryer: buyurtmalar"],
 	"Я": ["Твоё такси", "Taksingiz"], "Б": ["Мой транспорт", "Mening ulovim"], "Р": ["Ремонт и мойка", "Ta'mir va moyka"], "Г": ["Автосалон и гараж", "Avtosalon va garaj"], "М": ["Магазины", "Do'konlar"],
 	"П": ["Полиция", "Politsiya"], "Д": ["Двор: спрятаться", "Hovli: yashirinish"], "С": ["Сад: сюда людей", "Bog': odamlar shu yerga"],
+	"w:build": ["Работа: стройка", "Ish: qurilish"], "w:police": ["Работа: полиция", "Ish: politsiya"], "w:fire": ["Работа: пожарные", "Ish: o't o'chirish"],
+	"w:car": ["Служебная машина", "Xizmat mashinasi"], "w:mine": ["Моя машина", "Mening mashinam"],
 	"В": ["Вокзал", "Vokzal"], "Х": ["Хокимият", "Hokimiyat"],
 }
 
@@ -387,6 +389,9 @@ func _text(c: Control, pos: Vector2, text: String, size: int, color: Color, midd
 
 
 func _dot(at: Vector2, mark: String, color: Color, r: float) -> void:
+	if mark.begins_with("w:"): # каска, звезда, пламя, машинка
+		game.sys("work").ui.icon(_top, at, r, mark.substr(2))
+		return
 	_top.draw_circle(at, r + 1.5, Color(0, 0, 0, 0.6))
 	_top.draw_circle(at, r, color)
 	if r >= 8.0 * _unit(): # на мелкой точке букву не прочесть
