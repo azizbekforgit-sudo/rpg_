@@ -1008,6 +1008,11 @@ static func _clock_text(sec: float) -> String:
 func _physics_process(dt: float) -> void:
 	if game == null or not game.is_ready:
 		return
+	var work := game.sys("work")
+	if work and work.busy() and state in ["off", "line"]: # рабочая задача: заказы не приходят
+		if not offer.is_empty():
+			_clear_offer()
+		return
 	var state_ := game.sys("state")
 	var enter := game.sys("enter")
 	if state_ and state_.playing() and enter and enter.car_of_player():
