@@ -120,7 +120,7 @@ func _fresh_start() -> void:
 		play()
 		return
 	_sure = true
-	_fresh.text = "Точно? Место, где вы вышли, забудется"
+	_fresh.text = Words.t("Точно? Место, где вы вышли, забудется")
 
 
 ## миссию можно бросить: всё убирается, начать её заново можно у метки
@@ -160,7 +160,7 @@ func _clear() -> void:
 
 func _button(text: String, call: Callable, gold := false) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = Words.t(text)
 	b.custom_minimum_size = Vector2(300, 46)
 	var s := StyleBoxFlat.new()
 	s.bg_color = ACCENT if gold else Color(0.16, 0.18, 0.22, 0.95)
@@ -186,7 +186,7 @@ func _button(text: String, call: Callable, gold := false) -> Button:
 
 func _label(text: String, size: int, color := Color.WHITE) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = Words.t(text)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	_box.add_child(l)
@@ -250,14 +250,14 @@ func _show_settings(on: bool) -> void:
 func _build_settings() -> void:
 	_label("Настройки", 32, ACCENT)
 	var look: Node = game.sys("look")
-	_button("Графика: " + (look.quality.title() if look else Quality.NAMES[settings.quality]), func() -> void:
+	_button(Words.t("Графика") + ": " + _quality_name(look), func() -> void:
 		_change("quality", (int(settings.quality) + 1) % 4)
 		_build.call_deferred())
-	_button("Язык: " + ("o‘zbekcha" if settings.lang == "uz" else "русский"), func() -> void:
+	_button(Words.t("Язык") + ": " + ("o‘zbekcha" if settings.lang == "uz" else "русский"), func() -> void:
 		_change("lang", "ru" if settings.lang == "uz" else "uz")
 		_build.call_deferred())
-	for row: Array in [["Громкость", "volume", 0.0, 1.0], [Words.t("Голоса"), "voice", 0.0, 1.0], [Words.t("Машины"), "cars", 0.0, 1.0],
-			[Words.t("Остальное"), "other", 0.0, 1.0], [Words.t("Радио"), "radio", 0.0, 1.0],
+	for row: Array in [["Громкость", "volume", 0.0, 1.0], ["Голоса", "voice", 0.0, 1.0], ["Машины", "cars", 0.0, 1.0],
+			["Остальное", "other", 0.0, 1.0], ["Радио", "radio", 0.0, 1.0],
 			["Чувствительность", "sensitivity", 0.3, 2.5]]:
 		_label(row[0], 16)
 		var s := HSlider.new()
@@ -269,8 +269,16 @@ func _build_settings() -> void:
 		s.value_changed.connect(func(v: float) -> void: _change(row[1], v))
 		_box.add_child(s)
 	if FileAccess.file_exists(MUSIC_CREDITS):
-		_button(Words.t("Музыка"), _show_credits.bind(true))
+		_button("Музыка", _show_credits.bind(true))
 	_button("Назад", _show_settings.bind(false), true).grab_focus.call_deferred()
+
+
+## title() качества русский, да и лежит в чужом файле: переводим по словам
+func _quality_name(look: Node) -> String:
+	var text: String = look.quality.title() if look else Quality.NAMES[settings.quality]
+	for word: String in Quality.NAMES:
+		text = text.replace(word, Words.t(word))
+	return text
 
 
 func _show_credits(on: bool) -> void:
@@ -280,7 +288,7 @@ func _show_credits(on: bool) -> void:
 
 ## авторы и лицензии песен радио: список ведёт A4 в assets/music/CREDITS.md
 func _build_credits() -> void:
-	_label(Words.t("Музыка"), 32, ACCENT)
+	_label("Музыка", 32, ACCENT)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(520, minf(360.0, get_viewport().get_visible_rect().size.y - 200.0))
 	_box.add_child(scroll)

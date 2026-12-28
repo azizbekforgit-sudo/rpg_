@@ -70,6 +70,11 @@ const UZ := {
 	"СПРИНТ": "SPRINT", "ЗВОНОК": "JIRING", "ГУДОК": "SIGNAL", "СЛЕЗТЬ": "TUSH", "ОТДЫХ": "DAM", "спринт": "sprint", "звонок": "qo'ng'iroq", "слезть": "tushish", "крутить педали / тормоз": "pedal / tormoz", "толкаться / тормоз": "depsinish / tormoz",
 	"Сесть": "O'tirish", "Велосипед": "Velosiped", "Скутер": "Skuter", "Самокат": "Samokat", "Скейт": "Skeyt",
 	"Поздороваться": "Salomlashish", "Познакомиться": "Tanishish", "Бросить: ну, куда?": "Xo'sh, qayoqqa?", "Молчать": "Jim turish", "Поддержать": "Qo'llab-quvvatlash", "Пошутить": "Hazillashish", "Давайте помолчим": "Keling, jim ketaylik", "Пожелать хорошего дня": "Xayrli kun tilash", "Попросить пять звёзд": "Besh yulduz so'rash",
+	# меню, пауза, настройки
+	"ЕДИНЫЙ ГОРОД · ГЛАВА 1": "YAGONA SHAHAR · 1-BOB", "НАВОИ": "NAVOIY", "Продолжить": "Davom etish", "На место старта": "Boshlang'ich joydan", "Играть": "O'ynash",
+	"Точно? Место, где вы вышли, забудется": "Aniqmi? Chiqqan joyingiz unutiladi", "Настройки": "Sozlamalar", "Выход": "Chiqish", "Загружаю Навои": "Navoiy yuklanmoqda",
+	"Пауза": "Pauza", "Выйти из миссии": "Missiyadan chiqish", "Выход из игры": "O'yindan chiqish", "Графика": "Grafika", "Язык": "Til",
+	"авто": "avto", "низкая": "past", "обычная": "o'rtacha", "красивая": "chiroyli", "Громкость": "Ovoz balandligi", "Чувствительность": "Sezgirlik", "Назад": "Orqaga",
 }
 ## причина провала -> [что попробовать, по-узбекски]
 const TIPS := {
