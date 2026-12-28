@@ -12,6 +12,8 @@ const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг 
 const RATING_TIME := 4.0 ## с: столько виден рейтинг после изменения
 const FAIL_TIME := 4.0 ## с: сколько видно, почему провал и что попробовать
 const HINTS_FOR := 15.0 ## с после посадки: столько виден список клавиш машины
+const HINTS_SHORT := 5 ## строк в коротком списке, остальное по H
+const HINTS_FIRST := ["move_forward", "move_left", "handbrake", "interact", "boost", "map", "horn"] ## что важнее, по первому действию строки
 const LINE := Color(0.72, 0.36, 1.0) ## линия маршрута на мини-карте
 const BG := Color(0.055, 0.063, 0.078, 0.74)
 const ACCENT := Color(1.0, 0.77, 0.18)
@@ -87,6 +89,7 @@ var _rating_left := 0.0
 var _view := VIEW_MIN
 var _kmh := 0.0
 var _hints_on := true
+var _hints_all := false ## открыт весь список клавиш, а не только главные
 var _hints_was := false
 var _hint_time := 0.0
 var _redraw := 0.0
@@ -476,10 +479,15 @@ func _process(dt: float) -> void:
 	var hints_down := Input.is_action_pressed("hints")
 	if hints_down and not _hints_was:
 		if _hints_on and _hint_time >= HINTS_FOR: # спрятался сам: показать снова
-			_hint_time = 0.0
+			_hints_all = false
+		elif not _hints_on:
+			_hints_on = true
+		elif not _hints_all and _driving(): # за рулём: главные -> все -> спрятать
+			_hints_all = true
 		else:
-			_hints_on = not _hints_on
-			_hint_time = 0.0
+			_hints_on = false
+			_hints_all = false
+		_hint_time = 0.0
 	_hints_was = hints_down
 	_say_left -= dt
 	if _say.is_empty() or _say_left <= 0.0:
@@ -516,6 +524,8 @@ func _process(dt: float) -> void:
 	_kmh += (speed * 3.6 - _kmh) * (1.0 - exp(-12.0 * dt))
 	_view += (lerpf(VIEW_MIN, VIEW_MAX, clampf(speed / (160.0 * U.STUD), 0.0, 1.0)) - _view) * (1.0 - exp(-2.0 * dt))
 	_hint_time = _hint_time + dt if car else 0.0
+	if car == null:
+		_hints_all = false
 	if _demo == "car":
 		_kmh = 66.0
 	_arrive()
@@ -631,7 +641,8 @@ func _paint() -> void:
 	if driving:
 		_paint_speed(v, phone, car)
 		if not phone and _hints_on and _hint_time < HINTS_FOR:
-			_paint_hints(v, _car_hints(car))
+			var rows := _car_hints(car)
+			_paint_hints(v, rows if _hints_all else short_hints(rows))
 	elif not phone and _hints_on and _fighting():
 		_paint_hints(v, Keys.TABLE.fight)
 	_paint_bottom(v, phone)
@@ -1052,6 +1063,20 @@ func _car_hints(car: Node3D) -> Array:
 	var kind: String = car.kind if car else "gentra"
 	return Keys.TABLE.car.filter(func(row: Array) -> bool:
 		return row[2] == "" or (kind in ["police", "fire"] if row[2] == "siren" else Car.INFO[kind].get(row[2], false)))
+
+
+## HINTS_SHORT самых нужных строк в порядке таблицы и строка про остальные
+static func short_hints(rows: Array) -> Array:
+	if rows.size() <= HINTS_SHORT:
+		return rows
+	var keep := []
+	for action: String in HINTS_FIRST:
+		for row: Array in rows:
+			if row[0][0] == action and keep.size() < HINTS_SHORT:
+				keep.append(row)
+	var out := rows.filter(func(row: Array) -> bool: return row in keep)
+	out.append([["hints"], "все кнопки", ""])
+	return out
 
 
 func _paint_hints(v: Vector2, rows: Array) -> void:
