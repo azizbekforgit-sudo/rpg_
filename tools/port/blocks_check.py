@@ -11,11 +11,11 @@ sys.path.insert(0, str(ROOT / 'tools/port/streets_lib'))
 from raster import City, outline
 import load
 from friend import houses as friend_parts
+from blocks import STEPS, ends, files, gallery_ways, joined, replaced as rebuilt
 
 SEC = 17.4; STAIR_AT = 6.4; STAIR = 2.6      # секция P5: пролёты 3,2 3,2 | 2,6 лестница | 2,6 3,2 2,6
 DOOR_X = -0.61                               # HouseKit.DOOR_OFF: дверь от середины клетки, в зеркальной секции в другую сторону
 TOWER_W = 5.2; TOWER_D = 5.7             # башня вдоль и поперёк дома
-TOWER_DOOR = 3.17; PORCH_X = 1.25        # дверь башни от торца корпуса (K4: проём с крыльца)
 NEAR = 2.2                                   # деталь старого дома: середина в контуре дома + столько
 STREET_Y = 0.303                             # верх тротуара улиц
 OLD = re.compile(r'/(DetailedBuildings|Buildings|Landmarks)/(Bldg_\d+|s\d+_b\d+)(/|$)')   # дома старой карты
@@ -42,11 +42,8 @@ def rect(h, a0, a1, n0, n1):
 
 def doors(h):
     """середины дверей вдоль местной X"""
-    if h['type'] in ('G7', 'K4', 'D8'):       # один вход в башне (GalleryKit.doors)
-        s = -1 if h['tower'] < 0 else 1
-        inside = abs(h['tower']) == 2
-        end = (-s * TOWER_W / 2 if inside else 0) + s * (h['length'] - (TOWER_W if inside else 0)) / 2
-        return [end + s * (PORCH_X if h['type'] == 'K4' else TOWER_DOOR)]
+    if h['type'] in ('G7', 'K4', 'D8'):       # входы в башнях и ступени на галерею (GalleryKit.doors)
+        return [x for x, _ in gallery_ways(h)]
     if h['type'] == 'S':                      # SchoolKit.doors: вход посередине двора; front >= 500: его нет
         return [] if h.get('front', 0.0) >= 500 else [0.0]
     if h['type'] not in ('P5', 'N'):
@@ -90,10 +87,7 @@ def body_box(h):
     """место нового дома вместе с наружной башней"""
     half, w = h['length'] / 2, h['width'] / 2
     body = rect(h, -half, half, -w, w)
-    if abs(h['tower']) != 1:
-        return body
-    s = h['tower']
-    return body.union(rect(h, s * half, s * (half + TOWER_W), w - TOWER_D, w))
+    return shapely.union_all([body] + [rect(h, s * half, s * (half + TOWER_W), w - TOWER_D, w) for s in ends(h)])
 
 
 def main():
@@ -101,6 +95,10 @@ def main():
     if not path.exists():
         print(f'СТОП: нет {path}. Его пишет tools/port/blocks.py'); raise SystemExit(1)
     H = places(path)
+    rows = {h['id']: h['ids'] for h in joined(rebuilt()) if len(h.get('ids', [])) > 1}      # ряд корпусов это один дом
+    for h in H:
+        if h['id'] in rows:
+            h['ids'] = rows[h['id']]
     P0 = np.load(CACHE / 'P.npy').astype(float); own = np.load(CACHE / 'own.npy', allow_pickle=True)
     cl = json.load(open(CACHE / 'cl.json'))
     names = [str(o) for o in own]
@@ -134,6 +132,7 @@ def main():
     small = np.maximum(size[:, 0], size[:, 2]) < 2.5
     all_houses = json.load(open(ROOT / 'docs/plan16/houses.json', encoding='utf-8'))
     replaced = {h['id'] for h in H}
+    inner = {i for h in H for i in h.get('ids', [])} - replaced; all_houses = [o for o in all_houses if o['id'] not in inner]
 
     def outside(o, q):
         d = q - (o['x'], o['z'])
@@ -170,7 +169,7 @@ def main():
         near = old & (np.abs(along) < h['length'] / 2 + NEAR) & (np.abs(side) < h['width'] / 2 + NEAR) & (clean.top > .45)
         file = hid.split(':')[0]
         if ':' in hid:
-            same = [i for i in np.flatnonzero(near) if names[i].split(':')[0] in (file, '?')]
+            same = [i for i in np.flatnonzero(near) if names[i].split(':')[0] in (*files(h), '?')]
         else:
             z, b = file.split('/')
             same = [i for i in np.flatnonzero(near) if names[i].startswith(z + '/') and f'/{b}/' in names[i] + '/']
@@ -204,13 +203,14 @@ def main():
                 if area > .5:
                     (near_by if neighbour(h, hit) else bad)['окна внутри стен'].append(f'{hid}: сторона «{name}», закрыто {area:.1f} м² из {strip.area:.0f}')
 
-        for n, x in enumerate(doors(h), 1):
-            p = rect(h, x - .05, x + .05, w + .35, w + .45).centroid
+        ways = [(x, 0.) for x in doors(h)] if h['type'] not in ('G7', 'K4', 'D8') else [(x, STEPS if kind == 'steps' else 0.) for x, kind in gallery_ways(h)]
+        for n, (x, out_) in enumerate(ways, 1):      # out_: ступени на галерею выступают во двор, проход считается от них
+            p = rect(h, x - .05, x + .05, w + out_ + .35, w + out_ + .45).centroid
             y = float(ground.at(np.array([p.x]), np.array([p.y]))[3][0])
             y = max(y, 0.0)
             if walk.contains(p) and not road.contains(p):
                 y = max(y, STREET_Y)
-            if h['y'] - y > .2 or y - h['y'] > .2:
+            if h['y'] - y > .2 or y - h['y'] > (.4 if out_ else .2):      # у ступеней земля может быть выше: нижняя ступень в неё уходит
                 bad['дверь не на уровне земли'].append(f'{hid} подъезд {n}: дверь {h["y"]:.2f}, земля {y:.2f}')
             front = rect(h, x - .7, x + .7, w + .05, w + (2.4 if h['type'] == 'S' else 1.5))   # у школы крыльцо со спуском
             hit = [j for j in tree.query(front, 'intersects') if nc.top[solid[j]] > h['y'] + .35 and nc.low[solid[j]] < h['y'] + 2.0
@@ -218,7 +218,7 @@ def main():
             if hit:
                 (near_by if neighbour(h, hit) else bad)['перед дверью занято'].append(f'{hid} подъезд {n}: деталей {len(hit)}')
             # проход от двери: 3 м наружу по ширине 0,8 м пусты, чей бы ни был мешающий предмет
-            way = rect(h, x - .4, x + .4, w + .05, w + 3.0); low, top = h['y'] + .35, h['y'] + 2.0
+            way = rect(h, x - .4, x + .4, w + out_ + .05, w + out_ + 3.0); low, top = h['y'] + .35, h['y'] + 2.0
             a = [j for j in tree.query(way, 'intersects') if nc.top[solid[j]] > low and nc.low[solid[j]] < top and solid_poly[j].intersection(way).area > .005]
             b = [j for j in wall_tree.query(way, 'intersects') if wall_top[j] > low and wall_low[j] < top and wall[j].intersection(way).area > .005]
             c_ = [H[j]['id'] for j in box_tree.query(way, 'intersects') if H[j]['id'] != hid and boxes[j].intersection(way).area > .005]
@@ -238,8 +238,7 @@ def main():
         if a > .5:
             bad['дом на дороге'].append(f'{hid}: {a:.1f} м²')
 
-        if abs(h['tower']) == 1:              # башня снаружи торца
-            s = h['tower']
+        for s in ends(h):                     # башня снаружи торца
             box = rect(h, s * (half + .1), s * (half + TOWER_W), w - TOWER_D, w)
             a = box.intersection(road).area
             if a > .5:
