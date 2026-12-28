@@ -5,7 +5,8 @@ import json, math, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import numpy as np
 from pick import Grid, ROOT, road
-S = json.load(open(ROOT / '.agents/work/spots.json')); G = Grid(-1300, 500, 600, 1900); GB = Grid(200, 900, -600, 0); GP = Grid(-850, -600, -180, 60)
+import park
+S = json.load(open(ROOT / '.agents/work/spots.json')); G = Grid(-1300, 500, 600, 1900); GB = Grid(200, 900, -600, 0); GP = Grid(-850, -600, -180, 60); GC = Grid(0, 350, 0, 330)
 r2 = lambda *p: [round(float(v), 2) for v in p]
 
 def stand(g, x, z, a, b, room=1.0, way=0.0, toward=None):
@@ -84,6 +85,16 @@ tasks = [
     T('grass', 'grass', 0, 2, [70000, 100000], [dict(id=k, at=r2(*p)) for k, p in dict(a=(-653, 1161), b=(-499.5, 1438), c=(-342, 1357)).items()]),
     T('drill', 'drill', 0, 1, [30000, 50000], [dict(id='yard')], car=False, siren=False),
     T('wheel', 'wheel', 0, 3, [120000, 160000], [dict(id='park', at=wheel_at, cabin=[-727.8, 6.8, -53.0])])]
+for t in tasks: # синий прямоугольник для машины
+    for v in t['variants']:
+        g = {'stall': GB, 'cafe': GC, 'park': GP}.get(v['id'], G); n = t['id'] + ':' + v['id']; a = v.get('at'); p = None
+        if t['id'] == 'cat': c = v['cat']; p = park.find(g, n, c[0], c[2], c[1], out=(a[0] - c[0], a[1] - c[2]) if 'balcony' in v['id'] else None)
+        elif t['id'] == 'wheel': c = v['cabin']; p = park.find(g, n, c[0], c[2], c[1] + .4)
+        elif t['id'] == 'fire':
+            f = v['fires'][0]; high = v['kind'] == 'balcony'
+            p = park.find(g, n, f[0], f[2], f[1], out=(a[0] - f[0], a[1] - f[2])) if high else park.find(g, n, a[0], a[1], near=7, far=24)
+        elif t['id'] in ('crash', 'grass'): p = park.find(g, n, *a, near=10 if t['id'] == 'crash' else 14, far=26 if t['id'] == 'crash' else 20)
+        if p: v['park'] = p
 # ключ | кто | голос | узбекский | русский. Без голоса: цели и подсказки, их только читают
 L = '''hire_1|boss|m3|Assalomu alaykum, uka! Kechagina bitta o'g'lon keldi, sirenani eshitib qochib ketdi.|Ассаламу алейкум, ука! Вчера один парень пришёл, сирену услышал и убежал.
 hire_2|boss|m3|Qoida bitta: avval odam, keyin mol-mulk. Bir ming marta aytaman, zerikma.|Правило одно: сначала люди, потом вещи. Повторю тысячу раз, не скучай.
@@ -147,8 +158,7 @@ wheel_3|father|m1|Aka, men oxirgisi. Telefonim tepada qoldi, mayli, qolsin.|Ак
 wheel_thanks|granny|f1|Rahmat, bolam! Endi faqat skameykada o'tiraman.|Спасибо, сынок! Теперь я только на скамейке сижу.
 ask_pole|||Ustundan sirpanib tushish|Съехать по шесту
 ask_drill|||Vaqtga mashq|Учения на время
-ask_ladder|||Zinani ko'tarish|Поднять лестницу
-ask_closer|||Mashinani yaqinroq qo'ying (12 m)|Поставь машину ближе (12 м)
+ask_park|||Mashinani ko'k to'rtburchakka qo'ying|Поставь машину в синий прямоугольник
 ask_climb|||Zinaga chiqish|Подняться по лестнице
 ask_down|||Zinadan tushish|Спуститься по лестнице
 ask_cat|||Mushukni olish|Взять кота
@@ -160,38 +170,66 @@ ask_start|||Mashqni boshlash|Начать учения
 ask_hose|||Yengni olish|Взять рукав
 ask_doll|||Qo'g'irchoqni olish|Взять куклу
 ask_person|||Pastga olib tushish|Спустить вниз
-hold|||Bosib turing|Держи
-cat_drive|||Mashinani mushukka yaqin qo'ying|Поставь машину ближе к коту
-cat_near|||Mashinani yaqinroq qo'ying|Подгони машину ближе
-cat_raise|||Orqadagi pultdan zinani ko'taring|Подними лестницу у пульта сзади
-cat_climb|||Zinadan mushukka chiqing|Поднимись по лестнице к коту
-cat_down|||Mushukni bolaga bering|Отнеси кота ребёнку
+park|||Mashinani ko'k to'rtburchakka qo'ying|Поставь машину в синий прямоугольник
+cat_drive|||Joyga boring|Езжай к месту
+cat_climb|||Mushuk uchun tepaga chiqing|Поднимись за котом
+cat_down|||Mushukni bolaga bering|Отдай кота ребёнку
 school_drive|||Maktabga boring|Езжай к школе
-school_cannon|||Derazalarni mashinadan o'chiring|Туши окна из пушки машины
-school_inside|||Sinfdagi olovni o'chiring|Потуши огонь в классе
-school_people|||Qo'shni sinfga kiring|Зайди в соседний класс
-school_yard|||Hammani hovliga olib chiqing|Выведи всех во двор
+school_park|||Mashinani ko'k to'rtburchakka qo'ying|Поставь машину и туши окна
+school_cannon|||Derazalarni o'chiring: {water} bosib turing|Туши окна из пушки: держи {water}
+school_inside|||Asosiy eshikdan kirib, sinfni o'chiring|Зайди через главный вход и потуши класс
+school_people|||Odamlarni olib chiqing|Выведи людей
+school_yard|||Hovligacha olib boring|Доведи до двора
 fire_drive|||Yong'inga boring|Езжай на пожар
-fire_cannon|||Mashinadan suv seping|Туши из пушки машины
-fire_foot|||Mashinadan tushib, o't o'chirgich bilan o'chiring|Выйди и туши огнетушителем
-fire_ladder|||Mashinani balkon tagiga qo'ying|Поставь машину под балкон
-fire_raise|||Orqadagi pultdan zinani ko'taring|Подними лестницу у пульта сзади
-fire_climb|||Zinadan suv seping|Поднимись и туши с лестницы
+fire_cannon|||Mashinadan o'chiring: {water} bosib turing|Туши из пушки: держи {water}
+fire_foot|||Tushib, o't o'chirgich bilan o'chiring: {water} bosib turing|Выйди и туши огнетушителем: держи {water}
+fire_climb|||Zinadan tepaga chiqing|Поднимись по лестнице
+fire_top|||Zinadan o'chiring: {water} bosib turing|Туши с лестницы: держи {water}
+fire_down|||O'chdi, pastga tushyapmiz|Потушено, спускаемся
 crash_drive|||Avariya joyiga boring|Езжай к месту аварии
 crash_door|||Haydovchi eshigini oching|Вскрой дверь водителя
 crash_carry|||Haydovchini 8 metr nariga olib boring|Отнеси водителя на 8 метров
-crash_engine|||Motorni o'chiring|Потуши мотор
+crash_engine|||Motorni o'chiring: {water} bosib turing|Потуши мотор: держи {water}
 grass_drive|||Yonayotgan dalaga boring|Езжай к горящей траве
-grass_fight|||O'tni o'chiring|Потуши траву
+grass_fight|||Mashinadan o'tni o'chiring: {water} bosib turing|Туши траву из пушки: держи {water}
 drill_start|||Hovlidagi chiziqqa turing|Встань на старт во дворе
 drill_reel|||Yengni oling|Возьми рукав
 drill_hose|||Yengni minoraga torting|Протяни рукав к башне
-drill_up|||Zinadan uchinchi qavatga chiqing|Поднимись на третий этаж
+drill_up|||Zinadan chiqib, qo'g'irchoqni oling|Поднимись в окно и возьми куклу
+drill_out|||Zinadan pastga tushing|Спустись по лестнице
 drill_down|||Qo'g'irchoqni marraga olib tushing|Вынеси куклу к финишу
 wheel_drive|||Parkdagi charxpalakka boring|Езжай к колесу в парке
-wheel_raise|||Orqadagi pultdan zinani ko'taring|Подними лестницу у пульта сзади
-wheel_climb|||Kabinaga chiqing|Поднимись к кабине
-wheel_down|||Odamni pastga olib tushing|Спусти человека вниз'''
+wheel_climb|||Kabinadan odamni oling|Поднимись и сними человека
+wheel_down|||Odamni pastga olib tushing|Спусти человека вниз
+help_park|boss|m3|Mashinani ko'k to'rtburchakka qo'y, qaysi tomoni bilan bo'lsa ham mayli. To'xtasang, yashil bo'ladi.|Поставь машину в синий прямоугольник, хоть передом, хоть задом. Остановишься, он станет зелёным.
+help_cat_drive|boss|m3|Mashinaga o'tir va xaritadagi belgiga hayda.|Садись в машину и езжай по стрелке.
+help_cat_climb|boss|m3|Mashinaning orqasidagi sariq doiraga tur va tugmani bos. Zina o'zi ko'tariladi.|Встань в жёлтый круг сзади машины и нажми кнопку. Лестница поднимется сама.
+help_cat_down|boss|m3|Mushukni bolaga olib bor, sariq doiraga.|Отнеси кота ребёнку, он в жёлтом круге.
+help_school_drive|boss|m3|Maktabga strelka bo'yicha hayda.|Езжай к школе по стрелке.
+help_school_park|boss|m3|Mashinani ko'k to'rtburchakka qo'y, keyin suv.|Сначала поставь машину в синий прямоугольник, потом вода.
+help_school_cannon|boss|m3|Mashinadan tushma. Suv tugmasini bosib tur, to'p o'zi mo'ljalga oladi.|Из машины не выходи. Держи кнопку воды, пушка сама наведётся.
+help_school_inside|boss|m3|Asosiy eshikdan kir, sariq doira olov yonida. Suv tugmasini bosib tur.|Заходи через главный вход, круг стоит у огня. Держи кнопку воды.
+help_school_people|boss|m3|Odamlar qo'shni sinfda. Ustozning oldiga bor va tugmani bos.|Люди в соседнем классе. Подойди к учительнице и нажми кнопку.
+help_school_yard|boss|m3|Hovliga olib chiq, sekin yur, ular orqangdan keladi.|Веди во двор, не спеши, они идут за тобой.
+help_fire_drive|boss|m3|Strelka bo'yicha hayda, sirena yoniq.|Езжай по стрелке, сирена включена.
+help_fire_cannon|boss|m3|Mashinadan tushma. Suv tugmasini bosib tur, to'p o'zi mo'ljalga oladi.|Из машины не выходи. Держи кнопку воды, пушка сама наведётся.
+help_fire_foot|boss|m3|Mashinadan tush, sariq doiraga tur va suv tugmasini bosib tur.|Выйди из машины, встань в жёлтый круг и держи кнопку воды.
+help_fire_climb|boss|m3|Mashinaning orqasidagi sariq doiraga tur va tugmani bos.|Встань в жёлтый круг сзади машины и нажми кнопку.
+help_fire_top|boss|m3|Suv tugmasini bosib tur, balkon oldingda.|Держи кнопку воды, балкон перед тобой.
+help_crash_drive|boss|m3|Strelka bo'yicha hayda, haydovchi kutyapti.|Езжай по стрелке, водитель ждёт.
+help_crash_door|boss|m3|Haydovchi eshigi yonidagi doiraga tur, tugmani to'rt soniya bosib tur.|Встань в круг у двери водителя и держи кнопку четыре секунды.
+help_crash_carry|boss|m3|Odamni sariq doiraga olib bor.|Неси человека в жёлтый круг.
+help_crash_engine|boss|m3|Motor yonidagi doiraga tur va suv tugmasini bosib tur.|Встань в круг у мотора и держи кнопку воды.
+help_grass_drive|boss|m3|Strelka bo'yicha dalaga hayda.|Езжай к полю по стрелке.
+help_grass_fight|boss|m3|Mashinada qol va suv tugmasini bosib tur.|Оставайся в машине и держи кнопку воды.
+help_drill_start|boss|m3|Hovlidagi sariq doiraga tur va tugmani bos.|Встань в жёлтый круг во дворе и нажми кнопку.
+help_drill_reel|boss|m3|Yeng sariq doirada, borib ol.|Рукав в жёлтом круге, иди и возьми.
+help_drill_hose|boss|m3|Yeng bilan minora oldidagi doiraga yugur.|Беги с рукавом к кругу у башни.
+help_drill_up|boss|m3|Zina yonida tugmani bos, o'zing chiqasan. Keyin qo'g'irchoqni ol.|Нажми кнопку у лестницы, герой залезет сам. Потом возьми куклу.
+help_drill_out|boss|m3|Deraza yonidagi doirada tugmani bos.|Нажми кнопку в круге у окна.
+help_drill_down|boss|m3|Qo'g'irchoqni marradagi doiraga olib bor.|Неси куклу в круг у финиша.
+help_wheel_drive|boss|m3|Parkka strelka bo'yicha hayda.|Езжай в парк по стрелке.
+help_wheel_climb|boss|m3|Mashinaning orqasidagi doirada tugmani bos, tepada yana bir marta.|Нажми кнопку в круге сзади машины, наверху ещё раз.'''
 lines = {}
 for row in L.split('\n'):
     k, who, voice, uz, ru = row.split('|'); lines[k] = ({'who': who} if who else {}) | ({'voice': voice} if voice else {}) | dict(uz=uz, ru=ru)

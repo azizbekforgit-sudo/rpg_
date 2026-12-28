@@ -1,9 +1,8 @@
 extends "res://scripts/work/fire/fire_task.gd"
-## Кот на высоте: дерево, балкон, крыша гаража. Машину ближе 12 м, лестница, E: кот в руках, вниз, отдать.
+## Кот на высоте: дерево, балкон, крыша гаража. 4 шага: доехать, поставить машину, подняться (E) и взять (E), отдать (E).
 
 # ===== что можно крутить =====
 const CROWD := ["man_60", "woman_40", "man_20"]
-const AWAY := 9.0 ## м от цели до ребёнка
 # ==============================
 
 var _cat: Node3D
@@ -30,8 +29,9 @@ func begin() -> void:
 	for id_ in _crowd:
 		on_ground(id_)
 	make_ladder(_high)
-	stage("drive", 420.0)
-	work.aim(_low, "cat_drive")
+	steps(4)
+	go("drive", 1, "cat_drive", 420.0)
+	work.aim(park_at())
 
 
 ## сук, на котором видно кота, или гараж
@@ -63,33 +63,33 @@ func play(dt: float) -> void:
 	if not _with:
 		_cat.rotation.y = sin(_phase * 0.7) * 0.8
 		Props.wag(_cat, _phase * 3.0, 0.08)
-	match stage_name:
+	match act:
 		"drive":
-			if near(_low, 30.0):
+			if near(_low, ARRIVE):
 				once(str(_kid), "cat_kid")
-			var car := truck()
-			if near(_high, Ladder.NEAR) and (car == null or ladder.reaches()):
+			if arrived():
 				part = 0.3
-				stage("raise", 180.0)
-				work.aim(ladder.panel() if car else _high, "cat_raise")
-		"raise":
-			if ladder.ready_car() and not ladder.up():
-				if ladder.want < 1.0:
-					work.aim(ladder.panel(), "cat_raise" if ladder.reaches() else "cat_near")
-			else:
-				stage("climb", 180.0)
-				work.aim(_high, "cat_climb")
+				go_park(2)
+		"park":
+			if parked():
+				go_ladder(3, "cat_climb")
 		"climb":
-			if ladder.ready_car() and ladder.want < 1.0: # уехал с места: снова поднимать
-				stage("raise", 180.0)
-			elif ladder.on and ladder.s > ladder.length() * 0.6:
+			if strayed():
+				go_park(2)
+			elif ladder.top():
+				go("take", 3, "cat_climb")
+				work.aim(_high)
 				once("player", "cat_calm")
+		"down":
+			if ladder.phase == "" and ground_zone.is_empty(): # спустился
+				var n: Variant = npc(_kid)
+				walk_zone(n.pos if n != null else _low)
 
 
 func use(pos: Vector3) -> Dictionary:
-	if stage_name == "climb":
+	if act == "take":
 		return e_at(pos, _high, "ask_cat", _take)
-	if stage_name == "down":
+	if act == "down" and ladder.phase == "":
 		return e_at(pos, npc(_kid).pos if npc(_kid) != null else _low, "ask_give", _give)
 	return {}
 
@@ -100,8 +100,10 @@ func _take() -> void:
 	var things := game.sys("things")
 	if things and things.hands:
 		things.hands.carry(_cat)
-	stage("down", 180.0)
-	work.aim(_low, "cat_down")
+	go("down", 4, "cat_down")
+	work.aim(_low)
+	ladder.fold()
+	ladder.down()
 
 
 func _give() -> void:

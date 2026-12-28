@@ -1,15 +1,19 @@
 extends Node3D
-## Лестница на крыше пожарной машины: E сзади, поворачивается к цели и выдвигается до 14 м за 4 с. По ней идут обычным шагом,
-## упасть нельзя: героя держит линия «земля сзади, крыша, конец лестницы». Линия rail без машины это простая приставная лестница.
+## Лестница на крыше пожарной машины. Одно E в жёлтом круге у заднего борта: герой сам подходит, лестница поднимается 4 с,
+## он сам лезет до верха. Наверху дело делает задача и зовёт down(): герой сам спускается к борту.
+## Линия rail без машины это простая приставная лестница: наверху герой сходит в exit_to.
 
 # ===== что можно крутить =====
-const LONG := 14.0 ## м
+const LONG := 17.0 ## м: 14 и запас на то, как встала машина
 const REST := 5.2 ## м: сложенная
 const TIME := 4.0 ## с: поворот и выдвижение
 const TURN_PART := 0.4 ## доля времени на поворот
-const NEAR := 12.0 ## м: ближе этого ставим машину
+const NEAR := 15.0 ## м от машины до цели
 const SHORT := 0.7 ## м: не доходит до цели, чтобы не воткнуться в стену
-const REACH := 2.5 ## м: подсказка E
+const CIRCLE := 1.8 ## м: круг у борта, подсказка E (рисуем 1,5)
+const PACE := 2.0 ## м/с по лестнице
+const LEAVE := 6.0 ## м: герой отошёл, лестница складывается
+const ARMS := {LeftShoulder = Vector3(118, 0, 0), RightShoulder = Vector3(96, 0, 0), LeftElbow = Vector3(34, 0, 0), RightElbow = Vector3(52, 0, 0)}
 const WIDE := [0.84, 0.68, 0.54] ## м: ширина секций
 const COLOR := [Color8(196, 200, 204), Color8(220, 222, 224), Color8(214, 52, 44)]
 # ==============================
@@ -20,12 +24,17 @@ var car: Car
 var target := Vector3.INF
 var k := 0.0 ## 0 сложена, 1 выдвинута
 var want := 0.0
+var phase := "" ## "" на земле, go идёт к лестнице и ждёт её, climb лезет, top наверху, back спускается
 var on := false ## герой на лестнице
+var idle := false ## дело сделано: подсказки больше нет
 var s := 0.0 ## м от земли по линии
 var rail: Array[Vector3] = [] ## точки линии сейчас
 var fixed := false ## приставная, без машины
 var exit_to := Vector3.INF ## наверху герой сходит сюда
 var _parts: Array[MeshInstance3D] = []
+var _locked := false ## это мы не даём сесть в машину
+var _roof := -1.0
+var _walk := Vector3.ZERO ## где герой, пока идёт к борту
 
 
 func _init() -> void:
@@ -70,12 +79,27 @@ func lean(foot: Vector3, top: Vector3) -> void:
 	_parts[0].global_transform = Transform3D(Basis.looking_at(top - foot, Vector3.UP), foot + Vector3.UP * 0.05)
 
 
+## м от середины машины до крыши: лестница лежит на ней, а не внутри кузова
+func roof() -> float:
+	if _roof < 0.0:
+		_roof = car.half.y
+		for node in car.get_children():
+			if node is CollisionShape3D and node.shape is BoxShape3D:
+				_roof = maxf(_roof, node.position.y + node.shape.size.y / 2.0)
+	return _roof
+
+
 func pivot() -> Vector3:
-	return car.global_transform * Vector3(0, car.half.y + 0.1, car.half.z * 0.55)
+	return car.global_transform * Vector3(0, roof() + 0.1, car.half.z * 0.55)
 
 
+## жёлтый круг у заднего борта
 func panel() -> Vector3:
 	return car.global_transform * Vector3(0, -car.height + 0.1, car.half.z + 0.9)
+
+
+func foot() -> Vector3:
+	return rail[0] if fixed else (panel() if ready_car() else Vector3.INF)
 
 
 func ready_car() -> bool:
@@ -84,6 +108,10 @@ func ready_car() -> bool:
 
 func up() -> bool:
 	return fixed or k >= 1.0
+
+
+func top() -> bool:
+	return phase == "top"
 
 
 ## хватает ли длины и близко ли машина
@@ -95,29 +123,66 @@ func reaches() -> bool:
 
 
 func ask(pos: Vector3) -> Dictionary:
-	if on or target == Vector3.INF and not fixed:
+	if phase != "" or idle or target == Vector3.INF and not fixed:
 		return {}
-	var foot := rail[0] if fixed else (panel() if ready_car() else Vector3.INF)
-	if fixed and exit_to.distance_to(pos) < REACH:
-		return {dist = exit_to.distance_to(pos), at = exit_to, text = work.text_of("ask_down"), call = func() -> void:
-			on = true
-			s = length() - 0.3}
-	var d := foot.distance_to(pos)
-	if d > REACH:
+	if fixed and exit_to != Vector3.INF and pos.distance_to(exit_to) < CIRCLE:
+		return {dist = pos.distance_to(exit_to), at = exit_to, task = true, text = work.text_of("ask_down"), call = down}
+	var at_ := foot()
+	if at_ == Vector3.INF or Vector2(pos.x - at_.x, pos.z - at_.z).length() > CIRCLE or absf(pos.y - at_.y) > 1.5:
 		return {}
-	if not fixed and want < 1.0:
-		var ok := reaches() and car.linear_velocity.length() < 0.5
-		return {dist = d, at = foot, text = work.text_of("ask_ladder" if ok else "ask_closer"), wait = not ok, call = func() -> void:
-			if ok:
-				want = 1.0}
-	if not up():
-		return {}
-	return {dist = d, at = foot, text = work.text_of("ask_climb"), call = climb}
+	var ok := fixed or reaches() and car.linear_velocity.length() < 0.5
+	return {dist = pos.distance_to(at_), at = at_, task = true, wait = not ok, text = work.text_of("ask_climb" if ok else "ask_park"),
+		call = climb if ok else func() -> void: pass}
 
 
+## дальше всё само: подойти, поднять, влезть
 func climb() -> void:
-	on = true
-	s = 0.3
+	if phase == "":
+		phase = "go"
+		_walk = game.sys("player").global_position
+		want = 1.0
+		_busy(true)
+
+
+## дело наверху сделано
+func down() -> void:
+	if phase in ["", "top"]:
+		on = true
+		s = length()
+		phase = "back"
+		_busy(true)
+
+
+## шаг закончился: сложить, как только герой на земле
+func fold() -> void:
+	idle = true
+	if phase == "":
+		want = 0.0
+
+
+## ноги героя заняты: управление у лестницы
+func _busy(yes: bool) -> void:
+	var state := game.sys("state")
+	if state and yes:
+		state.hold("ladder", "PLAY")
+	elif state:
+		state.release("ladder")
+	var hands: Node = game.sys("things").get("hands") if game.sys("things") else null
+	if hands and not is_instance_valid(hands.held):
+		hands.arms(ARMS if yes and phase != "go" else {})
+
+
+## пока лестница поднята, за руль и в кабину не сесть
+func _lock(yes: bool) -> void:
+	if yes == _locked or not ready_car():
+		return
+	if yes and car.has_meta("story_locked"): # закрыл кто-то другой: не наше
+		return
+	_locked = yes
+	if yes:
+		car.set_meta("story_locked", true)
+	else:
+		car.remove_meta("story_locked")
 
 
 func length() -> float:
@@ -139,23 +204,26 @@ func at(m: float) -> Vector3:
 func _physics_process(dt: float) -> void:
 	if not fixed:
 		_move(dt)
-	if on:
-		_walk(dt)
+	if phase != "":
+		_carry(dt)
 
 
 func _move(dt: float) -> void:
 	if not ready_car():
+		_locked = false
 		want = 0.0
 		k = 0.0
-		on = false
+		if phase != "":
+			_land(game.sys("player"), work.ground(game.sys("player").global_position))
 		for p in _parts:
 			p.visible = false
 		return
-	var enter := game.sys("enter")
-	if want > 0.0 and enter and enter.car_of_player() == car: # поехали: лестница складывается
-		want = 0.0
-	if on:
+	var player := game.sys("player")
+	if phase != "":
 		want = 1.0
+	elif want > 0.0 and player and (idle or player.global_position.distance_to(panel()) > LEAVE):
+		want = 0.0
+	_lock(phase != "" or want > 0.0 or k > 0.0)
 	var was := k
 	k = move_toward(k, want, dt / TIME)
 	if k <= 0.0 and was <= 0.0:
@@ -188,50 +256,82 @@ func _place() -> void:
 	var now := lerpf(REST, long, smoothstep(TURN_PART, 1.0, k))
 	for i in 3:
 		_parts[i].global_transform = Transform3D(look, from + look * Vector3(0, 0.05 * i, -(now - REST) * i / 2.0))
-	var edge := car.global_transform * Vector3(0, car.half.y + 0.15, car.half.z + 0.15)
+	var edge := car.global_transform * Vector3(0, roof() + 0.15, car.half.z + 0.15)
 	rail = [panel(), edge, from + Vector3.UP * 0.1, from + look * Vector3(0, 0.12, -now)]
 
 
-## герой идёт обычным шагом: сторона, куда жмут, складывается с направлением лестницы
-func _walk(dt: float) -> void:
+## герой сам идёт к борту, вверх, стоит наверху или спускается
+func _carry(dt: float) -> void:
 	var player := game.sys("player")
-	if player == null or player.hp <= 0 or player.seated() or rail.size() < 2:
-		on = false
+	if player == null or player.hp <= 0 or player.seated():
+		_drop()
 		return
-	var here := at(s)
-	var there := at(minf(s + 0.5, length()))
-	if here.distance_to(there) < 0.05:
-		here = at(s - 0.5)
-		there = at(s)
-	var way := Vector3(there.x - here.x, 0, there.z - here.z)
-	if way.length() < 0.05: # почти отвесно
-		way = rail[-1] - rail[0]
-		way.y = 0
-	way = way.normalized()
-	var v: Vector3 = player.velocity
-	var go := Vector3(v.x, 0, v.z)
-	var side := go.dot(way)
-	s += (signf(side) * go.length() if absf(side) > go.length() * 0.3 else 0.0) * dt
-	if s <= 0.0: # внизу: снова на земле
-		on = false
-		player.teleport(rail[0] + Vector3.UP * 0.05, player.yaw)
-		return
-	if s >= length() and exit_to != Vector3.INF:
-		on = false
-		player.teleport(exit_to, player.yaw)
-		return
-	s = minf(s, length())
-	player.global_position = at(s)
-	player.velocity = Vector3(v.x, 0, v.z)
+	if phase == "go":
+		var way: Vector3 = foot() - _walk
+		_walk = _walk.move_toward(foot(), PACE * dt)
+		_step(player, _walk, way, way.length() > 0.12)
+		if way.length() > 0.12:
+			return
+		if not up() or rail.size() < 2:
+			return
+		phase = "climb"
+		on = true
+		s = 0.0
+		_busy(true)
+	match phase:
+		"climb":
+			s = minf(s + PACE * dt, length())
+		"back":
+			s = maxf(0.0, s - PACE * dt)
+	var ahead := at(minf(s + 0.5, length())) - at(maxf(s - 0.5, 0.0))
+	if Vector2(ahead.x, ahead.z).length() < 0.2: # отвесно вдоль борта
+		ahead = rail[-1] - rail[0]
+	_step(player, at(s), ahead, phase != "top")
+	if phase == "climb" and s >= length():
+		if exit_to != Vector3.INF:
+			_land(player, exit_to)
+			return
+		phase = "top"
+		_busy(false) # наверху руки свободны: E и вода снова у игрока
+	elif phase == "back" and s <= 0.0:
+		_land(player, rail[0] + Vector3.UP * 0.05)
+
+
+## ставим героя сами, а скорость даём, чтобы ноги шагали (player гасит её на 2 м/с за шаг)
+func _step(player: Node3D, to: Vector3, look: Vector3, walk := true) -> void:
+	look.y = 0.0
+	player.global_position = to
+	player.velocity = Vector3.ZERO
+	if walk and look.length() > 0.05:
+		look = look.normalized()
+		player.velocity = look * (PACE + 2.0)
+		player.yaw = atan2(-look.x, -look.z)
+
+
+## сошёл с лестницы
+func _land(player: Node3D, to: Vector3) -> void:
+	phase = ""
+	on = false
+	_busy(false)
+	player.teleport(to, player.yaw)
+
+
+## упал или его забрали: лестница больше не держит
+func _drop() -> void:
+	phase = ""
+	on = false
+	_busy(false)
 
 
 ## зовёт задача в end(): герой на земле, крыша как была
 func close() -> void:
-	if on:
-		on = false
+	if phase != "":
 		var player := game.sys("player")
-		if player and not rail.is_empty():
-			player.teleport(rail[0] + Vector3.UP * 0.05, player.yaw)
+		if player and on and not rail.is_empty():
+			_land(player, rail[0] + Vector3.UP * 0.05)
+		else:
+			_drop()
+	_lock(false)
 	if not fixed and ready_car():
 		_show_own(true)
 	want = 0.0

@@ -4,8 +4,8 @@ extends "res://scripts/work/fire/fire_task.gd"
 
 const Draw := preload("res://scripts/world/film_street.gd").Draw
 # ===== что можно крутить =====
-const SEEN := 70.0 ## м: с этого места идёт время огня
-const SPREAD := 28.0 ## с до каждого переноса
+const OFF := 2.6 ## м от огня на балконе до конца лестницы: ближе жжёт
+const SPREAD := 28.0 ## с до каждого переноса, считаем с приезда
 const GROW := 1.2 ## в секунду из 100
 const MINUS := 0.12 ## доли платы за перенос
 # ==============================
@@ -15,6 +15,7 @@ var _ground := Vector3.ZERO
 var _spread := 0
 var _clock := 0.0
 var _count := 0
+var _of := 3 ## шагов
 var _owner := 0
 var _crowd: Array[int] = []
 
@@ -32,9 +33,12 @@ func begin() -> void:
 	for id_: int in _crowd + [_owner]:
 		on_ground(id_)
 	if data.kind == "balcony":
-		make_ladder(_at)
-	stage("drive", 480.0)
-	work.aim(_ground, "fire_drive")
+		var out := Vector3(park_at().x - _at.x, 0, park_at().z - _at.z).normalized()
+		make_ladder(_at + out * OFF)
+	_of = 4 if data.kind in ["balcony", "cafe"] else 3
+	steps(_of)
+	go("drive", 1, "fire_drive", 480.0)
+	work.aim(park_at())
 
 
 func v3h(p: Array) -> Vector3:
@@ -92,37 +96,69 @@ func _scene(kind: String) -> void:
 func play(dt: float) -> void:
 	var left: Array = water.alive()
 	part = clampf(1.0 - float(left.size()) / maxf(1.0, _count), 0.0, 1.0)
-	if near(_ground, SEEN):
+	if act not in ["drive", "down", "thanks"]:
 		_clock += dt
 		water.grow(GROW * dt)
 		if _clock >= SPREAD * (_spread + 1) and _spread < data.spread.size() and not left.is_empty():
 			_fire(data.spread[_spread])
 			_spread += 1
 			work.radio("fire_spread")
-	match stage_name:
+			left = water.alive()
+	var near_: Dictionary = Water.nearest(left, game.focus().global_position)
+	match act:
 		"drive":
-			if near(_ground, 30.0):
+			if arrived():
 				once(str(_owner), "fire_" + str(data.kind))
-				stage("fight", 300.0)
-				work.aim(_at, "fire_" + ("ladder" if ladder else ("foot" if left.is_empty() or not left[0].out else "cannon")))
-		"fight":
-			if left.is_empty():
-				work.say(str(_owner), "fire_thanks")
-				thanks(_crowd + [_owner], maxf(0.5, 1.0 - MINUS * _spread))
+				go_park(2)
+		"park":
+			if not parked():
 				return
-			var line := "fire_foot"
-			var to: Vector3 = left[0].at
-			if ladder and ladder.ready_car() and not ladder.up():
-				line = "fire_raise" if ladder.reaches() else "fire_ladder"
-				to = ladder.panel() if ladder.reaches() else _ground
-			elif ladder:
-				line = "fire_climb"
-			elif left[0].out:
-				line = "fire_cannon"
-			work.aim(to)
-			work.goal(line, _count - left.size(), _count)
+			if ladder:
+				go_ladder(3, "fire_climb")
+			elif not water.alive(true).is_empty():
+				go("cannon", 3, "fire_cannon", 300.0)
+			else:
+				go("foot", _of, "fire_foot", 300.0)
+		"climb":
+			if ladder.top():
+				go("top", 4, "fire_top", 300.0)
+			elif strayed():
+				go_park(2)
+		"cannon", "foot", "top":
+			_fight(left, near_)
+		"down":
+			if ladder.phase == "":
+				_done()
+
+
+func _fight(left: Array, near_: Dictionary) -> void:
+	if left.is_empty():
+		if act == "top": # герой сам спускается, платим уже на земле
+			go("down", 4, "fire_down")
+			ladder.fold()
+			ladder.down()
+		else:
+			_done()
+		return
+	var line := {cannon = "fire_cannon", foot = "fire_foot", top = "fire_top"}[act] as String
+	if act == "foot":
+		go_near_fire(near_)
+	elif act == "cannon":
+		var out: Array = water.alive(true)
+		if out.is_empty(): # остались огни внутри: до них только пешком
+			go("foot", _of, "fire_foot", 300.0)
+			return
+		work.aim(Water.nearest(out, game.focus().global_position).at)
+	else:
+		work.aim(near_.at)
+	count(line, _count - left.size(), _count)
+
+
+func _done() -> void:
+	work.say(str(_owner), "fire_thanks")
+	thanks(_crowd + [_owner], maxf(0.5, 1.0 - MINUS * _spread))
 
 
 func lost_car() -> void:
-	if stage_name != "thanks": # горящую машину убрали: тушить нечего
+	if act != "thanks": # горящую машину убрали: тушить нечего
 		finish(maxf(part, 0.5))

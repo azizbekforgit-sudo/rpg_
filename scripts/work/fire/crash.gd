@@ -30,8 +30,9 @@ func begin() -> void:
 	var traffic := game.sys("traffic")
 	if traffic:
 		traffic.quiet(at, 30.0, 420.0)
-	stage("drive", 480.0)
-	work.aim(_car, "crash_drive")
+	steps(5)
+	go("drive", 1, "crash_drive", 480.0)
+	work.aim(park_at())
 
 
 func _door() -> Vector3:
@@ -46,36 +47,46 @@ func _hood() -> Vector3:
 func play(dt: float) -> void:
 	if not is_instance_valid(_car):
 		return
-	if stage_name != "drive":
+	if act not in ["drive", "park"]:
 		_spent += dt
 	if _spent > BOOM and not _big:
 		_big = true
-		if stage_name != "engine" and stage_name != "thanks":
+		if act not in ["engine", "thanks"]:
 			water.add(_hood(), true, 0.4)
 			work.radio("crash_burn")
-	match stage_name:
+	match act:
 		"drive":
-			if near(_car.global_position, 14.0):
+			if arrived():
 				once(str(_man), "crash_help")
-				stage("door", 240.0)
-				work.aim(_door(), "crash_door")
+				go_park(2)
+		"park":
+			if parked():
+				go("door", 3, "crash_door", 240.0)
+				walk_zone(_door())
 		"carry":
 			_hold_man()
-			if hero().global_position.distance_to(_car.global_position) >= AWAY and near(_away, 4.0):
+			if hero().global_position.distance_to(_car.global_position) >= AWAY * 0.8 and near(ground_zone.pos, 1.5):
 				_lay()
 		"engine":
-			if water.alive().is_empty():
+			var left: Array = water.alive()
+			if left.is_empty():
 				_car.ask_smoke(0)
 				if npc(_man) != null:
 					game.sys("people").set_state(_man, "Walk")
 				work.say(str(_man), "crash_thanks")
 				thanks([], 0.85 if _big else 1.0)
+			else:
+				go_near_fire(left[0])
 
 
 func use(pos: Vector3) -> Dictionary:
-	if stage_name != "door" or _hold_on or not is_instance_valid(_car):
+	if act != "door" or not is_instance_valid(_car):
 		return {}
-	return e_at(pos, _door(), "ask_door", func() -> void: hold(_open))
+	var a := e_at(pos, _door(), "ask_door", func() -> void: hold(_open), _hold_on)
+	if not a.is_empty():
+		a.hold = true
+		a.wait = false
+	return a
 
 
 func _open() -> void:
@@ -92,8 +103,18 @@ func _open() -> void:
 	if things and things.hands:
 		things.hands.arms(things.hands.CARRY)
 	once("player", "crash_hold")
-	stage("carry", 120.0)
-	work.aim(_away, "crash_carry")
+	go("carry", 4, "crash_carry", 120.0)
+	walk_zone(_free_away())
+
+
+## куда отнести: в AWAY м от машины, где свободно; ближе к тому, что сзади
+func _free_away() -> Vector3:
+	var back := _car.global_basis.z
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, PI]:
+		var p := floor_at(_car.global_position + back.rotated(Vector3.UP, turn) * (AWAY + 1.0))
+		if reach(p) and _sees(p, _car.global_position + Vector3.UP):
+			return p
+	return _away
 
 
 ## водитель на руках: лежит перед героем на высоте груди
@@ -115,14 +136,13 @@ func _lay() -> void:
 	game.sys("people").set_state(_man, "Down")
 	if water.alive().is_empty():
 		water.add(_hood(), true, 0.4)
-	stage("engine", 200.0)
-	work.aim(_hood(), "crash_engine")
+	go("engine", 5, "crash_engine", 200.0)
 
 
 func restored(id_: int) -> void:
 	if id_ != _man:
 		return
-	if stage_name in ["drive", "door"] and is_instance_valid(_car):
+	if act in ["drive", "park", "door"] and is_instance_valid(_car):
 		game.sys("people").ride(_man, _car, 0)
 	else:
 		game.sys("people").set_state(_man, "Down")

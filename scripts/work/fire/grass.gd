@@ -27,8 +27,9 @@ func begin() -> void:
 		_grass(p)
 	for i in COUNT:
 		_light(_free.pop_front())
-	stage("drive", 480.0)
-	work.aim(_at, "grass_drive")
+	steps(3)
+	go("drive", 1, "grass_drive", 480.0)
+	work.aim(park_at())
 
 
 func _grass(p: Vector3) -> void:
@@ -59,10 +60,14 @@ func _light(p: Vector3) -> void:
 func play(dt: float) -> void:
 	var left: Array = water.alive()
 	part = clampf(float(_count - left.size()) / (COUNT + _jumped), 0.0, 1.0)
-	if stage_name == "drive":
-		if near(_at, 45.0):
+	if act == "drive":
+		if arrived():
+			go_park(2)
+		return
+	if act == "park":
+		if parked():
 			work.radio("grass_wind")
-			stage("fight", 300.0)
+			go("fight", 3, "grass_fight", 300.0)
 		return
 	_wind -= dt
 	if _wind <= 0.0:
@@ -77,4 +82,4 @@ func play(dt: float) -> void:
 		return
 	var f: Dictionary = Water.nearest(left, game.focus().global_position)
 	work.aim(f.at)
-	work.goal("grass_fight", _count - left.size(), _count)
+	count("grass_fight", _count - left.size(), _count)

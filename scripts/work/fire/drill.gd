@@ -25,8 +25,9 @@ func begin() -> void:
 	ladder.lean(_p.foot, _p.top + Vector3.UP * 0.9 + (_p.foot - _p.top).slide(Vector3.UP).normalized() * 1.1)
 	ladder.exit_to = _p.top + Vector3.UP * 0.05
 	_make_hose()
-	stage("start", 240.0)
-	work.aim(_p.start, "drill_start")
+	steps(6)
+	go("start", 1, "drill_start", 240.0)
+	walk_zone(_p.start)
 
 
 func _make_hose() -> void:
@@ -49,19 +50,26 @@ func play(dt: float) -> void:
 	if _going:
 		_run += dt
 		work.clock(maxf(0.1, SLOW - _run))
-	match stage_name:
+	match act:
 		"hose":
 			var at := hero().global_position
 			if _laid.is_empty() or _laid[-1].distance_to(at) > 0.6 and _laid.size() < 60:
 				_lay(at)
-			if near(_p.foot, 1.8):
+			if in_circle():
 				_lay(_p.foot)
 				part = 0.35
 				work.radio("drill_climb")
-				stage("up", 150.0)
-				work.aim(_p.doll, "drill_up")
-		"down":
-			if near(_p.finish, 2.0) and hero().global_position.y < _p.finish.y + 1.5:
+				go_ladder(4, "drill_up", 150.0)
+		"climb":
+			if ladder.phase == "" and hero().global_position.distance_to(ladder.exit_to) < 1.5: # сам сошёл в окно
+				go("doll", 4, "drill_up", 150.0)
+				walk_zone(_p.doll)
+		"leave":
+			if ladder.phase == "" and hero().global_position.y < _p.finish.y + 1.5:
+				go("finish", 6, "drill_down", 150.0)
+				walk_zone(_p.finish)
+		"finish":
+			if in_circle():
 				_done()
 
 
@@ -76,19 +84,19 @@ func _lay(at: Vector3) -> void:
 
 
 func use(pos: Vector3) -> Dictionary:
-	match stage_name:
+	match act:
 		"start":
 			return e_at(pos, _p.start, "ask_start", func() -> void:
 				_going = true
 				work.radio("drill_go")
-				stage("reel", 120.0)
-				work.aim(_p.hose, "drill_reel"))
+				go("reel", 2, "drill_reel", 120.0)
+				walk_zone(_p.hose))
 		"reel":
 			return e_at(pos, _p.hose, "ask_hose", func() -> void:
 				_lay(_p.hose)
-				stage("hose", 120.0)
-				work.aim(_p.foot, "drill_hose"))
-		"up":
+				go("hose", 3, "drill_hose", 120.0)
+				walk_zone(_p.foot))
+		"doll":
 			return e_at(pos, _p.doll, "ask_doll", _take)
 	return {}
 
@@ -98,8 +106,8 @@ func _take() -> void:
 	var things := game.sys("things")
 	if things and things.hands:
 		things.hands.carry(_doll)
-	stage("down", 150.0)
-	work.aim(_p.finish, "drill_down")
+	go("leave", 5, "drill_out", 150.0)
+	walk_zone(ladder.exit_to)
 
 
 func _done() -> void:

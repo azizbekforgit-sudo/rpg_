@@ -76,6 +76,11 @@
       -444.65,
       7.64,
       1247.98
+     ],
+     "park": [
+      -450.15,
+      1248.48,
+      -158.69
      ]
     },
     {
@@ -94,7 +99,12 @@
       0.28,
       1098.79
      ],
-     "prop": "branch"
+     "prop": "branch",
+     "park": [
+      -409.77,
+      1103.05,
+      22.04
+     ]
     },
     {
      "id": "garage",
@@ -109,7 +119,12 @@
      ],
      "prop": "garage",
      "yaw": -68.4,
-     "girl": true
+     "girl": true,
+     "park": [
+      -429.5,
+      1085.0,
+      -158.68
+     ]
     },
     {
      "id": "tree_2",
@@ -127,7 +142,12 @@
       0.28,
       1441.64
      ],
-     "prop": "branch"
+     "prop": "branch",
+     "park": [
+      -291.44,
+      1442.94,
+      -158.63
+     ]
     },
     {
      "id": "balcony_2",
@@ -140,7 +160,12 @@
       7.64,
       1465.42
      ],
-     "girl": true
+     "girl": true,
+     "park": [
+      -348.36,
+      1473.92,
+      -93.67
+     ]
     }
    ]
   },
@@ -495,6 +520,11 @@
      "owner_at": [
       -539.62,
       1277.03
+     ],
+     "park": [
+      -541.1,
+      1282.99,
+      -111.72
      ]
     },
     {
@@ -537,7 +567,12 @@
       494.96,
       -298.2
      ],
-     "owner": "woman_40"
+     "owner": "woman_40",
+     "park": [
+      492.5,
+      -298.5,
+      21.53
+     ]
     },
     {
      "id": "bins",
@@ -579,7 +614,12 @@
       -333.96,
       1094.84
      ],
-     "owner": "man_60"
+     "owner": "man_60",
+     "park": [
+      -336.0,
+      1089.0,
+      -157.6
+     ]
     },
     {
      "id": "car",
@@ -621,7 +661,12 @@
       -241.97,
       1248.68
      ],
-     "owner": "man_40"
+     "owner": "man_40",
+     "park": [
+      -246.5,
+      1243.0,
+      -159.59
+     ]
     },
     {
      "id": "cafe",
@@ -668,6 +713,11 @@
      "owner_at": [
       152.03,
       161.0
+     ],
+     "park": [
+      140.41,
+      169.21,
+      21.53
      ]
     },
     {
@@ -710,7 +760,12 @@
       -608.41,
       1359.44
      ],
-     "owner": "man_50"
+     "owner": "man_50",
+     "park": [
+      -617.5,
+      1366.5,
+      83.39
+     ]
     }
    ]
   },
@@ -732,7 +787,12 @@
       1255.23
      ],
      "yaw": 240.0,
-     "kind": "sedan"
+     "kind": "sedan",
+     "park": [
+      -525.1,
+      1256.23,
+      -119.95
+     ]
     },
     {
      "id": "b",
@@ -741,7 +801,12 @@
       1094.49
      ],
      "yaw": 294.6,
-     "kind": "pickup"
+     "kind": "pickup",
+     "park": [
+      -338.26,
+      1083.49,
+      -157.6
+     ]
     },
     {
      "id": "c",
@@ -750,7 +815,12 @@
       1350.49
      ],
      "yaw": 243.8,
-     "kind": "sedan"
+     "kind": "sedan",
+     "park": [
+      -657.56,
+      1344.49,
+      63.79
+     ]
     },
     {
      "id": "d",
@@ -759,7 +829,12 @@
       1249.24
      ],
      "yaw": 20.4,
-     "kind": "sedan"
+     "kind": "sedan",
+     "park": [
+      -248.2,
+      1238.24,
+      -159.59
+     ]
     }
    ]
   },
@@ -779,6 +854,11 @@
      "at": [
       -653.0,
       1161.0
+     ],
+     "park": [
+      -668.0,
+      1150.0,
+      -164.29
      ]
     },
     {
@@ -786,6 +866,11 @@
      "at": [
       -499.5,
       1438.0
+     ],
+     "park": [
+      -493.5,
+      1422.0,
+      63.08
      ]
     },
     {
@@ -793,6 +878,11 @@
      "at": [
       -342.0,
       1357.0
+     ],
+     "park": [
+      -327.0,
+      1350.0,
+      -159.49
      ]
     }
    ]
@@ -835,6 +925,11 @@
       -727.8,
       6.8,
       -53.0
+     ],
+     "park": [
+      -734.8,
+      -45.0,
+      21.07
      ]
     }
    ]
@@ -1238,13 +1333,9 @@
    "uz": "Vaqtga mashq",
    "ru": "Учения на время"
   },
-  "ask_ladder": {
-   "uz": "Zinani ko'tarish",
-   "ru": "Поднять лестницу"
-  },
-  "ask_closer": {
-   "uz": "Mashinani yaqinroq qo'ying (12 m)",
-   "ru": "Поставь машину ближе (12 м)"
+  "ask_park": {
+   "uz": "Mashinani ko'k to'rtburchakka qo'ying",
+   "ru": "Поставь машину в синий прямоугольник"
   },
   "ask_climb": {
    "uz": "Zinaga chiqish",
@@ -1290,73 +1381,69 @@
    "uz": "Pastga olib tushish",
    "ru": "Спустить вниз"
   },
-  "hold": {
-   "uz": "Bosib turing",
-   "ru": "Держи"
+  "park": {
+   "uz": "Mashinani ko'k to'rtburchakka qo'ying",
+   "ru": "Поставь машину в синий прямоугольник"
   },
   "cat_drive": {
-   "uz": "Mashinani mushukka yaqin qo'ying",
-   "ru": "Поставь машину ближе к коту"
-  },
-  "cat_near": {
-   "uz": "Mashinani yaqinroq qo'ying",
-   "ru": "Подгони машину ближе"
-  },
-  "cat_raise": {
-   "uz": "Orqadagi pultdan zinani ko'taring",
-   "ru": "Подними лестницу у пульта сзади"
+   "uz": "Joyga boring",
+   "ru": "Езжай к месту"
   },
   "cat_climb": {
-   "uz": "Zinadan mushukka chiqing",
-   "ru": "Поднимись по лестнице к коту"
+   "uz": "Mushuk uchun tepaga chiqing",
+   "ru": "Поднимись за котом"
   },
   "cat_down": {
    "uz": "Mushukni bolaga bering",
-   "ru": "Отнеси кота ребёнку"
+   "ru": "Отдай кота ребёнку"
   },
   "school_drive": {
    "uz": "Maktabga boring",
    "ru": "Езжай к школе"
   },
+  "school_park": {
+   "uz": "Mashinani ko'k to'rtburchakka qo'ying",
+   "ru": "Поставь машину и туши окна"
+  },
   "school_cannon": {
-   "uz": "Derazalarni mashinadan o'chiring",
-   "ru": "Туши окна из пушки машины"
+   "uz": "Derazalarni o'chiring: {water} bosib turing",
+   "ru": "Туши окна из пушки: держи {water}"
   },
   "school_inside": {
-   "uz": "Sinfdagi olovni o'chiring",
-   "ru": "Потуши огонь в классе"
+   "uz": "Asosiy eshikdan kirib, sinfni o'chiring",
+   "ru": "Зайди через главный вход и потуши класс"
   },
   "school_people": {
-   "uz": "Qo'shni sinfga kiring",
-   "ru": "Зайди в соседний класс"
+   "uz": "Odamlarni olib chiqing",
+   "ru": "Выведи людей"
   },
   "school_yard": {
-   "uz": "Hammani hovliga olib chiqing",
-   "ru": "Выведи всех во двор"
+   "uz": "Hovligacha olib boring",
+   "ru": "Доведи до двора"
   },
   "fire_drive": {
    "uz": "Yong'inga boring",
    "ru": "Езжай на пожар"
   },
   "fire_cannon": {
-   "uz": "Mashinadan suv seping",
-   "ru": "Туши из пушки машины"
+   "uz": "Mashinadan o'chiring: {water} bosib turing",
+   "ru": "Туши из пушки: держи {water}"
   },
   "fire_foot": {
-   "uz": "Mashinadan tushib, o't o'chirgich bilan o'chiring",
-   "ru": "Выйди и туши огнетушителем"
-  },
-  "fire_ladder": {
-   "uz": "Mashinani balkon tagiga qo'ying",
-   "ru": "Поставь машину под балкон"
-  },
-  "fire_raise": {
-   "uz": "Orqadagi pultdan zinani ko'taring",
-   "ru": "Подними лестницу у пульта сзади"
+   "uz": "Tushib, o't o'chirgich bilan o'chiring: {water} bosib turing",
+   "ru": "Выйди и туши огнетушителем: держи {water}"
   },
   "fire_climb": {
-   "uz": "Zinadan suv seping",
-   "ru": "Поднимись и туши с лестницы"
+   "uz": "Zinadan tepaga chiqing",
+   "ru": "Поднимись по лестнице"
+  },
+  "fire_top": {
+   "uz": "Zinadan o'chiring: {water} bosib turing",
+   "ru": "Туши с лестницы: держи {water}"
+  },
+  "fire_down": {
+   "uz": "O'chdi, pastga tushyapmiz",
+   "ru": "Потушено, спускаемся"
   },
   "crash_drive": {
    "uz": "Avariya joyiga boring",
@@ -1371,16 +1458,16 @@
    "ru": "Отнеси водителя на 8 метров"
   },
   "crash_engine": {
-   "uz": "Motorni o'chiring",
-   "ru": "Потуши мотор"
+   "uz": "Motorni o'chiring: {water} bosib turing",
+   "ru": "Потуши мотор: держи {water}"
   },
   "grass_drive": {
    "uz": "Yonayotgan dalaga boring",
    "ru": "Езжай к горящей траве"
   },
   "grass_fight": {
-   "uz": "O'tni o'chiring",
-   "ru": "Потуши траву"
+   "uz": "Mashinadan o'tni o'chiring: {water} bosib turing",
+   "ru": "Туши траву из пушки: держи {water}"
   },
   "drill_start": {
    "uz": "Hovlidagi chiziqqa turing",
@@ -1395,8 +1482,12 @@
    "ru": "Протяни рукав к башне"
   },
   "drill_up": {
-   "uz": "Zinadan uchinchi qavatga chiqing",
-   "ru": "Поднимись на третий этаж"
+   "uz": "Zinadan chiqib, qo'g'irchoqni oling",
+   "ru": "Поднимись в окно и возьми куклу"
+  },
+  "drill_out": {
+   "uz": "Zinadan pastga tushing",
+   "ru": "Спустись по лестнице"
   },
   "drill_down": {
    "uz": "Qo'g'irchoqni marraga olib tushing",
@@ -1406,17 +1497,187 @@
    "uz": "Parkdagi charxpalakka boring",
    "ru": "Езжай к колесу в парке"
   },
-  "wheel_raise": {
-   "uz": "Orqadagi pultdan zinani ko'taring",
-   "ru": "Подними лестницу у пульта сзади"
-  },
   "wheel_climb": {
-   "uz": "Kabinaga chiqing",
-   "ru": "Поднимись к кабине"
+   "uz": "Kabinadan odamni oling",
+   "ru": "Поднимись и сними человека"
   },
   "wheel_down": {
    "uz": "Odamni pastga olib tushing",
    "ru": "Спусти человека вниз"
+  },
+  "help_park": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinani ko'k to'rtburchakka qo'y, qaysi tomoni bilan bo'lsa ham mayli. To'xtasang, yashil bo'ladi.",
+   "ru": "Поставь машину в синий прямоугольник, хоть передом, хоть задом. Остановишься, он станет зелёным."
+  },
+  "help_cat_drive": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinaga o'tir va xaritadagi belgiga hayda.",
+   "ru": "Садись в машину и езжай по стрелке."
+  },
+  "help_cat_climb": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinaning orqasidagi sariq doiraga tur va tugmani bos. Zina o'zi ko'tariladi.",
+   "ru": "Встань в жёлтый круг сзади машины и нажми кнопку. Лестница поднимется сама."
+  },
+  "help_cat_down": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mushukni bolaga olib bor, sariq doiraga.",
+   "ru": "Отнеси кота ребёнку, он в жёлтом круге."
+  },
+  "help_school_drive": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Maktabga strelka bo'yicha hayda.",
+   "ru": "Езжай к школе по стрелке."
+  },
+  "help_school_park": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinani ko'k to'rtburchakka qo'y, keyin suv.",
+   "ru": "Сначала поставь машину в синий прямоугольник, потом вода."
+  },
+  "help_school_cannon": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinadan tushma. Suv tugmasini bosib tur, to'p o'zi mo'ljalga oladi.",
+   "ru": "Из машины не выходи. Держи кнопку воды, пушка сама наведётся."
+  },
+  "help_school_inside": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Asosiy eshikdan kir, sariq doira olov yonida. Suv tugmasini bosib tur.",
+   "ru": "Заходи через главный вход, круг стоит у огня. Держи кнопку воды."
+  },
+  "help_school_people": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Odamlar qo'shni sinfda. Ustozning oldiga bor va tugmani bos.",
+   "ru": "Люди в соседнем классе. Подойди к учительнице и нажми кнопку."
+  },
+  "help_school_yard": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Hovliga olib chiq, sekin yur, ular orqangdan keladi.",
+   "ru": "Веди во двор, не спеши, они идут за тобой."
+  },
+  "help_fire_drive": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Strelka bo'yicha hayda, sirena yoniq.",
+   "ru": "Езжай по стрелке, сирена включена."
+  },
+  "help_fire_cannon": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinadan tushma. Suv tugmasini bosib tur, to'p o'zi mo'ljalga oladi.",
+   "ru": "Из машины не выходи. Держи кнопку воды, пушка сама наведётся."
+  },
+  "help_fire_foot": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinadan tush, sariq doiraga tur va suv tugmasini bosib tur.",
+   "ru": "Выйди из машины, встань в жёлтый круг и держи кнопку воды."
+  },
+  "help_fire_climb": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinaning orqasidagi sariq doiraga tur va tugmani bos.",
+   "ru": "Встань в жёлтый круг сзади машины и нажми кнопку."
+  },
+  "help_fire_top": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Suv tugmasini bosib tur, balkon oldingda.",
+   "ru": "Держи кнопку воды, балкон перед тобой."
+  },
+  "help_crash_drive": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Strelka bo'yicha hayda, haydovchi kutyapti.",
+   "ru": "Езжай по стрелке, водитель ждёт."
+  },
+  "help_crash_door": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Haydovchi eshigi yonidagi doiraga tur, tugmani to'rt soniya bosib tur.",
+   "ru": "Встань в круг у двери водителя и держи кнопку четыре секунды."
+  },
+  "help_crash_carry": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Odamni sariq doiraga olib bor.",
+   "ru": "Неси человека в жёлтый круг."
+  },
+  "help_crash_engine": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Motor yonidagi doiraga tur va suv tugmasini bosib tur.",
+   "ru": "Встань в круг у мотора и держи кнопку воды."
+  },
+  "help_grass_drive": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Strelka bo'yicha dalaga hayda.",
+   "ru": "Езжай к полю по стрелке."
+  },
+  "help_grass_fight": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinada qol va suv tugmasini bosib tur.",
+   "ru": "Оставайся в машине и держи кнопку воды."
+  },
+  "help_drill_start": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Hovlidagi sariq doiraga tur va tugmani bos.",
+   "ru": "Встань в жёлтый круг во дворе и нажми кнопку."
+  },
+  "help_drill_reel": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yeng sariq doirada, borib ol.",
+   "ru": "Рукав в жёлтом круге, иди и возьми."
+  },
+  "help_drill_hose": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yeng bilan minora oldidagi doiraga yugur.",
+   "ru": "Беги с рукавом к кругу у башни."
+  },
+  "help_drill_up": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Zina yonida tugmani bos, o'zing chiqasan. Keyin qo'g'irchoqni ol.",
+   "ru": "Нажми кнопку у лестницы, герой залезет сам. Потом возьми куклу."
+  },
+  "help_drill_out": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Deraza yonidagi doirada tugmani bos.",
+   "ru": "Нажми кнопку в круге у окна."
+  },
+  "help_drill_down": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qo'g'irchoqni marradagi doiraga olib bor.",
+   "ru": "Неси куклу в круг у финиша."
+  },
+  "help_wheel_drive": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Parkka strelka bo'yicha hayda.",
+   "ru": "Езжай в парк по стрелке."
+  },
+  "help_wheel_climb": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinaning orqasidagi doirada tugmani bos, tepada yana bir marta.",
+   "ru": "Нажми кнопку в круге сзади машины, наверху ещё раз."
   }
  }
 }

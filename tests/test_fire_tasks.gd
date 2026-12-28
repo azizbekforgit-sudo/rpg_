@@ -37,55 +37,47 @@ func _close(game: Game) -> void:
 
 
 func _run(t: Object, task_id: String) -> void:
-	for with_car: bool in [false, true]:
-		var row: Dictionary = Work.read_jobs().fire.tasks.filter(func(r: Dictionary) -> bool: return r.id == task_id)[0]
-		for v: Dictionary in row.variants:
-			var name_ := "%s:%s%s" % [task_id, v.id, " с машиной" if with_car else ""]
-			var game := await _world()
-			var work: Work = game._systems.work
-			if not with_car:
-				work.jobs.fire.erase("car")
-			work.begin_shift("fire", false)
-			var over := [0, false]
-			work.task_ended.connect(func(_j: String, _t: String, ok: bool) -> void:
-				over[0] += 1
-				over[1] = ok)
-			var people: int = game._systems.people.count()
-			var cars: int = game._systems.cars.all.size()
-			t.ok(work.give(task_id, str(v.id)), name_ + ": не началась")
-			var time := 0.0
-			var water: Node3D = null
-			while over[0] == 0 and time < LONG:
-				time += DT
-				game._systems.people._clock += DT
-				for n: Variant in game._systems.people.all():
-					game._systems.people._advance(n, DT)
-				if work.task:
-					var task: WorkTask = work.task
-					water = task.water
-					if with_car and task.ladder and work.car():
-						_park(work.car(), task)
-						task.ladder._physics_process(DT)
-					task.bot("нажал")
-				work.tick(DT)
-			t.ok(over[0] == 1 and over[1], "%s: не пройдена за %d с, шаг %s" % [name_, LONG, work.task.stage_name if work.task else "конец"])
-			t.ok(water == null or water.alive().is_empty(), name_ + ": огонь остался")
-			await (Engine.get_main_loop() as SceneTree).process_frame
-			t.ok(work.get_children().filter(func(n: Node) -> bool: return n is WorkTask).is_empty(), name_ + ": остались узлы")
-			t.ok(game._systems.people.count() == people, "%s: остались люди: %d" % [name_, game._systems.people.count() - people])
-			t.ok(game._systems.cars.all.size() == cars, name_ + ": остались машины")
-			t.ok(is_equal_approx(game._systems.player.gun_pace, 1.0), name_ + ": шаг героя не вернулся")
-			_close(game)
-
-
-## служебная в 8 м от цели лестницы, на той стороне, куда ведёт метка
-func _park(car: Car, task: WorkTask) -> void:
-	var to: Vector3 = task.ladder.target
-	if to == Vector3.INF:
-		return
-	var low := task.spot(task.data.at)
-	var way := Vector3(low.x - to.x, 0, low.z - to.z).normalized()
-	car.global_position = Vector3(to.x, low.y + car.height, to.z) + way * 8.0
+	var row: Dictionary = Work.read_jobs().fire.tasks.filter(func(r: Dictionary) -> bool: return r.id == task_id)[0]
+	for v: Dictionary in row.variants:
+		var name_ := "%s:%s" % [task_id, v.id]
+		var game := await _world()
+		var work: Work = game._systems.work
+		work.begin_shift("fire", false)
+		var over := [0, false]
+		work.task_ended.connect(func(_j: String, _t: String, ok: bool) -> void:
+			over[0] += 1
+			over[1] = ok)
+		var people: int = game._systems.people.count()
+		var cars: int = game._systems.cars.all.size()
+		t.ok(work.give(task_id, str(v.id)), name_ + ": не началась")
+		var time := 0.0
+		var water: Node3D = null
+		var seen := {} ## шаг -> строка экрана
+		while over[0] == 0 and time < LONG:
+			time += DT
+			game._systems.people._clock += DT
+			for n: Variant in game._systems.people.all():
+				game._systems.people._advance(n, DT)
+			if work.task:
+				var task: WorkTask = work.task
+				water = task.water
+				seen[task.step_no] = task.step_key
+				t.ok(work.has_line(task.step_key), "%s: нет строки шага %s" % [name_, task.step_key])
+				if task.ladder:
+					task.ladder._physics_process(DT)
+				task.bot("нажал")
+			work.tick(DT)
+		t.ok(over[0] == 1 and over[1], "%s: не пройдена за %d с, шаг %s" % [name_, LONG, work.task.act if work.task else "конец"])
+		t.ok(time < 200.0, "%s: кончил сторож, а не игрок: %d с" % [name_, time])
+		t.ok(seen.keys() == range(1, seen.size() + 1), "%s: шаги не по порядку: %s" % [name_, seen])
+		t.ok(water == null or water.alive().is_empty(), name_ + ": огонь остался")
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		t.ok(work.get_children().filter(func(n: Node) -> bool: return n is WorkTask).is_empty(), name_ + ": остались узлы")
+		t.ok(game._systems.people.count() == people, "%s: остались люди: %d" % [name_, game._systems.people.count() - people])
+		t.ok(game._systems.cars.all.size() == cars, name_ + ": остались машины")
+		t.ok(is_equal_approx(game._systems.player.gun_pace, 1.0), name_ + ": шаг героя не вернулся")
+		t.ok(work.car() == null or not work.car().has_meta("story_locked"), name_ + ": в машину больше не сесть")
+		_close(game)
 
 
 func test_fire_cat(t: Object) -> void:
@@ -116,11 +108,11 @@ func test_fire_wheel(t: Object) -> void:
 	await _run(t, "wheel")
 
 
-## герой на лестнице: доходит до верха, не падает, внизу сходит на землю
+## одно E: герой сам подходит, лестница поднимается, он наверху; down() возвращает к борту; сесть в машину пока нельзя
 func test_fire_ladder(t: Object) -> void:
 	var game := await _world()
 	var work: Work = game._systems.work
-	var car: Car = game._systems.cars.spawn("fire", Vector3.ZERO, 0.0)
+	var car: Car = game._systems.cars.spawn("fire", Vector3(0, 1, 0), 0.0)
 	var l := Ladder.new()
 	l.game = game
 	l.work = work
@@ -129,31 +121,42 @@ func test_fire_ladder(t: Object) -> void:
 	game.get_meta("root").add_child(l)
 	l.set_physics_process(false)
 	var player: Node3D = game._systems.player
+	t.ok(l.roof() > 1.5, "лестница внутри кузова: крыша %.1f м" % l.roof())
 	t.ok(l.reaches(), "машина рядом, а лестница не достаёт")
-	player.global_position = l.panel()
+	player.global_position = l.panel() + Vector3(4, 0, 0)
+	t.ok(l.ask(player.global_position).is_empty(), "подсказка вне круга")
+	player.global_position = l.panel() + Vector3(1.2, 0, 0.3)
 	var a: Dictionary = l.ask(player.global_position)
-	t.ok(not a.is_empty() and not a.wait, "нет подсказки у пульта")
+	t.ok(not a.is_empty() and not a.wait and a.get("task", false), "нет подсказки в круге")
 	a.call.call()
 	var time := 0.0
-	while not l.up() and time < 10.0:
+	var last := player.global_position
+	while not l.top() and time < 40.0:
 		l._physics_process(DT)
 		time += DT
-	t.near(time, Ladder.TIME, 0.3, "время подъёма")
-	t.ok(l.length() <= Ladder.LONG + 9.0 and l.rail[-1].distance_to(l.target) < 1.2, "конец не у цели: %.1f м" % l.rail[-1].distance_to(l.target))
-	a = l.ask(player.global_position)
-	a.call.call()
-	for i in 200:
-		var ahead: Vector3 = l.at(minf(l.s + 0.5, l.length())) - l.at(l.s)
-		player.velocity = Vector3(ahead.x, 0, ahead.z).normalized() * 4.5 + Vector3.DOWN * 3.0 if ahead.length() > 0.01 else Vector3.ZERO
+		t.ok(player.global_position.distance_to(last) <= Ladder.PACE * DT + 0.05 or l.phase == "climb" and l.s <= 0.3, "герой прыгнул")
+		last = player.global_position
+		t.ok(car.has_meta("story_locked"), "в машину можно сесть")
+	t.ok(l.top() and time < 20.0, "наверх за %.0f с" % time)
+	t.ok(player.global_position.distance_to(l.target) < 1.2, "наверху не у цели: %.1f м" % player.global_position.distance_to(l.target))
+	t.ok(player.global_position.distance_to(l.rail[-1]) < 0.05, "герой сошёл с линии")
+	t.ok(l.ask(player.global_position).is_empty(), "наверху лишняя подсказка")
+	l.down()
+	time = 0.0
+	while l.phase != "" and time < 40.0:
 		l._physics_process(DT)
-		t.ok(player.global_position.distance_to(l.at(l.s)) < 0.05, "герой сошёл с линии")
-	t.near(l.s, l.length(), 0.1, "не дошёл до верха")
-	for i in 400:
-		var back: Vector3 = l.at(maxf(l.s - 0.5, 0.0)) - l.at(l.s)
-		player.velocity = Vector3(back.x, 0, back.z).normalized() * 4.5
-		if l.on:
-			l._physics_process(DT)
-	t.ok(not l.on and player.global_position.y < 0.6, "не спустился: %.1f м" % player.global_position.y)
+		time += DT
+	t.ok(player.global_position.distance_to(l.panel()) < 0.3, "не спустился к борту")
+	l._physics_process(DT)
+	t.ok(l.up() and not l.ask(player.global_position).is_empty(), "второй раз не подняться")
+	l.fold()
+	for i in 60:
+		l._physics_process(DT)
+	t.ok(l.k == 0.0 and not car.has_meta("story_locked"), "лестница не сложилась")
+	car.global_position += Vector3(40, 0, 0)
+	l.idle = false
+	a = l.ask(l.panel())
+	t.ok(not a.is_empty() and a.wait, "далеко, а подняться можно")
 	l.close()
 	_close(game)
 
@@ -187,9 +190,12 @@ func test_fire_book(t: Object) -> void:
 		t.ok(str(l.get("uz", "")) != "" and str(l.get("ru", "")) != "", "нет перевода: " + key)
 		voiced += int(l.has("voice"))
 	t.ok(voiced >= 50, "мало живых реплик: %d" % voiced)
+	for key: String in book.lines: # подсказка по рации есть у каждого шага, и у каждой подсказки есть шаг
+		if key.begins_with("help_"):
+			t.ok(book.lines.has(key.trim_prefix("help_")), "подсказка без шага: " + key)
 	for row: Dictionary in book.tasks:
 		t.ok(book.lines.has("brief_" + row.id), "нет вводной " + row.id)
-	var find := RegEx.create_from_string("\"((?:ask|cat|school|fire|crash|grass|drill|wheel)_[a-z0-9_]+)\"")
+	var find := RegEx.create_from_string("\"((?:ask|cat|school|fire|crash|grass|drill|wheel|help)_[a-z0-9_]+)\"")
 	for file: String in DirAccess.get_files_at("res://scripts/work/fire"):
 		if not file.ends_with(".gd"):
 			continue
