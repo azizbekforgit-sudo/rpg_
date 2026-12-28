@@ -190,6 +190,8 @@ func start() -> void:
 			var at := Vector3(p.x, p.y, p.z) * U.STUD
 			if p.kind == "atm":
 				_atms.append(at)
+			elif game.sys("shop") and str(p.get("name")) == "Korzinka":
+				pass # тут настоящий магазин (scripts/shop), кнопка «МАГАЗИН» не нужна
 			elif is_shop(p.kind, p.get("name")):
 				_shops.append(at)
 	var player := game.sys("player")
@@ -224,6 +226,17 @@ func add(n: int, why: String) -> bool:
 func spend(n: int, why: String) -> bool:
 	if not spend_from(_profile(), n, why):
 		return false
+	_tell()
+	return true
+
+
+## картой из банка: касса магазина
+func spend_card(n: int, why: String) -> bool:
+	var profile := _profile()
+	if not valid(n) or int(profile.bank) < n:
+		return false
+	profile.bank = int(profile.bank) - n
+	profile.stats[why] = int(profile.stats.get(why, 0)) - n
 	_tell()
 	return true
 
