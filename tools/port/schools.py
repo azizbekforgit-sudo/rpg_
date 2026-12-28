@@ -11,6 +11,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[2];OUT=ROOT/'assets/blocks/schools
 WIDTH,LEN=15.6,{'M':70.2,'S':52.2}                 # как в scripts/world/school_std.gd
 GYM,PASSAGE,FENCE=(24.,12.),3.,12.
 SHIFT,SIDE=20,8                                     # м: сколько можно сдвинуть вдоль улицы и поперёк
+GATE,STEP=2.,.36                                    # м: половина прохода в старом заборе, высота ступеньки
 GAP=2.                                              # м до чужих домов
 # номер школы: из имени района, у остальных с вывески на карте (assets/*/extra.json)
 NUMBER=dict(minoralar_maktab=23,vosxod_maktab=6,mikro5_maktab=1,mikro8_maktab=8,kino_maktab_13=13,mikro7_maktab_19=19,gum_maktab_blok=0,
@@ -112,21 +113,41 @@ def main(dry=False):
             front=1
             if free(shape(x,z,yaw,kind,gym,2),.5) and not paths_cut(rect(x,z,yaw,-LEN[kind]/2,LEN[kind]/2,WIDTH/2,WIDTH/2+FENCE)):front=2
         place=shape(x,z,yaw,kind,gym,front);solid=shape(x,z,yaw,kind,gym,0);placed.append(place)
-        out.append(dict(id=name,n=NUMBER.get(name,0),title=title(name),kind=kind,gym=gym,front=front,x=round(x,3),y=level[main_['id']],z=round(z,3),yaw=round(yaw,5),old=[h['id'] for h in old],
+        # старый забор школы напротив входа: проход GATE, остаток рисует SchoolStd (rails)
+        co,si=math.cos(yaw),math.sin(yaw);rails=[];cut_=[];y0=level[main_['id']]
+        strip=rect(x,z,yaw,-1.8,1.8,WIDTH/2+.1,WIDTH/2+30)
+        flat=np.sort(size[near][:,[0,1,2]],1);cross=(flat[:,2]>14)&(flat[:,2]<90)&(top[near]>y0+STEP)&(top[near]<y0+3)&(low[near]<y0+2.2)&shapely.intersects(pts,strip)
+        cross&=np.array([shapely.oriented_envelope(q).area/max(size[i].max(),.1)<.6 for i,q in zip(near,pts)])
+        for i in near[cross][np.argsort(-size[near[cross]].max(1))]:
+            q=poly[i]-(x,z);loc=np.stack([q[:,0]*co-q[:,1]*si,q[:,0]*si+q[:,1]*co],1);e=np.argsort(loc[:,0]);a,b_=loc[e[:2]].mean(0),loc[e[2:]].mean(0)
+            if any(abs(np.interp(0,(r[0],r[2]),(r[1],r[3]))-np.interp(0,(a[0],b_[0]),(a[1],b_[1])))<.6 for r in cut_):continue
+            seg=shapely.LineString([(x+v[0]*co+v[1]*si,z-v[0]*si+v[1]*co) for v in(a,b_)])
+            line=(shapely.distance(shapely.points(P[near][:,[3,11]]),seg)<.35)&(top[near]<y0+3)&(top[near]>y0+.17)&(size[near].max(1)<90)
+            if not (file_[near][line]==name).any():continue                 # чужой забор не трогаем
+            cut_.append((a[0],a[1],b_[0],b_[1]));rest|=line
+            at=lambda v:float(np.interp(v,(a[0],b_[0]),(a[1],b_[1])))
+            edge=LEN[kind]/2+.5 if front==2 and at(0)<WIDTH/2+FENCE+.5 else GATE      # внутри нового двора старый забор не нужен
+            for u,v in((a[0],-edge),(edge,b_[0])):
+                if v-u>.5:rails.append([round(float(t),2) for t in(u,at(u),v,at(v))])
+        if rails:print('  проход в старом заборе',name,rails)
+        out.append(dict(id=name,rails=rails,n=NUMBER.get(name,0),title=title(name),kind=kind,gym=gym,front=front,x=round(x,3),y=level[main_['id']],z=round(z,3),yaw=round(yaw,5),old=[h['id'] for h in old],
             _rest=near[rest],_place=place,_solid=solid,_mine=mine,_stand=stand))
-        print(f"{name}: {kind} зал {int(gym)} двор {front} сдвиг {a},{b} м, до дороги {to_road(yaw,x,z):.0f} м, снято своих деталей {int(rest.sum())}, троп через здание {sum(l.intersects(solid) for l in feet[feet_tree.query(solid,'intersects')])}")
+        print(f"{name}: {kind} зал {int(gym)} двор {front} сдвиг {best[4]},{best[5]} м, до дороги {to_road(yaw,x,z):.0f} м, снято своих деталей {int(rest.sum())}, троп через здание {sum(l.intersects(solid) for l in feet[feet_tree.query(solid,'intersects')])}")
     cut=sorted({int(i)+1 for s in out for i in feet_tree.query(s['_solid'],'intersects')} | {int(i)+1 for s in out if s['front']==2 for i in feet_tree.query(s['_place'],'intersects')})      # тропинки людей сквозь школу
     # прячем: остатки старых корпусов и всё, что выше земли на месте новой школы
     rows=[P]+[solids(ROOT/'assets'/k,None) for k in('map','districts')];parts=[P[np.concatenate([s['_rest'] for s in out])][:,[3,7,11]]]
+    ghost=cKDTree(P[:,[3,7,11]])
     for R in rows:
         po,_=outline(R);h=np.abs(R[:,4:7]).sum(1)/2;t=cKDTree(R[:,[3,11]]);wide=np.abs(po-R[:,None,[3,11]]).max((1,2))
         for s in out:
-            k=np.array(t.query_ball_point((s['x'],s['z']),80),int);k=k[(R[k,7]+h[k]>s['y']+.17)&(wide[k]<40)];g=shapely.make_valid(shapely.polygons(po[k]))
+            k=np.array(t.query_ball_point((s['x'],s['z']),80),int);k=k[(R[k,7]+h[k]>s['y']+.17)&((wide[k]<40)|(R is not P)&(wide[k]<90)&(R[k,7]-h[k]>s['y']+2)&shapely.within(shapely.points(R[k][:,[3,11]]),s['_solid']))];g=shapely.make_valid(shapely.polygons(po[k]))
             parts.append(R[k[shapely.intersects(g,s['_solid'].buffer(.25))|(shapely.intersects(g,s['_place'])&(R[k,7]+h[k]>.3))]][:,[3,7,11]])
             if R is not P:                          # твёрдые двойники и невидимые стены старых корпусов
                 m=shapely.intersects(g,s['_mine'].buffer(.3))&shapely.within(shapely.centroid(g),s['_mine'].buffer(1.5))&(R[k,7]+h[k]>.6)
                 if s['_stand'] is not None:m&=~shapely.within(g,s['_stand'].buffer(2))
                 parts.append(R[k[m]][:,[3,7,11]])
+                # невидимые коробки на дорожке к главному входу
+                m=(ghost.query(R[k][:,[3,7,11]],distance_upper_bound=.06)[0]>.06)&shapely.intersects(g,rect(s['x'],s['z'],s['yaw'],-4,4,WIDTH/2,WIDTH/2+24))&(R[k,7]+h[k]<s['y']+4.5)&(wide[k]<10);parts.append(R[k[m]][:,[3,7,11]])
     parts=np.unique(np.round(np.concatenate(parts),3),axis=0)
     signs=[]
     for k in('map','districts'):

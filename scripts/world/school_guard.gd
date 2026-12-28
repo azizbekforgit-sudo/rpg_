@@ -5,7 +5,7 @@ extends Node
 const SHOW := 45.0 ## м до поста
 const HIDE := 60.0
 const LOOK := 6.0 ## м: поворачивается к герою
-const POST := Vector3(-3.5, SchoolStd.LOW, 5.2) ## сбоку от стола, в осях школы
+const POST := Vector3(-3.5, SchoolStd.LOW, 4.6) ## сбоку от стола, в осях школы
 const EVERY := 0.4
 
 var game: Game

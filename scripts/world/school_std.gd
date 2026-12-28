@@ -67,7 +67,8 @@ static var _rooms := {} ## "вид|этаж" -> комнаты
 
 # ---------------------------------------------------------------- договор (docs/fix/PLAN.md, задача 12)
 
-## все новые школы: {id, xf, kind, gym, n, front (0 ничего, 1 площадка и флаг, 2 ещё забор), title, old: [номера старых корпусов]}
+## все новые школы: {id, xf, kind, gym, n, front (0 ничего, 1 площадка и флаг, 2 ещё забор), title, old: [номера старых корпусов],
+## rails: [[x0, z0, x1, z1]] в осях школы, остатки старого забора по бокам от прохода ко входу}
 static func all() -> Array:
 	if not _loaded:
 		_loaded = true
@@ -75,7 +76,7 @@ static func all() -> Array:
 		if FileAccess.file_exists(FILE):
 			for r: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(FILE)).schools:
 				_all.append({id = str(r.id), xf = Transform3D(Basis(Vector3.UP, float(r.yaw)), Vector3(r.x, r.y, r.z)), kind = str(r.kind),
-					gym = bool(r.gym), n = int(r.n), front = int(r.front), title = str(r.title), old = r.old})
+					gym = bool(r.gym), n = int(r.n), front = int(r.front), title = str(r.title), old = r.old, rails = r.get("rails", [])})
 	return _all
 
 
@@ -855,10 +856,32 @@ static func _label(text: String, at: Vector3, n: Vector3, high: float, color: Co
 	return out
 
 
-## вывеска над входом и номер на воротах
+## столкновения остатков старого забора. Линия чуть косая, поэтому кусками по 2 м вдоль осей школы
+static func rails_solid(school: Dictionary) -> Array:
+	var out := []
+	for r: Array in school.rails:
+		var a := Vector2(r[0], r[1])
+		var c := Vector2(r[2], r[3])
+		var n := maxi(1, ceili(a.distance_to(c) / 2.0))
+		for i in n:
+			var p := a.lerp(c, float(i) / n)
+			var q := a.lerp(c, float(i + 1) / n)
+			_box(out, minf(p.x, q.x) - 0.03, maxf(p.x, q.x) + 0.03, 0, FENCE_H, minf(p.y, q.y) - 0.03, maxf(p.y, q.y) + 0.03)
+	return out
+
+
+## вывеска над входом и номер на воротах, здесь же остатки старого забора: они у каждой школы свои
 static func signs(school: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	var title: String = school.title
+	if not school.rails.is_empty():
+		var b := HouseKit.Build.new()
+		for r: Array in school.rails:
+			_fence(b, Vector3(r[0], 0, r[1]), Vector3(r[2], 0, r[3]), Color8(70, 84, 104), 0)
+		var fence := MeshInstance3D.new()
+		fence.mesh = b.commit()
+		fence.material_override = material()
+		root.add_child(fence)
 	root.add_child(_label(title, Vector3(0, LOW + 2.9 + 0.77, ZF + PORCH.y + 0.17), Vector3.BACK, 0.42, BLUE, 180.0, 10.0))
 	if school.front > 1:
 		var short := "%d-MAKTAB" % school.n if school.n > 0 else "MAKTAB"
