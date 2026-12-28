@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Главное меню (камера облетает хокимият), пауза по Esc и настройки. В снимках и тестах главного меню нет.
-## Настройки лежат в save: settings = {quality, volume, voice, cars, other, radio, sensitivity, lang}. quality: 0 авто, 1..3 (world/quality.gd).
+## Настройки лежат в save: settings = {quality, volume, voice, cars, other, radio, sensitivity, lang, fullscreen, fps}. quality: 0 авто, 1..3 (world/quality.gd).
+## fps: предел кадров в секунду, 0 без предела.
 
 const CENTER := Vector2(-17, 8) ## хокимият, studs
 const ORBIT := 55.0 ## м
@@ -11,7 +12,11 @@ const GameCamera := preload("res://scripts/cars/game_camera.gd")
 const Words := preload("res://scripts/game/words.gd")
 const Sounds := preload("res://scripts/game/sounds.gd")
 const MUSIC_CREDITS := "res://assets/music/CREDITS.md"
-const DEFAULTS := {quality = 0, volume = 0.8, voice = 1.0, cars = 1.0, other = 1.0, radio = 0.8, sensitivity = 1.0, lang = "ru"}
+const DEFAULTS := {quality = 0, volume = 0.8, voice = 1.0, cars = 1.0, other = 1.0, radio = 0.8, sensitivity = 1.0, lang = "ru", fullscreen = false, fps = 0}
+const FPS: Array[int] = [30, 60, 0]
+## раздел страницы «Управление» -> режимы Keys.TABLE
+const KEY_PAGES := [["Пешком", ["foot", "fight"]], ["В машине", ["car"]], ["Велосипед", ["bike"]], ["Скутер", ["moped"]],
+	["Самокат", ["kick"]], ["Скейт", ["skate"]], ["Меню", ["menu"]]]
 
 var game: Game
 var settings := DEFAULTS.duplicate()
@@ -29,6 +34,7 @@ var _loading: Label
 var _was_pause := false
 var _in_settings := false
 var _in_credits := false
+var _in_keys := false
 
 
 func _ready() -> void:
@@ -50,6 +56,8 @@ func start() -> void:
 		settings.quality = DEFAULTS.quality
 	settings.quality = clampi(int(settings.quality), 0, 3)
 	apply(not game.testing)
+	if settings.fullscreen and not game.testing: # окно не трогаем, пока сам не попросил
+		_screen()
 	var args := OS.get_cmdline_user_args()
 	if not game.testing or args.has("--menu"):
 		open_main()
@@ -62,6 +70,7 @@ static func mouse_now(old: float) -> float:
 
 func apply(with_quality: bool = true) -> void:
 	Words.uz = settings.lang == "uz"
+	Engine.max_fps = int(settings.fps)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(settings.volume), 0.0001)))
 	Sounds.levels(float(settings.voice), float(settings.cars), float(settings.other))
 	if with_quality:
@@ -73,9 +82,15 @@ func apply(with_quality: bool = true) -> void:
 func _change(key: String, value: Variant) -> void:
 	settings[key] = value
 	apply(key == "quality")
+	if key == "fullscreen":
+		_screen()
 	var save := game.sys("save")
 	if save:
 		save.store("settings", settings)
+
+
+func _screen() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 # ---------- открыть и закрыть ----------
@@ -102,6 +117,7 @@ func close() -> void:
 	mode = ""
 	_in_settings = false
 	_in_credits = false
+	_in_keys = false
 	if _cam:
 		_cam.clear_current()
 		_cam.queue_free()
@@ -209,6 +225,8 @@ func _build() -> void:
 	_panel.add_child(_box)
 	if _in_credits:
 		_build_credits()
+	elif _in_keys:
+		_build_keys()
 	elif _in_settings:
 		_build_settings()
 	elif mode == "main":
@@ -250,27 +268,96 @@ func _show_settings(on: bool) -> void:
 func _build_settings() -> void:
 	_label("Настройки", 32, ACCENT)
 	var look: Node = game.sys("look")
-	_button(Words.t("Графика") + ": " + _quality_name(look), func() -> void:
+	_small(Words.t("Графика") + ": " + _quality_name(look), func() -> void:
 		_change("quality", (int(settings.quality) + 1) % 4)
 		_build.call_deferred())
-	_button(Words.t("Язык") + ": " + ("o‘zbekcha" if settings.lang == "uz" else "русский"), func() -> void:
+	_small(Words.t("Язык") + ": " + ("o‘zbekcha" if settings.lang == "uz" else "русский"), func() -> void:
 		_change("lang", "ru" if settings.lang == "uz" else "uz")
 		_build.call_deferred())
+	if not DisplayServer.is_touchscreen_available() or OS.has_feature("pc"): # на телефоне игра и так во весь экран
+		_small(Words.t("Полный экран") + ": " + Words.t("да" if settings.fullscreen else "нет"), func() -> void:
+			_change("fullscreen", not settings.fullscreen)
+			_build.call_deferred())
+	var fps := int(settings.fps)
+	_small(Words.t("Кадры в секунду") + ": " + (str(fps) if fps > 0 else Words.t("без предела")), func() -> void:
+		_change("fps", FPS[(FPS.find(fps) + 1) % FPS.size()])
+		_build.call_deferred())
+	var grid := GridContainer.new() # подпись и ползунок в одну строку: иначе страница выше экрана
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	_box.add_child(grid)
 	for row: Array in [["Громкость", "volume", 0.0, 1.0], ["Голоса", "voice", 0.0, 1.0], ["Машины", "cars", 0.0, 1.0],
 			["Остальное", "other", 0.0, 1.0], ["Радио", "radio", 0.0, 1.0],
 			["Чувствительность", "sensitivity", 0.3, 2.5]]:
-		_label(row[0], 16)
+		var l := Label.new()
+		l.text = Words.t(row[0])
+		l.add_theme_font_size_override("font_size", 16)
+		grid.add_child(l)
 		var s := HSlider.new()
 		s.min_value = row[2]
 		s.max_value = row[3]
 		s.step = 0.05
 		s.value = settings[row[1]]
-		s.custom_minimum_size = Vector2(300, 24)
+		s.custom_minimum_size = Vector2(220, 24)
+		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		s.value_changed.connect(func(v: float) -> void: _change(row[1], v))
-		_box.add_child(s)
+		grid.add_child(s)
+	_small("Управление", _show_keys.bind(true))
 	if FileAccess.file_exists(MUSIC_CREDITS):
-		_button("Музыка", _show_credits.bind(true))
-	_button("Назад", _show_settings.bind(false), true).grab_focus.call_deferred()
+		_small("Музыка", _show_credits.bind(true))
+	_small("Назад", _show_settings.bind(false), true).grab_focus.call_deferred()
+
+
+## кнопка пониже: в настройках их много
+func _small(text: String, call: Callable, gold := false) -> Button:
+	var b := _button(text, call, gold)
+	b.custom_minimum_size.y = 36
+	b.add_theme_font_size_override("font_size", 17)
+	return b
+
+
+func _show_keys(on: bool) -> void:
+	_in_keys = on
+	_build()
+
+
+## какие кнопки что делают: всё из Keys.TABLE, названия клавиш из project.godot
+func _build_keys() -> void:
+	_label("Управление", 32, ACCENT)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(520, minf(420.0, get_viewport().get_visible_rect().size.y - 200.0))
+	_box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	for page: Array in KEY_PAGES:
+		var head := Label.new()
+		head.text = Words.t(page[0])
+		head.add_theme_font_size_override("font_size", 18)
+		head.add_theme_color_override("font_color", ACCENT)
+		list.add_child(head)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 16)
+		list.add_child(grid)
+		for mode_name: String in page[1]:
+			for row: Array in Keys.TABLE[mode_name]:
+				for text: String in [_key_names(row[0]), Words.t(row[1])]:
+					var cell := Label.new()
+					cell.text = text
+					cell.add_theme_font_size_override("font_size", 14)
+					if grid.get_child_count() % 2 == 0:
+						cell.custom_minimum_size.x = 170
+					grid.add_child(cell)
+	_small("Назад", _show_keys.bind(false), true).grab_focus.call_deferred()
+
+
+func _key_names(actions: Array) -> String:
+	var names := PackedStringArray()
+	for action: String in actions:
+		var key := Keys.label(action)
+		names.append(Words.KEYS_UZ.get(key, key) if Words.uz else key)
+	return (" " if actions.size() > 2 else " / ").join(names)
 
 
 ## title() качества русский, да и лежит в чужом файле: переводим по словам
@@ -330,6 +417,8 @@ func _process(dt: float) -> void:
 	if down and not _was_pause:
 		if _in_credits:
 			_show_credits(false)
+		elif _in_keys:
+			_show_keys(false)
 		elif _in_settings:
 			_show_settings(false)
 		elif mode == "pause":

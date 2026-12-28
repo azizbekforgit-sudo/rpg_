@@ -98,6 +98,10 @@ const UZ := {
 	"Заводской": "Zavodniki", "Звонкий": "Jarangdor", "Двойной": "Qo'shaloq", "Грузовой": "Yuk mashinasiniki", "Теплоход": "Teploxod",
 	"Открыть багажник": "Yukxonani ochish", "Закрыть багажник": "Yukxonani yopish", "Открыть капот": "Kapotni ochish", "Закрыть капот": "Kapotni yopish",
 	"Открыть борт": "Bortni ochish", "Закрыть борт": "Bortni yopish", "Открыть ящик": "Qutini ochish", "Закрыть ящик": "Qutini yopish",
+	# управление и экран
+	"Управление": "Boshqaruv", "Полный экран": "To'liq ekran", "да": "ha", "нет": "yo'q", "Кадры в секунду": "Kadr/soniya", "без предела": "cheklovsiz",
+	"Пешком": "Piyoda", "В машине": "Mashinada", "Меню": "Menyu", "идти": "yurish", "бег": "yugurish", "сесть, взять, помочь": "o'tirish, olish, yordam", "сесть пассажиром": "yo'lovchi bo'lib o'tirish",
+	"поговорить": "gaplashish", "магазин": "do'kon", "банк": "bank", "пауза, назад": "pauza, orqaga", "пропустить": "o'tkazib yuborish",
 }
 ## причина провала -> [что попробовать, по-узбекски]
 const TIPS := {
