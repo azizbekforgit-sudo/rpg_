@@ -1,0 +1,1006 @@
+{
+ "id": "build",
+ "title": {
+  "uz": "Quruvchi",
+  "ru": "Строитель"
+ },
+ "icon": "helmet",
+ "auto": false,
+ "boss": {
+  "name": {
+   "uz": "Rustam aka",
+   "ru": "Рустам-ака"
+  },
+  "look": "man_50",
+  "voice": "m3",
+  "at": [
+   -15.5,
+   0.1,
+   13.9
+  ],
+  "yaw": 0
+ },
+ "cast": {
+  "worker": {
+   "uz": "Sardor",
+   "ru": "Сардор"
+  },
+  "mason": {
+   "uz": "Hasan aka",
+   "ru": "Хасан-ака"
+  },
+  "loader": {
+   "uz": "Bahrom",
+   "ru": "Бахром"
+  }
+ },
+ "car": {
+  "kind": "truck",
+  "spots": [
+   [
+    9,
+    0.1,
+    6,
+    90
+   ],
+   [
+    -2,
+    0.1,
+    6,
+    90
+   ]
+  ]
+ },
+ "dress": {
+  "hat": "helmet",
+  "hat_color": "#ef7d1a",
+  "top": "#ef7d1a",
+  "legs": "#3a4660"
+ },
+ "ranks": [
+  {
+   "need": 0,
+   "uz": "Yordamchi",
+   "ru": "Подсобник"
+  },
+  {
+   "need": 6,
+   "uz": "Usta",
+   "ru": "Мастер"
+  },
+  {
+   "need": 18,
+   "uz": "Katta usta",
+   "ru": "Старший мастер"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "haul",
+   "script": "res://scripts/work/build/haul.gd",
+   "first": 1,
+   "rank": 1,
+   "pay": [
+    50000,
+    90000
+   ],
+   "variants": [
+    {
+     "id": "brick",
+     "cargo": "brick",
+     "to": 2,
+     "back": "trash"
+    },
+    {
+     "id": "sand",
+     "cargo": "sand",
+     "to": 1,
+     "back": "scaf"
+    },
+    {
+     "id": "rebar",
+     "cargo": "rebar",
+     "to": 2,
+     "back": "scaf"
+    },
+    {
+     "id": "slab",
+     "cargo": "slab",
+     "to": 1,
+     "back": "trash"
+    },
+    {
+     "id": "window",
+     "cargo": "window",
+     "to": 2,
+     "back": "trash",
+     "max": 40
+    },
+    {
+     "id": "night",
+     "cargo": "brick",
+     "to": 1,
+     "back": "scaf",
+     "night": true
+    }
+   ],
+   "car": true
+  },
+  {
+   "id": "carry",
+   "script": "res://scripts/work/build/carry.gd",
+   "first": 2,
+   "rank": 1,
+   "pay": [
+    40000,
+    60000
+   ],
+   "variants": [
+    {
+     "id": "cement",
+     "item": "cement",
+     "n": 8,
+     "site": 0
+    },
+    {
+     "id": "tile",
+     "item": "tile",
+     "n": 10,
+     "site": 1
+    },
+    {
+     "id": "pipes",
+     "item": "pipes",
+     "n": 8,
+     "site": 2
+    },
+    {
+     "id": "cement2",
+     "item": "cement",
+     "n": 10,
+     "site": 2
+    },
+    {
+     "id": "tile2",
+     "item": "tile",
+     "n": 9,
+     "site": 0
+    }
+   ]
+  },
+  {
+   "id": "bricks",
+   "script": "res://scripts/work/build/bricks.gd",
+   "first": 3,
+   "rank": 1,
+   "pay": [
+    50000,
+    80000
+   ],
+   "variants": [
+    {
+     "id": "wall1",
+     "n": 36,
+     "site": 0
+    },
+    {
+     "id": "wall2",
+     "n": 36,
+     "site": 1
+    },
+    {
+     "id": "wall3",
+     "n": 36,
+     "site": 2
+    },
+    {
+     "id": "wall4",
+     "n": 30,
+     "site": 0
+    }
+   ]
+  },
+  {
+   "id": "mix",
+   "script": "res://scripts/work/build/mix.gd",
+   "first": 0,
+   "rank": 2,
+   "pay": [
+    60000,
+    90000
+   ],
+   "variants": [
+    {
+     "id": "home",
+     "site": 0,
+     "n": 3
+    },
+    {
+     "id": "north",
+     "site": 1,
+     "n": 3
+    },
+    {
+     "id": "east",
+     "site": 2,
+     "n": 3
+    },
+    {
+     "id": "dry",
+     "site": 0,
+     "n": 3,
+     "sand": 4
+    }
+   ]
+  },
+  {
+   "id": "crew",
+   "script": "res://scripts/work/build/crew.gd",
+   "first": 0,
+   "rank": 2,
+   "pay": [
+    50000,
+    80000
+   ],
+   "variants": [
+    {
+     "id": "way1",
+     "stops": [
+      [
+       [
+        -93.1,
+        702.1
+       ],
+       [
+        66.8,
+        866.5
+       ]
+      ],
+      [
+       [
+        1550.0,
+        -669.9
+       ],
+       [
+        1430.2,
+        -460.5
+       ]
+      ],
+      [
+       [
+        1227.2,
+        543.3
+       ],
+       [
+        1122.1,
+        283.3
+       ]
+      ]
+     ],
+     "joke": 0
+    },
+    {
+     "id": "way2",
+     "stops": [
+      [
+       [
+        359.9,
+        1223.0
+       ],
+       [
+        66.8,
+        866.5
+       ]
+      ],
+      [
+       [
+        1430.2,
+        -460.5
+       ],
+       [
+        1397.8,
+        -142.7
+       ]
+      ],
+      [
+       [
+        1122.1,
+        283.3
+       ],
+       [
+        1058.4,
+        -125.1
+       ]
+      ]
+     ],
+     "joke": 1
+    },
+    {
+     "id": "way3",
+     "stops": [
+      [
+       [
+        -178.9,
+        905.6
+       ],
+       [
+        -93.1,
+        702.1
+       ]
+      ],
+      [
+       [
+        1550.0,
+        -669.9
+       ],
+       [
+        914.4,
+        -639.0
+       ]
+      ],
+      [
+       [
+        1227.2,
+        543.3
+       ],
+       [
+        1099.3,
+        839.8
+       ]
+      ]
+     ],
+     "joke": 2
+    },
+    {
+     "id": "way4",
+     "stops": [
+      [
+       [
+        180.1,
+        1561.4
+       ],
+       [
+        359.9,
+        1223.0
+       ]
+      ],
+      [
+       [
+        914.4,
+        -639.0
+       ],
+       [
+        923.4,
+        -409.8
+       ]
+      ],
+      [
+       [
+        896.6,
+        678.8
+       ],
+       [
+        792.0,
+        961.6
+       ]
+      ]
+     ],
+     "joke": 3
+    },
+    {
+     "id": "way5",
+     "stops": [
+      [
+       [
+        332.1,
+        648.3
+       ],
+       [
+        66.8,
+        866.5
+       ]
+      ],
+      [
+       [
+        1430.2,
+        -460.5
+       ],
+       [
+        923.4,
+        -409.8
+       ]
+      ],
+      [
+       [
+        1122.1,
+        283.3
+       ],
+       [
+        1227.2,
+        543.3
+       ]
+      ]
+     ],
+     "joke": 4
+    }
+   ]
+  },
+  {
+   "id": "paint",
+   "script": "res://scripts/work/build/paint.gd",
+   "first": 0,
+   "rank": 3,
+   "pay": [
+    70000,
+    110000
+   ],
+   "variants": [
+    {
+     "id": "all",
+     "n": 8
+    },
+    {
+     "id": "left",
+     "n": 7,
+     "from": 0
+    },
+    {
+     "id": "right",
+     "n": 7,
+     "from": 1
+    },
+    {
+     "id": "quick",
+     "n": 6,
+     "from": 1
+    }
+   ]
+  }
+ ],
+ "lines": {
+  "hire_1": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Assalomu alaykum, uka! Men Rustam aka, shu qurilishning prorabiman.",
+   "ru": "Ассалому алайкум, ука! Я Рустам-ака, прораб этой стройки."
+  },
+  "hire_2": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uch joyda uy ko'taryapmiz. Qo'l yetishmayapti, haydovchi ham yo'q.",
+   "ru": "В трёх местах дома поднимаем. Рук не хватает, водителя тоже нет."
+  },
+  "hire_3": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mana kaska, mana nimcha. Kaskasiz yurma! Ketdik, usta.",
+   "ru": "Вот каска, вот жилет. Без каски не ходи! Поехали, уста."
+  },
+  "again": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "O'zimizning usta keldi! Kaskangni kiy, ish ko'p.",
+   "ru": "Свой мастер пришёл! Надевай каску, работы много."
+  },
+  "bye": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Rahmat, uka, bugun yaxshi ishlading. Uyga salom ayt!",
+   "ru": "Спасибо, ука, сегодня хорошо поработал. Домашним привет!"
+  },
+  "ban": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uka, orqangda politsiya yuribdi. Avval o'shani hal qil, keyin kel.",
+   "ru": "Ука, за тобой полиция ходит. Сначала это реши, потом приходи."
+  },
+  "busy": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Avval boshlagan ishingni tugat, keyin gaplashamiz.",
+   "ru": "Сначала закончи то, что начал, потом поговорим."
+  },
+  "refuse": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mayli, boshqa ish topamiz.",
+   "ru": "Ладно, найдём другую работу."
+  },
+  "hint": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uka, qayerdasan? Xaritaga qara, joyini belgilab qo'yganman.",
+   "ru": "Ука, ты где? Глянь на карту, я место отметил."
+  },
+  "new_car": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yuk mashinasini nima qilding, uka? Mayli, hovlida boshqasi turibdi. Pulini ushlab qolaman.",
+   "ru": "Что ты сделал с грузовиком, ука? Ладно, во дворе стоит другой. Деньги удержу."
+  },
+  "thanks_1": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qo'ling dard ko'rmasin, usta!",
+   "ru": "Золотые руки, уста!"
+  },
+  "thanks_2": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Zo'r ishlading. Pulingni ol, halol mehnat.",
+   "ru": "Отлично сработал. Держи деньги, честный труд."
+  },
+  "thanks_3": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Barakalla, uka! Uy ko'z oldimizda o'syapti.",
+   "ru": "Молодец, ука! Дом на глазах растёт."
+  },
+  "rank_2": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Endi sen ustasan, uka! Qorishma, brigada, hammasi senga.",
+   "ru": "Теперь ты мастер, ука! Раствор, бригада, всё на тебе."
+  },
+  "rank_3": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Endi sen katta ustasan. Uy rangini ham o'zing tanlaysan!",
+   "ru": "Теперь ты старший мастер. Цвет дома тоже выбираешь сам!"
+  },
+  "brief_haul": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yuk mashinasiga o'tir. Boshqa qurilishga yuk olib borasan, sekin hayda.",
+   "ru": "Садись в грузовик. Повезёшь груз на другую стройку, езжай аккуратно."
+  },
+  "brief_carry": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yuk keldi, uka. Kuzovdan olib, taglikka taxla. Shoshma, beling og'rib qoladi.",
+   "ru": "Груз приехал, ука. Бери из кузова и складывай на поддон. Не спеши, спину сорвёшь."
+  },
+  "brief_bricks": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Endi g'isht teramiz. Taglikdan g'isht ol, sariq chiziq bo'ylab ter.",
+   "ru": "Теперь кладём кирпич. Бери с поддона и клади вдоль жёлтой линии."
+  },
+  "brief_mix": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uch arava qorishma kerak: qum, sement, suv. Taxtadan chiqib ketma!",
+   "ru": "Нужно три тачки раствора: песок, цемент, вода. С досок не съезжай!"
+  },
+  "brief_crew": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Brigada kutib qoldi. Mikroavtobusni ol, yigitlarni ish boshlanguncha olib kel.",
+   "ru": "Бригада заждалась. Бери микроавтобус и привези ребят до начала работы."
+  },
+  "brief_paint": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uy tayyor, faqat bo'yash qoldi. Rangini o'zing tanla, uka.",
+   "ru": "Дом готов, осталось покрасить. Цвет выбирай сам, ука."
+  },
+  "down": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uka, tirikmisan? Dam ol, ish qochib ketmaydi.",
+   "ru": "Ука, живой? Отдохни, работа не убежит."
+  },
+  "busted": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Politsiya olib ketdimi? Eh, uka... Chiqsang, kelaverasan.",
+   "ru": "Полиция забрала? Эх, ука... Выйдешь, приходи."
+  },
+  "far": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qayoqqa ketib qolding? Bo'ldi, bu ishni boshqaga beraman.",
+   "ru": "Ты куда уехал? Всё, эту работу отдам другому."
+  },
+  "car_lost": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashina yo'q, ish ham yo'q. Qaytib kel, boshqasini topamiz.",
+   "ru": "Нет машины, нет и работы. Возвращайся, найдём другое."
+  },
+  "timeout": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Vaqt ketdi, uka. Qilganingga to'layman.",
+   "ru": "Время вышло, ука. За сделанное заплачу."
+  },
+  "cargo_lost": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yo'lda hammasini to'kib kelibsan-ku! Bunga pul yo'q, uka.",
+   "ru": "Да ты всё по дороге растерял! За такое не платят, ука."
+  },
+  "paint_later": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Bo'yashga hali erta, avval tomini yopaylik.",
+   "ru": "Красить ещё рано, сначала крышу закроем."
+  },
+  "free": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yaxshi, dam ol. Ish kerak bo'lsa, oldimga kel.",
+   "ru": "Хорошо, отдыхай. Нужна будет работа, подходи ко мне."
+  },
+  "haul_go": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yuk joyida. Oq yo'l, ustun-pustunga urilma!",
+   "ru": "Груз на месте. Счастливого пути, в столбы не врезайся!"
+  },
+  "haul_window": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Deraza olib ketyapsan, shisha! Qirqdan oshirma, uka.",
+   "ru": "Окна везёшь, стекло! Больше сорока не гони, ука."
+  },
+  "haul_night": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Kechki reys. Chirog'ingni yoq, yo'lga qara.",
+   "ru": "Ночной рейс. Фары включи, на дорогу смотри."
+  },
+  "haul_drop": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Hoy, yuk to'kildi! Sekinroq, uka!",
+   "ru": "Эй, груз посыпался! Потише, ука!"
+  },
+  "haul_back": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Bo'sh qaytma, axlat bilan eski havozani ham olib ket.",
+   "ru": "Пустым не возвращайся, забери мусор и старые леса."
+  },
+  "loader_1": {
+   "who": "loader",
+   "voice": "m2",
+   "uz": "Bo'ldi, mahkam turibdi. Haydayver, aka!",
+   "ru": "Готово, крепко стоит. Езжай, ака!"
+  },
+  "loader_2": {
+   "who": "loader",
+   "voice": "m2",
+   "uz": "Orqaga, orqaga... To'xta! Hozir yuklayman.",
+   "ru": "Назад, назад... Стой! Сейчас загружу."
+  },
+  "unload_1": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Keldingmi, aka? Yigitlar, tushirdik!",
+   "ru": "Приехал, ака? Ребята, разгружаем!"
+  },
+  "unload_2": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Hammasi butun, rahmat!",
+   "ru": "Всё целое, спасибо!"
+  },
+  "carry_two": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Endi ikkitadan ko'tarsang ham bo'ladi, polvon!",
+   "ru": "Теперь можешь и по две носить, богатырь!"
+  },
+  "carry_half": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Yarmi bo'ldi. Choy damlab qo'ydim, usta.",
+   "ru": "Половина есть. Я чай заварил, уста."
+  },
+  "bricks_row": {
+   "who": "mason",
+   "voice": "m2",
+   "uz": "Tekis chiqyapti, otam ham bunday termagan.",
+   "ru": "Ровно идёт, даже мой отец так не клал."
+  },
+  "bricks_end": {
+   "who": "mason",
+   "voice": "m2",
+   "uz": "Mana bu devor! Yuz yil turadi.",
+   "ru": "Вот это стена! Сто лет простоит."
+  },
+  "mix_ready": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Qorishma tayyor, aravaga soldim. Taxtadan yur!",
+   "ru": "Раствор готов, в тачку залил. Вези по доскам!"
+  },
+  "mix_spill": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Eh, yarmi to'kildi! Taxtadan chiqma, aka.",
+   "ru": "Эх, половина вылилась! С досок не съезжай, ака."
+  },
+  "mix_more": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Zo'r! Yana bitta arava kerak.",
+   "ru": "Отлично! Нужна ещё тачка."
+  },
+  "crew_in": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Assalomu alaykum, aka! Kutib qotib qoldik.",
+   "ru": "Ассалому алайкум, ака! Ждали, замёрзли уже."
+  },
+  "crew_wait": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Aka, yaqinroq to'xtang, biz shu yerdamiz!",
+   "ru": "Ака, остановитесь поближе, мы тут!"
+  },
+  "joke_1": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Prorab aytdi: ertaga dam olish kuni. Uyg'onsam, tush ekan.",
+   "ru": "Прораб сказал: завтра выходной. Проснулся, а это сон."
+  },
+  "joke_2": {
+   "who": "mason",
+   "voice": "m2",
+   "uz": "Hasan aka g'ishtni shunaqa teradi, devor o'zi salom beradi.",
+   "ru": "Хасан-ака так кирпич кладёт, что стена сама здоровается."
+  },
+  "joke_3": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Menga ruletka berishdi, men esa uni kasseta deb o'ylabman.",
+   "ru": "Мне дали рулетку, а я думал, это кассета."
+  },
+  "joke_4": {
+   "who": "mason",
+   "voice": "m2",
+   "uz": "Kran nega baland? Chunki prorabdan qochadi!",
+   "ru": "Почему кран высокий? Потому что от прораба убегает!"
+  },
+  "joke_5": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Tushlikda osh bo'lsa, besh qavatni bir kunda ko'taramiz!",
+   "ru": "Если на обед плов, пять этажей за день поднимем!"
+  },
+  "crew_end": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Rahmat, aka! Ulgurdik, ketdik ishga!",
+   "ru": "Спасибо, ака! Успели, пошли работать!"
+  },
+  "crew_late": {
+   "who": "mason",
+   "voice": "m2",
+   "uz": "Kech qoldik... Prorab hozir gapiradi.",
+   "ru": "Опоздали... Сейчас прораб скажет."
+  },
+  "paint_go": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Chiroyli rang! Odamlar shu uyga havas qiladi.",
+   "ru": "Красивый цвет! Люди этому дому завидовать будут."
+  },
+  "paint_half": {
+   "who": "worker",
+   "voice": "m1",
+   "uz": "Yarmi bo'ldi, uy yuzi ochilib ketdi.",
+   "ru": "Половина есть, дом прямо посветлел."
+  },
+  "go_load": {
+   "uz": "Mashinani yuklash joyiga olib bor",
+   "ru": "Подгони грузовик под погрузку"
+  },
+  "loading": {
+   "uz": "To'xtab tur: yuklanyapti",
+   "ru": "Стой на месте: идёт погрузка"
+  },
+  "cargo": {
+   "uz": "Yuk",
+   "ru": "Груз"
+  },
+  "to_zone": {
+   "uz": "Sariq to'rtburchakka kir va to'xta",
+   "ru": "Въезжай в жёлтый прямоугольник и остановись"
+  },
+  "unloading": {
+   "uz": "Yuk tushirilyapti, kutib tur",
+   "ru": "Разгружают, подожди"
+  },
+  "slow": {
+   "uz": "Sekinroq: deraza sinadi",
+   "ru": "Тише: окна побьются"
+  },
+  "more_haul": {
+   "uz": "Yana reys?",
+   "ru": "Ещё рейс?"
+  },
+  "more": {
+   "uz": "Yana ishlaysanmi?",
+   "ru": "Ещё поработаешь?"
+  },
+  "yes_back": {
+   "uz": "Ha, qaytish yukini olaman",
+   "ru": "Да, возьму обратный груз"
+  },
+  "yes_same": {
+   "uz": "Ha, shu ishni",
+   "ru": "Да, эту же работу"
+  },
+  "yes_other": {
+   "uz": "Boshqa ish ber",
+   "ru": "Дай другую работу"
+  },
+  "no_more": {
+   "uz": "Yo'q, yetar",
+   "ru": "Нет, хватит"
+  },
+  "take_item": {
+   "uz": "Kuzovdan olish",
+   "ru": "Взять из кузова"
+  },
+  "put_item": {
+   "uz": "Taglikka qo'yish",
+   "ru": "Положить на поддон"
+  },
+  "carried": {
+   "uz": "Tashildi",
+   "ru": "Перенёс"
+  },
+  "take_brick": {
+   "uz": "Olti g'isht olish",
+   "ru": "Взять шесть кирпичей"
+  },
+  "lay": {
+   "uz": "Bosib tur: g'isht terish",
+   "ru": "Держи: кладка"
+  },
+  "laid": {
+   "uz": "G'isht terildi",
+   "ru": "Кирпичей уложено"
+  },
+  "sand": {
+   "uz": "Belkurakda qum solish",
+   "ru": "Кинуть лопату песка"
+  },
+  "take_cement": {
+   "uz": "Sement qopini olish",
+   "ru": "Взять мешок цемента"
+  },
+  "put_cement": {
+   "uz": "Sementni solish",
+   "ru": "Засыпать цемент"
+  },
+  "pour_water": {
+   "uz": "Suv quyish",
+   "ru": "Налить воды"
+  },
+  "spin": {
+   "uz": "Bosib tur: qorish",
+   "ru": "Держи: мешать"
+  },
+  "take_barrow": {
+   "uz": "Aravani olish",
+   "ru": "Взять тачку"
+  },
+  "pour": {
+   "uz": "Qorishmani quyish",
+   "ru": "Вылить раствор"
+  },
+  "barrows": {
+   "uz": "Arava",
+   "ru": "Тачек"
+  },
+  "mix_goal": {
+   "uz": "Qorishma tayyorla",
+   "ru": "Замешай раствор"
+  },
+  "roll_goal": {
+   "uz": "Taxtadan qolipga olib bor",
+   "ru": "Вези по доскам к опалубке"
+  },
+  "pick_crew": {
+   "uz": "Yigitlarni ol, yonida to'xta",
+   "ru": "Забери рабочих, остановись рядом"
+  },
+  "back_crew": {
+   "uz": "Qurilishga qayt, ulgur!",
+   "ru": "Обратно на стройку, успей!"
+  },
+  "sit_van": {
+   "uz": "Mikroavtobusga o'tir",
+   "ru": "Садись в микроавтобус"
+  },
+  "paint_ask": {
+   "uz": "Uy qanday rangda bo'ladi?",
+   "ru": "Какого цвета будет дом?"
+  },
+  "paint_1": {
+   "uz": "Qum rang",
+   "ru": "Песочный"
+  },
+  "paint_2": {
+   "uz": "Havorang",
+   "ru": "Голубой"
+  },
+  "paint_3": {
+   "uz": "Terrakota",
+   "ru": "Терракотовый"
+  },
+  "roll": {
+   "uz": "Bosib tur: bo'yash",
+   "ru": "Держи: красить"
+  },
+  "painted": {
+   "uz": "Bo'yaldi",
+   "ru": "Покрашено"
+  },
+  "house_up": {
+   "uz": "Uy o'sdi!",
+   "ru": "Дом вырос!"
+  },
+  "house_done": {
+   "uz": "Uy tayyor!",
+   "ru": "Дом готов!"
+  },
+  "stage_0": {
+   "uz": "Qoziqlar qoqildi",
+   "ru": "Колышки вбиты"
+  },
+  "stage_1": {
+   "uz": "Kotlovan",
+   "ru": "Котлован"
+  },
+  "stage_2": {
+   "uz": "Poydevor",
+   "ru": "Фундамент"
+  },
+  "stage_3": {
+   "uz": "Birinchi qavat",
+   "ru": "Первый этаж"
+  },
+  "stage_4": {
+   "uz": "Ikkinchi qavat",
+   "ru": "Второй этаж"
+  },
+  "stage_5": {
+   "uz": "Uchinchi qavat",
+   "ru": "Третий этаж"
+  },
+  "stage_6": {
+   "uz": "Beshinchi qavat",
+   "ru": "Пятый этаж"
+  },
+  "stage_7": {
+   "uz": "Devor va derazalar",
+   "ru": "Стены и окна"
+  },
+  "stage_8": {
+   "uz": "Tom va suvoq",
+   "ru": "Крыша и штукатурка"
+  },
+  "stage_9": {
+   "uz": "Odamlar ko'chib kiryapti",
+   "ru": "Люди заселяются"
+  },
+  "stage_10": {
+   "uz": "Bolalar maydonchasi",
+   "ru": "Детская площадка"
+  },
+  "stage_11": {
+   "uz": "O'rindiq va daraxtlar",
+   "ru": "Скамейки и деревья"
+  },
+  "stage_12": {
+   "uz": "Mashinalar uchun joy",
+   "ru": "Стоянка"
+  }
+ }
+}
