@@ -151,6 +151,10 @@ func _hire() -> void:
 	if why == "" and work.begin_shift(npc_job):
 		return
 	var hud := game.sys("hud")
+	if why == "rest":
+		if hud:
+			hud.say(work.boss_name(npc_job), W.f("Рано. Приходи через %s", [work.ui.time_text(work.ban_left(npc_job))]))
+		return
 	var line: Variant = work.jobs[npc_job].get("lines", {}).get(why)
 	if hud:
 		hud.say(work.boss_name(npc_job), name_of(line) if line is Dictionary else W.t({ban = "Сначала разберись с полицией", busy = "Сначала закончи другое дело"}.get(why, "Сейчас нельзя")))

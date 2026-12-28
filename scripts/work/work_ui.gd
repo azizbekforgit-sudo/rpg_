@@ -12,6 +12,13 @@ var game: Game
 
 var _button := Rect2() ## в единицах экрана hud
 var _held := 0.0
+var ground: Node3D ## круг, столб и прямоугольник на земле
+
+
+func _ready() -> void:
+	ground = preload("res://scripts/work/work_ground.gd").new()
+	ground.work = work
+	add_child(ground)
 
 
 func _process(dt: float) -> void:
@@ -43,11 +50,34 @@ func _input(event: InputEvent) -> void:
 func text() -> String:
 	var g: Array = work.line_goal
 	var out := str(g[0])
+	if work.task and work.task.hiding:
+		return W.t("Сначала уйди от милиции")
 	if out == "" and not work.busy():
 		out = W.t("Жди вызова по рации") if work._next >= 0.0 else W.t("На смене: работу даёт начальник")
 	if g[1] >= 0:
 		out += ": " + (W.f("%d из %d", [g[1], g[2]]) if g[2] >= 0 else str(g[1]))
+	if work.task and work.task.steps_of > 0 and work.task.step_no > 0 and out != "":
+		out = W.f("%d из %d · %s", [work.task.step_no, work.task.steps_of, out])
 	return out
+
+
+## кольцо удержания вокруг кнопки: на телефоне вокруг большой E, на компьютере над подсказкой
+func paint_ring(hud: CanvasLayer, v: Vector2, phone: bool) -> void:
+	if work.task == null or work.task.ring_k < 0.0:
+		return
+	var ui: Control = hud._ui
+	var c := Vector2(v.x / 2.0, v.y * 0.7)
+	var r := 26.0
+	var touch := game.sys("touch")
+	if phone and touch:
+		var box: Rect2 = touch.rect("steal", v)
+		c = box.get_center()
+		r = box.size.x / 2.0 + 6.0
+	else:
+		ui.draw_circle(c, r, hud.BG)
+		hud._text(c + Vector2(0, 8), Keys.label("interact"), 22, Color.WHITE, 0)
+	ui.draw_arc(c, r, 0.0, TAU, 40, Color(1, 1, 1, 0.25), 5.0, true)
+	ui.draw_arc(c, r, -PI / 2.0, -PI / 2.0 + TAU * maxf(0.02, work.task.ring_k), 40, COLORS.get(work.job, Color.WHITE), 6.0, true)
 
 
 static func time_text(sec: float) -> String:
@@ -115,7 +145,7 @@ static func _icon(on: Control, c: Vector2, r: float, job: String, color: Color) 
 
 
 ## для карты M и мини-карты
-static func icon(on: Control, c: Vector2, r: float, job: String) -> void:
+static func icon(on: Control, c: Vector2, r: float, job: String, wait := 0.0) -> void:
 	on.draw_circle(c, r, Color(0.055, 0.067, 0.086, 0.95))
 	var color: Color = COLORS.get(job, Color("ffc42e"))
 	on.draw_arc(c, r, 0, TAU, 28, color, 2.0, true)
@@ -126,3 +156,7 @@ static func icon(on: Control, c: Vector2, r: float, job: String) -> void:
 		on.draw_circle(c + Vector2(0.35, 0.32) * r, r * 0.17, color)
 		return
 	_icon(on, c, r * 0.6, job, color)
+	if wait > 0.0: # сняли со смены: сколько ждать
+		on.draw_circle(c, r, Color(0, 0, 0, 0.55))
+		on.draw_string_outline(ThemeDB.fallback_font, c + Vector2(-30, r + 14), time_text(wait), HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 5, Color(0, 0, 0, 0.8))
+		on.draw_string(ThemeDB.fallback_font, c + Vector2(-30, r + 14), time_text(wait), HORIZONTAL_ALIGNMENT_CENTER, 60, 13)

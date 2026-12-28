@@ -23,7 +23,11 @@ const AGAIN_IN := 15.0 ## с после провала
 const FREE_NO := 2 ## отказов за смену бесплатно
 const NO_COST := 10000
 const CAR_COST := 20000
-const BAN := 600.0 ## с: после розыска не берут
+const BAN := 120.0 ## с: снят со смены за мирных
+const HITS := 3 ## столько мирных ударил полицейский за смену: снят
+const HIT_COST := 0.2 ## доля платы за каждого мирного
+const BUSTED_COST := 0.2 ## доля платы, если во время задачи оштрафовали
+const LEAST := 0.2 ## меньше этой доли плата не падает
 const CAR_GONE := 70.0 ## м: ненужная машина исчезает дальше этого
 const VOICE_REACH := 45.0 ## м
 const BOSS_NEAR := 25.0 ## м: начальник говорит сам, дальше по рации
@@ -50,6 +54,11 @@ var _state := {count = {}, bags = {}, last = {}, memo = {}, hired = {}}
 var _next := -1.0 ## с до задачи по рации; -1 не ждём
 var _skip := "" ## от неё только что отказались
 var _bans := {} ## id -> с
+var asked: PackedStringArray = [] ## [задача, вариант]: следующую задачу просит проверка (tools/play_bot.gd), а не случай
+var hits := 0 ## мирных за смену ударил полицейский
+var blink := 0.0 ## с: стрелка мигает после подсказки
+var _cut := 0.0 ## доля, которую снимут с этой задачи
+var _hurt := {} ## кого уже посчитали
 var _aim: Variant = null ## Vector3 или Node3D
 var _marked: Variant = null ## что сейчас стоит в hud
 var _queue: Array = [] ## [кто, строка, рация] ждут очереди
@@ -159,9 +168,10 @@ func start() -> void:
 				node.call("start")
 	var wanted := game.sys("wanted")
 	if wanted:
-		wanted.busted.connect(func(_stars: int) -> void:
-			if task:
-				task.fail("busted"))
+		wanted.busted.connect(func(_stars: int) -> void: _busted())
+	var people := game.sys("people")
+	if people:
+		people.stimulus.connect(_on_stimulus)
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--work")
 	if at >= 0 and at + 1 < args.size():
@@ -338,8 +348,8 @@ func leave_car(c: Car) -> void:
 
 ## почему сейчас не берут: ключ реплики; "" берут
 func why_not(job_id: String) -> String:
-	if float(_bans.get(job_id, 0.0)) > 0.0:
-		return "ban"
+	if ban_left(job_id) > 0.0:
+		return "rest"
 	var wanted := game.sys("wanted")
 	if wanted and wanted.stars > 0:
 		return "ban"
@@ -361,6 +371,8 @@ func begin_shift(job_id: String, speech := true) -> bool:
 		return false
 	job = job_id
 	refused = 0
+	hits = 0
+	_hurt.clear()
 	_skip = ""
 	if dress:
 		dress.put(jobs[job_id].get("dress", {}), job_id)
@@ -425,6 +437,9 @@ func give(task_id := "", variant := "") -> bool:
 	var rows: Array = jobs[job].tasks.filter(func(t: Dictionary) -> bool: return ResourceLoader.exists(str(t.get("script", ""))) and _can(str(t.id)))
 	if task_id == "":
 		task_id = choose(rows, _state.count.get(job, {}), rank(), str(_state.last.get(job, "")), _skip)
+	if not asked.is_empty():
+		task_id = asked[0]
+		variant = asked[1] if asked.size() > 1 else variant
 	var row := _task_row(task_id)
 	if row.is_empty() or not ResourceLoader.exists(str(row.get("script", ""))):
 		_next = AGAIN_IN * 4.0 # задач ещё нет: смена не ломается
@@ -449,12 +464,41 @@ func _can(task_id: String) -> bool:
 
 
 func _variant(row: Dictionary) -> String:
-	var all: Array = row.get("variants", []).filter(func(v: Dictionary) -> bool: return not _walled(v)).map(func(v: Dictionary) -> String: return str(v.id))
+	var all: Array = row.get("variants", []).filter(func(v: Dictionary) -> bool: return not _walled(v) and not _is_bad(row.id, str(v.id))).map(func(v: Dictionary) -> String: return str(v.id))
 	var bags: Dictionary = _state.bags.get_or_add(job, {})
 	var bag: Array = bags.get_or_add(row.id, [])
 	var got := draw(bag, all, str(_state.memo.get("_v_%s_%s" % [job, row.id], "")))
 	_state.memo["_v_%s_%s" % [job, row.id]] = got
 	return got
+
+
+func _bad_key(task_id: String) -> String:
+	return "_bad_%s_%s" % [job, task_id]
+
+
+## к этому варианту не подойти: проверено на месте
+func _is_bad(task_id: String, variant: String) -> bool:
+	var list: Variant = _state.memo.get(_bad_key(task_id))
+	return list is Array and variant in list
+
+
+## герой приехал, а к главной точке не подойти: вариант запоминаем и сразу даём другой, без потерь для игрока
+func bad_variant(t: WorkTask, at_: Vector3) -> void:
+	if t != task:
+		return
+	var id := t.id
+	var variant := str(t.data.get("id", ""))
+	print("[work] не подойти к цели: %s:%s:%s у %s, даю другой вариант" % [job, id, variant, at_])
+	var all: Array = _task_row(id).get("variants", [])
+	var known: Array = (_state.memo.get_or_add(_bad_key(id), []) as Array)
+	if variant not in known:
+		known.append(variant)
+	if known.size() >= all.size(): # плохи все: список врёт, лучше играть как есть
+		_state.memo.erase(_bad_key(id))
+		return
+	_drop_task()
+	_store()
+	_begin(_task_row(id), _variant(_task_row(id)))
 
 
 ## точка варианта внутри стен нового здания работы
@@ -476,6 +520,7 @@ func _walled(v: Dictionary) -> bool:
 func _begin(row: Dictionary, variant: String) -> bool:
 	waiting = {}
 	line_goal = ["", -1, -1]
+	_cut = 0.0
 	var s := load(row.script) as GDScript
 	if s == null or not s.can_instantiate():
 		push_error("[work] не открылась задача " + str(row.script))
@@ -506,7 +551,7 @@ func task_over(t: WorkTask, ok: bool, k: float, note: String) -> void:
 		var all: Dictionary = _state.count.get_or_add(job, {})
 		all[id] = int(all.get(id, 0)) + 1
 		_state.last[job] = id
-		var sum := wage(_task_row(id).get("pay", []), was, k, randf())
+		var sum := wage(_task_row(id).get("pay", []), was, k * maxf(LEAST, 1.0 - _cut), randf())
 		var economy := game.sys("economy")
 		if sum > 0 and economy:
 			economy.add(sum, "work")
@@ -558,7 +603,10 @@ func refuse() -> void:
 
 ## шаг затянулся: напомнить, где цель
 func hint() -> void:
-	if has_line("hint"):
+	blink = 4.0
+	if task and has_line("help_" + task.step_key):
+		radio("help_" + task.step_key)
+	elif has_line("hint"):
 		radio("hint")
 	elif game.sys("hud"):
 		game.sys("hud").toast(W.t("Цель отмечена на карте"), 4.0)
@@ -630,15 +678,14 @@ func tick(dt: float) -> void:
 	if story and story.busy(): # согласился на миссию: смена кончилась
 		end_shift("")
 		return
+	blink = maxf(0.0, blink - dt)
 	var wanted := game.sys("wanted")
-	if wanted and wanted.stars >= (1 if job == "police" else 2):
-		_bans[job] = BAN
-		end_shift("ban")
-		return
+	if task: # ищет милиция: задача ждёт, время шага стоит
+		task.hiding = wanted != null and wanted.stars > 0
 	_watch_car(dt)
 	_mark()
 	_siren()
-	if clock_left > 0.0:
+	if clock_left > 0.0 and not (task and task.hiding):
 		clock_left = maxf(0.0, clock_left - dt)
 	if task:
 		task.tick(dt)
@@ -707,6 +754,8 @@ func _sweep() -> void:
 ## E пешком: задача важнее начальника
 func ask(pos: Vector3) -> Dictionary:
 	var a := task.ask(pos) if task else {}
+	if not a.is_empty():
+		a.task = true # главнее «сесть в машину»: enter.gd
 	if a.is_empty() and boss:
 		a = boss.ask(pos)
 	for site: Node in worlds.values():
@@ -718,6 +767,58 @@ func ask(pos: Vector3) -> Dictionary:
 
 func buttons() -> Dictionary:
 	return task.buttons() if task else {}
+
+
+# ---------- милиция ----------
+
+## оштрафовали: штраф берёт economy, задача остаётся, но платят меньше
+func _busted() -> void:
+	if job == "":
+		return
+	if task:
+		_cut += BUSTED_COST
+	tell(["busted"], not boss_near())
+
+
+## полицейский на смене бьёт мирного. Люди задачи и преступники не считаются
+func _on_stimulus(kind: String, _pos: Vector3, info: Dictionary) -> void:
+	if job != "police" or kind not in ["hit", "carHit"] or info.get("source", {}).get("kind") != "player":
+		return
+	var victim: Dictionary = info.get("victim", {})
+	if victim.get("kind") != "npc":
+		return
+	var id := int(victim.get("id", 0))
+	var n: Variant = game.sys("people").get_npc(id)
+	if n == null or _hurt.has(id) or n.stat in ["criminal", "cop"] or task and task._npcs.has(id):
+		return
+	_hurt[id] = true
+	peaceful_hit()
+
+
+func peaceful_hit() -> void:
+	hits += 1
+	_cut += HIT_COST
+	var hud := game.sys("hud")
+	if hits < HITS:
+		if hud:
+			hud.toast(W.f("Ударил мирного: плата меньше. Ещё %d, и снимут со смены", [HITS - hits]), 5.0)
+		return
+	var id := job
+	end_shift("")
+	_bans[id] = BAN
+	_hurt.clear()
+	if hud:
+		hud.title(W.t("Снят со смены"), 6.0, W.t("Ты бил мирных людей. Вернись через 2 минуты"), Hud.RED)
+
+
+## сколько с ещё не берут; для значка на карте
+func ban_left(job_id: String) -> float:
+	return float(_bans.get(job_id, 0.0))
+
+
+## житель этой задачи: «поговорить» с ним не предлагаем
+func is_mine(npc: int) -> bool:
+	return task != null and task._npcs.has(npc)
 
 
 # ---------- речь ----------
