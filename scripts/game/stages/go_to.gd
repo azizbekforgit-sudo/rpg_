@@ -1,6 +1,7 @@
 extends RefCounted
 ## Начало главы или миссии (go_to): кружок на дороге и тот, кто просит помочь, рядом.
 ## Игрок въезжает в кружок на своей машине и останавливается: миссия началась, выходить не надо. Пешком: E у кружка.
+## Пройденная сама не начинается: только по E.
 ## Глава 1 у нового игрока: пустое жёлтое такси у хокимията, «Начать сюжет»; оно и станет его машиной.
 
 const Words := preload("res://scripts/game/words.gd")
@@ -84,8 +85,8 @@ func ask(pos: Vector3) -> Dictionary:
 	if d > NEAR or story.excusing():
 		return {}
 	var who: Dictionary = _data.get("cast", {}).get(_who, {})
-	# кнопка сюжета важнее соседних: сесть в стоящую рядом машину, поговорить с прохожим
-	return {dist = d * 0.1, text = prompt_text(story.passed(_data.id), str(who.get("uz" if Words.uz and who.has("uz") else "name", ""))), call = story.begin.bind(_data.id)}
+	# расстояние честное: своя машина ближе кружка, значит E сажает в неё
+	return {dist = d, text = prompt_text(story.passed(_data.id), str(who.get("uz" if Words.uz and who.has("uz") else "name", ""))), call = story.begin.bind(_data.id)}
 
 
 static func prompt_text(done: bool, who := "") -> String:
@@ -105,7 +106,7 @@ func step(dt: float) -> void:
 	var me: Vector3 = story.game.focus().global_position
 	var away := Vector2(me.x - _ring.x, me.z - _ring.z).length()
 	_armed = _armed or away > AWAY
-	_still = _still + dt if car and _armed and away < RING and car.linear_velocity.length() < SLOW else 0.0
+	_still = _still + dt if car and _armed and away < RING and not story.passed(_data.id) and car.linear_velocity.length() < SLOW else 0.0
 	if _still > HOLD:
 		_still = 0.0
 		story.begin(_data.id)
