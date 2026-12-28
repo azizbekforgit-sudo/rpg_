@@ -51,7 +51,7 @@ func test_accel(t: Object) -> void:
 		w[1].free()
 
 
-## план 7, п. 9: пробел с 60 км/ч, стоп за 1,8–2,2 с и по прямой
+## план 17: пробел у игрока с 60 км/ч, стоп не дальше 5 м и по прямой
 func test_hand_brake(t: Object) -> void:
 	for kind: String in ["taxi", "sedan", "gentra"]:
 		var w := await _world(kind)
@@ -59,11 +59,13 @@ func test_hand_brake(t: Object) -> void:
 		await _run(w[0], 0.5)
 		car.launch(60.0)
 		car.control(0, 0, true)
+		var from := car.global_position
 		var frames := 0
 		while car.speed > 0.5 and frames < 300:
 			await w[0].physics_frame
 			frames += 1
-		t.near(frames / 60.0, 2.0, 0.2, kind + ": время до остановки")
+		var way := from.distance_to(car.global_position)
+		t.ok(way < 5.0 and frames > 15, "%s: тормозной путь %.1f м" % [kind, way])
 		t.near(car.global_position.x, 0.0, 0.3, kind + ": по прямой")
 		w[1].free()
 

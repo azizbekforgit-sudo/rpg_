@@ -363,6 +363,9 @@ func _place() -> void:
 
 
 func _paint_roads() -> void:
+	# у листа нет своего размера, и Godot прятал все дороги, как только середина города уходила за край экрана.
+	# Control сбрасывает этот размер перед каждым рисованием, поэтому ставим его здесь
+	RenderingServer.canvas_item_set_custom_rect(_roads.get_canvas_item(), true, Rect2(-2.0 * EDGE, -2.0 * EDGE, 4.0 * EDGE, 4.0 * EDGE))
 	for main: bool in [false, true]: # проспекты поверх улиц
 		for key: Array in _lines:
 			if key[0] == main:

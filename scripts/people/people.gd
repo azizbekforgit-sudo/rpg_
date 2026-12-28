@@ -1003,7 +1003,7 @@ func _ride(n: Npc) -> void:
 	var enter: Node = game.sys("enter") if game else null
 	var top: Vector3 = enter.seat_top(car, n.seat) if enter else car.seats[n.seat].pos
 	var at := car.global_transform if car.is_inside_tree() else car.transform
-	n.pos = at * top - at.basis.y.normalized() * 1.5 * 6.0 / PersonMesh.BASE_HEIGHT * S
+	n.pos = at * top - at.basis.y.normalized() * 1.5 * PersonMesh.TALL / PersonMesh.BASE_HEIGHT * S
 	n.base = n.pos
 	n.yaw = at.basis.get_euler().y
 

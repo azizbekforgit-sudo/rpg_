@@ -10,8 +10,8 @@ signal phone_closed ## телефон убрала сама игра: бег, у
 
 const Riders := preload("res://scripts/people/riders.gd")
 const MODEL := 133 ## герой ролика (tools/plan4_people.py)
-const RADIUS := 0.33
-const HEIGHT := 1.68
+const RADIUS := 0.31
+const HEIGHT := 1.6
 const WALK := 16.0 * U.STUD ## 4.48 м/с
 const SPRINT := 1.6
 const JUMP_HEIGHT := 1.1 ## м: сильный прыжок человека (в Roblox было 2)
@@ -216,7 +216,7 @@ func _ride() -> void:
 		at = _car.global_transform * Transform3D(Basis.IDENTITY, _seat if _seat is Vector3 else Vector3.ZERO)
 	var b := at.basis.orthonormalized()
 	# корень Roblox на 1.5k выше сиденья и на 3k выше ступней
-	var k := 6.0 / PersonMesh.BASE_HEIGHT * U.STUD
+	var k := PersonMesh.TALL / PersonMesh.BASE_HEIGHT * U.STUD
 	global_transform = Transform3D(b, at.origin - b.y * 1.5 * k)
 	yaw = b.get_euler().y
 

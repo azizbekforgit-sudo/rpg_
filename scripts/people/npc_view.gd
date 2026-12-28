@@ -14,7 +14,7 @@ const BODY_DIST := 3.0 ## тело включаем чуть раньше, че�
 const BUBBLE_TIME := 3.5
 const STEPS := "Step_F"
 const LYING := ["Down", "Fall"]
-const SIT_TALL := 6.0 ## studs: выше этого в машине не сидят, рост для салона уменьшаем
+const SIT_TALL := PersonMesh.TALL ## studs: выше этого в машине не сидят, рост для салона уменьшаем
 const SIT_LEAST := 0.7 ## меньше этой доли фигуру не сжимаем
 const ROOF := 0.2 ## studs: толщина крыши, до неё голова не достаёт
 const PELVIS := 2.2 ## таз над ступнями в единицах фигуры
@@ -89,10 +89,10 @@ func _create(model: int, wear := "") -> Shown:
 	s.body.collision_mask = 0
 	s.shape = CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.3
-	capsule.height = 1.6
+	capsule.radius = 0.28
+	capsule.height = 1.52
 	s.shape.shape = capsule
-	s.shape.position.y = 0.8
+	s.shape.position.y = 0.76
 	s.shape.disabled = true
 	s.body.add_child(s.shape)
 	s.root.add_child(s.body)
@@ -220,7 +220,7 @@ func _process(dt: float) -> void:
 			new_left -= 1
 			s = _create(npc.model, npc.wear)
 			# вид берётся из запаса: рост ставим каждый раз
-			s.size = Vector3.ONE * (float(PersonMesh.data(npc.model).height) / PersonMesh.BASE_HEIGHT * PersonMesh.STUD * npc.scale)
+			s.size = Vector3.ONE * (float(PersonMesh.data(npc.model).height) / PersonMesh.BASE_HEIGHT * PersonMesh.STUD * PersonMesh.SIZE * npc.scale)
 			s.skeleton.scale = s.size
 			_shown[npc.id] = s
 			s.root.position = npc.pos
@@ -328,9 +328,8 @@ func _fit_in_car(s: Shown, npc: Variant) -> void:
 	var seat: Vector3 = car.seats[npc.seat].pos
 	var pelvis := seat + Vector3.UP * 0.47 * U.STUD
 	if enter:
-		if car.kind == "gentra":
-			fit = enter.SIT_GENTRA
-		pelvis = enter.seat_top(car, npc.seat) + Vector3.UP * (PELVIS * fit[0] - 1.5) * 6.0 / PersonMesh.BASE_HEIGHT * U.STUD
+		fit = enter.sit_fit(car)
+		pelvis = enter.seat_top(car, npc.seat) + Vector3.UP * (PELVIS * fit[0] - 1.5) * PersonMesh.TALL / PersonMesh.BASE_HEIGHT * U.STUD
 	var size := minf(s.size.y / U.STUD, SIT_TALL / PersonMesh.BASE_HEIGHT) * float(fit[0])
 	var roof := -INF
 	for cab: Dictionary in Car.parts(car.kind).cabin:

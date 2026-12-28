@@ -461,8 +461,13 @@ func hop() -> bool:
 	return true
 
 
-static func _about(hinge: Vector3, angle: float) -> Transform3D:
-	var h := hinge * K * S
+## масштаб этой машины
+func _k() -> float:
+	return K * Car.SIZE[car.kind]
+
+
+static func _about(hinge: Vector3, angle: float, k: float) -> Transform3D:
+	var h := hinge * k * S
 	return Transform3D(Basis(), h) * Transform3D(Basis(Vector3.RIGHT, angle), Vector3.ZERO) * Transform3D(Basis(), -h)
 
 
@@ -477,12 +482,12 @@ func _move_lid(dt: float) -> void:
 		for side in ["L", "R"]:
 			var shutter := _part(lid.part + side)
 			if shutter:
-				shutter.position.y = 2.0 * K * S * t
+				shutter.position.y = 2.0 * _k() * S * t
 				shutter.transparency = t
 		return
 	var part := _part(lid.part)
 	if part:
-		part.transform = _about(lid.hinge, deg_to_rad(lid.angle) * t)
+		part.transform = _about(lid.hinge, deg_to_rad(lid.angle) * t, _k())
 
 
 func _move_roof(dt: float) -> void:
@@ -492,7 +497,7 @@ func _move_roof(dt: float) -> void:
 		return
 	_roof_amount = move_toward(_roof_amount, want, dt / 0.7)
 	var t := smoothstep(0.0, 1.0, _roof_amount)
-	top.transform = _about(ROOF_HINGE, deg_to_rad(78.0) * t)
+	top.transform = _about(ROOF_HINGE, deg_to_rad(78.0) * t, _k())
 	top.transparency = clampf((t - 0.6) / 0.4, 0.0, 1.0)
 	top.visible = t < 0.999
 
@@ -524,7 +529,7 @@ func _process(dt: float) -> void:
 			for n in ["BeachPopL", "BeachPopR"]:
 				var pod := _part(n)
 				if pod:
-					pod.position.y = 0.41 * K * S * _pods
+					pod.position.y = 0.41 * _k() * S * _pods
 			if _pods == 1.0:
 				_show_lights(true)
 	if LIDS.has(car.kind):

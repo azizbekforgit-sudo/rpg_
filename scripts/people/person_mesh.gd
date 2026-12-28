@@ -4,6 +4,9 @@ class_name PersonMesh
 
 const STUD := 1.0 / 3.571
 const BASE_HEIGHT := 5.1
+## общий размер всех людей (план 17): фигура прежняя, меняется только это число. 1 = как было
+const SIZE := 0.95
+const TALL := 6.0 * SIZE ## studs: рост героя, по нему сажают на сиденья
 ## часть: цвет, размер, центр, сустав, родитель, точка сустава (src/shared/Npc/Models/Rig.luau)
 const RIG := [
 	["LowerTorso", "torso", Vector3(2, .4, 1), Vector3(0, 2.2, 0), "Root", "", Vector3(0, 2, 0)],
@@ -62,7 +65,7 @@ static func build(id: int, wear := "") -> Skeleton3D:
 	sk.add_child(mi)
 	mi.skin = sk.create_skin_from_rest_transforms()
 	mi.skeleton = NodePath("..")
-	sk.scale = Vector3.ONE * (float(d.height) / BASE_HEIGHT * STUD)
+	sk.scale = Vector3.ONE * (float(d.height) / BASE_HEIGHT * STUD * SIZE)
 	return sk
 
 

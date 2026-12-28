@@ -24,7 +24,7 @@ const KID_ZONES := ["culture", "school", "yard", "gov"] ## парк, школа,
 const KID_SIZE := [0.75, 0.85]
 const PITCH := [1.15, 1.25]
 ## ноги на педалях, в осях велосипеда: (y вверх, z назад), м
-const FIGURE := 6.0 / PersonMesh.BASE_HEIGHT * U.STUD ## м в единице фигуры, по нему её сажают на сиденье
+const FIGURE := PersonMesh.TALL / PersonMesh.BASE_HEIGHT * U.STUD ## м в единице фигуры, по нему её сажают на сиденье
 const CRANK := Vector2(0.293, 0.09) ## узел Crank модели
 const PEDAL := Vector2(-0.15, 0.07) ## правая педаль от него при угле 0; левая напротив
 const THIGH := 0.95 ## единицы PersonMesh.RIG: бедро, голень, высота стопы
@@ -146,7 +146,7 @@ func _physics_process(dt: float) -> void:
 ## фигура на сиденье, каждый кадр
 func _process(_dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
-	var k := 6.0 / PersonMesh.BASE_HEIGHT * U.STUD
+	var k := PersonMesh.TALL / PersonMesh.BASE_HEIGHT * U.STUD
 	for r: Rider in _riders:
 		if not is_instance_valid(r.bike):
 			continue

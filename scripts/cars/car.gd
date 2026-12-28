@@ -9,6 +9,13 @@ signal crashed(car: Car, other: Object, zone: String, dv: float)
 signal health_changed(car: Car, health: float)
 
 const SCALE := 1.08 ## FleetConfig.Scale
+## рост машин 1 к 1 с настоящими (план 17). 1 = как в старой игре, она была на 5-20 % крупнее жизни.
+## Подобрано по длине и ширине похожей машины: sedan = Cobalt 4,48 x 1,74 м, taxi = Gentra, krossover = Tracker 4,27 x 1,79
+const SIZE := {gentra = 1.0, sedan = 0.92, taxi = 0.87, city = 0.85, tiny_car = 0.88, van = 0.91, beach = 0.85, coupe = 0.92,
+	supercar = 0.87, police = 0.87, monster = 0.9, truck = 0.89, fire = 0.87, hill_suv = 0.9, pickup = 0.9,
+	biznes_sedan = 0.88, elektro = 0.9, eski_sedan = 0.89, furgoncha = 0.83, kichik_xetchbek = 0.85, krossover = 0.88,
+	kupe_krossover = 0.91, miniven = 0.91, oila_jipi = 0.94, oila_sedani = 0.89, quticha = 0.88, sport_sedan = 0.92,
+	universal = 0.89, xetchbek = 0.91, yumaloq_sedan = 0.91}
 const CLEARANCE := 1.4 ## studs: низ кузова над дорогой, бордюры его не достают
 const OLD_KINDS := ["sedan", "van", "beach", "supercar", "monster", "truck", "city", "coupe", "police", "fire",
 	"taxi", "hill_suv", "pickup", "tiny_car", "gentra"]
@@ -65,6 +72,7 @@ const TOUCH_KEEP := 12 ## шагов физики помним касания: �
 const GAS_TIME := 0.18 ## с: газ от нуля до полного
 const BRAKE_TIME := 0.12 ## с: тормоз до полного, и сброс педали
 const STEER_TIME := 0.12 ## с: руль от середины до упора
+const STEER_PLAYER := 0.07 ## с: то же у игрока
 # ===== удар: что можно крутить =====
 const SPIN := 1.6 ## рад/с: быстрее после удара машину не крутит
 const TILT := 0.5 ## рад/с: сильнее после удара не кренит и не опрокидывает (нос при этом ходит меньше 10 см)
@@ -136,7 +144,26 @@ var _steering_basis := Basis()
 static func parts(k: String) -> Dictionary:
 	if _parts.is_empty():
 		_parts = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/car_parts.json"))
+		for name_: String in _parts:
+			_resize(_parts[name_], SIZE.get(name_, 1.0))
 	return _parts[k]
+
+
+## все размеры вида сразу: модель берёт масштаб по колёсам, поэтому кузов, салон и столкновения меняются вместе
+static func _resize(p: Dictionary, k: float) -> void:
+	var lists: Array = [p.chassis]
+	if p.has("eye"):
+		lists.append(p.eye)
+	for c: Dictionary in p.cabin:
+		lists.append_array([c.size, c.pos])
+	for s: Dictionary in p.seats:
+		lists.append(s.pos)
+	for tag: String in p.wheels:
+		lists.append(p.wheels[tag].pos)
+		p.wheels[tag].radius *= k
+	for l: Array in lists:
+		for i in l.size():
+			l[i] *= k
 
 
 static func vec(a: Array) -> Vector3:
@@ -610,7 +637,7 @@ func _physics_process(dt: float) -> void:
 	skip.append_array(ignore)
 	var driven := driver != ""
 	gas_now = pedal(gas_now, throttle, dt) if driven else 0.0
-	steer_now = move_toward(steer_now, steer if driven else 0.0, dt / STEER_TIME)
+	steer_now = move_toward(steer_now, steer if driven else 0.0, dt / (STEER_PLAYER if driver == "player" else STEER_TIME))
 	var input := {throttle = gas_now, steer = steer_now, handbrake = handbrake, drift = drift, boost = 0.0, park = false}
 	boosting = false
 	if driven:
@@ -632,6 +659,7 @@ func _physics_process(dt: float) -> void:
 				input.throttle = 0.0
 		if driver == "player":
 			input.foot = CarPhysics.FOOT_BRAKE
+			input.easy = true
 	else:
 		# FleetService.park: ручник, пока не встанет; потом замирает
 		coast = maxf(0.0, coast - dt)
@@ -673,7 +701,7 @@ func door_transform(side: String, amount: float) -> Transform3D:
 	var d: Dictionary = doors[side]
 	var x := -1.0 if side.ends_with("L") else 1.0
 	var at: Vector3 = d.at
-	var k := U.STUD * SCALE
+	var k: float = U.STUD * SCALE * SIZE[kind]
 	var angle: float = deg_to_rad(INFO[kind].angle) * amount
 	if kind == "van" and side.begins_with("2"): # сдвижная: сначала наружу, потом назад
 		return Transform3D(Basis(), Vector3(x * 0.35 * k * minf(1.0, amount * 3.0), 0, 3.0 * k * amount))

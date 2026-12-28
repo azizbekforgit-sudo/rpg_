@@ -1,0 +1,1042 @@
+extends Node3D
+## Жители: записи, появление и исчезновение, движение по FootGraph (server/Services/NpcService.luau).
+## Без физики: здесь только записи, показывает их npc_view.gd. Единицы: метры и м/с.
+## Без мозга (set_brain) жители просто гуляют.
+
+signal said(id: int, reason: String, n: int) ## фраза над головой
+signal spoke(id: int, line: Dictionary) ## новая реплика: {uz, ru, file, n, reason, voice, sec}
+signal stimulus(kind: String, pos: Vector3, data: Dictionary) ## hit, down, carHit, carRush, bump: для мозга
+signal despawned(id: int)
+
+const NpcViewScript := preload("res://scripts/people/npc_view.gd")
+const Talk := preload("res://scripts/people/npc_talk.gd")
+const Chatter := preload("res://scripts/people/npc_chatter.gd")
+const DRIVERS := ["crash_shout", "crash_end", "honk_wait", "cut_off", "red_run"] ## водителей слышно поверх болтовни
+## нет новых фраз: старый повод из npc_lines.json
+const OLD := {small_talk = "talk", crash_shout = "argue", crash_end = "bump", honk_wait = "argue", cut_off = "argue"}
+const EARSHOT := 45.0 ## м от игрока: тут говорят не больше двух сразу
+const SPOT := 12.0 ## м: одно место
+const PAUSE := 2.0 ## с между репликами в одном месте
+const S := U.STUD
+const WALK := 5.0 * S
+const RUN := 15.0 * S
+const Road := preload("res://scripts/cars/road_graph.gd")
+const Core := preload("res://scripts/cars/traffic_core.gd")
+# прохожих вокруг игрока днём по ближайшей дороге
+const ON_AVENUE := 40
+const ON_ROAD := 24
+const IN_PUBLIC := 28 ## базар, магазины, площадь: не меньше
+const ON_STREET := 7 ## жилая улица
+const ON_YARD := 3 ## двор, проезд, переулок
+const STREET_LANE := 2.1 ## м: полоса у́же этой уже проезд
+const ROAD_FAR := 25.0 ## м: дальше от дороги это двор
+const HOLD := 3.0 ## с: новое число включается не сразу, чтобы на углу не скакало
+const BY_ROAD := 20.0 ## м: на большой дороге сначала ищем место у неё
+const CAP := 90 ##записей всего, вместе с водителями потока и людьми в заведениях
+const SPAWN_MIN := 45.0
+const SPAWN_MAX := 95.0
+const SPAWN_SEEN := 75.0 ## м: дальше можно появиться и в кадре, человек там ростом с точку
+const SPAWN_GAP := 0.25 ## с между появлениями: сборка модели стоит кадра
+const FAR := 110.0
+const FPS_LOW := 45.0 ## кадров меньше этого 5 с подряд: людей на пятую часть меньше
+const FPS_GOOD := 55.0 ## больше этого 10 с подряд: снова прибавляем
+const SHARE_MIN := 0.4
+const CROSS_WAIT := 15.0 ## с у перехода без светофора, потом идёт в другую сторону
+const LIGHT_WAIT := 100.0 ## с у светофора: самый длинный круг 72 с, дольше значит он не переключается
+const LOOK := 0.5 ## с смотрит по сторонам перед переходом без светофора
+const PACE_MOST := 2.0 ## быстрее этого на переходе не идут
+const HURRY := 1.5 ## загорелся красный на дороге: во столько раз быстрее
+const EDGE := 0.7 ## м: ждёт в стольких метрах от проезжей части
+const ON_ROAD_BY := 0.3 ## м за краем проезжей части: уже на дороге, назад не разворачиваем
+const NO_WAIT := ["Flee", "Dodge", "Fight"] ## им не до светофора
+const ROW := [0.0, 0.6, -0.6, 1.2, -1.2, 1.8] ## м вдоль дороги: ждут в ряд
+const UNSEEN_DIST := 35.0
+const UNSEEN_TIME := 3.0 ## лишние и лежащие
+const LIFE_MIN := 45.0 ## обычного жителя «за спиной» убираем не раньше
+const UNSEEN_LONG := 8.0
+const TWIN := 60.0
+const VIEW_COS := 0.5735764 ## половина обзора камеры с запасом, cos 55°
+const SIDE_MAX := 1.0
+const BODY := 2.5 * S ## ближе этого расходимся
+const STUCK := 3.0
+const CAR_HALF := Vector3(4.2 * S, 1.0, 7.0 * S) ## м: полкузова, если размер машины неизвестен
+const BODY_HALF := 0.3 * S ## м: на столько человек шире точки
+const CARS_NEAR := 130.0 ## м: дальше этого от игрока жителей нет, машины не смотрим
+const RUSH_TIME := 1.2 ## предупреждаем за 1,2 с, если машина быстрее RUSH_SPEED
+const RUSH_SPEED := 8.0 * S
+const PUSH_MIN := 0.3 ## м/с: медленнее машина считается стоящей
+const FALL_SPEED := 10.0 / 3.6 ## м/с: до 10 км/ч машина отталкивает, быстрее человек падает
+const DOWN_SPEED := 40.0 / 3.6 ## м/с: быстрее 40 км/ч лежит, пока не приедет скорая
+const FALL_HURT := 15.0 ## здоровья теряет упавший; от падения не умирает
+const PUSH_ASIDE := 3.0 ## м/с: как быстро медленная машина сдвигает вбок
+const THROW := 0.13 ## с: на столько секунд хода машины отлетает вперёд
+const THROW_MAX := 2.6 ## м: дальше 3 м показ людей переставил бы рывком
+const BUMP_DIST := 2.0 * S
+const BUMP_SPEED := 9.0 * S
+const MAX_HP := 100.0
+const STEP := 0.05 ## шаг расчёта
+const WARM_BY := 4 ## сколько внешностей готовить за кадр на экране загрузки
+const PRIORITY := {Down = 100, Fall = 95, Stagger = 90, Dodge = 85, HandsUp = 80, Flee = 70, Fight = 60, Cower = 55,
+	Duty = 50, Report = 40, Argue = 35, Watch = 30, Talk = 20, Job = 10, Walk = 5}
+const KEEP := ["Fight", "Talk", "Down", "Fall"] ## дерётся, говорит, лежит: не убираем
+
+
+class Npc extends RefCounted:
+	var id := 0
+	var model := 0
+	var role := ""
+	var stat := ""
+	var pos := Vector3.ZERO
+	var yaw := 0.0
+	var node := 0
+	var state := "Walk"
+	var state_since := 0.0
+	var hp := 100.0
+	var fear_off := 0
+	var temp_off := 0
+	var needs := {}
+	var memory: Array = []
+	var group: Variant = null
+	var objective: Variant = null
+	# движение
+	var base := Vector3.ZERO ## точка на маршруте без бокового сдвига
+	var path: Array = []
+	var at := 0 ## следующая точка path
+	var speed := 0.0
+	var moved := 0.0 ## фактическая скорость за шаг
+	var side := 0.0
+	var look: Variant = null ## куда повёрнута голова (Vector3 или null)
+	var last_node := 0
+	var from := 0
+	var born := 0.0
+	var progress := INF
+	var progress_at := 0.0
+	var unseen := 0.0
+	var think := 0.0
+	var waiting := false ## стоит перед переходом
+	var wait_from := -1.0 ## с какого времени стоит
+	var no_cross_until := 0.0 ## до этого времени переходы не выбирает
+	var on_link := 0 ## переход, на который уже вышел
+	var cross_j := 0 ## его светофор из signals, 0 нет
+	var cross_road := "" ## "A" | "B": какую дорогу этого перекрёстка пересекает
+	var cross_pace := 1.0 ## темп на этом переходе, выбран при выходе на дорогу
+	var wait_link := 0 ## переход, у которого стоит
+	var slot := -1 ## место в ряду ждущих
+	var keep := false ## человек из заведения
+	var story := false ## человек главы
+	var safe := false
+	var wear := ""
+	var scale := 1.0 ## доля обычного роста: дети
+	var anim := ""
+	var anim_state := ""
+	var anim_until := 0.0
+	var ride: Node3D = null ## сидит в машине: мозг и шаг его не трогают
+	var seat := -1
+	var afraid_until := 0.0 ## после испуга настороже (мозг)
+	var scare := Vector3.INF ## где была машина, которая сбила: от неё убегает
+
+	func shown_anim(now: float) -> String:
+		return anim if anim != "" and anim_state == state and anim_until > now else ""
+
+
+var game: Game
+var enabled := true
+var view: Node3D
+var _npcs := {} ## id -> Npc
+var _next := 0
+var _clock := 0.0
+var _acc := 0.0
+var _brain := Callable()
+var _can_cross := Callable() ## (phase) -> bool; пусто: берём у traffic
+var _talking: Array = [] ## [{at, pos}]
+var _said_at := {}
+var _lines: Array = [] ## новые реплики [{id, pos, until}]
+var _car_last := {}
+var _car_vel := {}
+var _car_mark := {}
+var _spawn_at := 0.0
+var _share := 1.0 ## доля прохожих по кадрам в секунду
+var _held := -1 ## принятое число по улицам; -1 ещё не считали
+var _pending := -1
+var _pending_at := 0.0
+var _fps_time := 0.0 ## с: сколько подряд кадров мало (меньше нуля: много)
+
+
+func _ready() -> void:
+	FootGraph.ensure()
+	if game:
+		view = NpcViewScript.new()
+		view.people = self
+		add_child(view)
+
+
+func start() -> void:
+	add_child(RoomPeople.new(game, self))
+	add_child(Chatter.new(game, self))
+	var city: Node = game.sys("city")
+	if city and not game.is_ready:
+		PersonMesh.data(1)
+		var ids := PersonMesh.people.keys()
+		for i in range(0, ids.size(), WARM_BY):
+			city.warm.append(_warm.bind(ids.slice(i, i + WARM_BY)))
+
+
+func _warm(ids: Array) -> void:
+	for id: String in ids:
+		PersonMesh.mesh_of(int(id))
+
+
+func now() -> float:
+	return _clock
+
+
+func set_brain(fn: Callable) -> void:
+	_brain = fn
+
+
+func count() -> int:
+	return _npcs.size()
+
+
+func get_npc(id: int) -> Npc:
+	return _npcs.get(id)
+
+
+## городские жители, без людей главы: их не грабят, медики и службы к ним не идут
+func list() -> Array:
+	return _npcs.values().filter(func(n: Npc) -> bool: return not n.story)
+
+
+func all() -> Array:
+	return _npcs.values()
+
+
+## ближние первыми
+func near(pos: Vector3, r: float) -> Array:
+	var out := _npcs.values().filter(func(n: Npc) -> bool: return n.pos.distance_to(pos) <= r)
+	out.sort_custom(func(a: Npc, b: Npc) -> bool: return a.pos.distance_squared_to(pos) < b.pos.distance_squared_to(pos))
+	return out
+
+
+func service_models(role: String) -> Array:
+	PersonMesh.data(1)
+	var out := []
+	for id in range(1, PersonMesh.people.size() + 1):
+		if PersonMesh.people[str(id)].role == role:
+			out.append(id)
+	return out
+
+
+## model_id = 0: любой прохожий. 0 в ответ: не вышло
+## opts: role, stat, hp, yaw, group, keep, ejected, story, safe, wear, scale
+func spawn(model_id: int, pos: Vector3, opts := {}) -> int:
+	if not enabled:
+		return 0
+	if model_id <= 0:
+		model_id = NpcZones.pick_model(pos, hour())
+	if model_id <= 0:
+		return 0
+	# высаженный водитель и люди заведений появляются и сверх лимита
+	if count() >= CAP and not opts.get("ejected", false) and not opts.get("keep", false) and not opts.get("story", false):
+		return 0
+	var entry := PersonMesh.data(model_id)
+	FootGraph.ensure()
+	_next += 1
+	var n := Npc.new()
+	n.id = _next
+	n.model = model_id
+	n.role = opts.get("role", entry.role)
+	n.stat = opts.get("stat", entry.stat)
+	n.pos = pos
+	n.base = pos
+	n.yaw = opts.get("yaw", randf() * TAU)
+	n.node = FootGraph.nearest(pos)
+	n.state_since = _clock
+	n.born = _clock
+	n.hp = opts.get("hp", MAX_HP)
+	var off := NpcStats.offsets(n.id)
+	n.fear_off = off[0]
+	n.temp_off = off[1]
+	n.needs = {tired = randf() * 50, hunger = randf() * 50, social = randf() * 50, work = randf() * 50, home = 0.0}
+	n.group = opts.get("group")
+	n.think = randf() * 0.2
+	n.keep = opts.get("keep", false) # работник или гость заведения: убирает только RoomPeople
+	n.story = opts.get("story", false)
+	n.safe = opts.get("safe", false)
+	n.wear = opts.get("wear", "")
+	n.scale = opts.get("scale", 1.0)
+	_npcs[n.id] = n
+	return n.id
+
+
+func despawn(id: int) -> void:
+	if _npcs.erase(id):
+		Poi.release_all(id)
+		despawned.emit(id)
+
+
+func is_story(id: int) -> bool:
+	return _npcs.has(id) and _npcs[id].story
+
+
+## поставить сразу: без маршрута и бокового сдвига
+func place(id: int, pos: Vector3, yaw: float) -> void:
+	var n := get_npc(id)
+	if n:
+		n.base = pos
+		n.pos = pos
+		n.yaw = yaw
+		n.side = 0.0
+		stop(id)
+
+
+func set_state(id: int, state: String) -> void:
+	var n := get_npc(id)
+	if n and n.state != state:
+		n.state = state
+		n.state_since = _clock
+
+
+func move_to(id: int, points: Array, speed := WALK) -> void:
+	var n := get_npc(id)
+	if n and n.seat < 0: # сидящий в машине сам не идёт
+		n.anim = ""
+		n.path = points.duplicate()
+		_leave_crossing(n)
+		n.from = FootGraph.nearest(n.base)
+		n.at = 0
+		n.speed = clampf(speed, 0.0, RUN * 1.5)
+		n.progress = INF
+		n.progress_at = _clock
+
+
+func stop(id: int) -> void:
+	var n := get_npc(id)
+	if n:
+		n.path = []
+		n.at = 0
+		n.moved = 0.0
+		_leave_crossing(n)
+
+
+func _leave_crossing(n: Npc) -> void:
+	n.on_link = 0
+	n.wait_link = 0
+	n.slot = -1
+
+
+func moving(id: int) -> bool:
+	var n := get_npc(id)
+	return n != null and n.at < n.path.size()
+
+
+static func yaw_to(d: Vector3) -> float:
+	return atan2(-d.x, -d.z)
+
+
+func face(id: int, pos: Vector3) -> void:
+	var n := get_npc(id)
+	if n:
+		var d := Vector3(pos.x - n.pos.x, 0, pos.z - n.pos.z)
+		if d.length() > 0.1 * S:
+			n.yaw = yaw_to(d)
+
+
+## поза дела из Pose до смены шага или состояния
+func play(id: int, anim: String) -> void:
+	var n := get_npc(id)
+	if n and n.seat < 0:
+		n.anim = anim
+		n.anim_state = n.state
+		n.anim_until = _clock + Pose.ONCE[anim] if Pose.ONCE.has(anim) else INF
+
+
+## куда повёрнута голова; null: прямо
+func look_at_point(id: int, pos: Variant = null) -> void:
+	var n := get_npc(id)
+	if n:
+		n.look = pos
+
+
+## один говорящий на 12 м, та же фраза не раньше чем через 60 с
+func say(id: int, reason: String, index := 1) -> bool:
+	var n := get_npc(id)
+	if not n:
+		return false
+	for i in range(_talking.size() - 1, -1, -1):
+		if _clock - _talking[i].at > 3:
+			_talking.remove_at(i)
+		elif _talking[i].pos.distance_to(n.pos) < 12.0:
+			return false
+	for k in 4: # из четырёх вариантов первый, не звучавший минуту
+		var v := posmod(index + k - 1, 4) + 1
+		var key := reason + str(v) + n.role
+		if _clock - _said_at.get(key, -INF) >= 60:
+			_said_at[key] = _clock
+			_talking.append({at = _clock, pos = n.pos})
+			said.emit(id, reason, v)
+			return true
+	return false
+
+
+## новая реплика из npc_talk.json голосом этого человека; n > 0: именно эта
+func speak(id: int, reason: String, n := 0) -> bool:
+	var npc := get_npc(id)
+	if not npc or npc.hp <= 0 or npc.state == "Down":
+		return false
+	var voice := Talk.voice_of(npc.model, npc.stat, npc.role)
+	if Talk.lines(reason, voice).is_empty():
+		var old: String = OLD.get(reason, reason)
+		return NpcLines.has(old, npc.role) and say(id, old, randi_range(1, 100))
+	_lines = _lines.filter(func(l: Dictionary) -> bool: return _clock < l.until + PAUSE)
+	if reason not in DRIVERS and not _may_speak(id, npc.pos):
+		return false
+	var line := Talk.pick(reason, voice, n)
+	_lines.append({id = id, pos = npc.pos, until = _clock + line.sec})
+	spoke.emit(id, line)
+	return true
+
+
+func _may_speak(id: int, pos: Vector3) -> bool:
+	var focus: Node3D = game.focus() if game else null
+	var ear := focus.global_position if focus else pos
+	var talking := 0
+	for l: Dictionary in _lines:
+		if l.id == id or l.pos.distance_to(pos) < SPOT:
+			return false
+		if _clock < l.until and l.pos.distance_to(ear) < EARSHOT:
+			talking += 1
+	return talking < 2 or pos.distance_to(ear) >= EARSHOT
+
+
+## с: сколько ещё звучит его реплика
+func talking_left(id: int) -> float:
+	for l: Dictionary in _lines:
+		if l.id == id and l.until > _clock:
+			return l.until - _clock
+	return 0.0
+
+
+## урон умножается на weakness характера; from: {kind: "player"|"npc", id}
+func hit(id: int, dmg: float, from := {}, kind := "hit") -> bool:
+	var n := get_npc(id)
+	if n and n.seat >= 0: # за стеклом не достать
+		return false
+	if not n or n.safe or not (dmg > 0 and dmg < INF) or n.state == "Down":
+		return false
+	var stat: Dictionary = NpcStats.LIST.get(n.stat, {})
+	n.hp = maxf(0.0, n.hp - dmg * stat.get("weakness", 1.0))
+	var victim := {kind = "npc", id = id}
+	# драка главы не должна звать свидетелей и полицию
+	if not n.story:
+		stimulus.emit(kind, n.pos, {source = from, victim = victim, power = dmg})
+	if n.hp <= 0:
+		stop(id)
+		set_state(id, "Down")
+		if not n.story:
+			stimulus.emit("down", n.pos, {source = from, victim = victim})
+	return true
+
+
+# ---------- машины и толчки ----------
+
+## путь машины за шаг prev → cur против точки p: {hit, dir, aside: от линии машины к человеку, front: человек перед серединой кузова}, или {time: через сколько доедет, line: ближняя точка её пути}, или {}
+static func car_path(prev: Vector3, cur: Vector3, p: Vector3, dt: float, half := CAR_HALF) -> Dictionary:
+	var move := Vector3(cur.x - prev.x, 0, cur.z - prev.z)
+	var length := move.length()
+	if length < 0.001 * S or dt <= 0 or absf(p.y - cur.y) > 8.0 * S:
+		return {}
+	var dir := move / length
+	var wide := half.x + BODY_HALF
+	# от заднего бампера в начале шага до переднего в конце: быстрая машина не проскочит
+	var rel := Vector3(p.x - prev.x, 0, p.z - prev.z)
+	var along := clampf(rel.dot(dir), -half.z, length + half.z)
+	var ahead := Vector3(p.x - cur.x, 0, p.z - cur.z)
+	if (rel - dir * along).length() <= wide:
+		return {hit = true, dir = dir, aside = rel - dir * rel.dot(dir), front = ahead.dot(dir) > 0.0}
+	var front := ahead.dot(dir) - half.z
+	var speed := length / dt
+	var aside := ahead - dir * ahead.dot(dir)
+	if speed >= RUSH_SPEED and front > 0 and aside.length() <= wide:
+		var time := front / speed
+		if time <= RUSH_TIME:
+			if aside.length() < 0.05: # ровно посередине: прыгать вправо от машины
+				aside = Vector3(-dir.z, 0, dir.x) * 0.1
+			return {time = time, line = p - aside}
+	return {}
+
+
+## cars: [{key, pos, driver, half?}]
+func _traffic(dt: float, viewers: Array, cars: Array) -> void:
+	var alive := {}
+	for car: Dictionary in cars:
+		var key: Variant = car.key
+		alive[key] = true
+		var had: bool = _car_last.has(key)
+		var prev: Vector3 = _car_last.get(key, car.pos)
+		_car_last[key] = car.pos
+		if not had or car.pos.distance_to(prev) > 100.0 * S: # первый шаг или телепорт
+			continue
+		var speed := Vector3(car.pos.x - prev.x, 0, car.pos.z - prev.z).length() / dt
+		_car_vel[key] = (car.pos - prev) / dt
+		var marks: Dictionary = _car_mark.get_or_add(key, {})
+		for n: Npc in _npcs.values():
+			if n.state == "Down" or n.story or n.seat >= 0:
+				continue
+			var half: Vector3 = car.get("half", CAR_HALF)
+			var got := car_path(prev, car.pos, n.pos, dt, half)
+			if got.has("hit"):
+				if n.safe or speed < PUSH_MIN:
+					continue
+				if speed < FALL_SPEED:
+					_push_aside(n, got, half, speed, dt)
+					if n.state != "Fall" and _clock - marks.get("push%d" % n.id, -INF) >= 3.0: # раз в 3 с возмущается
+						marks["push%d" % n.id] = _clock
+						stimulus.emit("bump", car.pos, {source = car.get("driver", {}), victim = {kind = "npc", id = n.id}})
+				elif _clock - marks.get(n.id, -INF) >= 1.0 and (n.state != "Fall" or speed >= DOWN_SPEED):
+					marks[n.id] = _clock
+					_run_over(n, got, half, speed, car)
+			elif got.has("time") and n.state != "Fall" and _clock - marks.get(-n.id, -INF) >= 1.5:
+				marks[-n.id] = _clock
+				stimulus.emit("carRush", got.line, {source = car.get("driver", {}), victim = {kind = "npc", id = n.id}, power = got.time})
+	for key: Variant in _car_last.keys():
+		if not alive.has(key):
+			_car_last.erase(key)
+			_car_vel.erase(key)
+			_car_mark.erase(key)
+	for v: Dictionary in viewers:
+		if v.get("speed", 0.0) < BUMP_SPEED:
+			continue
+		for n: Npc in _npcs.values():
+			if n.state not in ["Down", "Fall"] and absf(n.pos.y - v.pos.y) <= 1.5 * S + BUMP_DIST and Vector2(n.pos.x - v.pos.x, n.pos.z - v.pos.z).length() <= BUMP_DIST:
+				stimulus.emit("bump", n.pos, {source = {kind = "player", id = 1}, victim = {kind = "npc", id = n.id}})
+
+
+## в какую сторону от машины; ровно посередине: вправо
+static func _side_of(got: Dictionary) -> Vector3:
+	var aside: Vector3 = got.aside
+	return aside.normalized() if aside.length() > 0.05 else Vector3(-got.dir.z, 0, got.dir.x)
+
+
+## машина ползёт: человека сдвигает с дороги, он остаётся на ногах
+func _push_aside(n: Npc, got: Dictionary, half: Vector3, speed: float, dt: float) -> void:
+	var left := maxf(0.0, half.x + BODY_HALF + 0.05 - (got.aside as Vector3).length())
+	var move := _side_of(got) * minf(left, PUSH_ASIDE * dt)
+	if got.front:
+		move += got.dir * speed * dt
+	_shift(n, move)
+
+
+## сбила: от 10 км/ч падает и сам встаёт, от 40 лежит до скорой. Одинаково для машин игрока, потока и полиции
+func _run_over(n: Npc, got: Dictionary, half: Vector3, speed: float, car: Dictionary) -> void:
+	var from: Dictionary = car.get("driver", {})
+	var victim := {kind = "npc", id = n.id}
+	var hard := speed >= DOWN_SPEED
+	n.scare = car.pos
+	stop(n.id)
+	# отлетает вперёд и с пути колёс
+	var left := maxf(0.0, half.x + BODY_HALF + 0.2 - (got.aside as Vector3).length())
+	_shift(n, (got.dir * speed * THROW + _side_of(got) * left).limit_length(THROW_MAX))
+	n.hp = 0.0 if hard else maxf(10.0, n.hp - FALL_HURT)
+	set_state(n.id, "Down" if hard else "Fall")
+	if view:
+		view.fx(n.id, {"what": "react", "react": "fall", "at": ClipPlayer.now(), "with": "hook" if hard else "kick"})
+	stimulus.emit("carHit", n.pos, {source = from, victim = victim, power = speed / S})
+	if hard:
+		stimulus.emit("down", n.pos, {source = from, victim = victim})
+		var wanted: Node = game.sys("wanted") if game else null
+		if wanted:
+			wanted.call_service("103", n.pos)
+
+
+## сдвинуть, но не сквозь дом
+func _shift(n: Npc, move: Vector3) -> void:
+	move.y = 0.0
+	if is_inside_tree() and move.length() > 0.001:
+		var from := n.pos + Vector3.UP * 0.9
+		var q := PhysicsRayQueryParameters3D.create(from, from + move + move.normalized() * 0.4, Layers.CITY)
+		var wall := get_world_3d().direct_space_state.intersect_ray(q)
+		if not wall.is_empty():
+			move = move.normalized() * maxf(0.0, from.distance_to(wall.position) - 0.4)
+	n.base += move
+	n.pos += move
+
+
+# ---------- движение ----------
+
+func _walk_allowed(phase: String, pos: Vector3, ahead := 4.0) -> bool:
+	if phase != "":
+		if _can_cross.is_valid():
+			return _can_cross.call(phase)
+		var t: Node = game.sys("traffic") if game else null
+		return t.walk_allowed(phase) if t and t.has_method("walk_allowed") else true
+	# без светофора: 4 секунды никто не подъедет; стоящая машина не мешает
+	for key: Variant in _car_vel:
+		var vel: Vector3 = _car_vel[key]
+		var p: Vector3 = _car_last[key]
+		var v2 := vel.x * vel.x + vel.z * vel.z
+		if v2 <= S * S:
+			continue
+		var d := Vector2(pos.x - p.x, pos.z - p.z)
+		var k := clampf((d.x * vel.x + d.y * vel.z) / v2, 0.0, ahead)
+		if (d - Vector2(vel.x, vel.z) * k).length() < 10.0 * S:
+			return false
+	return true
+
+
+func _signals() -> Node:
+	var s: Node = game.sys("signals") if game else null
+	return s if s and s.has_method("near") and s.has_method("walk_left") else null
+
+
+## [перекрёсток, фаза], чей светофор слушает переход; []: нет
+func _junction(link: int) -> Array:
+	return FootGraph.light_of.get(link, []) if _signals() else []
+
+
+## true: стоит у края и ждёт (свет, машины, осматривается)
+func _hold(n: Npc, link: int, to: int, dt: float) -> bool:
+	var begin := FootGraph.pos[n.from]
+	var end := FootGraph.pos[to]
+	var light: Array = [] if n.story else _junction(link)
+	# есть signals: старые фазы foot_graph машины больше не соблюдают
+	var phase := FootGraph.cross_phase(link) if not _signals() or n.story else ""
+	if n.wait_link != link:
+		n.wait_link = link
+		n.wait_from = _clock
+	var free := true
+	var look := false
+	var quick := 1.0
+	if not light.is_empty():
+		var j: int = light[0]
+		var road: String = light[1]
+		var wide := FootGraph.cross_width(link, n.from, to)
+		var full: float = _signals().walk_full(j, road)
+		if full > 1.5:
+			quick = clampf(wide / (maxf(n.speed, 0.1) * (full - 1.5)), 1.0, PACE_MOST)
+		var need := wide / (maxf(n.speed, 0.1) * quick) + 0.5
+		if full > 1.0: # самые широкие начинают в первую секунду
+			need = minf(need, full - 1.0)
+		# стоит дальше края: надо успеть ещё и дойти до дороги
+		var short := FootGraph.to_edge(link, n.from, to) - EDGE - _along(n, begin, end)
+		need += maxf(0.0, short) / (maxf(n.speed, 0.1) * quick)
+		free = _signals().walk_left(j, road) >= need
+	else:
+		free = _walk_allowed(phase, n.base)
+		look = phase == "" and not n.story and _clock - n.wait_from < LOOK
+	if free and not look:
+		n.on_link = link
+		n.cross_j = 0 if light.is_empty() else light[0]
+		n.cross_road = "" if light.is_empty() else light[1]
+		n.cross_pace = quick
+		n.wait_link = 0
+		n.slot = -1
+		return false
+	n.waiting = true
+	n.progress = INF
+	n.progress_at = _clock
+	var way := Vector3(end.x - begin.x, 0, end.z - begin.z).normalized()
+	n.yaw = yaw_to(way)
+	if _clock - n.wait_from > (LIGHT_WAIT if not light.is_empty() or phase != "" else CROSS_WAIT):
+		n.no_cross_until = _clock + 20.0
+		n.path = []
+		n.at = 0
+		_leave_crossing(n)
+		return true
+	if not free:
+		if n.slot < 0:
+			n.slot = _free_slot(n)
+		var side := Vector3(-way.z, 0, way.x)
+		var spot: Vector3 = begin + way * maxf(0.0, FootGraph.to_edge(link, n.from, to) - EDGE) + side * ROW[n.slot]
+		spot.y = n.base.y
+		var move := (spot - n.base).limit_length(n.speed * dt)
+		if move.length() > 0.001:
+			n.base += move
+			n.moved = n.speed
+			n.yaw = yaw_to(move.normalized())
+	return true
+
+
+## сколько метров человек прошёл от начала перехода в сторону конца; за спиной у начала меньше нуля
+static func _along(n: Npc, begin: Vector3, end: Vector3) -> float:
+	var way := Vector2(end.x - begin.x, end.z - begin.z).normalized()
+	return way.dot(Vector2(n.base.x - begin.x, n.base.z - begin.z))
+
+
+## уже на проезжей части (повернул назад не вовремя или сменил путь): идёт до конца без ожидания
+func _keep_crossing(n: Npc, link: int, to: int) -> bool:
+	if _along(n, FootGraph.pos[n.from], FootGraph.pos[to]) <= FootGraph.to_edge(link, n.from, to) + ON_ROAD_BY:
+		return false
+	var light: Array = [] if n.story else _junction(link)
+	n.on_link = link
+	n.cross_j = 0 if light.is_empty() else light[0]
+	n.cross_road = "" if light.is_empty() else light[1]
+	n.cross_pace = 1.0
+	n.wait_link = 0
+	n.slot = -1
+	return true
+
+
+## первое свободное место в ряду у этого края; все заняты: последнее
+func _free_slot(n: Npc) -> int:
+	var taken := {}
+	for o: Npc in _npcs.values():
+		if o != n and o.slot >= 0 and o.from == n.from and o.wait_link == n.wait_link:
+			taken[o.slot] = true
+	for i in ROW.size():
+		if not taken.has(i):
+			return i
+	return ROW.size() - 1
+
+
+func _advance(n: Npc, dt: float) -> void:
+	n.moved = 0.0
+	n.waiting = false
+	if n.at >= n.path.size() or n.state in ["Down", "Fall"]:
+		return
+	var target: Vector3 = n.path[n.at]
+	# перед переходом ждём свой свет; начавший переход идёт до конца, назад не бежит
+	var to := FootGraph.nearest(target)
+	var pace := 1.0
+	if n.from and to and n.from != to and n.speed < RUN and n.state not in NO_WAIT:
+		var link := FootGraph.link_between(n.from, to)
+		if link and FootGraph.is_crossing(link):
+			if n.on_link != link and not _keep_crossing(n, link, to):
+				if _hold(n, link, to, dt):
+					return
+			if n.on_link == link and n.cross_j > 0:
+				pace = n.cross_pace
+				if _signals() and _signals().walk_left(n.cross_j, n.cross_road) <= 0.0:
+					pace = maxf(pace, HURRY)
+	n.wait_from = -1.0
+	var d := target - n.base
+	var flat := Vector3(d.x, 0, d.z)
+	var left := flat.length()
+	var step := n.speed * pace * dt
+	var dir := flat / left if left > 0.01 * S else Vector3.ZERO
+	if left <= step:
+		n.base = target
+		n.at += 1
+		n.node = to if to else n.node
+		n.from = to if to else n.from
+		n.on_link = 0
+		n.progress = INF
+		n.progress_at = _clock
+	else:
+		n.base += d * (step / left)
+		if left < n.progress - 0.2 * S:
+			n.progress = left
+			n.progress_at = _clock
+		elif _clock - n.progress_at > STUCK:
+			n.path = [] # застрял: мозг или заглушка выберут новый путь
+			n.at = 0
+			return
+	n.moved = n.speed * pace
+	if dir != Vector3.ZERO:
+		n.yaw = yaw_to(dir)
+
+
+## идём правее встречных, не останавливаясь
+func _avoid(n: Npc, dt: float) -> void:
+	var want := 0.0
+	var fwd := Vector3(-sin(n.yaw), 0, -cos(n.yaw))
+	if n.moved > 0:
+		for o: Npc in _npcs.values():
+			if o != n:
+				var d := Vector3(o.pos.x - n.pos.x, 0, o.pos.z - n.pos.z)
+				if d.length_squared() < BODY * BODY * 4 and d.dot(fwd) > 0:
+					want = SIDE_MAX
+					break
+	n.side += clampf(want - n.side, -2.0 * S * dt, 2.0 * S * dt)
+	n.pos = n.base + Vector3(-fwd.z, 0, fwd.x) * n.side
+
+
+## без мозга: идти к случайному соседу, не поворачивая назад без нужды
+func walk(n: Npc) -> void:
+	if n.state != "Walk" or n.at < n.path.size():
+		return
+	var here := n.node if n.node else FootGraph.nearest(n.pos)
+	if not here:
+		return
+	n.node = here
+	var options := FootGraph.neighbors(here).filter(func(i: int) -> bool: return i != n.last_node)
+	if options.is_empty():
+		options = FootGraph.neighbors(here)
+	if options.is_empty():
+		return
+	var pick: int = options.pick_random()
+	n.last_node = here
+	var fast: bool = NpcStats.LIST.get(n.stat, {}).get("flags", {}).has("fast")
+	move_to(n.id, [FootGraph.pos[pick]], WALK * 1.3 if fast else WALK)
+
+
+# ---------- появление и исчезновение ----------
+
+static func sees(v: Dictionary, pos: Vector3) -> bool:
+	var d := Vector3(pos.x - v.pos.x, 0, pos.z - v.pos.z)
+	if d.length() < 8.0 * S:
+		return true
+	if d.length() > FAR:
+		return false
+	var look: Vector3 = v.get("look", Vector3.ZERO)
+	look.y = 0
+	if look.length() < 0.1:
+		return true # камера неизвестна: считаем, что видит
+	return look.normalized().dot(d.normalized()) >= VIEW_COS
+
+
+func _street() -> int:
+	return _npcs.values().reduce(func(sum: int, n: Npc) -> int: return sum + (0 if n.keep or n.story else 1), 0)
+
+
+func hour() -> float:
+	return NpcZones.hour_at(_clock)
+
+
+## сколько людей подходит месту, без часа суток и кадров
+static func street_count(pos: Vector3) -> int:
+	var most := ON_YARD
+	var got := Road.nearest_link(pos / S)
+	if not got.is_empty() and got.dist * S <= ROAD_FAR:
+		if Core.avenue(got.link):
+			most = ON_AVENUE
+		elif not Core.narrow(got.link):
+			most = ON_ROAD
+		elif Road.links[got.link].w * S >= STREET_LANE - 0.01:
+			most = ON_STREET
+	if NpcZones.zone_at(pos) not in ["yard", "dacha"]:
+		most = maxi(most, IN_PUBLIC)
+	return most
+
+
+func _base_count(viewers: Array) -> int:
+	return viewers.reduce(func(sum: int, v: Dictionary) -> int: return sum + street_count(v.pos), 0)
+
+
+## новое число держим HOLD секунд, прежде чем принять
+func _hold_count(viewers: Array) -> void:
+	var want := _base_count(viewers)
+	if want != _pending:
+		_pending = want
+		_pending_at = _clock
+	if _held < 0 or _clock - _pending_at >= HOLD:
+		_held = want
+
+
+func target_count(viewers: Array) -> int:
+	var base := _held if _held >= 0 else _base_count(viewers)
+	return mini(int(Quality.value("people")), roundi(base * NpcZones.crowd(hour()) * _share))
+
+
+## у проспекта и обычной дороги: узел не дальше BY_ROAD от большой дороги
+static func _by_road(pos: Vector3) -> bool:
+	var got := Road.nearest_link(pos / S)
+	return not got.is_empty() and got.dist * S < BY_ROAD and not Core.narrow(got.link)
+
+
+## кадров не хватает: людей меньше; хватает: прибавляем обратно
+func _watch_fps(dt: float) -> void:
+	var fps := Engine.get_frames_per_second()
+	if fps < FPS_LOW:
+		_fps_time = maxf(_fps_time, 0.0) + dt
+	elif fps > FPS_GOOD:
+		_fps_time = minf(_fps_time, 0.0) - dt
+	else:
+		_fps_time = 0.0
+	if _fps_time >= 5.0:
+		_share = maxf(SHARE_MIN, _share - 0.2)
+		_fps_time = 0.0
+	elif _fps_time <= -10.0:
+		_share = minf(1.0, _share + 0.2)
+		_fps_time = 0.0
+
+
+func _spawn_around(viewers: Array) -> void:
+	if viewers.is_empty() or _clock < _spawn_at or _street() >= target_count(viewers) or FootGraph.count() == 0:
+		return
+	_spawn_at = _clock + SPAWN_GAP
+	var v: Dictionary = viewers.pick_random()
+	var big := street_count(v.pos) >= ON_ROAD and _by_road(v.pos)
+	for attempt in 12:
+		var angle := randf() * TAU
+		var r := randf_range(SPAWN_MIN, SPAWN_MAX)
+		var id := FootGraph.nearest(v.pos + Vector3(cos(angle) * r, 0, sin(angle) * r))
+		if not id:
+			continue
+		var pos := FootGraph.pos[id]
+		var ok := true
+		for o: Dictionary in viewers:
+			var d: float = o.pos.distance_to(pos)
+			if d < SPAWN_MIN or d > FAR - 5.0 or (d < SPAWN_SEEN and sees(o, pos)):
+				ok = false
+		if not ok or (big and attempt < 8 and not _by_road(pos)):
+			continue
+		var model := NpcZones.pick_model(pos, hour())
+		if not model:
+			return
+		if _npcs.values().any(func(n: Npc) -> bool: return n.model == model and n.pos.distance_to(pos) < TWIN):
+			continue
+		var spawned := spawn(model, pos)
+		# первый шаг в сторону игрока: иначе уходят из зоны и пропадают
+		var best := 0
+		var bd := INF
+		for nb: int in FootGraph.neighbors(id):
+			for o: Dictionary in viewers:
+				var d: float = o.pos.distance_to(FootGraph.pos[nb])
+				if d < bd:
+					best = nb
+					bd = d
+		if spawned and best:
+			move_to(spawned, [FootGraph.pos[best]])
+		return
+
+
+func _cull(viewers: Array, dt: float) -> void:
+	var extra := _street() - target_count(viewers)
+	for n: Npc in _npcs.values():
+		if n.story or (n.keep and n.state != "Down"):
+			continue
+		var d := INF
+		var seen := false
+		for v: Dictionary in viewers:
+			d = minf(d, v.pos.distance_to(n.pos))
+			seen = seen or sees(v, n.pos)
+		n.unseen = 0.0 if seen else n.unseen + dt
+		# лежащего без медика убираем через 60 с, когда никто не видит
+		var held: bool = n.state in KEEP and not (n.state == "Down" and _clock - n.state_since > 60)
+		# служба на вызове (погоня, медики) исчезает только за FAR
+		if n.objective != null and n.state != "Down" and NpcStats.LIST.get(n.stat, {}).get("flags", {}).has("duty"):
+			held = true
+		var forgotten := d > UNSEEN_DIST and _clock - n.born >= LIFE_MIN and n.unseen >= UNSEEN_LONG
+		var surplus := (extra > 0 or n.state == "Down") and n.unseen >= UNSEEN_TIME
+		if d > FAR or (not held and (forgotten or surplus)):
+			despawn(n.id)
+			extra -= 1
+
+
+## viewers: [{pos, look?, speed?}]; cars: [{key, pos, driver, half?}]
+func step(dt: float, viewers: Array, cars := []) -> void:
+	_clock += dt
+	for n: Npc in _npcs.values():
+		if not _npcs.has(n.id):
+			continue
+		if n.seat >= 0:
+			_ride(n)
+			continue
+		n.think += dt
+		var d := INF
+		for v: Dictionary in viewers:
+			d = minf(d, v.pos.distance_to(n.pos))
+		var alert: bool = PRIORITY.get(n.state, 0) >= PRIORITY.Watch
+		var period := 0.2 if alert or d < 25.0 else (0.5 if d < 60.0 else 1.0)
+		if n.think >= period:
+			var passed := n.think
+			n.think = 0.0
+			if _brain.is_valid():
+				_brain.call(n, passed)
+			else:
+				walk(n)
+		if _npcs.has(n.id):
+			_advance(n, dt)
+			_avoid(n, dt)
+	_traffic(dt, viewers, cars)
+	_hold_count(viewers)
+	_cull(viewers, dt)
+	_spawn_around(viewers)
+
+
+## посадить жителя за руль или на сиденье (водители потока); возвращает номер, 0 если не вышло
+func seat(model_id: int, car: Node3D, index := -1) -> int:
+	if index < 0:
+		index = car.driver_seat()
+	var id := spawn(model_id, car.global_position if car.is_inside_tree() else car.position, {keep = true})
+	if id == 0:
+		return 0
+	ride(id, car, index)
+	if car.seats[index].driver:
+		car.driver = str(id)
+	return id
+
+
+## готового человека на место index. Один путь для водителей потока и людей главы
+func ride(id: int, car: Node3D, index: int) -> void:
+	var n := get_npc(id)
+	if n == null:
+		return
+	stop(id)
+	n.ride = car
+	n.seat = index
+	n.anim = "car_drive" if car.seats[index].driver else "car_passenger"
+	n.anim_state = n.state
+	n.anim_until = INF
+	_ride(n)
+
+
+## занято кем-то кроме самого who
+func seat_taken(car: Node3D, index: int, who := 0) -> bool:
+	return _npcs.values().any(func(n: Npc) -> bool: return n.id != who and n.seat == index and n.ride == car)
+
+
+## высадить: тот же человек встаёт в точке at и дальше обычный прохожий
+func unseat(id: int, at: Vector3) -> void:
+	var n := get_npc(id)
+	if n == null or n.seat < 0:
+		return
+	n.ride = null
+	n.seat = -1
+	n.anim = ""
+	n.keep = false
+	n.born = _clock
+	place(id, at, n.yaw)
+	n.node = FootGraph.nearest(at)
+
+
+## где человек для расчётов. Рисует его в машине npc_view: каждый кадр и с наклоном кузова
+func _ride(n: Npc) -> void:
+	if not is_instance_valid(n.ride): # машину убрали
+		if n.story: # человека главы убирает только сюжет
+			unseat(n.id, n.pos)
+		else:
+			despawn(n.id)
+		return
+	var car := n.ride
+	var enter: Node = game.sys("enter") if game else null
+	var top: Vector3 = enter.seat_top(car, n.seat) if enter else car.seats[n.seat].pos
+	var at := car.global_transform if car.is_inside_tree() else car.transform
+	n.pos = at * top - at.basis.y.normalized() * 1.5 * 6.0 / PersonMesh.BASE_HEIGHT * S
+	n.base = n.pos
+	n.yaw = at.basis.get_euler().y
+
+
+func _viewers() -> Array:
+	var focus := game.focus()
+	if not focus:
+		return []
+	var v := {pos = focus.global_position}
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		v.look = -cam.global_basis.z
+	var body := focus as CharacterBody3D
+	if body and not (body.has_method("seated") and body.seated()):
+		v.speed = Vector2(body.velocity.x, body.velocity.z).length()
+	return [v]
+
+
+## все машины рядом: поток, стоящие, полиция, сюжет
+func _cars() -> Array:
+	var registry: Node = game.sys("registry")
+	var focus := game.focus()
+	if not registry or not focus:
+		return []
+	return registry.near(focus.global_position, CARS_NEAR).map(func(e: Dictionary) -> Dictionary:
+		return {key = e.id, pos = e.pos, half = e.half, driver = {kind = "player", id = 1} if e.driver == "player" else {}})
+
+
+func _physics_process(dt: float) -> void:
+	if not game or not game.is_ready:
+		return
+	_watch_fps(dt)
+	_acc += dt
+	if _acc >= STEP:
+		step(minf(_acc, 0.25), _viewers(), _cars())
+		_acc = 0.0

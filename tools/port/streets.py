@@ -42,13 +42,14 @@ def main():
     P,cl=load();ct=City(P,cl);N,L,_=graph();OUT.mkdir(parents=True,exist_ok=True)
     for f in OUT.glob('*'):f.unlink()
     # 1. оси и ширины
+    from roads2026 import widths;WD=widths(N,L)                                # края асфальта 2026 года: встречные полосы в одном полотне
     seg=collections.defaultdict(list);joint=collections.defaultdict(list);info=[]
     for li,l in enumerate(L):
         if l[4]<3 or l[2]+l[3]==0:continue
         a,b=N[l[0]-1],N[l[1]-1];n=math.hypot(*(b-a))
         if n<.3:continue
-        w=((l[2]+l[3])*l[4]+l[5])*S;lv=int(l[6]);seg[lv].append(buf(LineString([a,b]),w/2));info.append((li,lv,a,b,w))
-        for e in l[:2]:joint[e].append((lv,w,li))
+        w=((l[2]+l[3])*l[4]+l[5])*S;lv=int(l[6]);lf,rt=WD[li];lt=np.array([b[1]-a[1],a[0]-b[0]])/n;seg[lv].append(buf(LineString([a+lt*(lf-rt)/2,b+lt*(lf-rt)/2]),(lf+rt)/2));info.append((li,lv,a,b,w))
+        for e in l[:2]:joint[e].append((lv,2*min(lf,rt) if abs(lf-rt)>.01 else lf+rt,li))
     for e,v in joint.items():
         if len(v)>1:lv=max(q[0] for q in v);w=sorted(q[1] for q in v)[-2];seg[lv].append(Point(N[e-1]).buffer(w/2,quad_segs=6))
     U={lv:unary_union(seg[lv]) for lv in (2,1,0)};big=unary_union([U[2],U[1]]);say('контуры',{k:round(v.area) for k,v in U.items()})
@@ -78,7 +79,8 @@ def main():
         r=shapely.minimum_rotated_rectangle(p);cs=np.asarray(r.exterior.coords);a=sorted((math.dist(cs[0],cs[1]),math.dist(cs[1],cs[2])))
         if a[1]>14 and p.area/a[1]<7 and p.area/a[1]>.7:
             e=opening(p.buffer(-.05),.35);med+=[g for g in polys(e,5)]
-    med=unary_union(med) if med else MultiPolygon();say('разделительных',len(polys(med)),round(med.area))
+    med=MultiPolygon()                                                        # 2026: зелёной полосы посередине нет, щель между встречными это асфальт
+    say('разделительных',len(polys(med)),round(med.area))
     yard=closing(U[0],2.5).difference(B.buffer(.35));yard=unary_union([g for g in polys(opening(yard,1.0),20)])
     road=unary_union([c2.difference(B.buffer(.3)),yard]);road=closing(road,1.2).difference(B.buffer(.3)).difference(med)
     road=unary_union([p for p in polys(shapely.make_valid(road.simplify(.05)),25)]);main_=c2.difference(med).difference(B.buffer(.3));say('проезжая часть',round(road.area))

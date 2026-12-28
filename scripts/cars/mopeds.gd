@@ -112,7 +112,7 @@ func _spawn() -> void:
 func _seat(m: Dictionary) -> void:
 	var bike: Bike = m.bike
 	var root := Node3D.new()
-	root.position.y = -1.5 * 6.0 / PersonMesh.BASE_HEIGHT * S
+	root.position.y = -1.5 * PersonMesh.TALL / PersonMesh.BASE_HEIGHT * S
 	var person := PersonMesh.build(m.model)
 	root.add_child(person)
 	bike.seat.add_child(root)

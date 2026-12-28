@@ -22,7 +22,13 @@ const ROLL := 4.0
 const LEAN_TIME := 0.08 ## с: за сколько кузов подхватывает клевок и крен
 # ===== тормоза: что можно крутить =====
 const HAND_BRAKE := 30.0 ## studs/с²: пробел, все четыре колеса. С 60 км/ч стоп за 2 с (больше: резче)
-const FOOT_BRAKE := 0.5 ## педаль S игрока: доля тормоза машины. С 60 км/ч стоп примерно за 2,5 с, мягче пробела
+const FOOT_BRAKE := 1.0 ## педаль S игрока: доля тормоза машины. С 60 км/ч стоп примерно за 10 м
+# ===== машина игрока (план 17): лёгкий руль и настоящий стоп. Чужие машины едут по-старому =====
+const STOP_NOW := 125.0 ## studs/с²: пробел у игрока. С 60 км/ч стоп за 4-5 м
+const EASY_GRIP := 1.55 ## во столько раз цепче шины: поворот круче и без сноса наружу
+const EASY_WHEEL := 7.0 ## градусов: на столько больше поворачиваются колёса
+const EASY_QUICK := 2.2 ## во столько раз быстрее слушается руля
+const EASY_STRAIGHT := 9.0 ## 1/с: отпустил руль, машина сразу едет прямо
 # ===== руль: что можно крутить =====
 const TURN_GRIP := 0.95 ## какую долю сцепления просит полный руль: больше 1 передок сносит наружу
 const QUICK := 1.8 ## во сколько раз быстрее руль на месте, чем на QUICK_TO
@@ -84,6 +90,7 @@ var car: Car
 var cfg: Dictionary
 var up := {} ## "engine" | "brakes" | "tyres" -> ступень 0..3
 var _share := 1.0 ## доля разгона по здоровью
+var _easy := {} ## числа машины под игроком, считаются один раз
 var steer := 0.0
 var shown := 0.0
 var calm_left := 0.0
@@ -167,6 +174,8 @@ static func wheel_accel(c: Dictionary, front: bool, input: Dictionary, forward: 
 	else:
 		grip = c.gripRear * (DRIFT if drift else STABLE)
 	grip *= hold
+	if hand and input.get("easy", false):
+		grip = maxf(grip, c.hand * 1.1) # иначе тормоз упирается в сцепление шин
 	var driven: bool = c.drive == "4" or (c.drive == "F") == front
 	var per_wheel := 1.0 if c.drive == "4" else 2.0
 	var brake: float = c.brake * input.get("foot", 1.0) * 2.0 * (c.brakeBias if front else 1.0 - c.brakeBias)
@@ -279,11 +288,24 @@ func set_upgrade(name_: String, level: int) -> void:
 
 ## числа этой машины: заводские, улучшения, здоровье мотора
 func _tune() -> void:
+	_easy = {}
 	cfg = upgraded(config(car.kind), up)
 	if _share < 1.0:
 		cfg = cfg.duplicate()
 		cfg.accel *= _share
 		cfg.accelTop *= _share
+
+
+## те же числа для машины под игроком
+func _for_player() -> Dictionary:
+	if _easy.is_empty():
+		_easy = cfg.duplicate()
+		_easy.gripFront *= EASY_GRIP
+		_easy.gripRear *= EASY_GRIP
+		_easy.steerMax += EASY_WHEEL
+		_easy.steerSpeed *= EASY_QUICK
+		_easy.hand *= STOP_NOW / HAND_BRAKE
+	return _easy
 
 
 static func upgraded(c: Dictionary, levels: Dictionary) -> Dictionary:
@@ -395,22 +417,24 @@ func cast(dt: float, exclude: Array[RID], round_wheel := true) -> void:
 
 func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 	dt = minf(dt, 1.0 / 30.0)
+	var easy: bool = input.get("easy", false)
+	var c := _for_player() if easy and not input.get("drift", false) else cfg
 	var up := car.global_basis.y
 	var look := -car.global_basis.z
 	var mass := car.mass
-	var stiff: float = mass * G / (4.0 * cfg.x0)
+	var stiff: float = mass * G / (4.0 * c.x0)
 	var damp: float = 2.0 * sqrt(stiff * mass / 4.0)
 	var forward := car.linear_velocity.dot(look) / U.STUD
 	if car.linear_velocity.y > MAX_UP * U.STUD:
 		car.linear_velocity.y = MAX_UP * U.STUD
 
-	var target := steer_target(cfg, input.get("steer", 0.0), forward, _wheelbase)
-	steer += (target - steer) * (1.0 - exp(-steer_rate(cfg, forward) * dt))
+	var target := steer_target(c, input.get("steer", 0.0), forward, _wheelbase)
+	steer += (target - steer) * (1.0 - exp(-steer_rate(c, forward) * dt))
 
 	# руль отпущен: неровность или лёгкий толчок не разворачивает машину.
 	# Только до импульсов: запись скорости стирает импульсы этого шага
 	if input.get("steer", 0.0) == 0.0 and grounded() >= 3 and calm_left <= 0.0 and not input.get("drift", false):
-		car.angular_velocity.y *= exp(-STRAIGHT * dt)
+		car.angular_velocity.y *= exp(-(EASY_STRAIGHT if easy else STRAIGHT) * dt)
 
 	if input.get("drift", false):
 		_drift(input.get("steer", 0.0), dt)
@@ -429,7 +453,7 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 			continue
 		var origin := _mount(tag)
 		var other: String = tag[0] + ("R" if tag[1] == "L" else "L")
-		var force := spring_force(cfg, stiff, damp, comp[tag], comp[other], _velocity_at(origin).dot(up) / U.STUD)
+		var force := spring_force(c, stiff, damp, comp[tag], comp[other], _velocity_at(origin).dot(up) / U.STUD)
 		var normal: Vector3 = hit[tag].normal
 		# пружина толкает по нормали дороги, а не по «верху» кузова, как в Roblox: кузов клюёт носом,
 		# и горизонтальная доля пружины съедала четверть разгона (замер: 82 вместо 102 studs/с за 6 с)
@@ -444,11 +468,11 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 		var right := ahead.cross(normal)
 		var v := _velocity_at(origin) / U.STUD
 		var hold := load_hold(force / (mass * G / 4.0))
-		var a := wheel_accel(cfg, front, input, forward, v.dot(ahead), v.dot(right), dt, hold, soft)
+		var a := wheel_accel(c, front, input, forward, v.dot(ahead), v.dot(right), dt, hold, soft)
 		along += a[0] / 4.0
 		across += a[1] / 4.0
 		on_ground += 1
-		var contact: Vector3 = origin - up * (cfg.rest * U.STUD + car.wheels[tag].radius - comp[tag] * U.STUD)
+		var contact: Vector3 = origin - up * (c.rest * U.STUD + car.wheels[tag].radius - comp[tag] * U.STUD)
 		var height := (com - contact).dot(up)
 		car.apply_impulse((right * a[1] + ahead * a[0]) * U.STUD * mass / 4.0 * dt, contact + up * height * 0.75 - car.global_position)
 		lowest = height / U.STUD
@@ -462,12 +486,12 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 
 	# клевок и крен: добавляем момент до нужного наклона
 	var k := 1.0 - exp(-dt / LEAN_TIME)
-	_along = lerpf(_along, along, k)
+	_along = lerpf(_along, clampf(along, -c.brake, c.brake), k)
 	_across = lerpf(_across, across, k)
 	if on_ground >= 3:
 		var arm := lowest * 0.25
-		var pitch := lean_arm(cfg, _wheelbase / 2.0, cfg.brake, DIVE, G, 1.0) - arm
-		var roll := lean_arm(cfg, _track, cfg.gripFront, ROLL, G, 1.0 + 2.0 * cfg.antiRoll) - arm
+		var pitch := lean_arm(c, _wheelbase / 2.0, c.brake, DIVE, G, 1.0) - arm
+		var roll := lean_arm(c, _track, c.gripFront, ROLL, G, 1.0 + 2.0 * c.antiRoll) - arm
 		var push := look * (_along * maxf(0.0, pitch)) + car.global_basis.x * (_across * maxf(0.0, roll))
 		car.apply_torque_impulse((-up).cross(push) * mass * dt * U.STUD * U.STUD)
 

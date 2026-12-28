@@ -104,7 +104,7 @@ func _build(k: String, color: Variant) -> void:
 	_blinks = _model.find_children("Blink*", "MeshInstance3D", true, false)
 	seat = Node3D.new()
 	# таз ездока на 2.2k выше его ступней, sit ставит ступни на 1.5k ниже точки (как в enter.seat_top)
-	var k_fig := 6.0 / PersonMesh.BASE_HEIGHT * U.STUD
+	var k_fig := PersonMesh.TALL / PersonMesh.BASE_HEIGHT * U.STUD
 	var at: Array = SEAT[kind]
 	var y: float = at[0] - 0.7 * k_fig if kind in ["bike", "moped"] else at[0] + 1.5 * k_fig
 	seat.position = Vector3(0, y, at[1])

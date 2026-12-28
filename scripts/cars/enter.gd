@@ -258,14 +258,21 @@ func _walk_points(car: Car, from: Vector3, spot: Vector3) -> Array:
 
 ## что отдать player.sit: таз должен встать на 0.35 студа выше сиденья (FleetService.hip),
 ## а sit ставит ступни на 1.5k ниже точки, таз же у фигуры на 2.2k выше ступней
+## [рост, к середине, вниз]: салон теперь меньше, фигура сидит в той же доле
+static func sit_fit(car: Car) -> Array:
+	if car.kind == "gentra":
+		return [SIT_GENTRA[0] / PersonMesh.SIZE, SIT_GENTRA[1], SIT_GENTRA[2]]
+	return [SIT_SCALE * Car.SIZE[car.kind] / PersonMesh.SIZE, 0.35, 0.0]
+
+
 func seat_top(car: Car, seat: int) -> Vector3:
 	var forward: float = Car.INFO[car.kind].get("hip", 0.0) if car.seats[seat].driver else 0.0
-	var k := 6.0 / PersonMesh.BASE_HEIGHT # рост таксиста в студах на единицу фигуры
+	var k := PersonMesh.TALL / PersonMesh.BASE_HEIGHT # рост таксиста в студах на единицу фигуры
 	# 1.5k: ступни ниже точки sit, 2.2k: таз над ступнями
 	# 0.35 студа к середине, чтобы локоть не выходил за дверь; руки остаются на руле
-	var fit: Array = SIT_GENTRA if car.kind == "gentra" else [SIT_SCALE, 0.35, 0.0]
+	var fit: Array = sit_fit(car)
 	var inward: float = -signf(car.seats[seat].pos.x) * fit[1]
-	return car.seats[seat].pos + Vector3(inward * S, (0.11 * Car.SCALE + 0.35 + (1.5 - 2.2 * fit[0]) * k - fit[2]) * S, -forward * S)
+	return car.seats[seat].pos + Vector3(inward * S, (0.11 * Car.SCALE * Car.SIZE[car.kind] + 0.35 + (1.5 - 2.2 * fit[0]) * k - fit[2]) * S, -forward * S)
 
 
 func enter(car: Car, seat := -1) -> void:
@@ -332,7 +339,7 @@ func put(car: Car) -> bool:
 
 ## куда player._ride() поставит ступни
 func _ride_spot() -> Vector3:
-	return _car.to_global(seat_top(_car, _seat) - Vector3.UP * 1.5 * 6.0 / PersonMesh.BASE_HEIGHT * S)
+	return _car.to_global(seat_top(_car, _seat) - Vector3.UP * 1.5 * PersonMesh.TALL / PersonMesh.BASE_HEIGHT * S)
 
 
 ## рост фигуры меняется плавно, а не щелчком
@@ -384,7 +391,7 @@ func _apply(result: Array) -> void:
 				_move_to(inside, inside - _car.global_basis.z, time.half)
 				if _scale == Vector3.ZERO:
 					_scale = p.person.scale
-				_scale_to(_scale * (SIT_GENTRA[0] if _car.kind == "gentra" else SIT_SCALE), time.half)
+				_scale_to(_scale * sit_fit(_car)[0], time.half)
 			"seat":
 				_sit()
 			"finish":
@@ -404,7 +411,7 @@ func _sit() -> void:
 		_scale = p.person.scale
 	if _grow:
 		_grow.kill()
-	p.person.scale = _scale * (SIT_GENTRA[0] if _car.kind == "gentra" else SIT_SCALE)
+	p.person.scale = _scale * sit_fit(_car)[0]
 	p.person.visible = not _car.kind in ["supercar", "coupe"] # HidePlayers: в низкой машине тело прячем
 	if _car.seats[_seat].driver:
 		_car.driver = "player"

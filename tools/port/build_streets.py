@@ -18,7 +18,7 @@ def main():
         for n in('map','districts'):copy(BASE/n,ROOT/'assets'/n)
     if '--undo' in sys.argv:shutil.rmtree(ROOT/'assets/streets',ignore_errors=True);shutil.rmtree(ROOT/'assets/blocks',ignore_errors=True);print('КАРТА ВОЗВРАЩЕНА');return
     (HERE/'streets_lib/cache').mkdir(exist_ok=True);env={**os.environ,'PYTHONIOENCODING':'utf-8','PYTHONUTF8':'1'};t0=time.time()
-    for n in('streets_lib/load.py','streets_lib/prov.py --own','streets.py','streets_build.py','streets_clean.py','streets_foot.py','houses.py','blocks.py','streets_cover.py','streets_lib/audit.py'):
+    for n in('roads2026.py','streets_lib/load.py','streets_lib/prov.py --own','streets.py','streets_build.py','streets_clean.py','streets_foot.py','houses.py','blocks.py','streets_cover.py','streets_lib/audit.py'):
         t=time.time();print(n,flush=True);r=subprocess.run([sys.executable,HERE/n.split()[0],*n.split()[1:]],cwd=ROOT,env=env,capture_output=True,text=True,encoding='utf-8',errors='replace')
         print('\n'.join('    '+l[:400] for l in(r.stdout.splitlines()[-4:])),f'\n    {time.time()-t:.0f} с',flush=True)
         if r.returncode:print(r.stderr[-3000:]);raise SystemExit(f'СТОП: {n}. Вернуть как было: python tools/port/build_streets.py --undo')

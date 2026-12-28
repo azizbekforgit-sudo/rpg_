@@ -11,6 +11,7 @@ sys.path.insert(0,str(pathlib.Path(__file__).parent));import streets as SS
 from streets import *
 from raster import City,load,graph,srgb
 import shapely.ops
+from roads2026 import twins
 t0=time.time();say=lambda *a:print(round(time.time()-t0,1),*a,flush=True)
 D=pickle.load(open(ROOT/'tools/port/streets_lib/cache/street.pkl','rb'));P,cl=load();ct=City(P,cl);N,L,_=graph();own=np.load(ROOT/'tools/port/streets_lib/cache/own.npy',allow_pickle=True)
 road,med,walk,lawn,band,U=(D[k] for k in('road','med','walk','lawn','band','U'));solid=unary_union([road,med])
@@ -131,9 +132,16 @@ for li,lv,a,b,w in D['info']:
             e=ch[-1] if end else ch[0];nx=[q for q in deg[e] if q not in used and lk(q)==lk(li) and (L[q][0]==e if end else L[q][1]==e)]
             if len(nx)!=1 or len(deg[e])>2:break
             used.add(nx[0]);f=L[nx[0]][1] if end else L[nx[0]][0];ch=ch+[f] if end else [f]+ch
-    chains.append((lk(li),lv,ch))
+    chains.append((lk(li),lv,ch,li))
 J=unary_union([Point(N[e-1]).buffer(wide[e]/2+4.5) for e in alldeg if alldeg[e]>2 and e in deg and sum(1 for _ in deg[e])!=2 or len(deg.get(e,[]))>2]+[buf(z,3.6) for z in D['zl']])
-paint=[];yel=[]
+paint=[];yel=[];TW=twins(N,L)
+def axis(ch,ids):
+    """середина между встречными полотнами: точка за точкой, поэтому линия не прыгает на стыках"""
+    opp=[LineString([N[L[j][0]-1],N[L[j][1]-1]]) for j in {TW[i][2] for i in ids}];opp=unary_union(opp);out=[]
+    for e in ch:
+        p=Point(N[e-1]);q=shapely.ops.nearest_points(opp,p)[0]
+        if 2.<p.distance(q)<16.:out.append(((p.x+q.x)/2,(p.y+q.y)/2))
+    return LineString(out) if len(out)>1 else None
 def off(line,d):return line if abs(d)<.01 else shapely.offset_curve(line,d,join_style='mitre')
 def dash(g,on,gap):
     out=[]
@@ -141,11 +149,16 @@ def dash(g,on,gap):
         s=0.
         while s<l.length:out.append(shapely.ops.substring(l,s,min(l.length,s+on)));s+=on+gap
     return [q for q in out if q.length>.3]
-for (f,bk,w,md),lv,ch in chains:
+pairs={}
+for li,lv,a,b,w in D['info']:pairs[L[li][0],L[li][1]]=li
+for (f,bk,w,md),lv,ch,first in chains:
     pts=np.array([N[e-1] for e in ch]);line=LineString(pts)
     if line.length<4:continue
     w*=S;md*=S;W=(f+bk)*w+md
-    for d in(-W/2+.3,W/2-.3):paint+=[buf(off(line,d),.06,'mitre')]
+    ids=[pairs[k] for k in zip(ch,ch[1:]) if k in pairs];tw=[i for i in ids if i in TW];out=1 if f else -1
+    ax=axis(ch,tw) if len(tw)*2>=len(ids) and tw and not(f and bk) else None
+    for d in((out*(W/2-.3),) if ax else (-W/2+.3,W/2-.3)):paint+=[buf(off(line,d),.06,'mitre')]
+    if ax:paint+=[buf(off(ax,out*.14),.06,'mitre')]                            # двойная осевая: по линии с каждой стороны
     if f and bk:
         if f+bk>=4:paint+=[buf(off(line,d),.06,'mitre') for d in(-.15,.15)] if md<.5 else []
         elif md<.5:paint+=[buf(q,.06) for q in dash(line,3.,3.)]
