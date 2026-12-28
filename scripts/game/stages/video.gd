@@ -68,6 +68,12 @@ static func path_of(film: String) -> String:
 	return "res://assets/story/%s.ogv" % film
 
 
+## готовый ролик этапа миссии id: "birthday_start"; "": этап его не просит или файла нет
+static func film_of(id: String, stage: Dictionary) -> String:
+	var film := "%s_%s" % [id, stage.get("film", "")]
+	return film if stage.has("film") and ResourceLoader.exists(path_of(film)) else ""
+
+
 func run(ctx: RefCounted, film := "") -> void:
 	_ctx = ctx
 	_whole = film != ""

@@ -123,9 +123,9 @@ func run(ctx: Object) -> void:
 func _film_name() -> String:
 	if not _ctx.stage.has("film"):
 		return ""
-	var name_ := "%s_%s" % [_ctx.data.id, _ctx.stage.film]
-	if ResourceLoader.exists(Video.path_of(name_)):
-		return name_
+	var film := Video.film_of(_ctx.data.id, _ctx.stage)
+	if film != "":
+		return film
 	var check: Node = _ctx.game.sys("check")
 	if check:
 		check.missing("ролик", "%s, этап %s: inbox/story/%s/film_%s.mp4" % [_ctx.data.id, _ctx.stage.id, _ctx.data.id, _ctx.stage.film])

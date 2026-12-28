@@ -11,6 +11,7 @@ extends Node
 
 const Words := preload("res://scripts/game/words.gd")
 const Places := preload("res://scripts/game/places.gd")
+const Video := preload("res://scripts/game/stages/video.gd")
 const ORDER_TYPES := ["go_to", "video", "drive_to", "escape", "chase", "police", "fight", "pickup",
 	"scene", "talk", "choice", "race", "firefight"]
 const SHOWS := ["video", "scene"] ## ролик и сценка: под ними расставляется следующий этап
@@ -509,7 +510,8 @@ func _open(chapter: Dictionary, first: String) -> void:
 	if hud:
 		if hud.has_method("cast"):
 			hud.cast(data.get("cast", {}))
-		hud.title(Words.t("Миссия. " if data.has("after") else "Глава 1. ") + title_of(data), 3.0)
+		if Video.film_of(data.id, _by_id[stage_id]) == "": # в ролике название уже есть
+			hud.title(Words.t("Миссия. " if data.has("after") else "Глава 1. ") + title_of(data), 3.0)
 
 
 # ---------- сохранение этапа ----------
