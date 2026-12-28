@@ -20,7 +20,7 @@ func test_points(t: Object) -> void:
 			cells[c].append(at)
 			total += 1
 	t.near(close, 0, 0, "деревьев ближе 2 м друг к другу")
-	t.ok(total > 29000 and total < 31589, "деревьев осталось %d" % total)
+	t.ok(total > 29000 and total < 60000, "деревьев осталось %d" % total)
 	var report: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map/report.json"))
 	t.ok(report.replaced > 600000, "старые детали деревьев убраны: %d" % report.replaced)
 

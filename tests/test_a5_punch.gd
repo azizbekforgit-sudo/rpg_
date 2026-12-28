@@ -11,6 +11,12 @@ class Hands extends "res://scripts/people/combat.gd":
 		return true
 
 
+## press() убирает телефон из руки героя: без героя удар не начнётся
+class Man extends CharacterBody3D:
+	func drop_phone() -> void:
+		pass
+
+
 ## [когда пошёл удар, имя клипа]; hold: сколько держали
 func _swings(hold: float, far := 1.0) -> Array:
 	var w := World.new()
@@ -21,6 +27,7 @@ func _swings(hold: float, far := 1.0) -> Array:
 	w.bodies.n1.hp = 1000.0
 	var hands := Hands.new()
 	hands.rules = CombatRules.new(w)
+	hands._player = Man.new()
 	hands.press()
 	var down := true
 	for i in 120:
@@ -30,6 +37,7 @@ func _swings(hold: float, far := 1.0) -> Array:
 			hands.release()
 		hands._hold()
 		hands.rules.tick()
+	hands._player.free()
 	hands.free()
 	return w.events.filter(func(e: Dictionary) -> bool: return e.key == "p1" and e.what == "swing").map(func(e: Dictionary) -> Array: return [e.at - e.run, e.clip])
 

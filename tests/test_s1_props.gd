@@ -38,6 +38,12 @@ func test_touches(t: Object) -> void:
 
 
 func test_index(t: Object) -> void:
+	Hide.open() # спрятанные под домами фонари в предметы не идут; без этого счёт зависит от порядка тестов
+	var shown := 0
+	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
+	for key: String in chunks:
+		for l: Array in chunks[key].l:
+			shown += int(not (Hide.point(l[2], l[4]) or Hide.on_road(l[2], l[4])))
 	var props := Props.new()
 	props.load_index()
 	var all := 0
@@ -47,7 +53,7 @@ func test_index(t: Object) -> void:
 			var p: Dictionary = props.record(row)
 			all += 1
 			lamps += int(p.source == "Lamps")
-	t.near(lamps, 6761, 0, "фонарей как на карте")
+	t.near(lamps, shown, 0, "фонарей как на карте")
 	t.near(float(all > 39000), 1, 0, "предметов " + str(all))
 	props.free()
 
