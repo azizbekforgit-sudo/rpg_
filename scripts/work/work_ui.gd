@@ -3,6 +3,7 @@ extends Node
 ## Отказ: палец по кнопке; на ПК та же клавиша, что отказ от заказа такси (taxi_no), держать 1 с.
 
 const Words := preload("res://scripts/game/words.gd")
+const W := preload("res://scripts/work/work_words.gd")
 const HOLD := 1.0 ## с
 const COLORS := {build = Color("ffb02e"), police = Color("5b9bff"), fire = Color("ff6a3d")}
 
@@ -43,9 +44,9 @@ func text() -> String:
 	var g: Array = work.line_goal
 	var out := str(g[0])
 	if out == "" and not work.busy():
-		out = Words.t("Жди вызова по рации") if work._next >= 0.0 else Words.t("На смене: работу даёт начальник")
+		out = W.t("Жди вызова по рации") if work._next >= 0.0 else W.t("На смене: работу даёт начальник")
 	if g[1] >= 0:
-		out += ": " + (Words.f("%d из %d", [g[1], g[2]]) if g[2] >= 0 else str(g[1]))
+		out += ": " + (W.f("%d из %d", [g[1], g[2]]) if g[2] >= 0 else str(g[1]))
 	return out
 
 
@@ -79,7 +80,7 @@ func paint(hud: CanvasLayer, v: Vector2, phone: bool, top: float) -> float:
 		hud._box(Rect2(x, y, 78, fs + 12))
 		hud._text(Vector2(x + 39, y + fs + 3), t, fs + 2, hud.RED if work.clock_left < 15.0 else Color.WHITE, 0)
 	if work.busy():
-		var no := Words.t("Отказаться") if phone else Words.f("%s держать: отказаться", [Keys.label("taxi_no")])
+		var no := W.t("Отказаться") if phone else W.f("%s держать: отказаться", [Keys.label("taxi_no")])
 		var small := fs - 3
 		var nx := x + (86.0 if work.clock_left > 0.0 else 0.0)
 		var w: float = hud._font.get_string_size(no, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + 20.0
@@ -116,5 +117,12 @@ static func _icon(on: Control, c: Vector2, r: float, job: String, color: Color) 
 ## для карты M и мини-карты
 static func icon(on: Control, c: Vector2, r: float, job: String) -> void:
 	on.draw_circle(c, r, Color(0.055, 0.067, 0.086, 0.95))
-	on.draw_arc(c, r, 0, TAU, 28, COLORS[job], 2.0, true)
-	_icon(on, c, r * 0.6, job, COLORS[job])
+	var color: Color = COLORS.get(job, Color("ffc42e"))
+	on.draw_arc(c, r, 0, TAU, 28, color, 2.0, true)
+	if job in ["car", "mine"]: # машинка сбоку
+		on.draw_rect(Rect2(c + Vector2(-0.62, -0.1) * r, Vector2(1.24, 0.38) * r), color)
+		on.draw_rect(Rect2(c + Vector2(-0.35, -0.42) * r, Vector2(0.7, 0.34) * r), color)
+		on.draw_circle(c + Vector2(-0.35, 0.32) * r, r * 0.17, color)
+		on.draw_circle(c + Vector2(0.35, 0.32) * r, r * 0.17, color)
+		return
+	_icon(on, c, r * 0.6, job, color)

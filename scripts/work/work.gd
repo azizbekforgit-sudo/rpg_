@@ -8,6 +8,7 @@ signal task_ended(job_id: String, task_id: String, ok: bool)
 signal shift_changed(job_id: String) ## "": смена кончилась
 
 const Words := preload("res://scripts/game/words.gd")
+const W := preload("res://scripts/work/work_words.gd")
 const Hud := preload("res://scripts/game/hud.gd")
 const Economy := preload("res://scripts/game/economy.gd")
 const Talk := preload("res://scripts/people/npc_talk.gd")
@@ -40,6 +41,7 @@ var refused := 0
 var boss: Node
 var dress: Node
 var ui: Node
+var mine: Node
 var worlds := {} ## id -> узел здания: scripts/work/<работа>/site.gd
 
 var _places := {}
@@ -55,6 +57,8 @@ var _speaking := 0.0
 var _after := Callable() ## после очереди реплик
 var _car: Car
 var _broken := 0.0
+var _siren_on := false ## в прошлый шаг шла задача
+var _siren_due := false ## включить сирену, когда герой сядет
 var _late: Array = [] ## машины, которые уберутся, когда герой уедет
 var _voice: AudioStreamPlayer3D
 var _speaker: AudioStreamPlayer
@@ -125,7 +129,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	for pair: Array in [["boss", "work_boss"], ["dress", "work_dress"], ["ui", "work_ui"]]:
+	for pair: Array in [["boss", "work_boss"], ["dress", "work_dress"], ["ui", "work_ui"], ["mine", "work_mine"]]:
 		var path := "res://scripts/work/%s.gd" % pair[1]
 		var s := load(path) as GDScript if ResourceLoader.exists(path) else null
 		if s != null and s.can_instantiate():
@@ -138,6 +142,8 @@ func _ready() -> void:
 
 func start() -> void:
 	_load()
+	if mine:
+		mine.restore()
 	for id: String in jobs: # здание и двор ведёт хозяин работы
 		var path := "res://scripts/work/%s/site.gd" % id
 		var s := load(path) as GDScript if ResourceLoader.exists(path) else null
@@ -284,7 +290,7 @@ func choose_off() -> void:
 ## строка работы на языке игры; нет такой: словарь экрана
 func text_of(line: String, job_id := "") -> String:
 	var l: Variant = jobs.get(job_id if job_id != "" else job, {}).get("lines", {}).get(line)
-	return Talk.clean(str(l.get("uz" if Words.uz else "ru", ""))) if l is Dictionary else Words.t(line)
+	return Talk.clean(str(l.get("uz" if Words.uz else "ru", ""))) if l is Dictionary else W.t(line)
 
 
 func has_line(line: String) -> bool:
@@ -478,6 +484,7 @@ func _begin(row: Dictionary, variant: String) -> bool:
 			task.data = v
 	add_child(task)
 	aim(null)
+	_siren_due = row.get("siren", true)
 	task.begin()
 	return task != null
 
@@ -499,7 +506,7 @@ func task_over(t: WorkTask, ok: bool, k: float, note: String) -> void:
 			economy.add(sum, "work")
 		var hud := game.sys("hud")
 		if hud:
-			hud.title("+%s %s" % [Hud.money_text(sum), Words.t("сум")], 2.0, text_of(note) if note != "" else "")
+			hud.title("+%s %s" % [Hud.money_text(sum), W.t("сум")], 2.0, text_of("Время вышло, заплатили за сделанное" if note == "timeout" and not has_line(note) else note) if note != "" else "")
 		tell(["thanks_%d" % randi_range(1, 3)] + (["rank_%d" % rank()] if rank() > was else []), not boss_near())
 		_next = randf_range(NEXT_IN[0], NEXT_IN[1]) if jobs[job].get("auto", job != "build") else -1.0
 	else:
@@ -548,7 +555,7 @@ func hint() -> void:
 	if has_line("hint"):
 		radio("hint")
 	elif game.sys("hud"):
-		game.sys("hud").toast(Words.t("Цель отмечена на карте"), 4.0)
+		game.sys("hud").toast(W.t("Цель отмечена на карте"), 4.0)
 
 
 # ---------- служебная машина ----------
@@ -624,6 +631,7 @@ func tick(dt: float) -> void:
 		return
 	_watch_car(dt)
 	_mark()
+	_siren()
 	if clock_left > 0.0:
 		clock_left = maxf(0.0, clock_left - dt)
 	if task:
@@ -649,6 +657,34 @@ func _mark() -> void:
 	elif _marked != null and hud._marker == _marked:
 		hud.marker(null)
 	_marked = to
+
+
+## в выезде сирена включается сама один раз: выключил рукой, больше не лезем. Гудок меняет тон
+func _siren() -> void:
+	if job == "build" or not in_car():
+		return
+	if task and _siren_due and goal_at() != null:
+		_siren_due = false
+		_car.extras.set_siren(true)
+	elif task == null and waiting.is_empty() and _car.extras.siren and _siren_on:
+		_car.extras.set_siren(false)
+	_siren_on = task != null
+	if _car.extras.siren and InputMap.has_action("horn") and Input.is_action_just_pressed("horn"):
+		_car.extras.siren_tone = 1.3 if _car.extras.siren_tone < 1.1 else 1.0
+
+
+## значки карты: [метка, (x, z) м, цвет, радиус]. Метки w:... рисует work_ui.gd
+func marks() -> Array:
+	var out := []
+	for id: String in jobs:
+		var p := at(id, jobs[id].get("boss", {}).get("at", [0, 0, 6]))
+		out.append(["w:" + id, Vector2(p.x, p.z), ui.COLORS[id] if ui else Color.WHITE, 11.0])
+	if car() and not in_car():
+		out.append(["w:car", Vector2(_car.global_position.x, _car.global_position.z), ui.COLORS[job] if ui else Color.WHITE, 9.0])
+	var own: Variant = mine.at() if mine else null
+	if own != null:
+		out.append(["w:mine", Vector2(own.x, own.z), Color("ffc42e"), 9.0])
+	return out
 
 
 func _sweep() -> void:

@@ -2,6 +2,7 @@ extends Node
 ## Начальники трёх работ: стоят у места, смотрят на героя, по E открывают окно смены. Окно рисует hud.choose: 1–3 или палец.
 
 const Words := preload("res://scripts/game/words.gd")
+const W := preload("res://scripts/work/work_words.gd")
 # ===== что можно крутить =====
 const SHOW := 90.0 ## м: ближе начальник стоит на месте
 const HIDE := 120.0
@@ -97,7 +98,7 @@ func ask(pos: Vector3) -> Dictionary:
 	if n == null or n.pos.distance_to(pos) > REACH:
 		return {}
 	var other: bool = work.job != "" and work.job != npc_job
-	var text: String = Words.t("Сначала закончи смену") if other else Words.t("Устроиться" if work.job == "" and not work._state.hired.get(npc_job, false) else "Поговорить с начальником")
+	var text: String = W.t("Сначала закончи смену") if other else W.t("Устроиться" if work.job == "" and not work._state.hired.get(npc_job, false) else "Поговорить с начальником")
 	return {dist = n.pos.distance_to(pos), at = n.pos, text = text, call = (func() -> void: pass) if other else open, wait = other}
 
 
@@ -111,7 +112,7 @@ func head(job: String) -> String:
 		out += " · " + name_of(ranks[r - 1])
 	var needs := work.needs(job)
 	if r < needs.size():
-		out += " · " + Words.f("до следующего %d", [int(needs[r]) - work.count(job)])
+		out += " · " + W.f("до следующего %d", [int(needs[r]) - work.count(job)])
 	return out
 
 
@@ -133,7 +134,7 @@ func open() -> void:
 		return
 	_open = true
 	var list := rows()
-	hud.choose(self, head(npc_job), list.map(func(r: Array) -> String: return Words.t(r[0])), func(i: int) -> void:
+	hud.choose(self, head(npc_job), list.map(func(r: Array) -> String: return W.t(r[0])), func(i: int) -> void:
 		close()
 		list[i][1].call())
 
@@ -152,7 +153,7 @@ func _hire() -> void:
 	var hud := game.sys("hud")
 	var line: Variant = work.jobs[npc_job].get("lines", {}).get(why)
 	if hud:
-		hud.say(work.boss_name(npc_job), name_of(line) if line is Dictionary else Words.t({ban = "Сначала разберись с полицией", busy = "Сначала закончи другое дело"}.get(why, "Сейчас нельзя")))
+		hud.say(work.boss_name(npc_job), name_of(line) if line is Dictionary else W.t({ban = "Сначала разберись с полицией", busy = "Сначала закончи другое дело"}.get(why, "Сейчас нельзя")))
 
 
 func _more() -> void:
