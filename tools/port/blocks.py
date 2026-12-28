@@ -66,10 +66,14 @@ def gallery_ways(h):
     if t>2 and h['type']=='G7':out+=[(a+.9,'steps')]*bool(l)+[(b-.9,'steps')]*bool(r)
     return out
 
-def tower_field(h,free):
-    """поле tower длинного дома; free(1 или -1): снаружи этого торца (+X, -X) можно поставить башню"""
+def tower_field(h,free,mid=True):
+    """поле tower длинного дома; free(1 или -1): снаружи этого торца (+X, -X) можно поставить башню; mid: ступеням посередине есть место"""
     l,r=(1 if free(-1) else 2),(1 if free(1) else 2)
-    return 100*(h['length']>=LONG_MID)+10*l+r
+    return 100*(h['length']>=LONG_MID and mid)+10*l+r
+
+def middle(h,free):
+    """местная X ступеней посередине длинного дома"""
+    g=dict(h,tower=100+tower_field(dict(h,length=0),free));return next(x for x,k in gallery_ways(g) if k=='steps')
 
 def ends(h):
     """торцы (+1/-1 по местной X), снаружи которых стоит башня"""
@@ -130,31 +134,35 @@ def body_poly(h):
     u=(math.cos(h['yaw'])*h['length']/2,-math.sin(h['yaw'])*h['length']/2);v=(math.sin(h['yaw'])*h['width']/2,math.cos(h['yaw'])*h['width']/2)
     return shapely.Polygon([(h['x']+a*u[0]+b*v[0],h['z']+a*u[1]+b*v[1]) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))])
 
-def towers(new,all_,street,hit):
+def towers(new,all_,street,hit,hard):
     """ставит h['tower']: длинному дому tower_field, короткому ±1 башня снаружи торца, ±2 внутри длины (снаружи нигде не свободно), 0 башни нет.
     Свободно: TOWER_FREE м без дороги, тротуара, других домов и уже поставленных башен.
-    Из свободных берётся торец, где от двери можно пройти (hit(площадь) говорит, занята ли она) и башня не в чужом здании"""
+    Из свободных берётся торец, где от двери можно пройти (hit(площадь) говорит, занята ли она) и башня не в чужом здании.
+    hard(дом, площадь): там стоит то, что сборка не снимает. Сначала ищется дверь, перед которой свободно CLEAR_OUT м, и только потом WAY_OUT. Возвращает поставленные башни"""
     import shapely
     box={o['id']:body_poly(o) for o in all_}
-    placed=[]
+    lane=lambda h:[way(h,d,1,2*WAY_W,CLEAR_OUT) for d in doors(h)]
+    placed,ways=[],[p for h in new if h['type'] in SECTIONED for p in lane(h)]      # башни и проходы от дверей уже решённых домов
     for h in new:
         h['tower']=0
         if h['type'] not in TOWERED:continue
         near=[box[o['id']] for o in all_ if o['id']!=h['id'] and math.hypot(o['x']-h['x'],o['z']-h['z'])<(math.hypot(o['length'],o['width'])+h['length']+h['width'])/2+TOWER_FREE+1]
-        out=[e for e in(1,-1) if all(tower_poly(h,e,TOWER_FREE).intersection(g).area<.5 for g in[street,*near,*placed])]
+        out=[e for e in(1,-1) if all(tower_poly(h,e,TOWER_FREE).intersection(g).area<.5 for g in[street,*near,*placed]) and not any(tower_poly(h,e,TOWER_X).intersects(g) for g in ways)]
         if h['length']>=LONG:                                  # башня с каждого торца
             def free(e):
                 if e not in out:return False
                 h['tower']=e;p=way(h,doors(h)[0]);return not(hit(p) or any(p.intersection(g).area>.005 for g in[*near,*placed]) or hit(tower_poly(h,e,TOWER_X)))
-            h['tower']=tower_field(h,free);placed+=[tower_poly(h,e,TOWER_X) for e in ends(h)];continue
+            m=way(h,middle(h,free),1,WAY_W,STEPS+1.2);h['tower']=tower_field(h,free,not hard(h,m) and all(m.intersection(g).area<.005 for g in[*near,*placed]));placed+=[tower_poly(h,e,TOWER_X) for e in ends(h)];ways+=lane(h);continue
         best=None
-        for t in out+[2,-2]:
-            h['tower']=t;p=way(h,doors(h)[0])
+        for far,t in[(far,t) for far in(CLEAR_OUT,WAY_OUT) for t in out+[2,-2]]:
+            h['tower']=t;p=way(h,doors(h)[0],1,WAY_W,far)
             if hit(p) or any(p.intersection(g).area>.005 for g in[*near,*placed]):continue
             if abs(t)==2 or not hit(tower_poly(h,t,TOWER_X)):best=t;break
-            if best is None:best=t
+            if best is None and far==WAY_OUT:best=t
         h['tower']=best if best is not None else(out[0] if out else 2)
+        ways+=lane(h)
         if abs(h['tower'])==1:placed.append(tower_poly(h,h['tower'],TOWER_X))
+    return placed
 
 def replaced():
     """дома, которые строятся заново: houses.py их не трогает"""
@@ -230,6 +238,9 @@ def main():
     for i in mine.values():base[i]=True
     stay=np.flatnonzero(present&~base&(top>Y0+.35)&(low<Y0+2.)&(P[:,15]>.3)&(area>.02)&(area<4000))
     stay_poly=shapely.polygons(poly[stay]);stay_tree=shapely.STRtree(stay_poly)
+    # старые ступени крыльца ниже stay: робот и игрок о них спотыкаются
+    low_step=np.flatnonzero(present&~base&(top>Y0+.05)&(top<=Y0+.35)&(low<Y0)&(P[:,15]>.3)&(size.max(1)<=12)&(np.minimum(size[:,0],size[:,2])<=1.)&(area>.02))
+    step_poly=shapely.polygons(poly[low_step]);step_tree=shapely.STRtree(step_poly)
     def leftover(h,i,side=1):
         """низкое крыльцо или мелочь из файла самого дома: перед новой дверью её снимаем"""
         if '/' in h['id'] or not(file_[i] in files(h) or (own[i]=='?' and P[i,19]>0)):return False
@@ -243,9 +254,23 @@ def main():
         if old[i] and not(max(size[i,0],size[i,2])<2.5 and top[i]<Y0+1.5) or side*local(h,xz[i])[1]<h['width']/2+.3:return False
         return low[i]<Y0+1.9 and thin<.6 and wide<14 or wide<3 and top[i]<Y0+3.
     loose=lambda h,i,side=1:leftover(h,i,side) or yard_thing(h,i,side)
+    sign=lambda i:max(size[i,0],size[i,2])<3 and top[i]<Y0+3.2      # вывеска или урна соседа: со ступеней её снимаем
     def hit_by(h,side=1):
         return lambda p:any(stay_poly[j].intersection(p).area>.005 and not loose(h,stay[j],side) for j in stay_tree.query(p,'intersects'))
-    towers(new,all_,shapely.union_all([walk,road]),lambda p:any(stay_poly[j].intersection(p).area>.05 for j in stay_tree.query(p,'intersects')))
+    built=towers(new,all_,shapely.union_all([walk,road]),lambda p:any(stay_poly[j].intersection(p).area>.05 for j in stay_tree.query(p,'intersects')),
+        lambda h,p:any(stay_poly[j].intersection(p).area>.005 and not loose(h,stay[j]) and not sign(stay[j]) for j in stay_tree.query(p,'intersects')))
+    for h in new:                        # подъезды упираются в соседний дом, а с другой стороны свободно: двор там
+        if h['type'] not in SECTIONED:continue
+        if len(SX):
+            a,b=local(h,SX)
+            if ((np.array([q['pos'][1] for q in signs])<4.5)&(np.abs(a)<h['length']/2+1)&(b>-h['width']/2-3)&(b<.8-h['width']/2)).any():continue      # с другой стороны магазины: подъездам там не место
+        rest=[body_poly(o) for o in all_ if o['id']!=h['id'] and math.hypot(o['x']-h['x'],o['z']-h['z'])<150]+built
+        def closed():return sum(hit_by(h)(p) or any(p.intersection(g).area>.005 for g in rest) for p in(way(h,d,1,WAY_W,CLEAR_OUT) for d in doors(h)))
+        n=closed()
+        if not n:continue
+        h['yard']*=-1;m=closed()
+        if m<n:print('двор с другой стороны',h['id'],'закрытых подъездов',n,'->',m)
+        else:h['yard']*=-1;print('подъезды закрыты с обеих сторон',h['id'],n,m)
     for h in new:                        # школа, у которой перед дверью чужой корпус, а с другой стороны свободно
         if h['type']!='S':continue
         rest=[body_poly(o) for o in new if o is not h]
@@ -277,7 +302,7 @@ def main():
     shut=[(h['id'],round(h['x']),round(h['z'])) for h in new if h['id'] in lost and not any(o['type']=='S' and o['id'] not in lost
           and o['id'].split(':')[0]==h['id'].split(':')[0] and math.hypot(o['x']-h['x'],o['z']-h['z'])<80 for o in new)]
     if shut:raise SystemExit(f'СТОП: в школу не войти (корпус, x, z): {shut}')
-    paths=[]
+    paths=[];foreign={}
     for h in new:
         L,W=h['length']/2,h['width']/2;r=math.hypot(L+AROUND,W+AROUND);idx=mine[h['id']]
         if ends(h):
@@ -288,6 +313,11 @@ def main():
         for d,side in[(d,1) for d in doors(h) if not h.get('noyard')]+([(h['front'],-1)] if 'front' in h else []):
             p=way(h,d,side,CLEAR_W,CLEAR_OUT);paths.append(p);q=way(h,d,side,CLEAR_W,WAY_OUT+(STEPS if h['tower'] and (d,'steps') in gallery_ways(h) else 0))
             idx=np.union1d(idx,[stay[j] for j in stay_tree.query(p,'intersects') if stay_poly[j].intersection(p).area>.005 and (yard_thing(h,stay[j],side) or stay_poly[j].intersects(q) and leftover(h,stay[j],side))]).astype(int)
+            idx=np.union1d(idx,[low_step[j] for j in step_tree.query(q,'intersects') if file_[low_step[j]] in files(h)]).astype(int)
+            if h['tower'] and (d,'steps') in gallery_ways(h):      # вывеска соседа прямо на ступенях
+                q=way(h,d,side,CLEAR_W,STEPS+.4);idx=np.union1d(idx,[stay[j] for j in stay_tree.query(q,'intersects') if stay_poly[j].intersection(q).area>.005 and sign(stay[j])]).astype(int)
+        inside=stay[outside(h,xz[stay])<=-.3];inside=inside[~old[inside]&(np.maximum(size[inside,0],size[inside,2])<14)&(half[inside]<2.5)]      # навес или лавка улицы внутри нового дома
+        if len(inside):foreign[h['id']]=len(inside);idx=np.union1d(idx,inside).astype(int)
         if len(h.get('ids',[]))>1:                 # между корпусами ряда теперь дом: забор, ворота и лавки оттуда уходят
             gap=stay[outside(h,xz[stay])<=.2];idx=np.union1d(idx,gap[~old[gap]&(np.maximum(size[gap,0],size[gap,2])<14)]).astype(int);paths.append(body_poly(h))
         idx=idx[top[idx]>=GROUND]
@@ -330,6 +360,7 @@ def main():
     print('школы с дверью под вывеской',[(h['id'],h['front']) for h in new if 'front' in h])
     print('ряды корпусов',[(h['ids'],h['length'],h['tower']) for h in new if len(h.get('ids',[]))>1])
     print('башни (тип, поле tower)',sorted(collections.Counter((h['type'],h['tower']) for h in new if h['tower']).items()))
+    print('чужих вещей внутри домов снято',sum(foreign.values()),foreign)
     if dry:return
     # вырезать из кусков карты по середине детали
     T=cKDTree(P[gone][:,[3,7,11]]) if gone.any() else None
@@ -370,6 +401,12 @@ def main():
     for c in G['chunks'].values():
         k=[t for t in c['t'] if not shapely.contains_xy(near_door,t[1],t[3])];n0+=len(c['t']);n1+=len(k);c['t']=k
     json.dump(G,open(f,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'));print('деревьев от дверей убрано',n0-n1)
+    # предметы и точки жителей новых районов (tools/district_life.py) тоже не стоят у дверей
+    f=DST/'assets/data/district_life.json'
+    if f.exists():
+        D=json.load(open(f,encoding='utf-8'));n0=len(D['objects'])
+        D['objects']=[o for o in D['objects'] if o.get('at') or not shapely.contains_xy(near_door,o['p'][0],o['p'][2])];print('предметов от дверей убрано',n0-len(D['objects']))
+        if n0!=len(D['objects']):json.dump(D,open(f,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
     det=json.load(open(DST/'assets/map/details.json',encoding='utf-8'));R=np.frombuffer((DST/'assets/map/details.nvd').read_bytes(),'<f4').reshape(-1,8)
     spots=[]
     for h,_ in B:
