@@ -277,3 +277,34 @@ static func _origin(pos: Vector3, hour: float, rng: RandomNumberGenerator) -> Di
 		if not got.is_empty():
 			return got[rng.randi() % mini(got.size(), 4)]
 	return {id = "", kind = "home", tag = "home", uz = "Uyimiz", ru = "Наш дом"}
+
+
+# ---------------------------------------------------------------- слова по карточке (assets/data/npc_goal_talk.json)
+
+const TALK := "res://assets/data/npc_goal_talk.json"
+static var _talk := {}
+
+
+## [uz, ru] с названием места или [], если сказать нечего. part: why, go, from, bye
+static func words(card_: Dictionary, part: String) -> Array:
+	if _talk.is_empty():
+		var got: Variant = JSON.parse_string(FileAccess.get_file_as_string(TALK)) if FileAccess.file_exists(TALK) else null
+		_talk = got if got is Dictionary else {go = {}, why = {}, from = {}, bye = []}
+	var place: Dictionary = card_.get("goal", {})
+	var rows: Array = []
+	match part:
+		"why":
+			rows = _talk.why.get(card_.get("why", ""), [])
+		"go": # тут важно название места
+			rows = _talk.go.get(place.get("kind", ""), []).filter(func(r: Array) -> bool: return "{place}" in r[0])
+		"from":
+			if card_.from.kind == place.kind: # из дома домой: лучше про погоду
+				return []
+			place = card_.from
+			rows = _talk.from.get(place.get("kind", ""), [])
+		"bye":
+			rows = _talk.bye
+	if rows.is_empty():
+		return []
+	var row: Array = rows.pick_random()
+	return [str(row[0]).replace("{place}", place.get("uz", "")), str(row[1]).replace("{place}", place.get("ru", ""))]

@@ -4,6 +4,8 @@ class_name NpcStates
 
 const S := U.STUD
 const GLANCE := 4.0 ## с: ждёт на месте и оглядывается так часто
+const CHAT_FAR := 6.0 ## м: игрок отошёл, разговор окончен
+const CHAT_QUIET := 8.0 ## с: игрок молчит, прощается и идёт дальше
 const GLANCE_ODDS := 0.03 ## раз в секунду с такой вероятностью гуляющий встаёт посмотреть в телефон
 const ARRIVED := 2.0 ## м: считается, что дошёл
 const DOOR_WAIT := 4.0 ## с: игрок стоит у двери, житель не входит и идёт дальше
@@ -159,6 +161,17 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 			return "done" if d.t >= 0.6 else ""
 		"Talk": # лицом к собеседнику, реплики по очереди
 			var pos: Variant = b.actor_pos(d.get("partner", {}))
+			if d.has("wait"): # ждёт, пока договорит тот, с кем идёт
+				if pos != null:
+					b.face(n, pos)
+				return "" if b.chatting(d.wait) else "done"
+			if d.has("chat"): # рассказывает игроку по карточке, следующая фраза по кнопке (npc_brain.gd)
+				d.t += dt
+				if pos != null and pos.distance_to(n.pos) <= CHAT_FAR and d.t < CHAT_QUIET:
+					b.face(n, pos)
+					return ""
+				b.goodbye(n)
+				return "done"
 			if pos == null or pos.distance_to(n.pos) > 4.0:
 				return "done"
 			b.face(n, pos)

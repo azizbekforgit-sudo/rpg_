@@ -10,6 +10,8 @@ signal despawned(id: int)
 
 const NpcViewScript := preload("res://scripts/people/npc_view.gd")
 const Talk := preload("res://scripts/people/npc_talk.gd")
+const Hud := preload("res://scripts/game/hud.gd")
+const Words := preload("res://scripts/game/words.gd")
 const Chatter := preload("res://scripts/people/npc_chatter.gd")
 const DRIVERS := ["crash_shout", "crash_end", "honk_wait", "cut_off", "red_run"] ## водителей слышно поверх болтовни
 ## нет новых фраз: старый повод из npc_lines.json
@@ -446,6 +448,23 @@ func speak(id: int, reason: String, n := 0) -> bool:
 	_lines.append({id = id, pos = npc.pos, until = _clock + line.sec})
 	spoke.emit(id, line)
 	return true
+
+
+## сказать готовые слова подписью, без записи голоса
+func tell(id: int, uz: String, ru: String) -> bool:
+	var npc := get_npc(id)
+	if not npc or npc.hp <= 0 or npc.state == "Down":
+		return false
+	hush(id)
+	var sec := Hud.say_time(uz if Words.uz else ru)
+	_lines.append({id = id, pos = npc.pos, until = _clock + sec})
+	spoke.emit(id, {uz = uz, ru = ru, file = "", n = 0, reason = "life", voice = "", sec = sec})
+	return true
+
+
+## его прошлая реплика больше не мешает новой
+func hush(id: int) -> void:
+	_lines = _lines.filter(func(l: Dictionary) -> bool: return l.id != id)
 
 
 func _may_speak(id: int, pos: Vector3) -> bool:
@@ -987,7 +1006,7 @@ func _spawn_at_door(viewers: Array, v: Dictionary, big: bool) -> bool:
 
 ## карточка новому прохожему: часть приходит на глазах у игрока, остальные проходят мимо. false: идти некуда
 func give_life(n: Npc, viewer: Vector3, from := {}) -> bool:
-	if n.keep or n.story or not NpcLife.suits(n.role, n.stat):
+	if game == null or n.keep or n.story or not NpcLife.suits(n.role, n.stat):
 		return false
 	var see := randf() < TO_SEE
 	var span: Array = SEE_GOAL if see else FAR_GOAL

@@ -18,6 +18,8 @@ const FIND_CAP := 2000 ## узлов на весь путь: хватает на
 const LOST_MOST := 3 ## столько целей подряд не вышло: гуляет по-старому
 const ROAM := 90.0 ## с
 const WAYS_MOST := 8 ## столько раз прокладывает путь к одной цели (сбили, испугали, застрял)
+const CHAT := ["why", "go", "from"] ## что рассказывает по кнопке «говорить», по порядку
+const Chatter := preload("res://scripts/people/npc_chatter.gd")
 const POSTS := ["seller", "taxi", "janitor", "musician", "builder"] ## половину времени заняты своим делом на улице
 
 var game: Game
@@ -441,7 +443,13 @@ func talk_to(id: int) -> bool:
 	var n: Variant = people.get_npc(id)
 	if n == null:
 		return false
-	_rec(n)
+	var rec := _rec(n)
+	if n.state == "Talk" and rec.data.has("wait"): # говорит тот, с кем идёт
+		n = people.get_npc(rec.data.wait)
+		if n == null:
+			return false
+		id = n.id
+		rec = _rec(n)
 	if _held.has(id):
 		var talk: Variant = _held[id].get("talk")
 		if talk != null:
@@ -451,14 +459,57 @@ func talk_to(id: int) -> bool:
 	var pos: Variant = actor_pos(who)
 	if pos == null or n.state == "Down" or pos.distance_to(n.pos) > 4.0:
 		return false
+	if n.state == "Talk" and rec.data.has("chat"):
+		return _chat(n)
 	if n.state in SCARY:
 		say(n, "fight" if n.state == "Fight" else "panic")
 		return false
 	if n.state not in CALM or n.afraid_until > now():
 		return false
+	if n.role == "child" and n.follows: # за ребёнка отвечает взрослый
+		var lead: Variant = people.get_npc(n.mate)
+		if lead != null and lead.state == "Walk" and lead.afraid_until <= now():
+			n = lead
+	if n.state == "Walk" and n.role != "seller" and (lives(n) or n.follows) and not n.life.is_empty() and not n.life.get("done", false):
+		change(n, "Talk", {partner = who, chat = 0})
+		var mate: Variant = people.get_npc(n.mate) if n.mate else null
+		if mate != null and mate.state == "Walk":
+			change(mate, "Talk", {partner = who, wait = n.id})
+		return _chat(n)
 	say(n, "call" if n.role == "seller" else "hello")
 	change(n, "Talk", {partner = who, turn = 0, lines = 2})
 	return true
+
+
+## следующая фраза по карточке: куда и зачем, какое место, откуда или погода, потом прощается
+func _chat(n: Variant) -> bool:
+	var d: Dictionary = _rec(n).data
+	d.t = 0.0
+	n.state_since = now() # пока игрок спрашивает, предел состояния не считаем
+	d.chat += 1
+	if d.chat > CHAT.size():
+		goodbye(n)
+		_finish(n)
+		return true
+	var line: Array = NpcLife.words(n.life, CHAT[d.chat - 1])
+	if not line.is_empty():
+		return people.tell(n.id, line[0], line[1])
+	people.hush(n.id)
+	if not people.speak(n.id, "weather", Chatter.sky(people.hour())):
+		return _chat(n) # рядом уже говорят: не молчит, а прощается
+	return true
+
+
+func goodbye(n: Variant) -> void:
+	var line: Array = NpcLife.words(n.life, "bye")
+	if not line.is_empty():
+		people.tell(n.id, line[0], line[1])
+
+
+## рассказывает ли он сейчас игроку
+func chatting(id: int) -> bool:
+	var n: Variant = people.get_npc(id)
+	return n != null and n.state == "Talk" and _rec(n).data.has("chat")
 
 
 ## двое свободных жителей начинают разговор
@@ -884,7 +935,7 @@ func _physics_process(_dt: float) -> void:
 	var target: Variant = talk_target()
 	var hud: Node = game.sys("hud") # и на плашку награды или BUSTED тоже
 	var covered: bool = hud != null and (hud._title[3] > 0.0 or hud._busted > 0.0)
-	_hint.visible = target != null and target.state != "Talk" and not covered # пока говорит, не налезаем на реплику
+	_hint.visible = target != null and not covered and (target.state != "Talk" or (chatting(target.id) and people.talking_left(target.id) <= 0.0)) # пока говорит, не налезаем на реплику
 	if target != null:
 		var menu: Node = game.sys("menu")
 		var russian: bool = menu != null and menu.settings.get("lang", "uz") == "ru"
