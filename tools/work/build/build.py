@@ -427,7 +427,7 @@ def main():
     stages = [['pegs'], ['pit'], ['base', 'starters']] + [['base', *fr(n), *ed(n), *sc(n), 'crane', 'jib'] for n in (1, 2, 3, 5)] + [full + sc(5), full + ['roof'] + sc(5), full + ['roof', 'finish']]
     stages += [stages[9] + ['yard1'], stages[9] + ['yard1', 'yard2'], stages[9] + ['yard1', 'yard2', 'yard3']]
     glb(OUT / 'outside.glb', out); glb(OUT / 'parts.glb', parts); glb(OUT / 'far.glb', far)
-    sites = [{'x': 346, 'z': 1056, 'yaw': 0}, {'x': 1459, 'z': -904, 'yaw': 0}, {'x': 1569, 'z': 442, 'yaw': -90}]
+    sites = [{'x': 206, 'z': 1104, 'yaw': 10}, {'x': 1459, 'z': -904, 'yaw': 0}, {'x': 1569, 'z': 442, 'yaw': -90}]
     place = {**sites[0], 'about': 'sites: три площадки, метры карты. Остальное в осях площадки: x вправо от ворот, z от дома. Пишет tools/work/build/build.py',
         'sites': sites, 'ground': [[-22, -22, 22, -22, 22, 22, -22, 22]],
         'points': {'boss': [-15.5, GR, 13.9], 'gate': [-21, GR, 6], 'road': [-26, .1, 6], 'zone': [-2, GR, 6], 'zone_half': [3, 2], 'truck': [9, GR, 6, 90], 'forklift': [-8, GR, 12.4, 0], 'stock': [-15.5, GR, 12.6],
