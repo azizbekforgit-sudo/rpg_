@@ -85,8 +85,9 @@ func ask(pos: Vector3) -> Dictionary:
 	if d > NEAR or story.excusing():
 		return {}
 	var who: Dictionary = _data.get("cast", {}).get(_who, {})
-	# расстояние честное: своя машина ближе кружка, значит E сажает в неё
-	return {dist = d, text = prompt_text(story.passed(_data.id), str(who.get("uz" if Words.uz and who.has("uz") else "name", ""))), call = story.begin.bind(_data.id)}
+	# расстояние честное: своя машина ближе кружка, значит E сажает в неё.
+	# Кроме запертого такси нового игрока: своей машины нет, а багажник не должен перебивать «Начать сюжет»
+	return {dist = d * 0.1 if _cars else d, text = prompt_text(story.passed(_data.id), str(who.get("uz" if Words.uz and who.has("uz") else "name", ""))), call = story.begin.bind(_data.id)}
 
 
 static func prompt_text(done: bool, who := "") -> String:
