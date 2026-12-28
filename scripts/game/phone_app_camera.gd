@@ -1,7 +1,8 @@
 extends RefCounted
-## «Камера»: вчера телефон разбили. Плашка с ошибкой и трещина в углу.
+## «Камера»: вчера телефон разбили. Плашка с ошибкой и трещина в углу. Ниже альбом: снимки, которые прислали люди с улицы.
 
 const Words := preload("res://scripts/game/words.gd")
+const Album := preload("res://scripts/life/album.gd")
 const TITLE := "Камера"
 const COLOR := Color(0.35, 0.37, 0.42)
 ## трещина из правого верхнего угла: ломаные в точках поля 332x380
@@ -45,3 +46,18 @@ func build(phone: Node, box: VBoxContainer) -> void:
 	box.add_child(view)
 	var column: VBoxContainer = phone.card(box)
 	phone.label(column, Words.t("Камера не работает. Вчера вы разбили телефон"), 22, Color(1.0, 0.45, 0.4), true)
+	var files := Album.files()
+	if files.is_empty():
+		return
+	phone.label(column, "Albom: sizga yuborilgan suratlar" if Words.uz else "Альбом: снимки, которые вам прислали", 20, Color.WHITE, true)
+	for file: String in files:
+		var picture := Album.picture(file)
+		if picture == null:
+			continue
+		var frame := TextureRect.new()
+		frame.texture = picture
+		frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		frame.custom_minimum_size = Vector2(0, 190)
+		frame.mouse_filter = Control.MOUSE_FILTER_PASS # список прокручивается пальцем
+		box.add_child(frame)

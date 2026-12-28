@@ -1,0 +1,34 @@
+{
+ "skameyka": {
+  "reach": 1.5,
+  "seats": [{"p": [-0.42, 0.64, -0.02], "yaw": 0}, {"p": [0.42, 0.64, -0.02], "yaw": 0}]
+ },
+ "tapchan": {
+  "reach": 1.9,
+  "seats": [{"p": [0.0, 0.5, 0.42], "yaw": 0}],
+  "elders": {
+   "share": 0.4,
+   "hours": [7, 21],
+   "places": [{"p": [-0.8, 0, -0.32], "yaw": -90}, {"p": [0.8, 0, -0.32], "yaw": 90}],
+   "looks": ["Grandpa Karim", "Hassan", "Pavel", "Walter", "Harold", "chapan_bobo", "shaxmat_faxriysi"],
+   "table": [{"n": "choynak_piyola", "p": [-0.16, 0.78, -0.12]}, {"n": "nard", "p": [0.12, 0.78, -0.42]}]
+  }
+ },
+ "tea": {"heal": 25, "again_min": 3},
+ "lines": {
+  "sit": {"ru": "Сесть", "uz": "O'tirish"},
+  "stand": {"ru": "Встать", "uz": "Turish"},
+  "tea": {"ru": "Выпить чай", "uz": "Choy ichish"},
+  "nard": {"ru": "Сыграть в нарды", "uz": "Nard o'ynash"},
+  "table": {"ru": "За дастарханом", "uz": "Dasturxon atrofida"},
+  "tea_done": {"ru": "Горячий зелёный чай. Силы вернулись", "uz": "Issiq ko'k choy. Kuch qaytdi"},
+  "tea_full": {"ru": "Дай чаю остыть, ещё не допил", "uz": "Choy sovisin, hali ichib bo'lmadingiz"},
+  "won": {"ru": "Старики качают головами: выиграл!", "uz": "Otaxonlar bosh chayqashdi: yutdingiz!"},
+  "lost": {"ru": "Проиграл. Старики довольны, наливают ещё", "uz": "Yutqazdingiz. Otaxonlar xursand, yana choy quyishdi"}
+ },
+ "welcome": [
+  {"uz": "Keling, bolam, o'tiring, choy issiq.", "ru": "Заходи, сынок, садись, чай горячий."},
+  {"uz": "Assalomu alaykum, uka. Tapchanda joy bor.", "ru": "Ассалому алайкум, братишка. На тапчане место есть."},
+  {"uz": "Kel, bolam, bir piyola choy ich.", "ru": "Иди, сынок, выпей пиалу чая."}
+ ]
+}
