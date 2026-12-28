@@ -11,6 +11,7 @@ const TIRED := 2.6 ## м/с: устал
 const GRAB := 2.2 ## м: догнал, E
 const RUN_FAR := [60.0, 100.0] ## м до усталости
 const CAR_NEAR := 90.0 ## м: служебная дальше, значит увозит фургон
+const AWAY := 60.0 ## м до места: ближе можно и пешком, за руль не зовём
 const DRIVE_LIMIT := 420.0 ## с на дорогу до участка
 # ==============================
 
@@ -22,6 +23,7 @@ var runner := {} ## {id, left, node, rest, time}
 var done_line := ""
 var cuff_at := 3 ## номер шага «надень наручники»
 var car_at := 4 ## номер шага «веди к машине»; дальше: на участок, вывести, к стойке
+var _ride := {} ## шаг «езжай»: {i, key, at, draw}
 var _shown := "" ## что уже показано на земле
 var _talk: Array = [] ## [[кто, строка]] подряд
 var _talk_left := 0.0
@@ -48,6 +50,10 @@ func step(dt: float) -> void:
 		return
 	arrest.step(dt)
 	_follow()
+	if over:
+		return
+	_seat_first()
+	_lock_car()
 
 
 ## шаг наследника
@@ -57,6 +63,8 @@ func act(_dt: float) -> void:
 
 func end() -> void:
 	if arrest:
+		if arrest.home and work.car():
+			work.car().set_meta("story_locked", null)
 		arrest.close()
 
 
@@ -145,13 +153,50 @@ func guide(i: int, key: String, pos: Variant, limit := 180.0, bare := false) -> 
 
 ## шаг «поставь машину у дороги рядом с точкой»
 func drive_to(i: int, key: String, at: Vector3, limit := 420.0) -> void:
+	drive_step(i, key, at, limit, func() -> void:
+		var road := curb(at)
+		if road.is_empty():
+			walk_zone(at)
+		else:
+			park_zone(road.pos, road.yaw, _room(), true))
+
+
+## шаг за рулём; draw рисует место для машины
+func drive_step(i: int, key: String, at: Vector3, limit: float, draw: Callable) -> void:
 	step_to(i, key, limit)
 	_shown = ""
-	var road := curb(at)
-	if road.is_empty():
-		walk_zone(at)
-	else:
-		park_zone(road.pos, road.yaw, _room(), true)
+	_ride = {i = i, key = key, at = at, limit = limit, draw = draw}
+	draw.call()
+
+
+## пешком далеко от места: сначала круг у двери служебной, сел: снова место для машины
+func _seat_first() -> void:
+	if _ride.is_empty():
+		return
+	if step_no != _ride.i or step_key not in [_ride.key, "g_sit"]: # шаг уже другой
+		_ride = {}
+		return
+	var car := work.car()
+	var enter := game.sys("enter")
+	var away: bool = car != null and not game.sys("player").seated() and not (enter and enter.busy()) and flat(hero(), _ride.at) > AWAY and flat(car.global_position, _ride.at) > AWAY
+	if away: # машину сдвинули: круг за ней
+		guide(_ride.i, "g_sit", by_door(car, true), _ride.limit)
+	elif step_key == "g_sit":
+		drive_step(_ride.i, _ride.key, _ride.at, _ride.limit, _ride.draw)
+
+
+## с задержанным у участка: за руль не сесть и обратно не посадить, веди к стойке
+func _lock_car() -> void:
+	var car := work.car()
+	if car == null:
+		return
+	var on := phase == "desk" and arrest.led != 0 and flat(hero(), station("steps")) < Arrest.STATION + 8.0
+	if on != arrest.home:
+		arrest.home = on
+		if on:
+			car.set_meta("story_locked", true)
+		else:
+			car.set_meta("story_locked", null)
 
 
 func _room() -> Vector2:
@@ -164,10 +209,10 @@ func arrived(at: Vector3, r: float) -> bool:
 	return parked() or not game.sys("player").seated() and (near(at, r) or ground_zone.has("pos") and near(ground_zone.pos, 4.0))
 
 
-## где встать у задней двери: слева, а если там стена, справа
-func by_door(car: Car) -> Vector3:
-	var back := 0.0
-	for s: Dictionary in car.seats:
+## где встать у задней двери (front: у водительской): слева, а если там стена, справа
+func by_door(car: Car, front := false) -> Vector3:
+	var back: float = car.seats[car.driver_seat()].pos.z if front else 0.0
+	for s: Dictionary in ([] if front else car.seats):
 		back = maxf(back, s.pos.z)
 	var out := Vector3.ZERO
 	for side: float in [1.0, -1.0]: # последней остаётся левая
@@ -376,6 +421,8 @@ func _follow() -> void:
 			var car := work.car()
 			if now == "seated":
 				phase = "drive"
+			elif now in ["led", "stand"] and flat(n.pos, station("steps")) < Arrest.STATION: # поймал у самого участка
+				phase = "desk"
 			elif car == null or now == "stand" and car.global_position.distance_to(n.pos) > CAR_NEAR:
 				backup()
 			elif now == "led":
@@ -404,14 +451,13 @@ func bring(car: Car, i: int, key: String, there: Callable) -> void:
 	var home := flat(car.global_position, station("steps")) < Arrest.STATION - 1.0
 	if home and step_key != "e_out" and (parked() or not game.sys("player").seated()):
 		guide(i + 1, "e_out", by_door(car), 120.0)
-	elif (step_key != key or step_no != i) and not (home and step_key == "e_out"):
+	elif (step_key not in [key, "g_sit"] or step_no != i) and not (home and step_key == "e_out"):
 		there.call()
 
 
 func _to_yard() -> void:
-	step_to(car_at + 1, "g_station", DRIVE_LIMIT)
-	_shown = ""
-	park_zone(station("park"), work.place("police").basis.get_euler().y + PI / 2.0, _room(), true)
+	var at := station("park")
+	drive_step(car_at + 1, "g_station", at, DRIVE_LIMIT, func() -> void: park_zone(at, work.place("police").basis.get_euler().y + PI / 2.0, _room(), true))
 
 
 # ---------- бот ----------

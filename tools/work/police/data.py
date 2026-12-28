@@ -160,6 +160,7 @@ SAY = {
     "escort_thanks_ambulance": ("driver", "m2", "Ulgurdik! Rahmat, uka, bir odamning joniga ora kirdingiz.", "Успели! Спасибо, ука, вы человеку жизнь спасли."),
     "escort_thanks_wedding": ("driver", "m4", "Rahmat, o'rtoq kapitan! To'yga kiring, osh tayyor!", "Спасибо, товарищ капитан! Заходите на свадьбу, плов готов!"),
     # начальник по рации, если игрок стоит без дела: help_<ключ шага>
+    "help_g_sit": (*B, "Mashina seni kutyapti, eshigi yonida sariq doira bor. O'tir.", "Машина ждёт, у двери жёлтый круг. Садись."),
     "help_g_go": (*B, "Mashinani yo'l chetidagi ko'k to'rtburchakka qo'y, u shu atrofda yuribdi.", "Поставь машину в синий прямоугольник у дороги, он гуляет рядом."),
     "help_g_meet": (*B, "Sariq doira o'sha odamning yonida. Mashinadan tush va gaplash.", "Жёлтый круг как раз у него. Выйди из машины и поговори."),
     "help_g_talk": (*B, "Shoshma, gapini oxirigacha eshit.", "Не спеши, дослушай его."),
@@ -203,6 +204,7 @@ TEXT = {
     "g_go": ("GPS nuqtasiga bor", "Езжай к точке GPS"), "g_meet": ("Qarzdorni top va gaplash", "Найди должника и поговори"), "g_talk": ("Gaplashyapsan", "Идёт разговор"),
     "g_insist": ("Yana bir bor ayt", "Скажи ещё раз"), "g_run": ("Qochdi! Yetib ol", "Убегает! Догони"), "g_cuff": ("Kishan taq", "Надень наручники"),
     "g_take": ("Uni yoningga ol", "Возьми его под руку"), "g_to_car": ("Xizmat mashinasiga olib bor", "Веди к служебной машине"), "g_station": ("Uchastkaga olib bor", "Вези на участок"),
+    "g_sit": ("Xizmat mashinasiga o'tir", "Садись в служебную машину"),
     "st_van": ("Furgonni kut", "Подожди фургон"),
     "g_desk": ("Navbatchining oldiga olib kir", "Веди к стойке дежурного"),
     "g_shop": ("Do'konga yetib bor", "Езжай к магазину"), "g_gang": ("Mashinadan tush, ular eshik oldida", "Выйди из машины, они у крыльца"),

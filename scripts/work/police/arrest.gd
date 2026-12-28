@@ -44,6 +44,7 @@ var work: Work
 var game: Game
 var held := {} ## житель -> {state, time, car, seat, side, way}
 var hurt := {} ## кого герой уложил ударом
+var home := false ## у участка: обратно в машину не сажаем
 var led := 0 ## кого ведёт герой
 var van := {} ## {car, rail, state, time, cops, spot}
 var _cuffs := {} ## житель -> BoneAttachment3D
@@ -103,7 +104,7 @@ func ask(pos: Vector3) -> Dictionary:
 	if led != 0:
 		if _at_desk(pos) and not held[led].has("soft"):
 			return _row(pos, _npc(led).pos, "e_give", _give.bind(led))
-		var door: Variant = _door(pos)
+		var door: Variant = null if home else _door(pos)
 		return {} if door == null else _row(pos, door.at, "e_seat", _seat.bind(led, door))
 	for npc: int in held:
 		var n: Variant = _npc(npc)

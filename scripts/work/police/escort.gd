@@ -65,11 +65,10 @@ func begin() -> void:
 		mine_car.crashed.connect(func(_c: Car, other: Object, _z: String, _dv: float) -> void:
 			if friends.has(other):
 				price = maxf(0.4, price - HIT))
-	step_to(1, "g_escort_go", 420.0)
 	var first: PoliceRail = rails[0]
 	var size := _room()
 	var ahead: Array = Rail.Convoy.point(first.path, first.sums, minf(first.at + first.car.half.z + FRONT + size.y / 2.0, first.sums[-1]))
-	park_zone(ahead[0], atan2(-ahead[1].x, -ahead[1].z), size)
+	drive_step(1, "g_escort_go", ahead[0], 420.0, park_zone.bind(ahead[0], atan2(-ahead[1].x, -ahead[1].z), size))
 
 
 ## красные полосы на белом фургоне

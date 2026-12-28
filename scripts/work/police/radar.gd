@@ -145,6 +145,8 @@ func _send() -> void:
 
 func _drive(f: Dictionary, dt: float) -> void:
 	if not is_instance_valid(f.car):
+		if is_same(_stopped, f): # разбили у поста: пускаем следующих
+			_stopped = {}
 		fleet.erase(f)
 		return
 	var rail: PoliceRail = f.rail
@@ -192,7 +194,7 @@ func mine(pos: Vector3) -> Dictionary:
 	if phase != "watch":
 		return {}
 	if not _stopped.is_empty():
-		if _stopped.state == "wait":
+		if _stopped.state == "wait" and is_instance_valid(_stopped.car):
 			return {dist = 1.0, at = _stopped.car.global_position, text = work.text_of("e_fine"), call = _fine}
 		return {}
 	var f := _target()

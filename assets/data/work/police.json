@@ -1338,6 +1338,12 @@
    "uz": "Rahmat, o'rtoq kapitan! To'yga kiring, osh tayyor!",
    "ru": "Спасибо, товарищ капитан! Заходите на свадьбу, плов готов!"
   },
+  "help_g_sit": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashina seni kutyapti, eshigi yonida sariq doira bor. O'tir.",
+   "ru": "Машина ждёт, у двери жёлтый круг. Садись."
+  },
   "help_g_go": {
    "who": "boss",
    "voice": "m3",
@@ -1611,6 +1617,10 @@
   "g_station": {
    "uz": "Uchastkaga olib bor",
    "ru": "Вези на участок"
+  },
+  "g_sit": {
+   "uz": "Xizmat mashinasiga o'tir",
+   "ru": "Садись в служебную машину"
   },
   "st_van": {
    "uz": "Furgonni kut",
