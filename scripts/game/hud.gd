@@ -1061,6 +1061,9 @@ func _map_marks() -> Array: ## [текст, позиция в метрах (x, z
 		if node and node.has_method("map_marks"):
 			for m: Dictionary in node.map_marks():
 				out.append([m.text, Vector2(m.pos.x, m.pos.z), m.color, 8.0])
+	var work := game.sys("work")
+	if work: # места работы, служебная и своя машина
+		out.append_array(work.marks())
 	var to: Variant = _where()
 	var at := Vector2(to.x, to.z) if to != null else Vector2.INF
 	if to != null and not own_goal() and not out.any(func(m: Array) -> bool: return m[1].distance_to(at) < 2.0):
@@ -1103,6 +1106,10 @@ func _paint_map(v: Vector2, phone: bool) -> void:
 	_ui.draw_circle(north, 10, BG)
 	_text(north + Vector2(0, 5), "N", 13, Color.WHITE, 0)
 	for m: Array in _map_marks():
+		if m[0].begins_with("w:"): # значок работы, только вблизи
+			if m[1].distance_to(me) < 300.0:
+				game.sys("work").ui.icon(_ui, c + ((m[1] - me).rotated(turn) * scale_px).limit_length(radius - 10), m[3], m[0].substr(2))
+			continue
 		var q: Vector2 = (m[1] - me).rotated(turn) * scale_px
 		if q.length() > radius - 10:
 			q = q.normalized() * (radius - 10)
