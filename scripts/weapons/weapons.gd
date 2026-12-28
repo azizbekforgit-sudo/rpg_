@@ -61,6 +61,7 @@ var _weight := 0.0 ## поза рук поверх ходьбы
 var _over := 0.0 ## камера за правым плечом
 var _zoom := 0.0 ## прицел
 var _friend := false ## под прицелом тот, в кого стрелять нельзя
+var _warn_at := -INF ## когда последний раз напомнили, что в мирных не стреляем
 var _ui: Control
 var _parts: Array = [] ## [{node, vel, left}]
 var _font: Font = ThemeDB.fallback_font
@@ -474,7 +475,11 @@ func _fire() -> void:
 		return
 	var first := _look(0.0)
 	if first.npc != null and not first.enemy:
-		return # в мирных не стреляем
+		var hud := game.sys("hud")
+		if hud and _clock - _warn_at >= 5.0:
+			_warn_at = _clock
+			hud.toast(Words.t("В мирных не стреляем"))
+		return
 	var spread: float = data.spread_aim_deg if aiming else data.spread_hip_deg
 	if Vector2(_player.velocity.x, _player.velocity.z).length() > U.STUD * 18.0:
 		spread *= 1.5
@@ -867,6 +872,10 @@ func _paint() -> void:
 	var color := Color(0.55, 0.55, 0.55, 0.8) if _friend else Color(1, 1, 1, 0.9)
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		_ui.draw_line(mid + d * 4.0, mid + d * 10.0, color, 2.0)
+	if _friend: # перечёркнутый круг: стрелять нельзя
+		var slash := Vector2(1, -1).normalized() * 14.0
+		_ui.draw_arc(mid, 14.0, 0.0, TAU, 32, color, 2.0, true)
+		_ui.draw_line(mid - slash, mid + slash, color, 2.0, true)
 	if _clock - _hit_at < 0.2:
 		var mark := Color(1.0, 0.82, 0.2) if _hit_head else Color.WHITE
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
