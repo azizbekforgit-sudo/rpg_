@@ -1,0 +1,34 @@
+{
+ "f1_1": {
+  "voice": "f1",
+  "voice_id": "dQR1p9Ft6NUixxE7xn1l",
+  "prompt": "Assalomu alaykum! Xush kelibsiz.\n\nPaket kerakmi?\n\nMana, hisobingiz tayyor.\n\nHammasi shu. Kartami, naqdmi?\n\nRahmat! Yana keling.\n\nXaridingiz uchun rahmat!\n\nPulingiz yetmayapti. Biror narsani olib qo'yaymi?\n\nKeyingi mijoz, marhamat!",
+  "names": {
+   "npc2/f1_k_hello_1": "Assalomu alaykum! Xush kelibsiz.",
+   "npc2/f1_k_bag_1": "Paket kerakmi?",
+   "npc2/f1_k_total_1": "Mana, hisobingiz tayyor.",
+   "npc2/f1_k_total_2": "Hammasi shu. Kartami, naqdmi?",
+   "npc2/f1_k_bye_1": "Rahmat! Yana keling.",
+   "npc2/f1_k_bye_2": "Xaridingiz uchun rahmat!",
+   "npc2/f1_k_poor_1": "Pulingiz yetmayapti. Biror narsani olib qo'yaymi?",
+   "npc2/f1_k_next_1": "Keyingi mijoz, marhamat!"
+  },
+  "flow_id": "o1aG50R5cndXPhSVFvrR",
+  "generation_id": "aFWNUfzktu89wQjaSXWB"
+ },
+ "player_1": {
+  "voice": "player",
+  "voice_id": "bDJQcOh7Vzvk2j8eRgfy",
+  "prompt": "Assalomu alaykum, shularni hisoblang.\n\nKarta bilan to'layman.\n\nRahmat, sog' bo'ling!\n\nPulim yetmadi, bir kun kelaman.\n\nBuni ham olamiz.\n\nVoy-bo', narxini qarang!",
+  "names": {
+   "npc2/player_h_hero_9": "Assalomu alaykum, shularni hisoblang.",
+   "npc2/player_h_hero_10": "Karta bilan to'layman.",
+   "npc2/player_h_hero_11": "Rahmat, sog' bo'ling!",
+   "npc2/player_h_hero_12": "Pulim yetmadi, bir kun kelaman.",
+   "npc2/player_h_hero_3": "Buni ham olamiz.",
+   "npc2/player_h_hero_7": "Voy-bo', narxini qarang!"
+  },
+  "flow_id": "GIVatp87HwqFowLyaldh",
+  "generation_id": "Gz1M2LB1LaFuSm1Y38Dn"
+ }
+}

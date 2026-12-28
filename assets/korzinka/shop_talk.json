@@ -1,0 +1,440 @@
+{
+ "k_hello": {
+  "f1": [
+   [
+    "Assalomu alaykum! Xush kelibsiz.",
+    "Здравствуйте! Добро пожаловать."
+   ],
+   [
+    "Assalomu alaykum, marhamat!",
+    "Здравствуйте, пожалуйста!"
+   ]
+  ],
+  "f2": [
+   [
+    "Xush kelibsiz! Mahsulotlarni lentaga qo'ying.",
+    "Добро пожаловать! Кладите товары на ленту."
+   ],
+   [
+    "Assalomu alaykum! Charchamayapsizmi?",
+    "Здравствуйте! Не устаёте?"
+   ]
+  ],
+  "m3": [
+   [
+    "Salom, aka! Marhamat, qo'yavering.",
+    "Салам, ака! Кладите, пожалуйста."
+   ]
+  ]
+ },
+ "k_bag": {
+  "f1": [
+   [
+    "Paket kerakmi?",
+    "Пакет нужен?"
+   ]
+  ],
+  "f2": [
+   [
+    "Paket olasizmi?",
+    "Пакет возьмёте?"
+   ]
+  ],
+  "m3": [
+   [
+    "Paket beraymi?",
+    "Пакет дать?"
+   ]
+  ]
+ },
+ "k_total": {
+  "f1": [
+   [
+    "Mana, hisobingiz tayyor.",
+    "Вот, ваш счёт готов."
+   ],
+   [
+    "Hammasi shu. Kartami, naqdmi?",
+    "Это всё. Карта или наличные?"
+   ]
+  ],
+  "f2": [
+   [
+    "Hisob ekranda, marhamat.",
+    "Сумма на экране, пожалуйста."
+   ],
+   [
+    "Bo'ldi. Kartangizni tekkizing.",
+    "Готово. Приложите карту."
+   ]
+  ],
+  "m3": [
+   [
+    "Tayyor, aka. Karta bilanmi?",
+    "Готово, ака. Картой?"
+   ]
+  ]
+ },
+ "k_bye": {
+  "f1": [
+   [
+    "Rahmat! Yana keling.",
+    "Спасибо! Приходите ещё."
+   ],
+   [
+    "Xaridingiz uchun rahmat!",
+    "Спасибо за покупку!"
+   ]
+  ],
+  "f2": [
+   [
+    "Rahmat, osh bo'lsin!",
+    "Спасибо, приятного аппетита!"
+   ],
+   [
+    "Yaxshi boring, yana kutamiz!",
+    "Счастливо, ждём ещё!"
+   ]
+  ],
+  "m3": [
+   [
+    "Rahmat, aka! Omad!",
+    "Спасибо, ака! Удачи!"
+   ]
+  ]
+ },
+ "k_poor": {
+  "f1": [
+   [
+    "Pulingiz yetmayapti. Biror narsani olib qo'yaymi?",
+    "Денег не хватает. Что-нибудь убрать?"
+   ]
+  ],
+  "f2": [
+   [
+    "Voy, kartada pul yetmadi-ku.",
+    "Ой, на карте не хватило."
+   ]
+  ],
+  "m3": [
+   [
+    "Aka, pul yetmayapti.",
+    "Ака, денег не хватает."
+   ]
+  ]
+ },
+ "k_next": {
+  "f1": [
+   [
+    "Keyingi mijoz, marhamat!",
+    "Следующий, пожалуйста!"
+   ]
+  ],
+  "f2": [
+   [
+    "Bu yoqqa o'ting, kassa bo'sh.",
+    "Проходите сюда, касса свободна."
+   ]
+  ],
+  "m3": [
+   [
+    "Navbatdagi, keling!",
+    "Следующий, подходите!"
+   ]
+  ]
+ },
+ "k_weigh": {
+  "f2": [
+   [
+    "Buni tortib beraman hozir.",
+    "Сейчас это взвешу."
+   ]
+  ],
+  "f1": [
+   [
+    "Olmani tarozida tortamiz.",
+    "Яблоки взвесим."
+   ]
+  ]
+ },
+ "s_choose": {
+  "m1": [
+   [
+    "Non olish kerak, esimdan chiqmasin.",
+    "Хлеб взять, не забыть бы."
+   ],
+   [
+    "Shakar yana qimmatlashibdi-ku.",
+    "Сахар опять подорожал."
+   ]
+  ],
+  "m2": [
+   [
+    "Xotin nima degandi? Yog'mi, sutmi?",
+    "Что жена говорила? Масло или молоко?"
+   ],
+   [
+    "Chegirmasi bor ekan, ikkita olaman.",
+    "Скидка, возьму две."
+   ]
+  ],
+  "m4": [
+   [
+    "Bolalarga shirinlik olaman.",
+    "Возьму детям сладкого."
+   ],
+   [
+    "Qiyma yangimi, uka?",
+    "Фарш свежий, братишка?"
+   ]
+  ],
+  "m5": [
+   [
+    "Ko'zoynagim qani, narxi ko'rinmayapti.",
+    "Где очки, цену не вижу."
+   ],
+   [
+    "Bozorda arzonroq edi, bolam.",
+    "На базаре дешевле было, сынок."
+   ]
+  ],
+  "f1": [
+   [
+    "Mandarin juda chiroyli ekan!",
+    "Мандарины какие красивые!"
+   ],
+   [
+    "Yogurt qayerda ekan-a?",
+    "Где же тут йогурт?"
+   ]
+  ],
+  "f2": [
+   [
+    "Mehmon keladi, tezroq olay.",
+    "Гости придут, надо быстрее."
+   ],
+   [
+    "Voy, pishloq shuncha pulmi?",
+    "Ой, сыр столько стоит?"
+   ]
+  ],
+  "f3": [
+   [
+    "Nevaralarimga konfet olaman.",
+    "Внукам конфет возьму."
+   ],
+   [
+    "Noni issiqmi, qizim?",
+    "Хлеб горячий, дочка?"
+   ]
+  ],
+  "m3": [
+   [
+    "Bro, chips bilan kola olamiz.",
+    "Бро, берём чипсы и колу."
+   ],
+   [
+    "Pulim faqat muzqaymoqqa yetadi.",
+    "Денег хватит только на мороженое."
+   ]
+  ]
+ },
+ "s_excuse": {
+  "m1": [
+   [
+    "Kechirasiz, o'tib olay.",
+    "Извините, пройду."
+   ]
+  ],
+  "m2": [
+   [
+    "Aravangizni suring, iltimos.",
+    "Подвиньте тележку, пожалуйста."
+   ]
+  ],
+  "f1": [
+   [
+    "Voy, kechirasiz!",
+    "Ой, извините!"
+   ]
+  ],
+  "f2": [
+   [
+    "Sekinroq, bu yer poyga emas!",
+    "Тише, тут не гонки!"
+   ]
+  ],
+  "f3": [
+   [
+    "Bolam, oyog'imni bosding!",
+    "Сынок, ты мне ногу отдавил!"
+   ]
+  ],
+  "m5": [
+   [
+    "Shoshma, bolam, yiqitasan!",
+    "Не спеши, сынок, свалишь!"
+   ]
+  ]
+ },
+ "s_queue": {
+  "m1": [
+   [
+    "Navbat bormi, kim oxirgi?",
+    "Очередь есть? Кто последний?"
+   ]
+  ],
+  "m4": [
+   [
+    "Bitta kassa ishlayaptimi yana?",
+    "Опять одна касса работает?"
+   ]
+  ],
+  "f1": [
+   [
+    "Menda faqat non, o'tkazib yuboring.",
+    "У меня только хлеб, пропустите."
+   ]
+  ],
+  "f2": [
+   [
+    "Navbat bilan, iltimos!",
+    "По очереди, пожалуйста!"
+   ]
+  ],
+  "m5": [
+   [
+    "Oyoqda turish og'ir, bolam.",
+    "Тяжело стоять, сынок."
+   ]
+  ]
+ },
+ "b_bread": {
+  "m4": [
+   [
+    "Issiq non! Tandirdan hozir uzildi!",
+    "Горячий хлеб! Только из тандыра!"
+   ],
+   [
+    "Oling, patir hali issiq.",
+    "Берите, патыр ещё горячий."
+   ],
+   [
+    "Somsa tayyor, keling!",
+    "Самса готова, подходите!"
+   ]
+  ]
+ },
+ "b_meat": {
+  "m2": [
+   [
+    "Go'sht yangi, bugun kelgan.",
+    "Мясо свежее, сегодня привезли."
+   ],
+   [
+    "Oshga mana bunisi zo'r.",
+    "На плов вот это отличное."
+   ],
+   [
+    "Necha kilo beray?",
+    "Сколько килограмм дать?"
+   ]
+  ]
+ },
+ "g_guard": {
+  "m1": [
+   [
+    "Aka, to'lamagan tovarni qoldiring.",
+    "Ака, оставьте неоплаченное."
+   ],
+   [
+    "Do'konda yugurmang, iltimos.",
+    "В магазине не бегайте."
+   ],
+   [
+    "To'xtang! Qayerga?",
+    "Стойте! Куда?"
+   ]
+  ]
+ },
+ "a_radio": {
+  "host": [
+   [
+    "Hurmatli xaridorlar! Bugun mandarin va anorga chegirma.",
+    "Дорогие покупатели! Сегодня скидка на мандарины и гранаты."
+   ],
+   [
+    "Novvoyxonamizda issiq patir tayyor. Shoshiling!",
+    "В нашей пекарне готов горячий патыр. Спешите!"
+   ],
+   [
+    "Hurmatli mijozlar, ikkinchi kassa ochildi.",
+    "Уважаемые клиенты, открылась вторая касса."
+   ],
+   [
+    "Do'konimiz tungi birgacha ishlaydi. Xaridingiz barakali bo'lsin!",
+    "Мы работаем до часу ночи. Пусть покупки будут в радость!"
+   ]
+  ]
+ },
+ "h_hero": {
+  "player": [
+   [
+    "Aravani olay, bugun ko'p narsa kerak.",
+    "Возьму тележку, сегодня много надо."
+   ],
+   [
+    "Issiq non hidi! Och qoldim.",
+    "Запах горячего хлеба! Проголодался."
+   ],
+   [
+    "Buni ham olamiz.",
+    "Это тоже берём."
+   ],
+   [
+    "Uyda bu tugagandi.",
+    "Дома это как раз кончилось."
+   ],
+   [
+    "Oyim shuni aytgandi.",
+    "Мама просила именно это."
+   ],
+   [
+    "Narxi yomon emas.",
+    "Цена неплохая."
+   ],
+   [
+    "Voy-bo', narxini qarang!",
+    "Ничего себе цена!"
+   ],
+   [
+    "Ko'p olib yubordim shekilli.",
+    "Кажется, набрал лишнего."
+   ],
+   [
+    "Assalomu alaykum, shularni hisoblang.",
+    "Здравствуйте, посчитайте это."
+   ],
+   [
+    "Karta bilan to'layman.",
+    "Заплачу картой."
+   ],
+   [
+    "Rahmat, sog' bo'ling!",
+    "Спасибо, будьте здоровы!"
+   ],
+   [
+    "Pulim yetmadi, bir kun kelaman.",
+    "Денег не хватило, зайду потом."
+   ],
+   [
+    "Kechirasiz, bilmay qoldim.",
+    "Извините, не заметил."
+   ],
+   [
+    "Taksida qoldirgan mijozim kutyapti, tezroq!",
+    "Клиент в такси ждёт, надо быстрее!"
+   ]
+  ]
+ }
+}

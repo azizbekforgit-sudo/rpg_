@@ -1,0 +1,42 @@
+static func at_time(c: Dictionary, t: float) -> Dictionary:
+	var ks: Array = c.keys
+	var a: Array = ks[0]; var b: Array = ks[-1]
+	for i in ks.size() - 1:
+		if t >= ks[i][0] and t <= ks[i + 1][0]: a = ks[i]; b = ks[i + 1]
+	var k := smoothstep(0.0, 1.0, (t - a[0]) / maxf(b[0] - a[0], 0.001)); var out := {}
+	for j: String in a[1]:
+		if j == "y": continue
+		var u: Array = a[1][j]; var w: Array = b[1].get(j, [0, 0, 0]); out[j] = Vector3(u[0], u[1], u[2]).lerp(Vector3(w[0], w[1], w[2]), k)
+	for j: String in b[1]:
+		if j != "y" and not out.has(j): var w: Array = b[1][j]; out[j] = Vector3(w[0], w[1], w[2]) * k
+	out["y"] = lerpf(a[1].get("y", 0.0), b[1].get("y", 0.0), k)
+	return out
+static func man(tree, id: int, pos: Vector3, yaw: float, clip := "", t := 0.0, clips := {}, walk := 0.0, col := []) -> Skeleton3D:
+	if col.size() > 0:
+		PersonMesh.data(id); var d: Dictionary = PersonMesh.people[str(id)]; d.torso = col; d.larm = col; d.rarm = col
+	var sk: Skeleton3D = PersonMesh.build(id); tree.root.add_child(sk); sk.position = pos; sk.rotation.y = deg_to_rad(yaw)
+	Pose.apply(sk, "Walk", walk, 1.2, 0.0)
+	if clip != "":
+		var p := at_time(clips[clip], t)
+		for j: String in p:
+			if j == "y": sk.set_bone_pose_position(0, sk.get_bone_rest(0).origin + Vector3(0, p.y, 0)); continue
+			sk.set_bone_pose_rotation(sk.find_bone(j), Quaternion(Basis.from_euler(p[j] * PI / 180.0, EULER_ORDER_XYZ)))
+	return sk
+static func run(tree, shop: Dictionary, parts: Dictionary, goods: Dictionary) -> void:
+	var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://k/anim.json")).clips
+	var F: float = shop.floor
+	# герой с тележкой в ряду сладостей
+	man(tree, 133, Vector3(-3.2, F, 1.0), 0, "push_cart", 0.0, c, 5.0); tree.put(parts.cart, Vector3(-3.2, F, 1.0 - 1.04), 0)
+	var k := 0
+	for p: String in ["guruch", "non", "olma", "sut", "tarvuz", "shokolad", "suv5", "chips"]: tree.put(goods[p], Vector3(-3.2 + (k % 3 - 1) * 0.15, F + 0.46, 1.0 - 1.0 - (k / 3 - 1) * 0.2), k * 40); k += 1
+	man(tree, 43, Vector3(-0.98 + 0.45, F, -2.0), -90, "take_mid", 0.5, c); man(tree, 42, Vector3(-3.72, F, -3.6), 90, "take_low", 0.5, c); man(tree, 46, Vector3(-2.72, F, -5.4), -90, "take_high", 0.5, c)
+	for i in [0, 1, 3]:
+		var l: Dictionary = shop.lanes[i]; man(tree, [98, 127, 103][i % 3], Vector3(l.cashier.at[0], F, l.cashier.at[1]), 90, "scan", 0.4, c, 0.0, [206, 28, 48])
+		man(tree, [68, 110, 41, 45][i], Vector3(l.unload[0], F, l.unload[1]), -90, "put_belt", 0.6, c); tree.put(parts.cart, Vector3(l.unload[0], F, l.unload[1] + 0.95), 180)
+		var x: float = l.at[0]; k = 0
+		for p: String in ["sharbat", "patir", "makaron", "qatiq", "konfet", "mandarin", "un"]: tree.put(goods[p], Vector3(x + (k % 2) * 0.16 - 0.08, F + 0.875, 8.2 + k * 0.27), k * 35 - 90); k += 1
+		tree.put(parts.divider, Vector3(x, F + 0.875, 10.05))
+		tree.put(parts.bag, Vector3(x, F + 0.81, 11.4), 90)
+	man(tree, 55, Vector3(shop.lanes[1].queue[0][0], F, 7.0), 180); man(tree, 85, Vector3(-11.8, F, -12.4), 0, "bread_shovel", 0.8, c, 0.0, [240, 240, 240]); man(tree, 9, Vector3(-3.4, F, -12.75), 180, "chop", 0.18, c, 0.0, [236, 236, 240])
+	man(tree, 24, Vector3(-14.4, F, 12.6), 135); man(tree, 67, Vector3(-13.35, F, -4.0), 90, "take_mid", 0.5, c)
+	man(tree, 41, Vector3(-19.5, F, 19.2), -45, "carry_bag", 0.0, c, 5.0)

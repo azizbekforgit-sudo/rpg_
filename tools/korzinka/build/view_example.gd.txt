@@ -1,0 +1,79 @@
+extends SceneTree
+## снимки магазина: godot -s view.gd -- имя x y z  tx ty tz [fov]
+var D := "res://k/"
+var mats := {}
+func _mat(n: String) -> Material:
+	if mats.has(n): return mats[n]
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _tex("floor.png" if n == "floor" else "atlas.png")
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = 0.75
+	match n:
+		"floor": m.roughness = 0.35
+		"metal": m.metallic = 0.45; m.roughness = 0.35
+		"glow": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		"glass":
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(1, 1, 1, 0.32); m.roughness = 0.08; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mats[n] = m
+	return m
+func _tex(f: String) -> Texture2D:
+	var i := Image.load_from_file(ProjectSettings.globalize_path(D + f)); i.generate_mipmaps(); return ImageTexture.create_from_image(i)
+func meshes(f: String) -> Dictionary:
+	var doc := GLTFDocument.new(); var st := GLTFState.new()
+	doc.append_from_file(ProjectSettings.globalize_path(D + f), st)
+	var root_ := doc.generate_scene(st); var out := {}
+	for n in root_.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = n.mesh
+		for s in mesh.get_surface_count(): mesh.surface_set_material(s, _mat(mesh.surface_get_material(s).resource_name))
+		out[String(n.name)] = mesh
+	return out
+func put(mesh: Mesh, at: Vector3, yaw := 0.0) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); m.mesh = mesh; m.position = at; m.rotation.y = deg_to_rad(yaw); root.add_child(m); return m
+func v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+func _init() -> void: go.call_deferred()
+func go() -> void:
+	var a := OS.get_cmdline_user_args()
+	var env := WorldEnvironment.new(); env.environment = Environment.new(); var e := env.environment
+	e.background_mode = Environment.BG_COLOR; e.background_color = Color(0.55, 0.72, 0.92); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.66, 0.68, 0.76); e.ambient_light_energy = 0.75; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.tonemap_white = 1.6; e.adjustment_enabled = true; e.adjustment_contrast = 1.05; e.adjustment_saturation = 1.08; root.add_child(env)
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-32, 152.5 - 180 - 20, 0); sun.light_color = Color(1.0, 0.86, 0.66); sun.light_energy = 1.55; sun.shadow_enabled = true; root.add_child(sun)
+	var shop: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(D + "shop.json"))
+	put(meshes("outside.glb").outside, Vector3.ZERO); 
+	for q: Mesh in meshes("inside.glb").values(): put(q, Vector3.ZERO)
+	var ground := PlaneMesh.new(); ground.size = Vector2(120, 120); var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.55, 0.54, 0.52); ground.material = gm; put(ground, Vector3.ZERO)
+	var parts := meshes("parts.glb")
+	for l: Dictionary in shop.lanes: put(parts["lane%d" % l.id], Vector3(l.at[0], shop.floor, l.at[1])); put(parts.belt, Vector3(l.at[0], shop.floor, l.at[1]))
+	for c: Dictionary in shop.carts: put(parts.cart, v(c.at), c.yaw)
+	for i in shop.baskets.stack: put(parts.basket, v(shop.baskets.at) + Vector3(0, i * 0.07, 0))
+	for s: Dictionary in shop.selfpay: put(parts.selfpay, v(s.at))
+	for g: Dictionary in shop.gate: put(parts.gate, v(g.at), g.yaw)
+	for d: Dictionary in shop.entrance.doors: put(parts.door, v(d.at) + (v(d.slide) if a.has("open") else Vector3.ZERO), shop.entrance.yaw)
+	var lod := a.has("low"); var goods := meshes("goods_low.glb" if lod else "goods.glb"); var rows := {}
+	for r: Dictionary in shop.runs:
+		var b := Basis(Vector3.UP, deg_to_rad(r.yaw)); var rng := RandomNumberGenerator.new(); rng.seed = hash(str(r.at))
+		for u in int(r.hi):
+			for k in int(r.deep):
+				for i in int(r.n) - (u if r.jitter > 0 else 0):
+					var q := v(r.at) + b * Vector3((i + (u * 0.5 if r.jitter > 0 else 0.0)) * r.step, u * r.up, -k * r.back)
+					q += Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * r.jitter
+					rows.get_or_add(r.p + "|" + String(r.zone), []).append(Transform3D(b * Basis(Vector3.UP, rng.randf_range(-2, 2) if r.jitter > 0 else 0.0) * Basis(Vector3.RIGHT, -PI / 2 if r.lay > 0 else 0.0), q))
+	var total := 0
+	for p: String in rows:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = goods[p.get_slice("|", 0)]; mm.instance_count = rows[p].size(); total += mm.instance_count
+		for i in rows[p].size(): mm.set_instance_transform(i, rows[p][i])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; root.add_child(mi)
+	print("units ", total)
+	for l: Array in shop.lights: var o := OmniLight3D.new(); o.position = v(l); o.omni_range = 11.0; o.light_energy = 0.9; o.omni_attenuation = 0.7; o.light_color = Color(1, 0.97, 0.9); root.add_child(o)
+	if a.has("solid"):
+		for s: Array in shop.solid: var bm := BoxMesh.new(); bm.size = Vector3(s[3], s[4], s[5]); var sm := StandardMaterial3D.new(); sm.albedo_color = Color(1, 0, 1, 0.4); sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.material = sm; put(bm, Vector3(s[0], s[1], s[2]), s[6])
+	if ResourceLoader.exists("res://poses.gd"): load("res://poses.gd").run(self, shop, parts, goods)
+	root.size = Vector2i(1280, 720)
+	var cam := Camera3D.new(); root.add_child(cam); cam.near = 0.05
+	for i in 3: await process_frame
+	var list: Array = JSON.parse_string(a[0]) if a[0].begins_with("[") else []
+	for s: Array in list:
+		cam.fov = s[7] if s.size() > 7 else 65.0; cam.look_at_from_position(Vector3(s[1], s[2], s[3]), Vector3(s[4], s[5], s[6])); cam.current = true
+		for i in 3: await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_jpg("/root/kz/shots/%s.jpg" % s[0], 0.9)
+	quit()
