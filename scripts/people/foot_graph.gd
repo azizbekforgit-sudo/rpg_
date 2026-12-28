@@ -23,6 +23,8 @@ static var _grid := {}
 const SIGNALS := "res://assets/data/signals.json"
 const ZEBRA_NEAR := 12.0 ## м
 const DEAR := 5.0
+const JOINS := "res://assets/data/npc_links.json" ## tools/port/goals.py: [[x, z, x, z, через дорогу ли]], связки между кусками тротуаров и дорожки к дверям
+const SAME := 0.3 ## м: конец связки это уже готовый узел
 
 
 static func ensure() -> void:
@@ -38,6 +40,9 @@ static func ensure() -> void:
 	var signals: Variant = JSON.parse_string(FileAccess.get_file_as_string(SIGNALS)) if FileAccess.file_exists(SIGNALS) else null
 	var zebras: Array = signals.get("zebras", []) if signals is Dictionary else []
 	var added: Array = _add_crossings(data.links, signals.get("foot", {})) if signals is Dictionary else []
+	var joins: Variant = JSON.parse_string(FileAccess.get_file_as_string(JOINS)) if FileAccess.file_exists(JOINS) else null
+	if joins is Array:
+		added.append_array(_add_joins(joins))
 	_mark_crossings(data.links, zebras)
 	for c: Array in added:
 		_mark_crossing(c[0], c[1], c[2], zebras)
@@ -66,6 +71,38 @@ static func _add_crossings(links: Array, foot: Dictionary) -> Array:
 			light_of[li] = [int(l[3]), String(l[4])]
 			added.append([li, a, b])
 	return added
+
+
+## связки из goals.py; возвращает новые переходы, как _add_crossings
+static func _add_joins(joins: Array) -> Array:
+	var added: Array = []
+	for l: Array in joins:
+		var a := _node_at(l[0], l[1])
+		var b := _node_at(l[2], l[3])
+		if a == b or adj[a].has(b):
+			continue
+		_join(a, b)
+		if int(l[4]) == 1:
+			flags[flags.size() - 1] = 1
+			added.append([flags.size() - 1, a, b])
+	return added
+
+
+## узел в этой точке, а если его нет, новый
+static func _node_at(x: float, z: float) -> int:
+	var best := 0
+	var bd := SAME
+	for cx in range(floori((x - SAME) / CELL), floori((x + SAME) / CELL) + 1):
+		for cz in range(floori((z - SAME) / CELL), floori((z + SAME) / CELL) + 1):
+			for id: int in _grid.get(Vector2i(cx, cz), []):
+				var d := Vector2(x, z).distance_to(Vector2(pos[id].x, pos[id].z))
+				if d < bd:
+					best = id
+					bd = d
+	if best == 0:
+		_add_node(Vector3(x, WALK_Y, z))
+		best = pos.size() - 1
+	return best
 
 
 static func _add_node(p: Vector3) -> void:
