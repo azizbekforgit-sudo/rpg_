@@ -48,7 +48,7 @@ func load_index() -> void:
 		if row[1] == POST: # список сделан по готовой карте: прятать нечего
 			_add({id = id, kind = "lamp_post", at = Vector2(row[2], row[3]), y = NAN, yaw = 0.0, trunk = float(row[5]), source = "", key = ""})
 			continue
-		if row[1] != "tree" and row[1] != "traffic_light" and not str(row[1]).begins_with("lamp_") and not (Hide.point(row[2] * U.STUD, row[3] * U.STUD) or Hide.on_road(row[2] * U.STUD, row[3] * U.STUD)):
+		if row[1] != "tree" and row[1] != "traffic_light" and not str(row[1]).begins_with("lamp_") and not (Hide.point(row[2] * U.STUD, row[3] * U.STUD) or Hide.on_road(row[2] * U.STUD, row[3] * U.STUD) or Hide.in_work(row[2] * U.STUD, row[3] * U.STUD)):
 			_add({id = id, kind = row[1], at = Vector2(row[2], row[3]), y = NAN, yaw = row[4], trunk = float(row[5]), source = "", key = ""})
 	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	for key: String in chunks:
@@ -60,7 +60,7 @@ func load_index() -> void:
 			_add({id = int(t[0]), kind = "bush" if species == TreeModel.BUSH else "tree", at = Vector2(t[1], t[3]) / U.STUD, y = float(t[2]), yaw = t[4],
 				trunk = PropStrength.trunk_of(PackedFloat64Array(t), species), source = "Trees", key = key, species = species})
 		for l: Array in chunks[key].l:
-			if Hide.point(l[2], l[4]) or Hide.on_road(l[2], l[4]):
+			if Hide.point(l[2], l[4]) or Hide.on_road(l[2], l[4]) or Hide.in_work(l[2], l[4]):
 				continue
 			var kind: String = kinds.get(int(l[0]), "")
 			if not kind.begins_with("lamp_"):

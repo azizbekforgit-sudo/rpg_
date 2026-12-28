@@ -50,7 +50,7 @@ func _ready() -> void:
 	_cut = Quality.tree_cut()
 	_blob = TreeModel.build_far()
 	for key: String in raw:
-		var rows: Array = (raw[key].t as Array).filter(func(r: Array) -> bool: return true or Hide.point(r[1], r[3]))
+		var rows: Array = (raw[key].t as Array).filter(func(r: Array) -> bool: return not Hide.in_work(r[1], r[3]))
 		if rows.is_empty():
 			continue
 		chunks[key] = pack(rows)

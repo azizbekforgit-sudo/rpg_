@@ -32,7 +32,7 @@ func _ready() -> void:
 		_full.append(LampMesh.build(kind, 0))
 		_simple.append(LampMesh.build(kind, 1))
 	for key: String in raw:
-		var rows: Array = (raw[key].l as Array).filter(func(r: Array) -> bool: return not (Hide.point(r[2], r[4]) or Hide.on_road(r[2], r[4])))
+		var rows: Array = (raw[key].l as Array).filter(func(r: Array) -> bool: return not (Hide.point(r[2], r[4]) or Hide.on_road(r[2], r[4]) or Hide.in_work(r[2], r[4])))
 		if rows.is_empty():
 			continue
 		chunks[key] = Trees.pack(rows)
