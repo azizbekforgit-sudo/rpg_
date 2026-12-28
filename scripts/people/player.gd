@@ -29,6 +29,9 @@ const LAND_DIP := 0.4 ## присед при посадке, доля позы C
 const LAND_TIME := 0.3 ## с
 # ========================================
 const DEAD_TIME := 3.0
+const FALL_SAFE := 4.0 ## м: с такой высоты без урона
+const FALL_DEADLY := 12.0 ## м: с такой урон равен всему здоровью
+const FALL_WATER := 0.35 ## доля урона при падении в воду
 # ===== телефон в левой руке =====
 const PHONE_POCKET := 0.25 ## с: рука идёт в карман
 const PHONE_UP := 0.45 ## с: телефон перед грудью
@@ -55,6 +58,8 @@ var _blend := BLEND
 var _pace := 0.0 ## скорость для ширины шага, studs/с
 var _was_vel := Vector3.ZERO
 var _airborne := false
+var _peak := 0.0 ## самая высокая точка полёта, м
+var _shore: Image ## карта воды, читается при первом падении с высоты
 var _dip := 0.0 ## сила посадки
 var _dip_at := -INF
 var _show := "" ## поза, заданная снаружи
@@ -262,12 +267,18 @@ func _move(dt: float) -> void:
 	if on_floor:
 		_step_up(flat * dt)
 	var fall := -velocity.y
+	_peak = maxf(_peak, global_position.y) if _airborne else global_position.y
 	move_and_slide()
 	if is_on_floor():
 		if _airborne and fall > 3.0:
 			_dip = clampf(fall / 20.0, 0.0, 1.0)
 			_dip_at = _clock
 			landed.emit(_dip)
+		if _airborne and active:
+			# по скорости и по высоте разом: телепорт обнуляет скорость, застрявший не копит урон
+			var high := minf(fall * fall / (2.0 * U.GRAVITY), _peak - global_position.y)
+			if high > FALL_SAFE:
+				hurt(fall_damage(high, _in_water()))
 		_airborne = false
 	else:
 		_airborne = true
@@ -275,6 +286,30 @@ func _move(dt: float) -> void:
 		velocity.y -= U.GRAVITY * dt / 2
 	if global_position.y < -30: # провалился: вернуть на площадь
 		teleport(game.spawn_point() if game else Vector3.UP)
+
+
+static func fall_damage(high: float, water: bool) -> float:
+	var dmg := clampf((high - FALL_SAFE) / (FALL_DEADLY - FALL_SAFE), 0.0, 1.0) * FightModel.HP
+	return dmg * FALL_WATER if water else dmg
+
+
+## над водой ли: в карте берегов (tools/port/cover.py) всё, что не вода, равно нулю
+func _in_water() -> bool:
+	if _shore == null:
+		if not (ResourceLoader.exists(City.SHORE + ".png") and FileAccess.file_exists(City.SHORE + ".json")):
+			return false
+		_shore = (load(City.SHORE + ".png") as Texture2D).get_image()
+		if _shore.is_compressed():
+			_shore.decompress()
+	var at := Vector2(global_position.x, global_position.z)
+	for s: Array in JSON.parse_string(FileAccess.get_file_as_string(City.SHORE + ".json")):
+		if not Rect2(s[0], s[1], s[2] - s[0], s[3] - s[1]).has_point(at):
+			continue
+		var uv := at * float(s[4]) + Vector2(s[5], s[6])
+		var px := Vector2i((uv * Vector2(_shore.get_size())).floor()).clamp(Vector2i.ZERO, _shore.get_size() - Vector2i.ONE)
+		if _shore.get_pixelv(px).r > 0.0:
+			return true
+	return false
 
 
 ## бордюры и ступеньки до STEP без остановки
