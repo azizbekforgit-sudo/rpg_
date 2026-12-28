@@ -74,3 +74,34 @@ func test_fits(t: Object) -> void:
 	t.ok(not WorkTask.fits(at.call(0.0, Vector3(1.6, 0, 0)), z) and not WorkTask.fits(at.call(0.0, Vector3(0, 0, 3)), z), "стоит мимо, а засчитано")
 	z.any_side = true
 	t.ok(WorkTask.fits(at.call(180.0, Vector3.ZERO), z) and not WorkTask.fits(at.call(90.0, Vector3.ZERO), z), "any_side: задом можно, боком нельзя")
+
+
+## «Застрял? Держи R»: машина с водителем не остаётся замороженной
+func test_back_to_road(t: Object) -> void:
+	var e := Engine_.new()
+	var game: Game = await e._world()
+	var enter: Node = Enter.new()
+	enter.game = game
+	var car: Car = game._systems.cars.spawn("sedan", Vector3(3, 0.5, 0), 0.0, {color = Color.RED})
+	enter._car = car
+	enter._to_road()
+	t.ok(car.global_position.distance_to(Vector3(3, 0.5, 0)) > 0.5, "машину не перенесло: проверка пустая")
+	t.ok(not car.freeze, "машина на дороге, но заморожена: ехать нельзя")
+	enter.free()
+	e._close(game)
+
+
+## к главной точке не подойти: другой вариант той же задачи, плохой запомнен; плохи все: играем как есть
+func test_bad_variant(t: Object) -> void:
+	var l := await _task_world()
+	var work: Work = l[1]._systems.work
+	var seen := []
+	for i in 2:
+		seen.append(work.task.data.id)
+		work.bad_variant(work.task, Vector3.ZERO)
+		t.ok(work.task != null and work.task.id == "t1" and work.task.data.id not in seen, "после плохого варианта: %s, было %s" % [work.task.data.id if work.task else "нет", seen])
+	t.ok(work._is_bad("t1", seen[0]) and work._is_bad("t1", seen[1]), "плохой вариант не запомнен")
+	var last: WorkTask = work.task
+	work.bad_variant(last, Vector3.ZERO)
+	t.ok(work.task == last and not work._is_bad("t1", seen[0]), "все варианты плохи: задача пропала")
+	l[0]._close(l[1])

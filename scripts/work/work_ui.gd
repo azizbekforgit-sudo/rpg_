@@ -112,13 +112,18 @@ func paint(hud: CanvasLayer, v: Vector2, phone: bool, top: float) -> float:
 	if work.busy():
 		var no := W.t("Отказаться") if phone else W.f("%s держать: отказаться", [Keys.label("taxi_no")])
 		var small := fs - 3
-		var nx := x + (86.0 if work.clock_left > 0.0 else 0.0)
 		var w: float = hud._font.get_string_size(no, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + 20.0
+		var nx := x + (86.0 if work.clock_left > 0.0 else 0.0)
 		_button = Rect2(nx, y, w, fs + 12)
-		hud._box(_button, hud.BG)
+		if phone: # кнопка под строкой: внизу там руки
+			hud._box(_button, hud.BG)
+		else: # мелко в самом низу, под подсказкой E
+			_button = Rect2(v.x / 2.0 - w / 2.0, v.y - 22.0, w, 20.0)
 		if _held > 0.0:
 			hud._box(Rect2(_button.position, Vector2(w * clampf(_held / HOLD, 0.05, 1.0), _button.size.y)), Color(hud.RED, 0.6))
-		hud._text(Vector2(nx + 10, y + fs + 1), no, small, hud.DIM)
+		hud._text(_button.position + Vector2(10, fs + 1 if phone else 15), no, small, hud.DIM)
+		if not phone:
+			return y + fs + 14.0 if work.clock_left > 0.0 else y - 4.0
 	elif work.clock_left <= 0.0:
 		return y - 4.0
 	return y + fs + 14.0

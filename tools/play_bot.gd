@@ -691,7 +691,7 @@ class Hands extends Node:
 		var to: Vector3 = z.pos
 		if z.any_side and (me - to).dot(fwd) > 0.0:
 			fwd = -fwd
-		if _flat(me, to) > 45.0:
+		if _flat(me, to) > 26.0:
 			_drive(car, _road(car, to, hud), TOWN, dt)
 			return
 		var along := (me - to).dot(fwd) ## минус: ещё не доехал
