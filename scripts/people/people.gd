@@ -58,6 +58,14 @@ const TWIN := 60.0
 const FROM_DOOR := 0.4 ## доля тех, кто выходит из двери
 const TO_SEE := 0.3 ## доля тех, чей приход к цели игрок увидит
 const SEE_GOAL := [60.0, 250.0] ## м до такой цели
+const PAIR := 0.2 ## доля идущих вдвоём
+const PAIR_KID := 0.45 ## из них взрослый с ребёнком
+const KID_HOURS := [7.0, 21.0]
+const KID_SIZE := [0.66, 0.8] ## доля взрослого роста
+const NOT_PARENT := ["student", "athlete", "musician", "tourist", "postman", "janitor", "taxi", "builder"]
+const SHOULDER := 1.25 ## м между двоими рядом
+const CATCH_UP := 1.7 ## отстал: во столько раз быстрее ведущего
+const APART := 30.0 ## м: дальше друг уже идёт сам
 const FAR_GOAL := [150.0, 550.0] ## м до цели остальных: проходят мимо и уходят
 const VIEW_COS := 0.5735764 ## половина обзора камеры с запасом, cos 55°
 const SIDE_MAX := 1.0
@@ -105,6 +113,11 @@ class Npc extends RefCounted:
 	var life := {} ## куда и зачем идёт: карточка NpcLife; {} гуляет без цели
 	var lost := 0 ## сколько целей подряд не вышло
 	var roam_until := 0.0 ## до этого времени гуляет по-старому
+	var mate := 0 ## с кем идёт рядом
+	var follows := false ## ведомый: держится сбоку от mate, своего пути нет
+	var flank := 1.0 ## с какой стороны от ведущего: 1 справа, -1 слева, 0 сзади
+	var flank_at := 0.0
+	var pause_until := 0.0 ## остановился посмотреть в телефон, путь цел
 	var shut_link := 0 ## переход, у которого не дождался: в следующий раз в обход
 	# движение
 	var base := Vector3.ZERO ## точка на маршруте без бокового сдвига
@@ -280,9 +293,28 @@ func spawn(model_id: int, pos: Vector3, opts := {}) -> int:
 
 
 func despawn(id: int) -> void:
+	var n := get_npc(id)
 	if _npcs.erase(id):
+		if n.mate:
+			_part(n)
 		Poi.release_all(id)
 		despawned.emit(id)
+
+
+## один из двоих пропал: ребёнок без взрослого не остаётся, друг заходит в ту же дверь или идёт дальше сам
+func _part(n: Npc) -> void:
+	var m := get_npc(n.mate)
+	n.mate = 0
+	if m == null or m.mate != n.id:
+		return
+	m.mate = 0
+	if not m.life.is_empty():
+		m.life["with"] = 0
+	if not m.follows:
+		return
+	m.follows = false
+	if m.role == "child" or (n.life.get("done", false) and n.life.goal.door and n.pos.distance_to(m.pos) < 6.0):
+		despawn(m.id)
 
 
 func is_story(id: int) -> bool:
@@ -311,6 +343,7 @@ func move_to(id: int, points: Array, speed := WALK) -> void:
 	var n := get_npc(id)
 	if n and n.seat < 0: # сидящий в машине сам не идёт
 		n.anim = ""
+		n.pause_until = 0.0
 		n.path = points.duplicate()
 		_leave_crossing(n)
 		n.from = FootGraph.nearest(n.base)
@@ -333,6 +366,14 @@ func _leave_crossing(n: Npc) -> void:
 	n.on_link = 0
 	n.wait_link = 0
 	n.slot = -1
+
+
+## постоять и посмотреть в телефон, не теряя дороги
+func glance(id: int, time: float) -> void:
+	var n := get_npc(id)
+	if n and n.at < n.path.size() and n.on_link == 0 and n.wait_link == 0:
+		n.pause_until = _clock + time
+		play(id, "glance")
 
 
 func moving(id: int) -> bool:
@@ -705,6 +746,14 @@ func _advance(n: Npc, dt: float) -> void:
 	n.waiting = false
 	if n.at >= n.path.size() or n.state in ["Down", "Fall"]:
 		return
+	if n.pause_until > 0.0: # засмотрелся в телефон
+		if _clock < n.pause_until and n.on_link == 0:
+			n.progress = INF
+			n.progress_at = _clock
+			return
+		n.pause_until = 0.0
+		if n.anim == "glance":
+			n.anim = ""
 	var target: Vector3 = n.path[n.at]
 	# перед переходом ждём свой свет; начавший переход идёт до конца, назад не бежит
 	var to := FootGraph.nearest(target)
@@ -753,7 +802,7 @@ func _avoid(n: Npc, dt: float) -> void:
 	var fwd := Vector3(-sin(n.yaw), 0, -cos(n.yaw))
 	if n.moved > 0:
 		for o: Npc in _npcs.values():
-			if o != n:
+			if o != n and o.id != n.mate:
 				var d := Vector3(o.pos.x - n.pos.x, 0, o.pos.z - n.pos.z)
 				if d.length_squared() < BODY * BODY * 4 and d.dot(fwd) > 0:
 					want = SIDE_MAX
@@ -944,8 +993,101 @@ func give_life(n: Npc, viewer: Vector3, from := {}) -> bool:
 	var span: Array = SEE_GOAL if see else FAR_GOAL
 	var opts := {from = from, taken = taken_lives(n.pos), least = span[0], most = span[1]}
 	opts["show" if see else "toward"] = viewer
+	var pair := randf() < PAIR and _street() < int(Quality.value("people")) and count() < CAP
+	opts.kid = pair and randf() < PAIR_KID and n.role not in NOT_PARENT and hour() >= KID_HOURS[0] and hour() < KID_HOURS[1]
 	n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, opts)
-	return not n.life.is_empty()
+	if n.life.is_empty() and opts.kid:
+		opts.kid = false
+		n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, opts)
+	if n.life.is_empty():
+		return false
+	n.life.item = _sun_or_phone(n)
+	if pair:
+		_add_mate(n, opts.kid)
+	return true
+
+
+## руки пусты: в жару кто-то под зонтом
+func _sun_or_phone(n: Npc) -> String:
+	if n.life.item == "" and hour() >= 11.0 and hour() < 17.0 and n.role in ["pensioner", "buyer", "tourist"] and randf() < 0.2:
+		return "umbrella"
+	return n.life.item
+
+
+## второй человек рядом: ребёнок или друг той же роли. Цель у них одна
+func _add_mate(n: Npc, kid: bool) -> void:
+	var model := 0
+	var opts := {yaw = n.yaw}
+	if kid:
+		model = service_models("student").filter(func(i: int) -> bool: return PersonMesh.data(i).stat != "old").pick_random()
+		opts.merge({role = "child", safe = true, scale = randf_range(KID_SIZE[0], KID_SIZE[1])})
+	else:
+		var same := service_models(n.role).filter(func(i: int) -> bool: return i != n.model and not _twin(i, n.pos))
+		model = same.pick_random() if not same.is_empty() else 0
+	if model <= 0:
+		return
+	var m := get_npc(spawn(model, n.pos + Vector3(cos(n.yaw), 0, -sin(n.yaw)) * SHOULDER, opts))
+	if m == null:
+		return
+	m.follows = true
+	m.mate = n.id
+	n.mate = m.id
+	share_life(n)
+
+
+## у ведомого та же цель и причина, вещи свои: ребёнок с рюкзаком только в школу
+func share_life(n: Npc) -> void:
+	var m := get_npc(n.mate)
+	if m == null or n.life.is_empty():
+		return
+	n.life["with"] = m.id
+	m.life = n.life.duplicate()
+	m.life["with"] = n.id
+	if m.role == "child" or m.life.item != "pack":
+		m.life.item = ""
+
+
+## ведомый шагает рядом с ведущим: сбоку, с той стороны, где дальше от дороги и нет стены
+func _follow(n: Npc, lead: Npc, dt: float) -> void:
+	n.moved = 0.0
+	n.waiting = false
+	n.side = 0.0
+	var fwd := Vector3(-sin(lead.yaw), 0, -cos(lead.yaw))
+	var right := Vector3(-fwd.z, 0, fwd.x)
+	if _clock >= n.flank_at and lead.on_link == 0:
+		n.flank_at = _clock + 1.0
+		n.flank = _free_flank(n, lead, right)
+	var target := lead.pos + (right * n.flank * SHOULDER if n.flank != 0.0 else fwd * -SHOULDER)
+	var d := Vector3(target.x - n.base.x, 0, target.z - n.base.z)
+	var left := d.length()
+	if left > 0.12:
+		var speed := maxf(lead.moved, WALK * 0.7)
+		if left > 0.6: # отстал: догоняет, но не скачком
+			speed = minf(speed * CATCH_UP, RUN) if left < 6.0 else RUN
+		var step := minf(left, speed * dt)
+		n.base += d / left * step
+		n.moved = step / dt
+	n.base.y = lead.base.y if left < 4.0 else n.base.y
+	n.pos = n.base
+	n.node = lead.node
+	n.from = lead.from
+	n.progress_at = _clock
+	n.yaw = yaw_to(d / left) if left > 0.6 else lead.yaw
+
+
+func _free_flank(n: Npc, lead: Npc, right: Vector3) -> float:
+	var best := 0.0
+	var far := -1.0
+	for k: float in [n.flank if n.flank != 0.0 else 1.0, -n.flank if n.flank != 0.0 else -1.0]:
+		var at := lead.pos + right * k * SHOULDER
+		if n.pos.distance_to(lead.pos) < 25.0 and not clear_to(lead.pos, at + right * k * 0.4):
+			continue
+		var got := Road.nearest_link(at / S)
+		var off: float = got.dist * S if not got.is_empty() else 1000.0
+		if off > far + 1.0: # с места на место без нужды не перебегает
+			best = k
+			far = off
+	return best
 
 
 ## чем заняты соседи: ту же цель с той же причиной рядом не выдаём
@@ -1013,7 +1155,18 @@ func step(dt: float, viewers: Array, cars := []) -> void:
 				_brain.call(n, passed)
 			else:
 				walk(n)
-		if _npcs.has(n.id):
+		if not _npcs.has(n.id):
+			continue
+		var lead := get_npc(n.mate) if n.follows else null
+		if lead and (lead.seat >= 0 or (n.role != "child" and n.pos.distance_to(lead.pos) > APART)): # разошлись
+			lead.mate = 0
+			lead.life["with"] = 0
+			n.mate = 0
+			n.follows = false
+			lead = null
+		if lead and n.state == "Walk":
+			_follow(n, lead, dt)
+		else:
 			_advance(n, dt)
 			_avoid(n, dt)
 	_traffic(dt, viewers, cars)

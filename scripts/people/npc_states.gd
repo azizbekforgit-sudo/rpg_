@@ -4,6 +4,7 @@ class_name NpcStates
 
 const S := U.STUD
 const GLANCE := 4.0 ## с: ждёт на месте и оглядывается так часто
+const GLANCE_ODDS := 0.03 ## раз в секунду с такой вероятностью гуляющий встаёт посмотреть в телефон
 const ARRIVED := 2.0 ## м: считается, что дошёл
 const DOOR_WAIT := 4.0 ## с: игрок стоит у двери, житель не входит и идёт дальше
 const WINDUP := 0.45 ## с: замах видно, можно успеть закрыться
@@ -204,8 +205,10 @@ static func _walk(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		return ""
 	if n.objective != null:
 		return "Job"
+	if n.get("follows"): # идёт рядом с тем, кто ведёт (people.gd)
+		return ""
 	if b.has_method("lives") and b.lives(n):
-		return _go(b, n)
+		return _go(b, n, dt)
 	# время в Walk идёт всегда: между узлами житель почти всё время в пути
 	d.idle += dt
 	if b.moving(n):
@@ -241,8 +244,10 @@ static func _walk(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 
 
 ## идёт к своей цели до конца: путь один раз, без случайных поворотов. Сбили или испугали: потом идёт туда же
-static func _go(b: Object, n: Variant) -> String:
+static func _go(b: Object, n: Variant, dt: float) -> String:
 	if b.moving(n):
+		if n.life.get("pace", 1.0) < 0.9 and n.mate == 0 and n.pause_until == 0.0 and b.random() < dt * GLANCE_ODDS:
+			b.people.glance(n.id, 4.0 + 5.0 * b.random())
 		return ""
 	var life: Dictionary = n.life
 	if not life.has("goal") or life.get("done", false):

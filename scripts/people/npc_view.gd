@@ -54,6 +54,8 @@ class Shown extends RefCounted:
 	var car: Node3D ## в какой машине сидит
 	var seat_at := Vector3.ZERO ## где ступни внутри машины, м
 	var size := Vector3.ONE ## масштаб роста от PersonMesh
+	var item := "" ## что в руках (NpcItems)
+	var things: Array = [] ## узлы этой вещи
 
 
 func _ready() -> void:
@@ -121,6 +123,7 @@ func _release(id: int) -> void:
 	s.shape.disabled = true
 	s.bubble.visible = false
 	s.clips.clear()
+	_carry(s, "", 0)
 	s.guard = false
 	s.floored = false
 	s.hands_until = 0.0
@@ -238,6 +241,7 @@ func _process(dt: float) -> void:
 			s.shape.disabled = true
 			continue
 		s.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far <= SHADOW_DIST else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_carry(s, NpcItems.shown(npc, npc.shown_anim(now)), npc.id)
 		if npc.seat >= 0:
 			_sit_in_car(s, npc)
 			continue
@@ -280,10 +284,21 @@ func _process(dt: float) -> void:
 		_animate(s, npc, speed, step, now)
 
 
+## сменить вещь в руках
+func _carry(s: Shown, item: String, tint: int) -> void:
+	if s.item == item:
+		return
+	s.item = item
+	NpcItems.drop(s.things)
+	s.things = NpcItems.put(s.skeleton, item, s.model, tint)
+
+
 func _animate(s: Shown, npc: Variant, speed: float, dt: float, now: float) -> void:
 	var sk := s.skeleton
 	var got := Pose.compute(npc.state, speed, s.phase, now, npc.shown_anim(now))
 	var frame: Dictionary = got[0]
+	if s.item != "":
+		NpcItems.hold(frame, s.item, s.model)
 	var blend := 1.0 - exp(-14.0 * dt)
 	var head := 0.0
 	if npc.look != null:

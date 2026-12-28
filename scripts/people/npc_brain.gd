@@ -475,7 +475,7 @@ func talk(a: Variant, b: Variant) -> bool:
 
 ## двое рядом, которым хочется общения, заговаривают
 func socialize() -> void:
-	var list: Array = people.all().filter(func(n: Variant) -> bool: return n.state == "Walk" and n.get("ride") == null and n.needs.get("social", 0.0) >= 60)
+	var list: Array = people.all().filter(func(n: Variant) -> bool: return n.state == "Walk" and n.get("ride") == null and not n.get("follows") and n.needs.get("social", 0.0) >= 60)
 	for i in list.size():
 		var a: Variant = list[i]
 		for j in range(i + 1, list.size()):
@@ -575,14 +575,17 @@ func lives(n: Variant) -> bool:
 func new_life(n: Variant) -> void:
 	var from: Dictionary = n.life.get("goal", {}) if n.life.get("done", false) else {}
 	var skip: Dictionary = n.life.get("skip", {})
-	if n.role in POSTS and random() < 0.5:
+	if n.role in POSTS and n.mate == 0 and random() < 0.5:
 		var job := choose_job(n)
 		if not job.is_empty():
 			n.objective = job
 			return
-	n.life = NpcLife.card(n.role, n.stat, n.pos, people.hour(), _rng, {from = from, skip = skip, taken = people.taken_lives(n.pos)})
+	var mate: Variant = people.get_npc(n.mate) if n.mate else null
+	n.life = NpcLife.card(n.role, n.stat, n.pos, people.hour(), _rng, {from = from, skip = skip, taken = people.taken_lives(n.pos), kid = mate != null and mate.role == "child"})
 	if n.life.is_empty():
 		lose_way(n)
+	elif mate != null:
+		people.share_life(n)
 
 
 ## до цели не дойти: другая цель, а после трёх неудач гуляет без цели
