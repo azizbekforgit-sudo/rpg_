@@ -92,7 +92,10 @@ const TIME := {
 }
 ## что в руках у того, кто вышел отсюда и больше никуда за вещами не идёт
 const CARRY := {bread = "bread", food = "bags", market = "bags", flower = "flowers", cake = "bag", clothes = "bag", mall = "bags", med = "bag", build = "bag", book = "bag", post = "bag", car = ""}
-const OUT_OF := ["home", "shop", "study", "work", "cafe", "clinic", "bank"] ## отсюда выходят на глазах
+## из каких дверей выходят утром, днём, вечером, ночью
+const OUT_OF := [["home", "home", "home", "home", "shop"], ["home", "home", "shop", "shop", "study", "work", "cafe", "clinic", "bank"],
+	["work", "work", "shop", "shop", "study", "cafe", "home", "sport"], ["home", "home", "cafe", "hotel"]]
+const NO_LIFE := ["criminal", "child", "medic", "fireman", "police", "guard"] ## у них своя служба
 
 static var _all: Array = []
 static var _grid := {} ## вид -> {Vector2i: [цели]}
@@ -123,6 +126,25 @@ static func load_rows(rows: Array) -> void:
 
 static func _cell(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+
+
+## бывает ли у такого человека карточка
+static func suits(role: String, stat: String) -> bool:
+	return role not in NO_LIFE and not NpcStats.LIST.get(stat, {}).get("flags", {}).has("duty")
+
+
+## двери в кольце least..most вокруг места, откуда сейчас могут выйти люди; вперемешку, вид двери по времени суток
+static func exits(pos: Vector3, least: float, most: float, hour: float) -> Array:
+	if not ensure():
+		return []
+	var kinds: Array = OUT_OF[period(hour)].duplicate()
+	kinds.shuffle()
+	for kind: String in kinds:
+		var got := find(kind, [], pos, most).filter(func(g: Dictionary) -> bool: return g.door and _flat(g.pos, pos) >= least and open(g, hour))
+		if not got.is_empty():
+			got.shuffle()
+			return got
+	return []
 
 
 static func open(goal: Dictionary, hour: float) -> bool:
@@ -169,11 +191,11 @@ static func weight(why: String, role: String, hour: float, kid := false) -> floa
 
 ## пара «цель и причина» одной строкой: у двоих рядом она не повторяется
 static func key(card_: Dictionary) -> String:
-	return "%s/%s" % [card_.goal.id, card_.why] if not card_.is_empty() else ""
+	return "%s/%s" % [card_.goal.id, card_.why]
 
 
 ## карточка; {} если идти некуда. opts: from: откуда (по умолчанию ближний дом или магазин), taken: {key: true} занятое соседями,
-## least, most: м до цели, toward: точка, мимо которой лучше пройти, kid: взрослый с ребёнком, skip: {id цели: true} куда уже не вышло
+## least, most: м до цели, toward: точка, мимо которой лучше пройти, show: точка, рядом с которой лучше закончить путь, kid: взрослый с ребёнком, skip: {id цели: true} куда уже не вышло
 static func card(role: String, stat: String, pos: Vector3, hour: float, rng: RandomNumberGenerator, opts := {}) -> Dictionary:
 	if not ensure():
 		return {}
@@ -229,11 +251,14 @@ static func _pick(w: Dictionary, why: String, from: Dictionary, pos: Vector3, ho
 		if _flat(g.pos, pos) < least or g.id == from.get("id", "") or skip.has(g.id) or not open(g, hour) or taken.has("%s/%s" % [g.id, why]):
 			continue
 		fit.append(g)
-		if fit.size() >= CHOICE * (3 if opts.has("toward") else 1):
+		if fit.size() >= CHOICE * (4 if opts.has("toward") or opts.has("show") else 1):
 			break
 	if fit.is_empty():
 		return {}
-	if opts.has("toward"): # из нескольких мест то, дорога к которому проходит ближе к игроку
+	if opts.has("show"): # приход увидит игрок
+		fit.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return _flat(p.pos, opts.show) < _flat(q.pos, opts.show))
+		fit = fit.slice(0, 3)
+	elif opts.has("toward"): # из нескольких мест то, дорога к которому проходит ближе к игроку
 		var at := Vector2(opts.toward.x, opts.toward.z)
 		var a := Vector2(pos.x, pos.z)
 		var near := func(g: Dictionary) -> float:

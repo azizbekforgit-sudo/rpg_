@@ -254,7 +254,7 @@ static func _go(b: Object, n: Variant) -> String:
 	if Vector2(n.pos.x - spot.x, n.pos.z - spot.z).length() <= ARRIVED:
 		if goal.door and not at_door and goal.at != goal.pos: # с тротуара к самой двери
 			life.at_door = true
-			if b.clear_to(goal.pos, goal.at):
+			if b.people.clear_to(goal.pos, goal.at):
 				b.move(n, [goal.at], b.life_speed(n))
 				return ""
 			life.blocked = true

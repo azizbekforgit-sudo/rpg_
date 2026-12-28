@@ -19,7 +19,6 @@ const LOST_MOST := 3 ## столько целей подряд не вышло: 
 const ROAM := 90.0 ## с
 const WAYS_MOST := 8 ## столько раз прокладывает путь к одной цели (сбили, испугали, застрял)
 const POSTS := ["seller", "taxi", "janitor", "musician", "builder"] ## половину времени заняты своим делом на улице
-const NO_LIFE := ["criminal", "child", "medic", "fireman", "police", "guard"]
 
 var game: Game
 var people: Node
@@ -568,17 +567,8 @@ func punch_of(n: Variant) -> float:
 
 ## этому человеку положена карточка: обычный прохожий в живой игре
 func lives(n: Variant) -> bool:
-	return game != null and n.get("life") != null and not n.keep and not n.story and n.role not in NO_LIFE and not stat(n).flags.has("duty") \
+	return game != null and n.get("life") != null and not n.keep and not n.story and NpcLife.suits(n.role, n.stat) \
 		and now() >= n.roam_until and NpcLife.ensure()
-
-
-## чем заняты соседи: ту же цель с той же причиной рядом не выдаём
-func taken_lives(pos: Vector3) -> Dictionary:
-	var out := {}
-	for o: Variant in people.all():
-		if not o.life.is_empty() and o.pos.distance_to(pos) < 120.0:
-			out[NpcLife.key(o.life)] = true
-	return out
 
 
 ## новая карточка; откуда: место, где только что был. Продавец или дворник вместо этого может вернуться к своему делу
@@ -590,7 +580,7 @@ func new_life(n: Variant) -> void:
 		if not job.is_empty():
 			n.objective = job
 			return
-	n.life = NpcLife.card(n.role, n.stat, n.pos, people.hour(), _rng, {from = from, skip = skip, taken = taken_lives(n.pos)})
+	n.life = NpcLife.card(n.role, n.stat, n.pos, people.hour(), _rng, {from = from, skip = skip, taken = people.taken_lives(n.pos)})
 	if n.life.is_empty():
 		lose_way(n)
 
@@ -641,17 +631,6 @@ func _find_step() -> void:
 
 func life_speed(n: Variant) -> float:
 	return walk_speed(n) * float(n.life.get("pace", 1.0))
-
-
-## от тротуара до двери по прямой ничего не стоит
-func clear_to(from: Vector3, to: Vector3) -> bool:
-	if not is_inside_tree():
-		return true
-	for high: float in [0.5, 1.3]: # забор и стена
-		var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * high, to + Vector3.UP * high, Layers.CITY)
-		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
-			return false
-	return true
 
 
 ## что делает, когда дошёл: дело для состояния Job

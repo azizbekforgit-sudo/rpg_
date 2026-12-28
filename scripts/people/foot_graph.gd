@@ -401,6 +401,8 @@ class Search extends RefCounted:
 		FootGraph._push(_heap, FootGraph.pos[a].distance_to(FootGraph.pos[b]), a)
 
 	func step(most: int) -> bool:
+		if done:
+			return true
 		var end := FootGraph.pos[to]
 		while not done:
 			if _heap.is_empty():

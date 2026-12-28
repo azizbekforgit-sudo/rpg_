@@ -55,6 +55,10 @@ const UNSEEN_TIME := 3.0 ## лишние и лежащие
 const LIFE_MIN := 45.0 ## обычного жителя «за спиной» убираем не раньше
 const UNSEEN_LONG := 8.0
 const TWIN := 60.0
+const FROM_DOOR := 0.4 ## доля тех, кто выходит из двери
+const TO_SEE := 0.3 ## доля тех, чей приход к цели игрок увидит
+const SEE_GOAL := [60.0, 250.0] ## м до такой цели
+const FAR_GOAL := [150.0, 550.0] ## м до цели остальных: проходят мимо и уходят
 const VIEW_COS := 0.5735764 ## половина обзора камеры с запасом, cos 55°
 const SIDE_MAX := 1.0
 const BODY := 2.5 * S ## ближе этого расходимся
@@ -163,10 +167,12 @@ var _share := 1.0 ## доля прохожих по кадрам в секунд
 var _held := -1 ## принятое число по улицам; -1 ещё не считали
 var _pending := -1
 var _pending_at := 0.0
+var _rng := RandomNumberGenerator.new()
 var _fps_time := 0.0 ## с: сколько подряд кадров мало (меньше нуля: много)
 
 
 func _ready() -> void:
+	_rng.randomize()
 	FootGraph.ensure()
 	if game:
 		view = NpcViewScript.new()
@@ -862,38 +868,104 @@ func _spawn_around(viewers: Array) -> void:
 	_spawn_at = _clock + SPAWN_GAP
 	var v: Dictionary = viewers.pick_random()
 	var big := street_count(v.pos) >= ON_ROAD and _by_road(v.pos)
+	if randf() < FROM_DOOR and _spawn_at_door(viewers, v, big):
+		return
 	for attempt in 12:
 		var angle := randf() * TAU
 		var r := randf_range(SPAWN_MIN, SPAWN_MAX)
 		var id := FootGraph.nearest(v.pos + Vector3(cos(angle) * r, 0, sin(angle) * r))
-		if not id:
+		if not id or FootGraph.is_stub(id):
 			continue
 		var pos := FootGraph.pos[id]
-		var ok := true
-		for o: Dictionary in viewers:
-			var d: float = o.pos.distance_to(pos)
-			if d < SPAWN_MIN or d > FAR - 5.0 or (d < SPAWN_SEEN and sees(o, pos)):
-				ok = false
-		if not ok or (big and attempt < 8 and not _by_road(pos)):
+		if not _may_spawn(viewers, pos) or (big and attempt < 8 and not _by_road(pos)):
 			continue
 		var model := NpcZones.pick_model(pos, hour())
 		if not model:
 			return
-		if _npcs.values().any(func(n: Npc) -> bool: return n.model == model and n.pos.distance_to(pos) < TWIN):
+		if _twin(model, pos):
 			continue
-		var spawned := spawn(model, pos)
-		# первый шаг в сторону игрока: иначе уходят из зоны и пропадают
+		var n := get_npc(spawn(model, pos))
+		if n == null or give_life(n, v.pos):
+			return
+		# без цели (служба, нет данных): первый шаг в сторону игрока, иначе уходят из зоны и пропадают
 		var best := 0
 		var bd := INF
 		for nb: int in FootGraph.neighbors(id):
-			for o: Dictionary in viewers:
-				var d: float = o.pos.distance_to(FootGraph.pos[nb])
-				if d < bd:
-					best = nb
-					bd = d
-		if spawned and best:
-			move_to(spawned, [FootGraph.pos[best]])
+			var d: float = v.pos.distance_to(FootGraph.pos[nb])
+			if d < bd:
+				best = nb
+				bd = d
+		if best:
+			move_to(n.id, [FootGraph.pos[best]])
 		return
+
+
+## тут появление не заметят: не рядом и не на глазах
+func _may_spawn(viewers: Array, pos: Vector3) -> bool:
+	return viewers.all(func(o: Dictionary) -> bool:
+		var d: float = o.pos.distance_to(pos)
+		return d >= SPAWN_MIN and d <= FAR - 5.0 and (d >= SPAWN_SEEN or not sees(o, pos)))
+
+
+func _twin(model: int, pos: Vector3) -> bool:
+	return _npcs.values().any(func(n: Npc) -> bool: return n.model == model and n.pos.distance_to(pos) < TWIN)
+
+
+## выходит из подъезда, магазина, школы: сначала на тротуар, потом к своей цели
+func _spawn_at_door(viewers: Array, v: Dictionary, big: bool) -> bool:
+	var tries := 8
+	for door: Dictionary in NpcLife.exits(v.pos, SPAWN_MIN, SPAWN_MAX, hour()):
+		tries -= 1
+		if tries < 0:
+			return false
+		if not _may_spawn(viewers, door.at) or (big and tries > 3 and not _by_road(door.pos)):
+			continue
+		var model := NpcZones.pick_model(door.pos, hour())
+		if not model:
+			return false
+		var entry := PersonMesh.data(model)
+		if not NpcLife.suits(entry.role, entry.stat) or _twin(model, door.pos):
+			continue
+		var n := get_npc(spawn(model, door.at if clear_to(door.at, door.pos) else door.pos))
+		if n == null:
+			return false
+		give_life(n, v.pos, door)
+		n.yaw = yaw_to(door.pos - door.at) if door.at != door.pos else n.yaw
+		move_to(n.id, [door.pos])
+		return true
+	return false
+
+
+## карточка новому прохожему: часть приходит на глазах у игрока, остальные проходят мимо. false: идти некуда
+func give_life(n: Npc, viewer: Vector3, from := {}) -> bool:
+	if n.keep or n.story or not NpcLife.suits(n.role, n.stat):
+		return false
+	var see := randf() < TO_SEE
+	var span: Array = SEE_GOAL if see else FAR_GOAL
+	var opts := {from = from, taken = taken_lives(n.pos), least = span[0], most = span[1]}
+	opts["show" if see else "toward"] = viewer
+	n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, opts)
+	return not n.life.is_empty()
+
+
+## чем заняты соседи: ту же цель с той же причиной рядом не выдаём
+func taken_lives(pos: Vector3) -> Dictionary:
+	var out := {}
+	for o: Npc in _npcs.values():
+		if o.life.has("why") and o.pos.distance_to(pos) < 120.0:
+			out[NpcLife.key(o.life)] = true
+	return out
+
+
+## от тротуара до двери по прямой ничего не стоит
+func clear_to(from: Vector3, to: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	for high: float in [0.5, 1.3]: # забор и стена
+		var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * high, to + Vector3.UP * high, Layers.CITY)
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return false
+	return true
 
 
 func _cull(viewers: Array, dt: float) -> void:
