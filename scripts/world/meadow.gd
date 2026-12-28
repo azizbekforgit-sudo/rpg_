@@ -152,6 +152,8 @@ func _look(pages: Dictionary, x: int, z: int) -> Vector4:
 	var step := city.chunk / _side
 	if page.is_empty():
 		return Vector4.ZERO
+	if Hide.in_shop(x * step, z * step): # под супермаркетом (scripts/shop) пусто, над ним крыша
+		return Vector4(HARD, 1, 0, 0)
 	var i := posmod(z, _side) * _side + posmod(x, _side)
 	var area := _side * _side
 	var street := page[area * 2 + i] >= 64 # улица: трава только на её газоне, в районах тоже

@@ -5,6 +5,13 @@ class_name Hide
 const FILE := "res://assets/districts/hide.json"
 const BLOCKS := "res://assets/data/road_blocks.json" ## tools/road_audit.py; здесь нужны posts
 const LIGHTS := "res://assets/data/signals_hide.json" ## [[x, y, z]]: центры деталей всех светофоров старой карты
+const SHOP := "res://assets/korzinka/hide.json" ## старая коробка супермаркета: {parts: центры деталей, signs: центры вывесок}
+const SHOP_DATA := "res://assets/korzinka/shop.json" ## place: где стоит новый магазин
+## земля под новым магазином в его осях, м: зал, крыльцо, кафе, ступень сзади. Тут не растёт трава (meadow.gd)
+const SHOP_GROUND := [
+	[-15.7, -15.2, -15.7, 2.6, -19.4, 2.6, -19.4, 14.9, -22.8, 17.9, -17.9, 22.6, -15.1, 19.7, -15.1, 19.1, -3.4, 19.1, -3.4, 15.2, 15.7, 15.2, 15.7, -15.2],
+	[-3.0, 15.0, -3.0, 20.4, 5.4, 20.4, 5.4, 15.0], [7.3, -17.3, 7.3, -15.1, 11.7, -15.1, 11.7, -17.3]]
+const SIGN_SAME := 0.3 ## м
 const SAME := 0.06 ## м: деталь с центром ближе к такой точке это она и есть
 const ON_ROAD := 1.2 ## м: деталь ближе к столбу или дереву с полосы это он сам
 const POST_WIDE := 3.0 ## м: шире этого уже не столб (асфальт под ним остаётся)
@@ -22,6 +29,9 @@ static var _keep := {}
 static var _posts := {}
 ## клетка -> точки Vector3 деталей старых светофоров
 static var _lights := {}
+static var _shop_signs: Array[Vector3] = []
+static var _shop_ground: Array[PackedVector2Array] = []
+static var _shop_box := Rect2()
 
 
 static func open() -> void:
@@ -39,6 +49,7 @@ static func open() -> void:
 			for x in range(from.x, to.x + 1):
 				for y in range(from.y, to.y + 1):
 					_lights.get_or_add(Vector2i(x, y), []).append(p)
+	_open_shop()
 	var blocks: Variant = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS)) if FileAccess.file_exists(BLOCKS) else null
 	if blocks is Dictionary:
 		for q: Array in blocks.get("posts", []):
@@ -52,6 +63,53 @@ static func open() -> void:
 	if data is Dictionary:
 		_fill(_boxes, data.get("boxes", []))
 		_fill(_keep, data.get("keep", []))
+
+
+## новый супермаркет: старую коробку прячем тем же способом, что и старые светофоры
+static func _open_shop() -> void:
+	_shop_signs = []
+	_shop_ground = []
+	_shop_box = Rect2()
+	if not (FileAccess.file_exists(SHOP) and FileAccess.file_exists(SHOP_DATA)):
+		return
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SHOP))
+	for q: Array in old.parts:
+		var p := Vector3(q[0], q[1], q[2])
+		var from := Vector2i(((Vector2(p.x, p.z) - Vector2.ONE * SAME) / CELL).floor())
+		var to := Vector2i(((Vector2(p.x, p.z) + Vector2.ONE * SAME) / CELL).floor())
+		for x in range(from.x, to.x + 1):
+			for y in range(from.y, to.y + 1):
+				_lights.get_or_add(Vector2i(x, y), []).append(p)
+	for q: Array in old.signs:
+		_shop_signs.append(Vector3(q[0], q[1], q[2]))
+	var place: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SHOP_DATA)).place
+	var turn := Basis(Vector3.UP, deg_to_rad(place.yaw))
+	for row: Array in SHOP_GROUND:
+		var line := PackedVector2Array()
+		for i in range(0, row.size(), 2):
+			var p := turn * Vector3(row[i], 0, row[i + 1]) + Vector3(place.x, 0, place.z)
+			line.append(Vector2(p.x, p.z))
+			_shop_box = _shop_box.expand(line[-1]) if _shop_box.has_area() or _shop_box.position != Vector2.ZERO else Rect2(line[-1], Vector2.ZERO)
+		_shop_ground.append(line)
+
+
+## точка на земле под новым супермаркетом
+static func in_shop(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	if not _shop_box.has_point(p):
+		return false
+	for line in _shop_ground:
+		if Geometry2D.is_point_in_polygon(p, line):
+			return true
+	return false
+
+
+## вывеска старой коробки супермаркета
+static func shop_sign(p: Vector3) -> bool:
+	for q in _shop_signs:
+		if p.distance_squared_to(q) < SIGN_SAME * SIGN_SAME:
+			return true
+	return false
 
 
 static func _fill(grid: Dictionary, rows: Array) -> void:

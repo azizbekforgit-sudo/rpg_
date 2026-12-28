@@ -16,6 +16,7 @@ const SYSTEMS := {
 	bike_parking = "res://scripts/world/bike_parking.gd",
 	film = "res://scripts/world/film_street.gd",
 	rooms = "res://scripts/world/rooms.gd",
+	shop = "res://scripts/shop/shop.gd",
 	objects = "res://scripts/world/objects.gd",
 	night = "res://scripts/world/night.gd",
 	player = "res://scripts/people/player.gd",

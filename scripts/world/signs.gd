@@ -38,7 +38,7 @@ func _ready() -> void:
 
 ## вывеска в свою клетку; simple: вывеска карты, в новых районах она прячется вместе с домом
 func _put_sign(s: Dictionary, simple: bool) -> void:
-	if simple and Hide.point(s.pos[0], s.pos[2]):
+	if simple and Hide.point(s.pos[0], s.pos[2]) or Hide.shop_sign(Vector3(s.pos[0], s.pos[1], s.pos[2])):
 		return
 	var at := Vector2i((Vector2(s.pos[0], s.pos[2]) / cell).floor())
 	if not _cells.has(at):
