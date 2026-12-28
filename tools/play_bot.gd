@@ -109,6 +109,7 @@ class Hands extends Node:
 	var _least := INF
 	var _goal_was := Vector3.INF
 	var _prompt := ""
+	var _said := {} ## шаг -> последняя записанная подсказка
 	var _presses := {} ## шаг|подсказка -> сколько раз нажали
 	var _wrong := 0.0
 	var _finished := false
@@ -178,13 +179,13 @@ class Hands extends Node:
 			return
 		_finished = true
 		for a: String in _down:
-			Input.action_release(a)
+			_send(a, 0.0)
 		var real := (Time.get_ticks_msec() - _real) / 1000.0
 		_say(("ПРОШЁЛ" if bad == "" else "ПРОВАЛ: " + bad) + ". Игровых %.0f с, настоящих %.0f с, память %d МБ" % [time, real, roundi(OS.get_static_memory_usage() / 1e6)])
 		if bad != "":
 			_tell_where()
 		DirAccess.make_dir_recursive_absolute(OUT)
-		var path := OUT + "/%s_%s.txt" % [what[1], what[2]]
+		var path := OUT + "/%s_%s%s.txt" % [what[1], what[2], "_crime" if opt.has("crime") else ""]
 		var n := str(opt.get("run", "1"))
 		var old := FileAccess.get_file_as_string(path) if n != "1" and FileAccess.file_exists(path) else ""
 		var f := FileAccess.open(path, FileAccess.WRITE)
@@ -240,12 +241,21 @@ class Hands extends Node:
 				_tap.erase(a)
 		for a: String in _down.keys():
 			if not _want.has(a):
-				Input.action_release(a)
+				_send(a, 0.0)
 				_down.erase(a)
 		for a: String in _want:
 			if not _down.has(a) or absf(_down[a] - _want[a]) > 0.02:
-				Input.action_press(a, _want[a])
+				_send(a, _want[a])
 				_down[a] = _want[a]
+
+
+	## как кнопка на экране (touch.gd): и состояние, и событие, иначе удар и вода его не услышат
+	func _send(a: String, k: float) -> void:
+		var e := InputEventAction.new()
+		e.action = a
+		e.pressed = k > 0.0
+		e.strength = k
+		Input.parse_input_event(e)
 
 
 	func _press(a: String, k := 1.0) -> void:
@@ -317,6 +327,8 @@ class Hands extends Node:
 			return _stop("задача провалена")
 		if str(hud._title[1]) != "" and hud._title[1] == game.sys("work").text_of("Время вышло, заплатили за сделанное"):
 			return _stop("задачу кончил сторож: время вышло")
+		if opt.has("crime") and not _hit_done:
+			return _stop("проверка милиции пустая: прохожего ударить не вышло")
 		_say("задача сделана, деньги %+d" % paid)
 		_stop("")
 
@@ -326,7 +338,8 @@ class Hands extends Node:
 		var line: String = work.ui.text()
 		if hud._prompt != _prompt:
 			_prompt = hud._prompt
-			if _prompt != "":
+			if _prompt != "" and _said.get(_sign, "") != _prompt:
+				_said[_sign] = _prompt
 				_say("подсказка: " + _prompt)
 		var now := line + "|" + (work.task.stage_name if work.task else "")
 		var goal: Variant = work.goal_at()
@@ -393,6 +406,8 @@ class Hands extends Node:
 			_wrong = 0.0
 			var key := _sign + str(best.text)
 			var close: bool = goal == null or _flat(me, goal) < 3.5 or not _reached and _way_age < INF or _flat(best.get("at", me), goal) < 3.5
+			if task and task.ground_zone.get("kind") == "walk" and not task.in_circle() and _flat(best.get("at", me), goal) > 2.0:
+				close = false # подсказка не у круга: сперва в круг
 			if close and _presses.get(key, 0) < 6:
 				if _rest <= 0.0:
 					_presses[key] = _presses.get(key, 0) + 1
@@ -447,8 +462,8 @@ class Hands extends Node:
 	func _crime(dt: float) -> bool:
 		var player: Node3D = game.sys("player")
 		var work: Work = game.sys("work")
-		for n: Variant in game.sys("people").near(player.global_position, 25.0):
-			if n.hp <= 0 or n.seat >= 0 or work.is_mine(n.id) or n.id == work.boss.npc:
+		for n: Variant in game.sys("people").near(player.global_position, 150.0):
+			if n.hp <= 0 or n.ride != null or n.stat == "cop" or work.is_mine(n.id) or n.id == work.boss.npc:
 				continue
 			if _flat(n.pos, player.global_position) > 1.2:
 				_walk_to(n.pos, dt, 1.0)
