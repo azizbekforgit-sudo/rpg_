@@ -68,8 +68,8 @@ for g,ids in groups.items():
     stat['переставлено к бордюру']+=1
 # всё, что осталось стоять в полотне мелкими деталями
 left=np.flatnonzero(~FH&~drop&(ct.top>.36)&(ct.low<1.5)&(mx<3.)&shapely.contains_xy(road,xz[:,0],xz[:,1])&np.array([int(i) not in move for i in range(len(P))]));drop[left]=True;stat['остатки']+=len(left)
-# дворовое на асфальте (дворы, трубы, снаряжение кольца), любого размера и из любого файла: всё выше 0,5 м. Дома и лавки друга сюда не входят
-yard=np.array([bool(re.search(r'hovli|quvur|kopriq_jihoz',o.split(':')[0])) for o in own])
+# дворовое на асфальте (дворы, трубы, снаряжение и бортики кольца), любого размера и из любого файла: всё выше 0,5 м. Дома и лавки друга сюда не входят
+yard=np.array([bool(re.search(r'hovli|quvur|kopriq_jihoz|kopriq_yer',o.split(':')[0])) for o in own])
 stand=np.flatnonzero(yard&~drop&(ct.top>.5)&(ct.low<1.5)&shapely.contains_xy(road,xz[:,0],xz[:,1])&np.array([int(i) not in move for i in range(len(P))]));drop[stand]=True;stat['дворовое на полотне']+=len(stand)
 say(dict(stat),'перенесено деталей',len(move))
 pickle.dump(dict(drop=np.flatnonzero(drop),move=move),open(ROOT/'tools/port/streets_lib/cache/clean.pkl','wb'))
