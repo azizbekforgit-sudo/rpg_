@@ -74,6 +74,7 @@ var _busted := 0.0
 var _toast := ""
 var _info := ""
 var _toast_left := 0.0
+var _toasts: Array = [] ## ждут своей очереди: [текст, секунды]
 var _bars: Array = [] ## [{name, k, own}]
 var _money := -1
 var status_bottom := 0.0 ## низ денег, звёзд, рейтинга и полосок (dp): под ним встаёт выбор ответа пассажиру
@@ -196,10 +197,15 @@ func busted() -> void:
 	_busted = 3.0
 
 
-## короткое сообщение сверху (банк, магазин, заказ)
+## короткое сообщение сверху (банк, магазин, заказ). По одному, по очереди; такое же второй раз не встаёт
 func toast(text: String, sec := 2.0) -> void:
-	_toast = text
-	_toast_left = sec
+	if _toast_left <= 0.0:
+		_toast = text
+		_toast_left = sec
+	elif text == _toast:
+		_toast_left = maxf(_toast_left, sec)
+	elif not _toasts.any(func(t: Array) -> bool: return t[0] == text):
+		_toasts.append([text, sec])
 
 
 ## рейтинг такси вырос: что теперь можно
@@ -437,6 +443,10 @@ func _process(dt: float) -> void:
 	_how[1] = maxf(0.0, _how[1] - dt)
 	_busted = maxf(0.0, _busted - dt)
 	_toast_left = maxf(0.0, _toast_left - dt)
+	if _toast_left <= 0.0 and not _toasts.is_empty():
+		var waiting: Array = _toasts.pop_front()
+		_toast = waiting[0]
+		_toast_left = waiting[1]
 	_gain_left = maxf(0.0, _gain_left - dt)
 	_radio[2] = maxf(0.0, _radio[2] - dt)
 	for t: Dictionary in _talks:
