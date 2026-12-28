@@ -12,6 +12,8 @@ const GATE_WIDE := 50.0 ## studs вбок: проехал линию ворот 
 const STEP := 32.0 ## studs между точками, по которым едут соперники
 const EDGE := 9.0 ## studs от середины дороги: дальше соперник при объезде не выезжает (бордюр в 12,5)
 const KERB := 1.3 ## м от края дороги до середины стоящей машины
+const TOP := 133.0 ## studs/с: соперник не едет быстрее 135 км/ч
+const LEAD_FREE := 210.0 ## studs (59 м): пока впереди не больше, соперник не сбавляет
 const COLORS := {lola_car = Color8(230, 60, 140), temur_car = Color8(40, 120, 230), jasmina_car = Color8(250, 170, 40)}
 
 var _ctx: Object
@@ -244,7 +246,7 @@ func step(dt: float) -> void:
 			return
 		if r.s > mine:
 			place += 1
-		_pilot.tune(name_, _ctx.stage.base * r.pace * band(r.s - mine, _ctx.stage.rubber_band, mine / (_len * _ctx.stage.laps)), 0.0, false)
+		_pilot.tune(name_, minf(TOP, _ctx.stage.base * r.pace * band(r.s - mine, _ctx.stage.rubber_band, mine / (_len * _ctx.stage.laps))), 0.0, false)
 	if not _event and mine >= _len * _ctx.stage.laps * _ctx.stage.event.at_part:
 		_stall(mine)
 	var lap: int = mini(int(_ctx.stage.laps), _passed / _gates + 1)
@@ -270,13 +272,13 @@ static func crossed(away: float, along: float, was: float) -> bool:
 	return away < GATE_NEAR or was < 0.0 and along >= 0.0 and away < GATE_WIDE
 
 
-## резинка: отстал от игрока - быстрее, ушёл вперёд - медленнее. ahead: на сколько впереди, studs.
+## резинка: отстал от игрока - быстрее, ушёл вперёд дальше LEAD_FREE - чуть медленнее. ahead: на сколько впереди, studs.
 ## share: доля пути игрока; к финишу (0,8-0,9) прибавка отставшим пропадает, иначе догоняют на последних метрах
 static func band(ahead: float, rule: Dictionary, share := 0.0) -> float:
 	if ahead < 0.0:
 		var boost := lerpf(rule.behind, 1.0, clampf((share - 0.8) / 0.1, 0.0, 1.0))
 		return lerpf(1.0, boost, clampf(-ahead / 120.0, 0.0, 1.0))
-	return lerpf(1.0, rule.ahead, clampf(ahead / 120.0, 0.0, 1.0))
+	return lerpf(1.0, rule.ahead, clampf((ahead - LEAD_FREE) / 120.0, 0.0, 1.0))
 
 
 ## у правого края ближайшей дороги, носом по кольцу; {} если ближе всего поперечная улица (перекрёсток)
