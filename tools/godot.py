@@ -4,6 +4,8 @@
   python tools/godot.py code                   открыть каждый .gd из scripts и tools; файл, строка, ошибка; код 1
   python tools/godot.py test [часть имени]     тесты tests/test_*.gd без окна
   python tools/godot.py doors [all]            робот без окна заходит в дома и школы: DOORS_OK или список закрытых дверей
+  python tools/godot.py bot fire:drill:yard [runs=3] [crime] [memo=ключ=число]   робот-игрок проходит задачу нажатиями
+  python tools/godot.py bot all|fire|fire:cat [runs=3]      много задач, итог в docs/fix/ROBOT.md; журналы в docs/fix/robot
   python tools/godot.py shot <имя> [--at x,y,z] [--look x,y,z] [--do "move_forward:3 interact:0.2 wait:1"] [--quality phone]
         настоящая игра на видеокарте, снимок docs/proof/<имя>.png. Открой его через Read и ПОСМОТРИ
 Путь к Godot: переменная GODOT или .agents/godot_path.txt"""
@@ -43,9 +45,9 @@ class Lock:
         try: LOCK.unlink()
         except OSError: pass
 
-def run(args, limit):
-    log = ROOT / '.agents/godot.log'
-    try: code = subprocess.run([exe(), '--path', str(ROOT), '--log-file', str(log), *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=limit).returncode
+def run(args, limit, env=None, log=None):
+    log = log or ROOT / '.agents/godot.log'
+    try: code = subprocess.run([exe(), '--path', str(ROOT), '--log-file', str(log), *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=limit, env=env).returncode
     except subprocess.TimeoutExpired: code = 124
     text = log.read_text(encoding='utf-8', errors='replace') if log.exists() else ''
     return code, [l for l in text.splitlines() if l.strip() and not l.startswith(('Godot Engine', 'OpenGL API', 'Vulkan', 'ALSA'))]
@@ -75,8 +77,52 @@ def code_check():
     print(f'ОШИБОК: {len(bad)}' if bad else f'OK, проверено файлов: {done}')
     raise SystemExit(1 if bad or done is None else 0)
 
+def bot(a):
+    """робот-игрок: каждый прогон отдельный запуск со своей папкой данных, сохранение игрока не трогает"""
+    import json
+    if not a: raise SystemExit(__doc__)
+    runs = int(next((x[5:] for x in a if x.startswith('runs=')), 3)); extra = [x for x in a[1:] if not x.startswith('runs=')]
+    todo = []
+    for job in ('fire', 'build', 'police'):
+        for t in json.loads((ROOT / f'assets/data/work/{job}.json').read_text(encoding='utf-8'))['tasks']:
+            todo += [f"{job}:{t['id']}:{v['id']}" for v in t['variants']]
+    todo = [x for x in todo if a[0] == 'all' or x == a[0] or x.startswith(a[0] + ':')]
+    if not todo: raise SystemExit('Нет такой задачи: ' + a[0])
+    home = ROOT / '.godot/bot_user'; home.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, 'APPDATA': str(home)}
+    book = ROOT / '.agents/bot_results.json'
+    stamp = ROOT / '.godot/bot_import'; was = stamp.stat().st_mtime if stamp.exists() else 0; now = time.time()
+    if any(f.stat().st_mtime > was for d in ('scripts', 'tools', 'assets', 'scenes') for f in (ROOT / d).rglob('*') if f.is_file()):
+        with Lock(): code, out = run(['--headless', '--import'], 600)
+        bad = [l for l in out if 'SCRIPT ERROR' in l or 'Parse Error' in l]
+        if bad: print('\n'.join(bad[:20])); print('ОШИБКИ В СКРИПТАХ')
+        else: stamp.touch(); os.utime(stamp, (now, now))  # ничего не менялось: в следующий раз импорт не нужен
+    failed = 0
+    for one in todo:
+        good, why = 0, []
+        for n in range(1, runs + 1):
+            with Lock():  # между прогонами Godot свободен для остальных
+                code, out = run(['--headless', '--fixed-fps', '60', '-s', 'res://tools/play_bot.gd', '--', one, f'run={n}', f'seed={n}', *extra], 330, env)
+            said = next((l for l in out if l.startswith(('BOT_OK', 'BOT_BAD'))), f'BOT_BAD робот не дошёл до конца, код {code}')
+            errs = errors(out)
+            print(one, f'прогон {n}:', said, *(f'\n   {e}' for e in errs[:5]), flush=True)
+            if said == 'BOT_OK': good += 1
+            else: why.append(said[8:])
+        failed += good < runs
+        if not extra:  # особые прогоны (crime, memo) в таблицу не идут
+            all_ = json.loads(book.read_text(encoding='utf-8')) if book.exists() else {}
+            all_[one] = {'good': good, 'runs': runs, 'why': why[0] if why else '', 'when': time.strftime('%d.%m %H:%M')}
+            book.write_text(json.dumps(all_, ensure_ascii=False, indent=1), encoding='utf-8')
+            rows = ['# Робот-игрок: кто прошёл', '', 'Собирает `python tools/godot.py bot`. Журналы: `docs/fix/robot/<задача>_<вариант>.txt`.', '',
+                    '| Задача | Вариант | Прошёл | Когда | Где упал |', '| --- | --- | --- | --- | --- |']
+            rows += [f"| {k.rsplit(':', 1)[0]} | {k.rsplit(':', 1)[1]} | {v['good']} из {v['runs']} | {v['when']} | {v['why'].replace('|', '/')} |" for k, v in all_.items()]
+            (ROOT / 'docs/fix/ROBOT.md').write_text('\n'.join(rows) + '\n', encoding='utf-8')
+    print(f'ИТОГО задач {len(todo)}, прошли все прогоны {len(todo) - failed}')
+    raise SystemExit(1 if failed else 0)
+
 def main():
     a = sys.argv[1:]
+    if a[:1] == ['bot']: bot(a[1:])
     if a[:1] == ['code']: code_check()
     if not a or a[0] not in ('import', 'test', 'shot', 'doors'): raise SystemExit(__doc__)
     with Lock():

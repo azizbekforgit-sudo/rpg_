@@ -331,7 +331,9 @@ func _arrive() -> void:
 	if Vector2(me.global_position.x - way.x, me.global_position.z - way.z).length() > ARRIVE:
 		return
 	clear_way()
-	toast(Words.t("Вы на месте"))
+	var work := game.sys("work")
+	if work == null or not work.busy(): # на задаче говорит только строка шага
+		toast(Words.t("Вы на месте"))
 	var sounds := game.sys("sounds")
 	if sounds and sounds.has_method("screen"):
 		sounds.screen("ui_click", 0.5)
@@ -648,7 +650,9 @@ func _process(dt: float) -> void:
 	var goal_at: Variant = _where()
 	if _beam:
 		# вблизи луч закрывает обзор: внутри него прячем
-		_beam.visible = visible and goal_at != null and game.focus().global_position.distance_to(goal_at) > 9.0
+		var work := game.sys("work")
+		var own: bool = work != null and work.task != null and not work.task.ground_zone.is_empty() # у места работы свой столб
+		_beam.visible = visible and not own and goal_at != null and game.focus().global_position.distance_to(goal_at) > 9.0
 		if goal_at != null:
 			_beam.global_position = (goal_at as Vector3) + Vector3.UP * 2.0
 	_redraw += dt
@@ -764,6 +768,8 @@ func _paint() -> void:
 	elif not phone and _hints_on and _fighting():
 		_paint_hints(v, Keys.TABLE.fight)
 	_paint_bottom(v, phone)
+	if work and work.ui:
+		work.ui.paint_ring(self, v, phone)
 	_paint_pick(v, phone)
 	_paint_radio(v, phone)
 	_paint_center(v)
@@ -806,6 +812,9 @@ func _guide_info() -> Dictionary:
 	if _guide.direct:
 		var local: Vector3 = cam.global_basis.inverse() * ((to as Vector3) - game.focus().global_position)
 		var here: bool = _guide.left < ARRIVE
+		var work := game.sys("work")
+		if here and work and work.busy(): # дальше ведут круг на земле и строка шага
+			return {}
 		return {angle = atan2(local.x, -local.z), big = Words.t("Вы на месте") if here else _far(_guide.left),
 			small = Words.t("Цель рядом") if _guide.left < Guide.DIRECT else total, here = here}
 	var turn: Dictionary = _guide.turn
@@ -847,7 +856,9 @@ func _paint_guide(v: Vector2, phone: bool) -> void:
 	_box(box, PLATE.lerp(PLATE_LIT, sin(PI * _flash / FLASH)), 14)
 	var side := 44.0
 	var square := Rect2(box.position + Vector2(1, 1) * (box.size.y - side) / 2.0, Vector2(side, side))
-	_box(square, goal_color(), 10)
+	var job := game.sys("work")
+	var lit: bool = job != null and job.blink > 0.0 and fmod(job.blink, 0.5) > 0.25 # подсказка: стрелка мигает
+	_box(square, RED if lit else goal_color(), 10)
 	_arrow(square.get_center(), side * 0.36, _angle, info.here)
 	var x := square.end.x + 12.0
 	var room := box.end.x - x - 10.0
@@ -1108,7 +1119,7 @@ func _paint_map(v: Vector2, phone: bool) -> void:
 	for m: Array in _map_marks():
 		if m[0].begins_with("w:"): # значок работы, только вблизи
 			if m[1].distance_to(me) < 300.0:
-				game.sys("work").ui.icon(_ui, c + ((m[1] - me).rotated(turn) * scale_px).limit_length(radius - 10), m[3], m[0].substr(2))
+				game.sys("work").ui.icon(_ui, c + ((m[1] - me).rotated(turn) * scale_px).limit_length(radius - 10), m[3], m[0].substr(2), game.sys("work").ban_left(m[0].substr(2)))
 			continue
 		var q: Vector2 = (m[1] - me).rotated(turn) * scale_px
 		if q.length() > radius - 10:

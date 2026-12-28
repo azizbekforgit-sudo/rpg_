@@ -1022,6 +1022,11 @@ func _ask_seat(pos: Vector3) -> Dictionary:
 	return best
 
 
+## что показать: задача первая. Но «подвинь машину» нажать нельзя: такая строка видна, только когда больше нажимать нечего
+static func first(best: Dictionary, job: Dictionary) -> Dictionary:
+	return job if not job.is_empty() and (best.is_empty() or not job.get("wait", false)) else best
+
+
 func _prompts(p: Node) -> void:
 	_best = {}
 	var free: bool = _car == null and _bike == null and p.active and p.hp > 0 and not _fighting()
@@ -1029,6 +1034,7 @@ func _prompts(p: Node) -> void:
 	if free:
 		var pos: Vector3 = p.global_position
 		var look := _look()
+		var job := {}
 		_best = ask_car(pos)
 		var two := ask_bike(pos)
 		if not two.is_empty() and (_best.is_empty() or Keys.rank(two, pos, look) < Keys.rank(_best, pos, look)):
@@ -1038,8 +1044,12 @@ func _prompts(p: Node) -> void:
 			if system == null or system == self or not system.has_method("ask"):
 				continue
 			var a: Dictionary = system.ask(pos)
+			if n == "work" and a.get("task", false): # идёт задача: её подсказка главнее «сесть», велика, магазина и разговора
+				job = a
+				continue
 			if not a.is_empty() and (_best.is_empty() or Keys.rank(a, pos, look) < Keys.rank(_best, pos, look)):
 				_best = a
+		_best = first(_best, job)
 		passenger = _ask_seat(pos)
 	var hud := game.sys("hud")
 	if hud:

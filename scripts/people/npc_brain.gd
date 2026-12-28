@@ -734,7 +734,11 @@ func talk_target() -> Variant:
 	var story: Node = game.sys("story")
 	if story and story.has_method("busy") and story.busy(): # люди сюжета говорят по сюжету
 		return null
-	return talkable(people.near(player.global_position, TALK_RANGE))
+	var near: Array = people.near(player.global_position, TALK_RANGE)
+	var work: Node = game.sys("work")
+	if work and work.busy(): # люди задачи говорят по задаче
+		near = near.filter(func(n: Variant) -> bool: return not work.is_mine(n.id))
+	return talkable(near)
 
 
 func _physics_process(_dt: float) -> void:

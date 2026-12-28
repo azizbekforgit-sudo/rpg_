@@ -390,7 +390,7 @@ func _text(c: Control, pos: Vector2, text: String, size: int, color: Color, midd
 
 func _dot(at: Vector2, mark: String, color: Color, r: float) -> void:
 	if mark.begins_with("w:"): # каска, звезда, пламя, машинка
-		game.sys("work").ui.icon(_top, at, r, mark.substr(2))
+		game.sys("work").ui.icon(_top, at, r, mark.substr(2), game.sys("work").ban_left(mark.substr(2)))
 		return
 	_top.draw_circle(at, r + 1.5, Color(0, 0, 0, 0.6))
 	_top.draw_circle(at, r, color)
