@@ -651,7 +651,7 @@ func _process(dt: float) -> void:
 	if _beam:
 		# вблизи луч закрывает обзор: внутри него прячем
 		var work := game.sys("work")
-		var own: bool = work != null and work.task != null and not work.task.ground_zone.is_empty() # у места работы свой столб
+		var own: bool = work != null and work.task != null and work.task.ground_zone.get("kind") == "walk" and goal_at != null and work.task.near(goal_at, 40.0) # у круга свой столб, но низкий: издали виден общий
 		_beam.visible = visible and not own and goal_at != null and game.focus().global_position.distance_to(goal_at) > 9.0
 		if goal_at != null:
 			_beam.global_position = (goal_at as Vector3) + Vector3.UP * 2.0
