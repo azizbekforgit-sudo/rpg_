@@ -47,7 +47,7 @@ func _init() -> void:
 	var got: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + "place.json")) if FileAccess.file_exists(DIR + "place.json") else null
 	data = got if got is Dictionary else {}
 	for s: Dictionary in data.get("sites", []):
-		_sites.append({xf = Transform3D(Basis(Vector3.UP, deg_to_rad(float(s.yaw))), Vector3(s.x, 0, s.z)), stage = -1, people = [], folk = [], clap = 0.0, solid = false, close = false})
+		_sites.append({xf = Transform3D(Basis(Vector3.UP, deg_to_rad(float(s.yaw))), Vector3(s.x, 0, s.z)), stage = -1, people = [], folk = [], clap = 0.0, busy = false, solid = false, close = false})
 
 
 func start() -> void:
@@ -567,6 +567,10 @@ func _crowd(i: int, d: float, dt: float) -> void:
 		s.clap -= dt
 		for k: int in s.people.size():
 			people.play(s.people[k], "clap" if s.clap > 0.0 else JOBS[k % JOBS.size()])
+	elif not s.busy:
+		for k: int in s.people.size(): # вернулся на место: снова за дело
+			if not people.moving(s.people[k]) and people.get_npc(s.people[k]).anim == "":
+				people.play(s.people[k], JOBS[k % JOBS.size()])
 	for id: int in s.people:
 		put_hat(id, "helmet")
 	if i == 0 and work and work.boss and work.boss.npc != 0 and work.boss.npc_job == "build":
@@ -591,7 +595,7 @@ func _send_away(ids: Array) -> void:
 	for id: int in ids:
 		if brain:
 			brain.release(id)
-		_bare(id)
+		bare(id)
 		people.despawn(id)
 	ids.clear()
 
@@ -611,7 +615,7 @@ func put_hat(id: int, hat: String) -> void:
 
 
 ## фигуры жителей общие: каску снимаем, прежде чем фигуру возьмёт другой
-func _bare(id: int) -> void:
+func bare(id: int) -> void:
 	var people := game.sys("people")
 	var view: Object = people.get("view") if people else null
 	var got: Object = view.shown(id) if view and view.has_method("shown") else null
@@ -635,12 +639,16 @@ func workers(i: int, n: int) -> Array:
 		if id == 0:
 			break
 		s.people.append(id)
+	s.busy = true
 	return s.people.slice(0, n)
 
 
 ## вернуть рабочих к делу
 func back_to_work(i: int) -> void:
 	var people := game.sys("people")
+	if people == null:
+		return
+	_sites[i].busy = false
 	var spots: Array = data.points.crew
 	for k: int in _sites[i].people.size():
 		var id: int = _sites[i].people[k]
