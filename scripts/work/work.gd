@@ -422,7 +422,7 @@ func give(task_id := "", variant := "") -> bool:
 	_next = -1.0
 	if job == "" or busy():
 		return false
-	var rows: Array = jobs[job].tasks.filter(func(t: Dictionary) -> bool: return ResourceLoader.exists(str(t.get("script", ""))))
+	var rows: Array = jobs[job].tasks.filter(func(t: Dictionary) -> bool: return ResourceLoader.exists(str(t.get("script", ""))) and _can(str(t.id)))
 	if task_id == "":
 		task_id = choose(rows, _state.count.get(job, {}), rank(), str(_state.last.get(job, "")), _skip)
 	var row := _task_row(task_id)
@@ -440,6 +440,12 @@ func give(task_id := "", variant := "") -> bool:
 		aim(car(), "Садись в служебную машину")
 		return true
 	return _begin(row, one)
+
+
+## здание может запретить задачу: красить нечего, пока дом не дорос
+func _can(task_id: String) -> bool:
+	var site: Node = worlds.get(job)
+	return site == null or not site.has_method("can") or site.can(task_id)
 
 
 func _variant(row: Dictionary) -> String:
