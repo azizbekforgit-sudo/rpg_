@@ -189,7 +189,9 @@ func _tour(blocks: Node, school: Dictionary) -> String:
 		var limit := 4.0 + last.distance_to(to) / 1.2
 		t = 0.0
 		while t < limit and not (_walk(to) and absf(player.global_position.y - to.y) < 1.4):
-			t += await _frame()
+			await physics_frame # не по кадрам: в ускоренной игре за кадр герой проходит почти метр
+			t += 1.0 / 60.0
+			_clock += 1.0 / 60.0
 		_release()
 		if t >= limit:
 			var at := xf.affine_inverse() * player.global_position
