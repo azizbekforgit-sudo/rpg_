@@ -204,6 +204,8 @@ static func _walk(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		return ""
 	if n.objective != null:
 		return "Job"
+	if b.has_method("lives") and b.lives(n):
+		return _go(b, n)
 	# время в Walk идёт всегда: между узлами житель почти всё время в пути
 	d.idle += dt
 	if b.moving(n):
@@ -235,6 +237,40 @@ static func _walk(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			d.prev = node
 			n.node = list[i]
 			b.move(n, [FootGraph.pos[list[i]]], b.walk_speed(n))
+	return ""
+
+
+## идёт к своей цели до конца: путь один раз, без случайных поворотов. Сбили или испугали: потом идёт туда же
+static func _go(b: Object, n: Variant) -> String:
+	if b.moving(n):
+		return ""
+	var life: Dictionary = n.life
+	if not life.has("goal") or life.get("done", false):
+		b.new_life(n)
+		return "Job" if n.objective != null else ""
+	var goal: Dictionary = life.goal
+	var at_door: bool = life.get("at_door", false)
+	var spot: Vector3 = goal.at if at_door else goal.pos
+	if Vector2(n.pos.x - spot.x, n.pos.z - spot.z).length() <= ARRIVED:
+		if goal.door and not at_door and goal.at != goal.pos: # с тротуара к самой двери
+			life.at_door = true
+			if b.clear_to(goal.pos, goal.at):
+				b.move(n, [goal.at], b.life_speed(n))
+				return ""
+			life.blocked = true
+		life.done = true
+		n.lost = 0
+		n.objective = b.arrival(n)
+		return "Job"
+	life.at_door = false
+	var way: Variant = b.life_way(n)
+	if way == null: # путь ещё считают
+		return ""
+	life.ways = life.get("ways", 0) + 1
+	if way.is_empty() or life.ways > b.WAYS_MOST:
+		b.lose_way(n)
+	else:
+		b.move(n, way, b.life_speed(n))
 	return ""
 
 

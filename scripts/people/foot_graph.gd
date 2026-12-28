@@ -20,10 +20,12 @@ static var crossed := {} ## переход -> {w: ширина дороги по
 static var dear := {} ## переходы широкой дороги далеко от зебры: в DEAR раз дороже
 static var light_of := {} ## переход -> [номер перекрёстка, "A"|"B" какую дорогу пересекает]
 static var _grid := {}
+static var _main := PackedByteArray() ## узел -> 1: из него можно дойти до города
 const SIGNALS := "res://assets/data/signals.json"
 const ZEBRA_NEAR := 12.0 ## м
 const DEAR := 5.0
 const JOINS := "res://assets/data/npc_links.json" ## tools/port/goals.py: [[x, z, x, z, через дорогу ли]], связки между кусками тротуаров и дорожки к дверям
+const PIECE := 60 ## узлов: меньший отдельный кусок это обрывок
 const SAME := 0.3 ## м: конец связки это уже готовый узел
 
 
@@ -46,6 +48,7 @@ static func ensure() -> void:
 	_mark_crossings(data.links, zebras)
 	for c: Array in added:
 		_mark_crossing(c[0], c[1], c[2], zebras)
+	_mark_main()
 
 
 ## переходы по зебрам из signals.json: мешающие связи закрыть, свои узлы и связи добавить.
@@ -265,6 +268,7 @@ static func load_data(d: Dictionary) -> void:
 	adj_link = [[]]
 	flags = PackedInt32Array([0])
 	_grid = {}
+	_main = PackedByteArray()
 	crossed = {}
 	dear = {}
 	light_of = {}
@@ -372,37 +376,101 @@ static func _pop(heap: Array) -> int:
 	return top
 
 
+## A* по частям: step(n) раскрывает не больше n узлов. Готово: done, путь в out ([] если пути нет или он дальше cap)
+class Search extends RefCounted:
+	var from := 0
+	var to := 0
+	var cap := CAP
+	var shut := 0 ## связь, по которой не идти: там не дождался
+	var done := false
+	var out: Array = []
+	var _heap: Array = []
+	var _g := {}
+	var _prev := {}
+	var _closed := {}
+
+	func _init(a: int, b: int, limit := CAP, no_link := 0) -> void:
+		from = a
+		to = b
+		cap = limit
+		shut = no_link
+		if a <= 0 or b <= 0 or a >= FootGraph.pos.size() or b >= FootGraph.pos.size():
+			done = true
+			return
+		_g[a] = 0.0
+		FootGraph._push(_heap, FootGraph.pos[a].distance_to(FootGraph.pos[b]), a)
+
+	func step(most: int) -> bool:
+		var end := FootGraph.pos[to]
+		while not done:
+			if _heap.is_empty():
+				done = true
+				break
+			var cur := FootGraph._pop(_heap)
+			if cur == to:
+				out = [cur]
+				while _prev.has(cur):
+					cur = _prev[cur]
+					out.append(cur)
+				out.reverse()
+				done = true
+				break
+			if _closed.has(cur):
+				continue
+			_closed[cur] = true
+			if _closed.size() > cap:
+				done = true
+				break
+			var list: Array = FootGraph.adj[cur]
+			for i in list.size():
+				var nb: int = list[i]
+				var li: int = FootGraph.adj_link[cur][i]
+				if _closed.has(nb) or (shut > 0 and li == shut):
+					continue
+				var ng: float = _g[cur] + FootGraph.pos[cur].distance_to(FootGraph.pos[nb]) * (DEAR if FootGraph.dear.has(li) else 1.0)
+				if not _g.has(nb) or ng < _g[nb]:
+					_g[nb] = ng
+					_prev[nb] = cur
+					FootGraph._push(_heap, ng + FootGraph.pos[nb].distance_to(end), nb)
+			most -= 1
+			if most <= 0:
+				break
+		return done
+
+
 ## A*: узлы от a до b включительно; [] если нет пути или дальше CAP
 static func path(a: int, b: int) -> Array:
-	if a <= 0 or b <= 0 or a >= pos.size() or b >= pos.size():
-		return []
-	var heap: Array = []
-	var g := {a: 0.0}
-	var from := {}
-	var done := {}
-	var expanded := 0
-	_push(heap, pos[a].distance_to(pos[b]), a)
-	while not heap.is_empty():
-		var cur := _pop(heap)
-		if cur == b:
-			var out := [cur]
-			while from.has(cur):
-				cur = from[cur]
-				out.push_front(cur)
-			return out
-		if done.has(cur):
+	var s := Search.new(a, b)
+	s.step(CAP + 1)
+	return s.out
+
+
+## узел на обрывке тропинки, с которого никуда не дойти
+static func is_stub(id: int) -> bool:
+	return id < _main.size() and _main[id] == 0
+
+
+## отметить узлы кусков, где не меньше PIECE узлов
+static func _mark_main() -> void:
+	_main = PackedByteArray()
+	_main.resize(pos.size())
+	var seen := PackedByteArray()
+	seen.resize(pos.size())
+	for s in range(1, pos.size()):
+		if seen[s] or adj[s].is_empty():
 			continue
-		done[cur] = true
-		expanded += 1
-		if expanded > CAP:
-			return []
-		for nb: int in adj[cur]:
-			var ng: float = g[cur] + pos[cur].distance_to(pos[nb]) * (DEAR if dear.has(link_between(cur, nb)) else 1.0)
-			if not done.has(nb) and (not g.has(nb) or ng < g[nb]):
-				g[nb] = ng
-				from[nb] = cur
-				_push(heap, ng + pos[nb].distance_to(pos[b]), nb)
-	return []
+		var part := PackedInt32Array([s])
+		seen[s] = 1
+		var i := 0
+		while i < part.size():
+			for nb: int in adj[part[i]]:
+				if not seen[nb]:
+					seen[nb] = 1
+					part.append(nb)
+			i += 1
+		if part.size() >= PIECE:
+			for id: int in part:
+				_main[id] = 1
 
 
 ## сосед, который сильнее всего уводит от угрозы; в тупике 0

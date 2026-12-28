@@ -98,6 +98,10 @@ class Npc extends RefCounted:
 	var memory: Array = []
 	var group: Variant = null
 	var objective: Variant = null
+	var life := {} ## куда и зачем идёт: карточка NpcLife; {} гуляет без цели
+	var lost := 0 ## сколько целей подряд не вышло
+	var roam_until := 0.0 ## до этого времени гуляет по-старому
+	var shut_link := 0 ## переход, у которого не дождался: в следующий раз в обход
 	# движение
 	var base := Vector3.ZERO ## точка на маршруте без бокового сдвига
 	var path: Array = []
@@ -639,6 +643,7 @@ func _hold(n: Npc, link: int, to: int, dt: float) -> bool:
 	n.yaw = yaw_to(way)
 	if _clock - n.wait_from > (LIGHT_WAIT if not light.is_empty() or phase != "" else CROSS_WAIT):
 		n.no_cross_until = _clock + 20.0
+		n.shut_link = link
 		n.path = []
 		n.at = 0
 		_leave_crossing(n)

@@ -12,6 +12,14 @@ const CALM := ["Walk", "Job"]
 const FIRM := ["Flee", "Fight", "Cower", "HandsUp", "Dodge", "Stagger", "Report", "Duty"] ## пустяком не перебить
 const RECALL_GAP := 60.0
 const TALK_RANGE := 8.0 * U.STUD
+# прохожие с целью (npc_life.gd)
+const FIND_STEP := 40 ## узлов тротуара за кадр: один поиск пути на всех
+const FIND_CAP := 2000 ## узлов на весь путь: хватает на 95 % целей до 550 м
+const LOST_MOST := 3 ## столько целей подряд не вышло: гуляет по-старому
+const ROAM := 90.0 ## с
+const WAYS_MOST := 8 ## столько раз прокладывает путь к одной цели (сбили, испугали, застрял)
+const POSTS := ["seller", "taxi", "janitor", "musician", "builder"] ## половину времени заняты своим делом на улице
+const NO_LIFE := ["criminal", "child", "medic", "fireman", "police", "guard"]
 
 var game: Game
 var people: Node
@@ -31,6 +39,9 @@ var _next_talk := 0.0
 var _next_director := 0.0
 var _hint: Label3D
 var _hint_left := 0.0
+var _finds: Array = [] ## очередь поиска пути [{id, goal, search}]
+var _ways := {} ## id -> {goal, way: [точки]}: найдено, житель ещё не забрал
+var _rng := RandomNumberGenerator.new()
 
 
 ## people: узел жителей; вызывается из start() и из тестов
@@ -48,6 +59,7 @@ func setup(residents: Node) -> void:
 
 
 func start() -> void:
+	_rng.randomize()
 	player = game.sys("player")
 	combat = game.sys("combat")
 	wanted = game.sys("wanted")
@@ -552,6 +564,146 @@ func punch_of(n: Variant) -> float:
 	return _held.get(n.id, {}).get("punch", 1.0)
 
 
+# ---------- жизнь прохожего: цель, путь, приход ----------
+
+## этому человеку положена карточка: обычный прохожий в живой игре
+func lives(n: Variant) -> bool:
+	return game != null and n.get("life") != null and not n.keep and not n.story and n.role not in NO_LIFE and not stat(n).flags.has("duty") \
+		and now() >= n.roam_until and NpcLife.ensure()
+
+
+## чем заняты соседи: ту же цель с той же причиной рядом не выдаём
+func taken_lives(pos: Vector3) -> Dictionary:
+	var out := {}
+	for o: Variant in people.all():
+		if not o.life.is_empty() and o.pos.distance_to(pos) < 120.0:
+			out[NpcLife.key(o.life)] = true
+	return out
+
+
+## новая карточка; откуда: место, где только что был. Продавец или дворник вместо этого может вернуться к своему делу
+func new_life(n: Variant) -> void:
+	var from: Dictionary = n.life.get("goal", {}) if n.life.get("done", false) else {}
+	var skip: Dictionary = n.life.get("skip", {})
+	if n.role in POSTS and random() < 0.5:
+		var job := choose_job(n)
+		if not job.is_empty():
+			n.objective = job
+			return
+	n.life = NpcLife.card(n.role, n.stat, n.pos, people.hour(), _rng, {from = from, skip = skip, taken = taken_lives(n.pos)})
+	if n.life.is_empty():
+		lose_way(n)
+
+
+## до цели не дойти: другая цель, а после трёх неудач гуляет без цели
+func lose_way(n: Variant) -> void:
+	var skip: Dictionary = n.life.get("skip", {})
+	if n.life.has("goal"):
+		skip[n.life.goal.id] = true
+	n.life = {skip = skip}
+	n.lost += 1
+	if n.lost >= LOST_MOST:
+		n.lost = 0
+		n.life = {}
+		n.roam_until = now() + ROAM
+
+
+## путь до цели: null ещё считаем, [] не дойти. Считает sweep(), по одному и понемногу
+func life_way(n: Variant) -> Variant:
+	var goal: Dictionary = n.life.goal
+	var got: Dictionary = _ways.get(n.id, {})
+	if got.get("goal") == goal.id:
+		_ways.erase(n.id)
+		if got.way.is_empty() or got.way[0].distance_to(n.pos) < 18.0: # пока считали, его могли спугнуть далеко
+			return got.way
+	if not _finds.any(func(f: Dictionary) -> bool: return f.id == n.id and f.goal == goal.id):
+		_finds = _finds.filter(func(f: Dictionary) -> bool: return f.id != n.id)
+		_finds.append({id = n.id, goal = goal.id, pos = goal.pos, search = null})
+	return null
+
+
+func _find_step() -> void:
+	if _finds.is_empty():
+		return
+	var f: Dictionary = _finds[0]
+	var n: Variant = people.get_npc(f.id)
+	if n == null or n.life.get("goal", {}).get("id") != f.goal:
+		_finds.pop_front()
+		return
+	if f.search == null:
+		var shut: int = n.shut_link if now() < n.no_cross_until else 0
+		f.search = FootGraph.Search.new(FootGraph.nearest(n.pos), FootGraph.nearest(f.pos), FIND_CAP, shut)
+	if not f.search.step(FIND_STEP):
+		return
+	_finds.pop_front()
+	_ways[f.id] = {goal = f.goal, way = f.search.out.map(func(i: int) -> Vector3: return FootGraph.pos[i])}
+
+
+func life_speed(n: Variant) -> float:
+	return walk_speed(n) * float(n.life.get("pace", 1.0))
+
+
+## от тротуара до двери по прямой ничего не стоит
+func clear_to(from: Vector3, to: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	for high: float in [0.5, 1.3]: # забор и стена
+		var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * high, to + Vector3.UP * high, Layers.CITY)
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return false
+	return true
+
+
+## что делает, когда дошёл: дело для состояния Job
+func arrival(n: Variant) -> Dictionary:
+	var goal: Dictionary = n.life.goal
+	var why: String = n.life.why
+	var steps: Array = []
+	var job := {kind = "life", target = goal.pos, steps = steps}
+	if goal.tag == "market":
+		steps.append({op = "market"})
+	if n.life.get("blocked", false) and not unseen(n): # к двери прямо не пройти: на глазах не исчезает, идёт по другому делу
+		steps.append({op = "wait", time = 4.0})
+		return job
+	if goal.door:
+		steps.append({op = "face", pos = goal.at + (goal.at - goal.pos)})
+		steps.append({op = "enter"})
+		return job
+	match goal.kind:
+		"stop":
+			steps.append({op = "wait", time = 25.0 + 25.0 * random()})
+		"bazaar":
+			var stall: Array = Poi.find("stall", goal.pos, 45.0)
+			if not stall.is_empty():
+				steps.append({op = "goto", pos = stall[0].pos})
+				job.poi = stall[0].id
+			steps.append_array([{op = "say", line = "buy"}, {op = "wait", time = 8.0 + 8.0 * random()}])
+		"park":
+			var bench: Array = Poi.find("bench", goal.pos, 45.0) if why not in ["jog", "photo", "concert"] else []
+			if why == "concert":
+				steps.append({op = "play", anim = "music", time = 40.0})
+			elif why == "photo":
+				steps.append({op = "play", anim = "photo", time = 5.0})
+			elif why == "jog":
+				steps.append({op = "play", anim = "stretch", time = 14.0})
+			elif not bench.is_empty() and random() < 0.75:
+				job.poi = bench[0].id
+				steps.append_array([{op = "goto", pos = bench[0].pos}, {op = "face", yaw = bench[0].yaw}, {op = "play", anim = "sit", time = 25.0 + 25.0 * random()}])
+			for i in 2: # прогуляться по дорожкам рядом
+				var spot := _stroll_spot(goal.pos)
+				if spot != Vector3.INF:
+					steps.append_array([{op = "goto", pos = spot}, {op = "wait", time = 5.0 + 4.0 * random()}])
+		_:
+			steps.append({op = "wait", time = 10.0})
+	return job
+
+
+func _stroll_spot(from: Vector3) -> Vector3:
+	var a := randf() * TAU
+	var id := FootGraph.nearest(from + Vector3(cos(a), 0, sin(a)) * randf_range(12.0, 30.0))
+	return FootGraph.pos[id] if id and not FootGraph.is_stub(id) else Vector3.INF
+
+
 func choose_job(n: Variant) -> Dictionary:
 	return NpcRoles.choose(n, people.hour(), Poi.find, random, _rec(n).recent)
 
@@ -698,6 +850,7 @@ func forget(id: int) -> void:
 		free_slot(r.npc)
 		_recs.erase(id)
 	Poi.release_all(id)
+	_ways.erase(id)
 	_held.erase(id)
 	_directed.erase(id)
 	if _tasks.erase(id) and wanted:
@@ -708,6 +861,7 @@ func forget(id: int) -> void:
 func sweep() -> void:
 	var t := now()
 	bus.step(t)
+	_find_step()
 	for key: String in _reports.keys():
 		if t - _reports[key].at > 30:
 			_reports.erase(key)
