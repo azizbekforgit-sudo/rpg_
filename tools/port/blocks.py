@@ -40,11 +40,32 @@ def tower_poly(h,end,far):
     a0,b1=h['length']/2,h['width']/2
     return shapely.Polygon([(h['x']+u[0]*end*a+v[0]*b,h['z']+u[1]*end*a+v[1]*b) for a,b in((a0,b1-TOWER_Z),(a0+far,b1-TOWER_Z),(a0+far,b1),(a0,b1))])
 
-def way(h,d):
-    """проход WAY_W x WAY_OUT перед дверью в точке d по местной X"""
+def school_front(h,signs):
+    """X второй двери школы на стороне -Z (SchoolKit, front) или None. Нужна, когда главная вывеска висит на этой стороне,
+    а не над дворовой дверью. X это середина оконного пролёта вне кабинетов, ближайшая к вывеске"""
+    u=(math.cos(h['yaw'])*h['yard'],-math.sin(h['yaw'])*h['yard']);v=(math.sin(h['yaw'])*h['yard'],math.cos(h['yaw'])*h['yard'])
+    L,W=h['length']/2,h['width']/2;found=[]
+    for s in signs:
+        dx,dz=s['pos'][0]-h['x'],s['pos'][2]-h['z'];a,b=dx*u[0]+dz*u[1],dx*v[0]+dz*v[1]
+        face=s['normal'][0]*v[0]+s['normal'][2]*v[1]
+        if s['w']>=3 and 'SPORT' not in s['text'] and abs(a)<L and W-.8<abs(b)<W+8 and face*b>0 and abs(face)>.9:found.append((b>0,s['w'],a))
+    if not found or any(f[0] for f in found):return None
+    a=max(found,key=lambda f:f[1])[2]
+    # кабинеты и проход как в SchoolKit.layout: 0.25 стена, 2.44 клетка, 9 м кабинет, 0.15 перегородка, 1.0 половина прохода
+    xa=-(L-.25-2.44)+.2;lo,hi=xa+1.15,-xa-1.15
+    if -2*xa>=9:lo=xa+9+1.3
+    if -2*xa>=18.2:hi=-xa-9-1.3
+    n=max(1,int(h['length']/3+.5))
+    if n%2==0:n+=1 if h['length']/n>3 else -1
+    bay=h['length']/n
+    xs=[x for x in(-L+bay*(i+.5) for i in range(n)) if lo<=x<=hi]
+    return round(min(xs,key=lambda x:abs(x-a)),2) if xs else None
+
+def way(h,d,side=1):
+    """проход WAY_W x WAY_OUT перед дверью в точке d по местной X; side=-1: дверь на стороне -Z"""
     import shapely
     u=(math.cos(h['yaw'])*h['yard'],-math.sin(h['yaw'])*h['yard']);v=(math.sin(h['yaw'])*h['yard'],math.cos(h['yaw'])*h['yard']);w=h['width']/2
-    return shapely.Polygon([(h['x']+u[0]*a+v[0]*b,h['z']+u[1]*a+v[1]*b) for a,b in((d-WAY_W/2,w+.05),(d+WAY_W/2,w+.05),(d+WAY_W/2,w+WAY_OUT),(d-WAY_W/2,w+WAY_OUT))])
+    return shapely.Polygon([(h['x']+u[0]*a+v[0]*b,h['z']+u[1]*a+v[1]*b) for a,b in((d-WAY_W/2,side*(w+.05)),(d+WAY_W/2,side*(w+.05)),(d+WAY_W/2,side*(w+WAY_OUT)),(d-WAY_W/2,side*(w+WAY_OUT)))])
 
 def body_poly(h):
     """место дома без башни"""
@@ -145,11 +166,11 @@ def main():
     for i in mine.values():base[i]=True
     stay=np.flatnonzero(present&~base&(top>Y0+.35)&(low<Y0+2.)&(P[:,15]>.3)&(area>.02)&(area<4000))
     stay_poly=shapely.polygons(poly[stay]);stay_tree=shapely.STRtree(stay_poly)
-    def leftover(h,i):
+    def leftover(h,i,side=1):
         """низкое крыльцо или мелочь из файла самого дома: перед новой дверью её снимаем"""
         if '/' in h['id'] or not(file_[i]==h['id'].split(':')[0] or (own[i]=='?' and P[i,19]>0)):return False
         wide=max(size[i,0],size[i,2])
-        if h['type']=='S' and local(h,xz[i])[1]<h['width']/2+.3:return False      # щиты и переходы у самой стены
+        if h['type']=='S' and side*local(h,xz[i])[1]<h['width']/2+.3:return False      # щиты и переходы у самой стены
         return (top[i]<=Y0+1.3 and wide<=20) or (wide<6 and top[i]<Y0+3.5)
     def hit_by(h):
         return lambda p:any(stay_poly[j].intersection(p).area>.005 and not leftover(h,stay[j]) for j in stay_tree.query(p,'intersects'))
@@ -162,6 +183,14 @@ def main():
         if not shut():continue
         h['yard']*=-1
         if shut():h['yard']*=-1
+    for h in new:                        # дверь под вывеской, когда вывеска на другой стороне от двора
+        if h['type']!='S':continue
+        x=school_front(h,signs)
+        if x is None:continue
+        p=way(h,x,-1)
+        if any(p.intersection(body_poly(o)).area>.005 for o in new if o is not h):
+            print('под вывеской двери нет, вплотную другой корпус:',h['id']);continue
+        h['front']=x
     for h in new:
         L,W=h['length']/2,h['width']/2;r=math.hypot(L+AROUND,W+AROUND);idx=mine[h['id']]
         if abs(h['tower'])==1:
@@ -172,6 +201,9 @@ def main():
         for d in doors(h):
             p=way(h,d)
             idx=np.union1d(idx,[stay[j] for j in stay_tree.query(p,'intersects') if stay_poly[j].intersection(p).area>.005 and leftover(h,stay[j])]).astype(int)
+        if 'front' in h:
+            p=way(h,h['front'],-1)
+            idx=np.union1d(idx,[stay[j] for j in stay_tree.query(p,'intersects') if stay_poly[j].intersection(p).area>.005 and leftover(h,stay[j],-1)]).astype(int)
         idx=idx[top[idx]>=GROUND]
         # магазины 1-го этажа со стороны дороги: вывески и всё под ними остаются
         zones=[]
@@ -202,11 +234,12 @@ def main():
         if h['type']=='D8':rgb=(228,228,224) if h['id'].startswith('vosxod') else (230,218,186)    # белые стены Восхода, кремовая плитка общежитий
         if not len(idx):empty.append(h['id'])
         cells['%d_%d'%(math.floor(h['x']/CELL),math.floor(h['z']/CELL))].append(
-            [h['id'],h['type'],h['x'],round(y,3),h['z'],h['yaw'],h['length'],h['width'],h['floors'],h['sections'],h['yard'],*rgb,zlib.crc32(h['id'].encode())%65536,h['tower']])
+            [h['id'],h['type'],h['x'],round(y,3),h['z'],h['yaw'],h['length'],h['width'],h['floors'],h['sections'],h['yard'],*rgb,zlib.crc32(h['id'].encode())%65536,h['tower'],*([h['front']] if 'front' in h else [])])
     print('домов',len(new),'снято деталей',int(gone.sum()),'с магазинами',sum(bool(z) for z in shops.values()),'без старых деталей',len(empty),empty[:5])
     bad=[(h['id'],round(h['length']/h['sections'],1)) for h in new if h['type']=='P5' and not SEC_MIN<=h['length']/h['sections']<=SEC_MAX]
     print('секций вне %d-%d м:'%(SEC_MIN,SEC_MAX),len(bad),bad[:5])
     print('по типам',dict(collections.Counter(h['type'] for h in new)))
+    print('школы с дверью под вывеской',[(h['id'],h['front']) for h in new if 'front' in h])
     print('башни (тип, поле tower)',sorted(collections.Counter((h['type'],h['tower']) for h in new if h['tower']).items()))
     if dry:return
     # вырезать из кусков карты по середине детали

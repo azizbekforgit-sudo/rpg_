@@ -23,7 +23,7 @@ OLD = re.compile(r'/(DetailedBuildings|Buildings|Landmarks)/(Bldg_\d+|s\d+_b\d+)
 
 def places(path):
     cells = json.load(open(path, encoding='utf-8'))['cells']
-    keys = 'id type x y z yaw length width floors sections yard r g b seed tower'.split()
+    keys = 'id type x y z yaw length width floors sections yard r g b seed tower front'.split()
     return [{'tower': 0, **dict(zip(keys, row))} for rows in cells.values() for row in rows]
 
 
@@ -226,6 +226,13 @@ def main():
                 mine = any(now_names.get(tuple(k), '').split(':')[0] == hid.split(':')[0] and nc.top[solid[j]] <= h['y'] + 1.3
                            for j in a for k in [np.round(now[solid[j], [3, 7, 11]] * 20).astype(int).tolist()])
                 (bad if mine else near_by)['проход от двери занят'].append(f'{hid} подъезд {n}: деталей {len(a)}, стен {len(b)}, новые дома {c_}')
+
+        if 'front' in h:                      # дверь школы под вывеской, на стороне -Z
+            x = h['front']; way = rect(h, x - .4, x + .4, -w - 3.0, -w - .05); low, top = h['y'] + .35, h['y'] + 2.0
+            a = [j for j in tree.query(way, 'intersects') if nc.top[solid[j]] > low and nc.low[solid[j]] < top and solid_poly[j].intersection(way).area > .005]
+            b = [j for j in wall_tree.query(way, 'intersects') if wall_top[j] > low and wall_low[j] < top and wall[j].intersection(way).area > .005]
+            if a or b:
+                (near_by if not a or neighbour(h, a) else bad)['дверь под вывеской занята'].append(f'{hid}: деталей {len(a)}, стен {len(b)}')
 
         a = rect(h, -half, half, -w, w).intersection(road).area
         if a > .5:
