@@ -66,6 +66,10 @@ var _first := {} ## место spawn из данных сюжета
 
 
 func _ready() -> void:
+	if not testing and OS.has_feature("editor"): # собирают карту только на компьютере разработчика
+		add_child(MapLock.new())
+		if MapLock.busy():
+			return
 	if not testing and OS.has_feature("mobile"):
 		quality = "phone"
 	for n: String in SYSTEMS:

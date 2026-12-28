@@ -11,6 +11,7 @@ CELL,AROUND,GROUND,DEFAULT=192,2.2,.25,(226,219,203)
 SEC,SEC_MIN,SEC_MAX,WIDE=17.4,14.,21.,22.      # секция, её допустимая длина; шире WIDE это не дом-пластина (школ это не касается)
 TOWER_X,TOWER_Z,TOWER_FREE=5.2,5.7,6.   # башня вдоль и поперёк дома; сколько должно быть свободно за торцом
 TOWERED=('G7','K4','D8')
+CLEAR_W,CLEAR_OUT,TREE_FREE=1.8,6.,1.5      # перед дверью: полоса, из которой убираем заборы, ворота, столбы; дерево не ближе TREE_FREE от неё
 WAY_W,WAY_OUT,Y0=.8,3.,.08      # проход от двери, который должен быть свободен, и обычная высота двери
 
 def houses():return json.load(open(ROOT/'docs/plan16/houses.json',encoding='utf-8'))
@@ -50,7 +51,12 @@ def school_front(h,signs):
         face=s['normal'][0]*v[0]+s['normal'][2]*v[1]
         if s['w']>=3 and 'SPORT' not in s['text'] and abs(a)<L and W-.8<abs(b)<W+8 and face*b>0 and abs(face)>.9:found.append((b>0,s['w'],a))
     if not found or any(f[0] for f in found):return None
-    a=max(found,key=lambda f:f[1])[2]
+    xs=school_bays(h);a=max(found,key=lambda f:f[1])[2]
+    return min(xs,key=lambda x:abs(x-a)) if xs else None
+
+def school_bays(h):
+    """X оконных пролётов стороны -Z, где может стоять вторая дверь школы"""
+    L=h['length']/2
     # кабинеты и проход как в SchoolKit.layout: 0.25 стена, 2.44 клетка, 9 м кабинет, 0.15 перегородка, 1.0 половина прохода
     xa=-(L-.25-2.44)+.2;lo,hi=xa+1.15,-xa-1.15
     if -2*xa>=9:lo=xa+9+1.3
@@ -58,10 +64,9 @@ def school_front(h,signs):
     n=max(1,int(h['length']/3+.5))
     if n%2==0:n+=1 if h['length']/n>3 else -1
     bay=h['length']/n
-    xs=[x for x in(-L+bay*(i+.5) for i in range(n)) if lo<=x<=hi]
-    return round(min(xs,key=lambda x:abs(x-a)),2) if xs else None
+    return [round(x,2) for x in(-L+bay*(i+.5) for i in range(n)) if lo<=x<=hi]
 
-def way(h,d,side=1):
+def way(h,d,side=1,WAY_W=WAY_W,WAY_OUT=WAY_OUT):
     """проход WAY_W x WAY_OUT перед дверью в точке d по местной X; side=-1: дверь на стороне -Z"""
     import shapely
     u=(math.cos(h['yaw'])*h['yard'],-math.sin(h['yaw'])*h['yard']);v=(math.sin(h['yaw'])*h['yard'],math.cos(h['yaw'])*h['yard']);w=h['width']/2
@@ -172,8 +177,14 @@ def main():
         wide=max(size[i,0],size[i,2])
         if h['type']=='S' and side*local(h,xz[i])[1]<h['width']/2+.3:return False      # щиты и переходы у самой стены
         return (top[i]<=Y0+1.3 and wide<=20) or (wide<6 and top[i]<Y0+3.5)
-    def hit_by(h):
-        return lambda p:any(stay_poly[j].intersection(p).area>.005 and not leftover(h,stay[j]) for j in stay_tree.query(p,'intersects'))
+    def yard_thing(h,i,side=1):
+        """чужая мелочь перед дверью: забор, ворота, столб, лавка. Стены домов, навесы и вывески не трогаем"""
+        if old[i] and not(max(size[i,0],size[i,2])<2.5 and top[i]<Y0+1.5) or side*local(h,xz[i])[1]<h['width']/2+.3:return False
+        thin,wide=sorted((size[i,0],size[i,2]))
+        return low[i]<Y0+1.9 and thin<.6 and wide<14 or wide<3 and top[i]<Y0+3.
+    loose=lambda h,i,side=1:leftover(h,i,side) or yard_thing(h,i,side)
+    def hit_by(h,side=1):
+        return lambda p:any(stay_poly[j].intersection(p).area>.005 and not loose(h,stay[j],side) for j in stay_tree.query(p,'intersects'))
     towers(new,all_,shapely.union_all([walk,road]),lambda p:any(stay_poly[j].intersection(p).area>.05 for j in stay_tree.query(p,'intersects')))
     for h in new:                        # школа, у которой перед дверью чужой корпус, а с другой стороны свободно
         if h['type']!='S':continue
@@ -191,6 +202,17 @@ def main():
         if any(p.intersection(body_poly(o)).area>.005 for o in new if o is not h):
             print('под вывеской двери нет, вплотную другой корпус:',h['id']);continue
         h['front']=x
+    lost=[]
+    for h in new:                        # в каждую школу должна вести хоть одна свободная дверь: если обе закрыты, ищем другой пролёт
+        if h['type']!='S':continue
+        rest=[body_poly(o) for o in all_ if o['id']!=h['id'] and math.hypot(o['x']-h['x'],o['z']-h['z'])<150]
+        free=lambda d,side:(lambda p:not hit_by(h,side)(p) and all(p.intersection(g).area<.005 for g in rest))(way(h,d,side,WAY_W,CLEAR_OUT))      # и дальше 3 м: длинный забор закрывает двор целиком
+        if free(0.,1) or 'front' in h and free(h['front'],-1):continue
+        xs=[x for x in school_bays(h) if free(x,-1)]
+        if xs:h['front']=min(xs,key=lambda x:abs(x-h.get('front',0.)));print('дверь в другом пролёте',h['id'],h['front'])
+        else:lost.append(h['id'])
+    print('ШКОЛЫ БЕЗ ВХОДА',lost)
+    paths=[]
     for h in new:
         L,W=h['length']/2,h['width']/2;r=math.hypot(L+AROUND,W+AROUND);idx=mine[h['id']]
         if abs(h['tower'])==1:
@@ -198,12 +220,9 @@ def main():
             more=np.array(TP.query_ball_point((h['x'],h['z']),r+TOWER_X),int)
             more=more[(file_[more]==h['id'].split(':')[0].split('/')[0])&(in_tower(h,xz[more])<=.2)]
             idx=np.union1d(idx,more).astype(int)
-        for d in doors(h):
-            p=way(h,d)
-            idx=np.union1d(idx,[stay[j] for j in stay_tree.query(p,'intersects') if stay_poly[j].intersection(p).area>.005 and leftover(h,stay[j])]).astype(int)
-        if 'front' in h:
-            p=way(h,h['front'],-1)
-            idx=np.union1d(idx,[stay[j] for j in stay_tree.query(p,'intersects') if stay_poly[j].intersection(p).area>.005 and leftover(h,stay[j],-1)]).astype(int)
+        for d,side in[(d,1) for d in doors(h)]+([(h['front'],-1)] if 'front' in h else []):
+            p=way(h,d,side,CLEAR_W,CLEAR_OUT);paths.append(p);q=way(h,d,side,CLEAR_W)
+            idx=np.union1d(idx,[stay[j] for j in stay_tree.query(p,'intersects') if stay_poly[j].intersection(p).area>.005 and (yard_thing(h,stay[j],side) or stay_poly[j].intersects(q) and leftover(h,stay[j],side))]).astype(int)
         idx=idx[top[idx]>=GROUND]
         # магазины 1-го этажа со стороны дороги: вывески и всё под ними остаются
         zones=[]
@@ -276,6 +295,11 @@ def main():
                 if q.any():ch=True;cut[1]+=int(q.sum());sol=sol[~q]
             if ch:f.write_bytes(b'NVM1'+struct.pack('<2I',g2,len(sol))+bytes(out)+sol.tobytes())
     # кондиционеры, балконы и трубы старого генератора на этих домах
+    # деревья не ближе TREE_FREE к проходу
+    f=DST/'assets/map/green.json';G=json.load(open(f,encoding='utf-8'));near_door=shapely.union_all(paths).buffer(TREE_FREE);shapely.prepare(near_door);n0=n1=0
+    for c in G['chunks'].values():
+        k=[t for t in c['t'] if not shapely.contains_xy(near_door,t[1],t[3])];n0+=len(c['t']);n1+=len(k);c['t']=k
+    json.dump(G,open(f,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'));print('деревьев от дверей убрано',n0-n1)
     det=json.load(open(DST/'assets/map/details.json',encoding='utf-8'));R=np.frombuffer((DST/'assets/map/details.nvd').read_bytes(),'<f4').reshape(-1,8)
     spots=[]
     for h,_ in B:

@@ -1,0 +1,116 @@
+class_name Keys
+extends RefCounted
+## Одна таблица кнопок: что нажать пешком, в машине и в меню. Отсюда берут подсказки экрана и заданий.
+## Сами клавиши записаны в project.godot, раздел [input]: название клавиши читаем оттуда, второй раз его не пишем.
+## В одном режиме клавиша делает одно дело (проверяет tests/test_a2_keys.gd).
+## Пробел и Shift нарочно разные: пешком прыжок и бег, в машине тормоз и занос.
+
+const BUFFER := 0.25 ## с: нажал чуть раньше, чем можно, всё равно сработает
+
+## режим -> [[действия, что делает, что должна уметь машина (Car.INFO) или ""]]
+const TABLE := {
+	foot = [
+		[["move_forward", "move_left", "move_back", "move_right"], "идти", ""], [["sprint"], "бег", ""], [["jump"], "прыжок", ""],
+		[["interact"], "сесть, взять, помочь", ""], [["passenger"], "сесть пассажиром", ""], [["talk"], "поговорить", ""],
+		[["shop"], "магазин", ""], [["bank"], "банк", ""], [["map"], "карта", ""], [["phone"], "телефон", ""], [["hints"], "скрыть подсказки", ""],
+	],
+	fight = [ ## пешком в драке, вместе с foot
+		[["attack"], "удар, держать: сильный", ""], [["block"], "блок", ""], [["dodge"], "уклон", ""],
+	],
+	car = [
+		[["move_forward", "move_back"], "газ / тормоз и назад", ""], [["move_left", "move_right"], "руль", ""],
+		[["handbrake"], "сильный тормоз", ""], [["drift"], "занос", "drift"], [["boost"], "нитро", "boost"], [["hop"], "прыжок", "hop"],
+		[["roof"], "крыша", "roof"], [["siren"], "сирена", "siren"], [["horn"], "гудок", ""], [["radio_next", "radio_prev"], "радио", ""], [["camera"], "камера: 1-е / 3-е лицо", ""],
+		[["look_back"], "взгляд назад", ""], [["interact"], "выйти", ""], [["lights"], "фары", ""], [["flip"], "на колёса", ""],
+		[["taxi_yes"], "такси: на линию, взять", ""], [["taxi_no"], "такси: отказ, отмена", ""], [["map"], "карта", ""], [["phone"], "телефон", ""],
+		[["hints"], "скрыть подсказки", ""],
+	],
+	## велик, скутер, самокат, скейт: имя режима это Bike.kind
+	bike = [
+		[["move_forward", "move_back"], "крутить педали / тормоз", ""], [["move_left", "move_right"], "руль", ""],
+		[["sprint"], "спринт", ""], [["handbrake"], "сильный тормоз", ""], [["horn"], "звонок", ""], [["camera"], "камера: 1-е / 3-е лицо", ""],
+		[["interact"], "слезть", ""], [["map"], "карта", ""], [["phone"], "телефон", ""], [["hints"], "скрыть подсказки", ""],
+	],
+	moped = [
+		[["move_forward", "move_back"], "газ / тормоз и назад", ""], [["move_left", "move_right"], "руль", ""],
+		[["handbrake"], "сильный тормоз", ""], [["horn"], "гудок", ""], [["radio_next", "radio_prev"], "радио", ""], [["lights"], "фары", ""],
+		[["camera"], "камера: 1-е / 3-е лицо", ""], [["interact"], "слезть", ""], [["map"], "карта", ""], [["phone"], "телефон", ""],
+		[["hints"], "скрыть подсказки", ""],
+	],
+	kick = [
+		[["move_forward", "move_back"], "толкаться / тормоз", ""], [["move_left", "move_right"], "руль", ""],
+		[["handbrake"], "сильный тормоз", ""], [["camera"], "камера: 1-е / 3-е лицо", ""], [["interact"], "слезть", ""],
+		[["map"], "карта", ""], [["phone"], "телефон", ""], [["hints"], "скрыть подсказки", ""],
+	],
+	skate = [
+		[["move_forward", "move_back"], "толкаться / тормоз", ""], [["move_left", "move_right"], "руль", ""],
+		[["jump"], "прыжок", ""], [["camera"], "камера: 1-е / 3-е лицо", ""], [["interact"], "слезть", ""],
+		[["map"], "карта", ""], [["phone"], "телефон", ""], [["hints"], "скрыть подсказки", ""],
+	],
+	menu = [[["pause"], "пауза, назад", ""], [["skip"], "пропустить", ""]],
+}
+## метка в тексте задания -> [действия, между ними, кнопка телефона]
+const TAGS := {
+	gas = [["move_forward"], "", "ГАЗ"], brake = [["move_back"], "", "ТОРМ"], turn = [["move_left", "move_right"], " и ", "◄ ►"],
+	hand = [["handbrake"], "", "РУЧНИК"], move = [["move_forward", "move_left", "move_back", "move_right"], " ", "джойстик"],
+	act = [["interact"], "", "E"], exit = [["interact"], "", "ВЫЙТИ"], hit = [["attack"], "", "УДАР"], block = [["block"], "", "БЛОК"],
+	take = [["interact"], "", "ЗАБРАТЬ"], water = [["attack"], "", "ВОДА"], run = [["sprint"], "", "БЕГ"],
+}
+const NAMES := {"Space": "Пробел", "Escape": "Esc", "Period": ".", "Comma": ","}
+const MOUSE := {MOUSE_BUTTON_LEFT: "ЛКМ", MOUSE_BUTTON_RIGHT: "ПКМ"}
+
+static var _at := {} ## действие -> когда нажали, мс
+
+
+## название первой клавиши или кнопки мыши действия
+static func label(action: String) -> String:
+	if InputMap.has_action(action):
+		for e: InputEvent in InputMap.action_get_events(action):
+			if e is InputEventKey:
+				var text := OS.get_keycode_string(e.physical_keycode)
+				return NAMES.get(text, text)
+			if e is InputEventMouseButton:
+				return MOUSE.get(e.button_index, "")
+	return ""
+
+
+static func labels(actions: Array, between: String) -> String:
+	return between.join(PackedStringArray(actions.map(label)))
+
+
+## подсказка с кнопкой: «E — Сесть: Стул». Кнопку ставим только здесь, системы в ask() пишут одно действие.
+## wait = true в ответе ask(): нажимать пока нечего, объясняем, что мешает
+static func ask(found: Dictionary, action := "interact") -> String:
+	var text: String = found.get("text", "")
+	return text if text == "" or found.get("wait", false) else "%s — %s" % [label(action), text]
+
+
+const ASIDE := 2.0 ## м: на столько дальше считается то, что у камеры за спиной
+
+## прибавка к расстоянию за то, что вещь не там, куда смотрит камера: 0 прямо, ASIDE сзади
+static func aside(from: Vector3, at: Vector3, look: Vector3) -> float:
+	var to := Vector2(at.x - from.x, at.z - from.z)
+	var eye := Vector2(look.x, look.z)
+	if to.length() < 0.3 or eye.length() < 0.01:
+		return 0.0
+	return ASIDE * (1.0 - to.normalized().dot(eye.normalized())) / 2.0
+
+
+## насколько дальше считать ответ ask(). Нет at (сюжет, «встать»): место не важно
+static func rank(found: Dictionary, from: Vector3, look: Vector3) -> float:
+	return found.dist + (aside(from, found.at, look) if found.has("at") else 0.0)
+
+
+## запомнить нажатие. Звать каждый шаг физики, пока идёт игра
+static func note(action: String) -> void:
+	if Input.is_action_just_pressed(action):
+		_at[action] = Time.get_ticks_msec()
+
+
+## нажали не раньше BUFFER назад? Ответ «да» нажатие забирает
+static func take(action: String) -> bool:
+	if not _at.has(action):
+		return false
+	var fresh: bool = Time.get_ticks_msec() - _at[action] <= BUFFER * 1000.0
+	_at.erase(action)
+	return fresh

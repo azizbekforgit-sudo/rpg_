@@ -98,18 +98,22 @@ fs=DST/'assets/data/signals.json';SG=json.load(open(fs));shifted=0;polepts=[]
 def snap(p,gap):
     global shifted
     q=onedge(p[0],p[1]);v=q-np.array(p[:2]);n=np.hypot(*v);inside=inroad(p[0],p[1])
-    if (inside or n<gap-.05) and n<9:
+    if inside or n<gap-.05:                                                  # с полотна уходит любой столб, как бы далеко ни был бордюр
         o=(v if inside else -v)/max(n,1e-6);p[0],p[1]=round(float(q[0]+o[0]*gap),2),round(float(q[1]+o[1]*gap),2);shifted+=1
     polepts.append((p[0],p[1]))
 for j in SG['junctions']:
     for w_ in j['ways']:
-        for q in ([w_['mast']] if 'mast' in w_ else []):snap(q,CURB_W+.5)
+        for q in ([w_['mast']] if 'mast' in w_ else []):
+            if inroad(*q[:2]) and np.hypot(*(onedge(*q[:2])-q[:2]))>1.5:q[:2]=w_['pole'][:2]           # далеко в полотне: ставим заново от места подъезда
+            snap(q,CURB_W+.5)
         for q in w_.get('poles',[]):snap(q,CURB_W+.4)
     for w_ in j.get('walks',[]):
-        for q in w_.get('heads',[]):snap(q,CURB_W+.35)
+        for q,e_ in zip(w_.get('heads',[]),(w_['a'],w_['b'])):
+            if inroad(*q[:2]) and np.hypot(*(onedge(*q[:2])-q[:2]))>1.5:q[:2]=e_[:2]                    # к своему концу зебры
+            snap(q,CURB_W+.35)
 for g_ in SG.get('signs',[]):
     q=[g_[1],g_[2]];snap(q,CURB_W+.4);g_[1],g_[2]=q
-json.dump(SG,open(fs,'w'),ensure_ascii=False,separators=(',',':'));say('столбов светофоров и знаков сдвинуто',shifted)
+json.dump(SG,open(fs,'w'),ensure_ascii=False,separators=(',',':'));say('столбов светофоров и знаков сдвинуто',shifted,'осталось на полотне',sum(bool(inroad(*q)) for q in polepts))
 # деревья: единый список green.json. породы 10 чинара 11 карагач 12 тополь 13 шелковица 14 катальпа 1 ель 2 куст
 G=json.load(open(ROOT/'assets/map/green.json'));hid=LD.hide();rb=cKDTree(json.load(open(ROOT/'assets/data/road_blocks.json'))['posts']);lampxy=[];keep=[];rng=np.random.default_rng(7);cnt=collections.Counter()
 STREETBAND=unary_union([lawn,med,walk]);shapely.prepare(STREETBAND)

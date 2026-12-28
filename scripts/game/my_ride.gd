@@ -69,4 +69,4 @@ func _store() -> void:
 	var p := bike.global_position
 	var color: Variant = bike.get_meta("color", null)
 	save.store("bike", {kind = bike.kind, pos = [p.x, p.y, p.z], yaw = bike.rotation.y,
-		color = (color as Color).to_html(false) if color is Color else "", deco = bike.get_meta("deco", null)})
+		color = (color as Color).to_html(false) if color is Color else "", deco = bike.get_meta("deco") if bike.has_meta("deco") else null})

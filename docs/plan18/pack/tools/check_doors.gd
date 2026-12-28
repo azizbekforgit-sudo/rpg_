@@ -1,0 +1,169 @@
+extends SceneTree
+## Робот в настоящей игре без окна подходит к дверям домов и школ и заходит внутрь.
+##   python tools/godot.py doors          по 12 пятиэтажек и семиэтажек, все школы, общежития и дома у кинотеатра, минут 5
+##   python tools/godot.py doors S        только один тип: P5, G7, K4, D8, S
+##   python tools/godot.py doors mikro8_maktab:669    один дом
+##   python tools/godot.py doors all      все дома, около часа
+## Печатает НЕ ВОШЁЛ по каждой закрытой двери и DOORS_OK или DOORS_BAD число.
+
+const SOME := 12 ## столько домов частых типов
+const MOVES := ["move_forward", "move_back", "move_left", "move_right", "sprint", "jump"]
+const NEAR := 0.45 ## м: дошёл
+const WAIT := 5.0 ## с на один отрезок пути
+
+var game: Game
+var player: Node3D
+var _still := 0
+var _side := 0.0
+var _clock := 0.0
+
+
+func _initialize() -> void:
+	seed(5)
+	Game.testing = true
+	Game.quality = "pc"
+	game = load("res://scenes/navoi.tscn").instantiate()
+	root.add_child(game)
+	if not game.is_ready:
+		await game.started
+	for act in InputMap.get_actions():
+		InputMap.action_erase_events(act)
+	game.sys("people").enabled = false
+	game.sys("traffic").enabled = false
+	player = game.sys("player")
+	var blocks: Node = game.sys("city").get_node("Blocks")
+	var everything := "all" in OS.get_cmdline_user_args()
+	var by := {}
+	for h: Dictionary in blocks.houses:
+		by.get_or_add(h.type, []).append(h)
+	var bad := 0
+	var schools := [] ## [корпус школы, вошёл ли хоть в одну дверь]
+	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return by.has(a))
+	var ids := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return ":" in a)
+	for type: String in by:
+		if not only.is_empty() and type not in only:
+			continue
+		var list: Array = by[type]
+		if not ids.is_empty():
+			list = list.filter(func(h: Dictionary) -> bool: return h.id in ids)
+			if list.is_empty():
+				continue
+		if list.size() > 100 and not everything:
+			list.shuffle()
+			list = list.slice(0, SOME)
+		var fails := 0
+		for h: Dictionary in list:
+			if type == "S":
+				var open := false
+				for s: int in blocks._doors(h).size():
+					var why := await _enter(blocks, h, s)
+					open = open or why == ""
+					if why != "":
+						print("  дверь ", s, " школы ", h.id, " закрыта: ", why)
+				schools.append([h, open])
+				continue
+			var why := await _enter(blocks, h, randi() % maxi(1, h.sections) if type == "P5" else 0)
+			if why != "":
+				fails += 1
+				print("НЕ ВОШЁЛ ", type, " ", h.id, " у (%d, %d): " % [h.pos.x, h.pos.z], why)
+		if type == "S": # корпус, зажатый другими корпусами, не ошибка, если рядом открыт другой корпус этой же школы
+			for one: Array in schools:
+				var h: Dictionary = one[0]
+				var name: String = h.id.get_slice(":", 0)
+				if not one[1] and not schools.any(func(o: Array) -> bool: return o[1] and o[0].id.get_slice(":", 0) == name and o[0].pos.distance_to(h.pos) < 80.0):
+					fails += 1
+					print("НЕ ВОШЁЛ S ", h.id, " у (%d, %d)" % [h.pos.x, h.pos.z])
+		bad += fails
+		print("ДВЕРИ ", type, ": проверено ", list.size(), ", не войти ", fails)
+	print("DOORS_OK" if bad == 0 else "DOORS_BAD %d" % bad)
+	quit()
+
+
+## "" вошёл, иначе где застрял
+func _enter(blocks: Node, h: Dictionary, s: int) -> String:
+	var way: Array = []
+	if h.type == "P5" or h.type == "S":
+		var d: Vector3 = blocks.door_pos(h, s)
+		var o: Vector3 = h.xf.basis.z * (-1.0 if h.type == "S" and s == 1 else 1.0)
+		way = [d + o * (6.0 if h.type == "S" else 5.0), d + o * 1.0, d - o * (2.0 if h.type == "S" else 1.2)]
+	else:
+		for p: Vector3 in blocks._kit_of(h.type).walk_path(h.type, h.floors, h.length, h.width, h.sections, h.tower).slice(0, 4):
+			way.append(h.xf * p)
+		way.push_front(way[0] + h.xf.basis.z * 4.0)
+	player.teleport(way[0] + Vector3.UP * 0.5, 0.0)
+	game.sys("city").jump()
+	var t := 0.0
+	while t < 6.0 and (t < 0.7 or not blocks.idle()):
+		t += await _frame()
+	await create_timer(0.8).timeout
+	for k in range(1, way.size()):
+		t = 0.0
+		while t < WAIT and not _walk(way[k]):
+			t += await _frame()
+		_release()
+		if t >= WAIT:
+			var left: Vector3 = way[k] - player.global_position
+			return "шаг %d из %d, осталось %.1f м, робот у (%.1f, %.1f, %.1f), мешает %s" % [k, way.size() - 1, Vector2(left.x, left.z).length(),
+				player.global_position.x, player.global_position.y, player.global_position.z, _touching()]
+	return ""
+
+
+## во что упёрся: имена твёрдых тел вплотную и их места
+func _touching() -> Array:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.6
+	q.shape = ball
+	q.transform = Transform3D(Basis(), player.global_position + Vector3.UP * 0.9)
+	q.exclude = [player.get_rid()]
+	var out := []
+	for r: Dictionary in player.get_world_3d().direct_space_state.intersect_shape(q, 4):
+		var body := r.collider as CollisionObject3D
+		if body == null:
+			continue
+		var at: Transform3D = body.global_transform * PhysicsServer3D.body_get_shape_transform(body.get_rid(), r.shape)
+		out.append("%s (%.1f, %.1f, %.1f)" % [body.name if not String(body.name).begins_with("@") else String(body.get_parent().name), at.origin.x, at.origin.y, at.origin.z])
+	return out
+
+
+func _frame() -> float:
+	await process_frame
+	var dt := root.get_process_delta_time()
+	_clock += dt
+	return dt
+
+
+func _release() -> void:
+	for a: String in MOVES:
+		Input.action_release(a)
+
+
+func _press(action: String, strength: float) -> void:
+	if strength > 0.01:
+		Input.action_press(action, minf(strength, 1.0))
+	else:
+		Input.action_release(action)
+
+
+## жмёт кнопки, как игрок; упёрся: обходит боком. true: дошёл
+func _walk(to: Vector3) -> bool:
+	var d := to - player.global_position
+	d.y = 0
+	if d.length() <= NEAR:
+		_release()
+		return true
+	var f := -root.get_camera_3d().global_basis.z
+	f = Vector3(f.x, 0, f.z).normalized()
+	var dir := d.normalized()
+	var v: Vector3 = player.velocity
+	_still = _still + 1 if Vector2(v.x, v.z).length() < 0.6 else 0
+	if _still > 25:
+		_still = 0
+		_side = _clock + 1.2
+	if _clock < _side:
+		dir = dir.rotated(Vector3.UP, 1.75 if int(_clock / 7.0) % 2 else -1.75)
+	_press("move_right", dir.dot(f.cross(Vector3.UP)))
+	_press("move_left", -dir.dot(f.cross(Vector3.UP)))
+	_press("move_forward", dir.dot(f))
+	_press("move_back", -dir.dot(f))
+	return false

@@ -37,6 +37,28 @@ def mask_poly(m,ox,oz,c,smin):
         p=Polygon(ring(q),holes).buffer(0).simplify(.6)
         if p.area>smin:out.append(p)
     return unary_union(out)
+def islands(road,N,L):
+    """бетонные островки перекрёстков со светофором: асфальт между съездом и прямой дорогой, где никто не едет, и место под столбом, который иначе стоит посреди полотна"""
+    sig=json.load(open(ROOT/'assets/data/signals.json',encoding='utf-8'));out=[]
+    for j in sig['junctions']:
+        c=Point(j['x'],j['z']);ways=[];slip=0
+        for l in L:
+            if not l[0] or l[2]+l[3]==0:continue
+            a,b=N[l[0]-1],N[l[1]-1];d=min(math.dist(a,c.coords[0]),math.dist(b,c.coords[0]))
+            if d>95:continue
+            ways.append(LineString([a,b]).buffer(((l[2]+l[3])*l[4]+l[5])*S/2+.6));slip+=d<48 and l[9].endswith('_link')
+        free=road.intersection(c.buffer(65)).difference(unary_union(ways))
+        if slip:
+            for p in polys(opening(free,1.6),20):
+                q=p.minimum_rotated_rectangle;e=np.asarray(q.exterior.coords);w=sorted((math.dist(e[0],e[1]),math.dist(e[1],e[2])))
+                if p.centroid.distance(c)<48 and w[1]<4*w[0] and p.buffer(.5).difference(road).area<.5:out.append(p)
+        for w in j['ways']:                                                    # столбы: место при постановке хранит pole
+            for m,at in([(w['mast'],w['pole'])] if 'mast' in w else [(q,q) for q in w.get('poles',[])]):
+                p=Point(at[0],at[1])
+                if road.contains(p) and road.boundary.distance(p)>1. and not any(o.distance(p)<1. for o in out):
+                    g=[g for g in polys(opening(p.buffer(3.2).intersection(free),.8),5) if g.distance(p)<1.5]
+                    out+=sorted(g,key=lambda g:-g.area)[:1]
+    return unary_union(out) if out else shapely.MultiPolygon()
 def main():
     t0=time.time();say=lambda *a:print(round(time.time()-t0,1),*a,flush=True)
     P,cl=load();ct=City(P,cl);N,L,_=graph();OUT.mkdir(parents=True,exist_ok=True)
@@ -83,7 +105,7 @@ def main():
     say('разделительных',len(polys(med)),round(med.area))
     yard=closing(U[0],2.5).difference(B.buffer(.35));yard=unary_union([g for g in polys(opening(yard,1.0),20)])
     road=unary_union([c2.difference(B.buffer(.3)),yard]);road=closing(road,1.2).difference(B.buffer(.3)).difference(med)
-    road=unary_union([p for p in polys(shapely.make_valid(road.simplify(.05)),25)]);main_=c2.difference(med).difference(B.buffer(.3));say('проезжая часть',round(road.area))
+    road=unary_union([p for p in polys(shapely.make_valid(road.simplify(.05)),25)]);isl=islands(road,N,L);road=road.difference(isl);say('островки',len(polys(isl)),round(isl.area));main_=c2.difference(med).difference(isl).difference(B.buffer(.3));say('проезжая часть',round(road.area))
     sig=json.load(open(ROOT/'assets/data/signals.json',encoding='utf-8'));ZB=[]
     for x,z,yaw,w in (q[:4] for q in sig['zebras']):
         r_=np.array([math.cos(yaw),-math.sin(yaw)]);c_=np.array([x,z]);ZB.append(buf(LineString([c_-r_*(w/2+1),c_+r_*(w/2+1)]),2.2))
@@ -91,9 +113,9 @@ def main():
     # 5. полоса вдоль больших улиц: бордюр, газон, тротуар
     solid=unary_union([road,med]);keepout=unary_union([B.buffer(.4),solid.buffer(CURB_W)])
     s2=buf(closing(unary_union([U[2],extra]),6),CURB_W+LAWN[2]+WALK[2]);s1=buf(closing(U[1],5),CURB_W+LAWN[1]+WALK[1])
-    band=unary_union([s2,s1]).difference(keepout)
+    band=unary_union([s2,s1,isl]).difference(keepout)
     l2=buf(closing(unary_union([U[2],extra]),6),CURB_W+LAWN[2]);l1=buf(closing(U[1],5),CURB_W+LAWN[1])
-    lawn=unary_union([l2,l1]).difference(keepout)
+    lawn=unary_union([l2,l1]).difference(unary_union([keepout,isl]))
     deg=collections.Counter();                                                 # у перекрёстков и зебр газона нет
     sig=json.load(open(ROOT/'assets/data/signals.json',encoding='utf-8'));Z=[(z[0],z[1],z[2],z[3]) for z in sig['zebras']]
     cuts=[Point(N[e-1]).buffer(max(q[1] for q in v)/2+8) for e,v in joint.items() if len(v)>2 and max(q[0] for q in v)>0]

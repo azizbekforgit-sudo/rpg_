@@ -61,7 +61,7 @@ const UZ := {
 	"Выведи людей: {take} рядом с человеком": "Odamlarni olib chiqing: yonida {take}", "Остался кот!": "Mushuk qoldi!",
 	"Время %d:%02d · огонь %d · вывел %d из 4": "Vaqt %d:%02d · olov %d · qutqarildi %d/4",
 	"Пропустить": "O'tkazib yuborish", "Сесть за руль": "Rulga o'tirish", "Угнать": "Olib qochish", "Сначала уйди от полиции": "Avval politsiyadan qoching", "взять заказ": "buyurtma olish",
-	"газ / тормоз и назад": "gaz / tormoz va orqaga", "руль": "rul", "сильный тормоз": "kuchli tormoz", "занос": "drift", "нитро": "nitro", "прыжок": "sakrash", "крыша": "tom", "сирена": "sirena", "гудок": "signal",
+	"газ / тормоз и назад": "gaz / tormoz va orqaga", "руль": "rul", "стоп, с поворотом занос": "to'xtash, burilishda drift", "сильный тормоз": "kuchli tormoz", "занос": "drift", "нитро": "nitro", "прыжок": "sakrash", "крыша": "tom", "сирена": "sirena", "гудок": "signal",
 	"удар, держать: сильный": "zarba, bosib turing: kuchli", "блок": "himoya", "уклон": "chetga", "камера: 1-е / 3-е лицо": "kamera", "взгляд назад": "orqaga qarash",
 	"выйти": "chiqish", "фары": "chiroqlar", "на колёса": "g'ildirakka turg'izish", "скрыть подсказки": "yordamni yashirish", "Пробел": "Probel",
 	"ГАЗ": "GAZ", "ТОРМ": "TORMOZ", "РУЧНИК": "QO'L T.", "КАМЕРА": "KAMERA", "ВЫЙТИ": "CHIQISH", "НИТРО": "NITRO", "ЗАНОС": "DRIFT", "ПРЫЖОК": "SAKRASH", "КРЫША": "TOM", "СИРЕНА": "SIRENA",

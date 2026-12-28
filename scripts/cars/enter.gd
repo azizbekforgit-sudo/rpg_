@@ -20,6 +20,8 @@ const CAN_JACK := 15.0
 const BAIL_HOLD := 0.3
 const OUT_TIME := 0.3 ## с: с сиденья на землю
 ## фигура крупнее салона: сидя уменьшаем, иначе локоть торчит сквозь дверь
+const SLIDE_FROM := 7.0 ## м/с: медленнее пробел всегда просто тормоз
+const SLIDE_HOLD := 0.3 ## с: столько занос живёт, пока руль идёт с A на D
 const SIT_SCALE := 0.85
 ## Gentra уже и ниже остальных: фигура меньше, ниже и ближе к середине [рост, к середине, вниз] studs
 const SIT_GENTRA := [0.72, 0.5, 0.35]
@@ -62,6 +64,7 @@ var _lamps_off := false ## выключил фары руками: до утра
 var _free_left := FREE_HOLD ## с: ещё держать R
 var _best := {} ## подсказка этого кадра
 var _fleet := {}
+var _slide := 0.0 ## с: занос на пробеле
 var _scale := Vector3.ZERO ## рост фигуры до посадки
 var _bike: Bike
 var _bike_left := 0.0 ## >0: садится на велик
@@ -673,6 +676,14 @@ func _dark() -> bool:
 	return night != null and Night.dark(night.hour) > 0.5
 
 
+## пробел: едешь прямо, это резкий стоп; держишь ещё и A или D, это занос.
+## Возвращает, сколько с ещё длится занос: руль переложили через середину, и он не обрывается стопом
+static func slide_time(left: float, hand: bool, turn: float, ms: float, dt: float) -> float:
+	if not hand or ms < SLIDE_FROM:
+		return 0.0
+	return SLIDE_HOLD if absf(turn) > 0.25 else maxf(0.0, left - dt)
+
+
 func _drive(p: Node, dt: float) -> void:
 	if not p.active or locked:
 		_jam = 0.0
@@ -687,8 +698,10 @@ func _drive(p: Node, dt: float) -> void:
 		var t: Vector2 = touch.drive() # x руль, y газ
 		turn += t.x
 		gas += t.y
-	_car.control(gas, turn, Input.is_action_pressed("handbrake"))
-	_car.drift = Input.is_action_pressed("drift")
+	var hand := Input.is_action_pressed("handbrake")
+	_slide = slide_time(_slide, hand, turn, -_car.global_basis.z.dot(_car.linear_velocity), dt) if Car.INFO[_car.kind].get("drift", false) else 0.0
+	_car.control(gas, turn, hand and _slide <= 0.0)
+	_car.drift = Input.is_action_pressed("drift") or _slide > 0.0
 	_car.boosting_wanted = Input.is_action_pressed("boost")
 	if absf(_car.speed) > 2.0:
 		_jam = 0.0
