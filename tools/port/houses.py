@@ -23,7 +23,9 @@ import pickle;ROADN=pickle.load(open(ROOT/'tools/port/streets_lib/cache/street.p
 rows=collections.defaultdict(list);solids=collections.defaultdict(list);new=0
 def emit(c,R,size,rgb,kind='stone',lod=1,shape=0,solid=False):
     global new
-    k=(math.floor(c[0]/64),math.floor(c[2]/64));B=R*np.asarray(size,float)[None,:];q=np.array([c[0]-k[0]*64,c[1],c[2]-k[1]*64])
+    B=R*np.asarray(size,float)[None,:];half=np.abs(B[1]).sum()/2
+    if c[1]+half>.5 and c[1]-half<1.5 and shapely.contains_xy(ROADN,c[0],c[2]):return    # на полотне отделку не ставим
+    k=(math.floor(c[0]/64),math.floor(c[2]/64));q=np.array([c[0]-k[0]*64,c[1],c[2]-k[1]*64])
     rows[k,shape,CI[kind],lod].append(np.r_[np.column_stack([B,q]).ravel(),lin(rgb),1.]);new+=1
     if solid:solids[k].append(np.r_[np.column_stack([R,q]).ravel(),size,shape])
 class Wall:
