@@ -11,42 +11,42 @@
    "who": "A1",
    "phase": 1,
    "text": "Ролики перед миссиями. Подробно: docs/plan19/PLAN.md, задача 1",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 2,
    "who": "A2",
    "phase": 1,
    "text": "Настоящее дерево. Подробно: docs/plan19/PLAN.md, задача 2",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 3,
    "who": "A3",
    "phase": 1,
    "text": "Зелёное на дороге. Подробно: docs/plan19/PLAN.md, задача 3",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 4,
    "who": "A3",
    "phase": 1,
    "text": "Что падает, а что стоит. Подробно: docs/plan19/PLAN.md, задача 4",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 5,
    "who": "A4",
    "phase": 1,
    "text": "Длинные галерейные дома: вход с двух сторон и посередине. Подробно: docs/plan19/PLAN.md, задача 5",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 6,
    "who": "A4",
    "phase": 1,
    "text": "Проверить работу команды 18. Подробно: docs/plan19/PLAN.md, задача 6",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 7,
@@ -117,8 +117,32 @@
    "phase": 3,
    "text": "Проверки. Подробно: docs/plan19/PLAN.md, задача 16",
    "status": "todo"
+  },
+  {
+   "id": 100,
+   "who": "A3",
+   "phase": 1,
+   "text": "Робот не вошёл в двери: docs/plan19/DOORS.txt. Дома и школы: A4. Мешает вещь на карте: A3. Чужие пропусти",
+   "status": "done"
+  },
+  {
+   "id": 101,
+   "who": "A4",
+   "phase": 1,
+   "text": "Робот не вошёл в двери: docs/plan19/DOORS.txt. Дома и школы: A4. Мешает вещь на карте: A3. Чужие пропусти",
+   "status": "done"
   }
  ],
- "alive": {},
- "seen": {}
+ "alive": {
+  "A1": 1798465829.9981637,
+  "A2": 1798465490.1163936,
+  "A3": 1798469378.656079,
+  "A4": 1798468938.7700396
+ },
+ "seen": {
+  "A1": 10,
+  "A2": 9,
+  "A3": 15,
+  "A4": 13
+ }
 }
