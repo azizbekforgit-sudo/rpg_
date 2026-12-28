@@ -1,0 +1,124 @@
+{
+ "phase": 1,
+ "names": {
+  "1": "То, что ломает игру",
+  "2": "Миссии и город",
+  "3": "Живые люди"
+ },
+ "tasks": [
+  {
+   "id": 1,
+   "who": "A1",
+   "phase": 1,
+   "text": "Ролики перед миссиями. Подробно: docs/plan19/PLAN.md, задача 1",
+   "status": "todo"
+  },
+  {
+   "id": 2,
+   "who": "A2",
+   "phase": 1,
+   "text": "Настоящее дерево. Подробно: docs/plan19/PLAN.md, задача 2",
+   "status": "todo"
+  },
+  {
+   "id": 3,
+   "who": "A3",
+   "phase": 1,
+   "text": "Зелёное на дороге. Подробно: docs/plan19/PLAN.md, задача 3",
+   "status": "todo"
+  },
+  {
+   "id": 4,
+   "who": "A3",
+   "phase": 1,
+   "text": "Что падает, а что стоит. Подробно: docs/plan19/PLAN.md, задача 4",
+   "status": "todo"
+  },
+  {
+   "id": 5,
+   "who": "A4",
+   "phase": 1,
+   "text": "Длинные галерейные дома: вход с двух сторон и посередине. Подробно: docs/plan19/PLAN.md, задача 5",
+   "status": "todo"
+  },
+  {
+   "id": 6,
+   "who": "A4",
+   "phase": 1,
+   "text": "Проверить работу команды 18. Подробно: docs/plan19/PLAN.md, задача 6",
+   "status": "todo"
+  },
+  {
+   "id": 7,
+   "who": "A1",
+   "phase": 2,
+   "text": "Карта M: сюжет. Подробно: docs/plan19/PLAN.md, задача 7",
+   "status": "todo"
+  },
+  {
+   "id": 8,
+   "who": "A1",
+   "phase": 2,
+   "text": "Гонка длиннее. Подробно: docs/plan19/PLAN.md, задача 8",
+   "status": "todo"
+  },
+  {
+   "id": 9,
+   "who": "A3",
+   "phase": 2,
+   "text": "Все деревья одного вида. Подробно: docs/plan19/PLAN.md, задача 9",
+   "status": "todo"
+  },
+  {
+   "id": 10,
+   "who": "A2",
+   "phase": 2,
+   "text": "Дальняя модель и переход. Подробно: docs/plan19/PLAN.md, задача 10",
+   "status": "todo"
+  },
+  {
+   "id": 11,
+   "who": "A4",
+   "phase": 2,
+   "text": "Галерейные K4 и D8. Подробно: docs/plan19/PLAN.md, задача 11",
+   "status": "todo"
+  },
+  {
+   "id": 12,
+   "who": "A4",
+   "phase": 2,
+   "text": "Обойти все двери. Подробно: docs/plan19/PLAN.md, задача 12",
+   "status": "todo"
+  },
+  {
+   "id": 13,
+   "who": "A2",
+   "phase": 3,
+   "text": "У прохожего есть цель. Подробно: docs/plan19/PLAN.md, задача 13",
+   "status": "todo"
+  },
+  {
+   "id": 14,
+   "who": "A1",
+   "phase": 3,
+   "text": "Разговор по T. Подробно: docs/plan19/PLAN.md, задача 14",
+   "status": "todo"
+  },
+  {
+   "id": 15,
+   "who": "A3",
+   "phase": 3,
+   "text": "У машины есть цель. Подробно: docs/plan19/PLAN.md, задача 15",
+   "status": "todo"
+  },
+  {
+   "id": 16,
+   "who": "A4",
+   "phase": 3,
+   "text": "Проверки. Подробно: docs/plan19/PLAN.md, задача 16",
+   "status": "todo"
+  }
+ ],
+ "alive": {},
+ "seen": {}
+}
