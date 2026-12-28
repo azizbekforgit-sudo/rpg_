@@ -12,6 +12,7 @@ const SHOP_GROUND := [
 	[-15.7, -15.2, -15.7, 2.6, -19.4, 2.6, -19.4, 14.9, -22.8, 17.9, -17.9, 22.6, -15.1, 19.7, -15.1, 19.1, -3.4, 19.1, -3.4, 15.2, 15.7, 15.2, 15.7, -15.2],
 	[-3.0, 15.0, -3.0, 20.4, 5.4, 20.4, 5.4, 15.0], [7.3, -17.3, 7.3, -15.1, 11.7, -15.1, 11.7, -17.3]]
 const WORK := "res://assets/work/" ## здания профессий: <работа>/place.json (x, z, yaw, ground, sites) и hide.json (parts, signs)
+const SCHOOLS := "res://assets/blocks/schools.json" ## {schools, parts: центры деталей, signs: центры вывесок}
 const SIGN_SAME := 0.3 ## м
 const SAME := 0.06 ## м: деталь с центром ближе к такой точке это она и есть
 const ON_ROAD := 1.2 ## м: деталь ближе к столбу или дереву с полосы это он сам
@@ -53,6 +54,7 @@ static func open() -> void:
 					_lights.get_or_add(Vector2i(x, y), []).append(p)
 	_open_shop()
 	_open_work()
+	_open_schools()
 	var blocks: Variant = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS)) if FileAccess.file_exists(BLOCKS) else null
 	if blocks is Dictionary:
 		for q: Array in blocks.get("posts", []):
@@ -124,6 +126,23 @@ static func _open_work() -> void:
 				for p in line:
 					box = box.expand(p)
 				_work.append([box, line])
+
+
+## единые школы (tools/port/schools.py): детали старых корпусов и всё, что стояло на их месте; под школой нет травы и деревьев
+static func _open_schools() -> void:
+	var old: Variant = _json(SCHOOLS)
+	if not old is Dictionary:
+		return
+	for q: Array in old.get("parts", []):
+		_hide_part(Vector3(q[0], q[1], q[2]))
+	for q: Array in old.get("signs", []):
+		_shop_signs.append(Vector3(q[0], q[1], q[2]))
+	for school: Dictionary in SchoolStd.all():
+		for line: PackedVector2Array in SchoolStd.ground(school):
+			var box := Rect2(line[0], Vector2.ZERO)
+			for p in line:
+				box = box.expand(p)
+			_work.append([box, line])
 
 
 static func _json(path: String) -> Variant:

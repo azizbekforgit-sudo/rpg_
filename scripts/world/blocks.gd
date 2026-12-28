@@ -52,6 +52,7 @@ func _ready() -> void:
 	_school = load(SCHOOL) if ResourceLoader.exists(SCHOOL) else null
 	_furniture = load(FURNITURE) if ResourceLoader.exists(FURNITURE) else null
 	read(JSON.parse_string(FileAccess.get_file_as_string(file)))
+	add_schools()
 
 
 ## разбор places.json
@@ -71,6 +72,23 @@ func read(data: Dictionary) -> void:
 				seed = int(r[14]), tower = int(r[15]) if r.size() > 15 else 0,
 				front = float(r[16]) if r.size() > 16 else NAN, xf = Transform3D(turn, pos), cell = cell, lod = -1, body = null,
 				leaves = [], occluder = null})
+
+
+## единые школы (тип "T", SchoolStd) вместо старых корпусов типа S: места в assets/blocks/schools.json
+func add_schools() -> void:
+	var gone := {}
+	for s: Dictionary in SchoolStd.all():
+		for id: String in s.old:
+			gone[id] = true
+	for cell: Vector2i in _cells:
+		_cells[cell] = _cells[cell].filter(func(i: int) -> bool: return not gone.has(houses[i].id))
+	for s: Dictionary in SchoolStd.all():
+		var pos: Vector3 = s.xf.origin
+		var cell := Vector2i((Vector2(pos.x, pos.z) / _cell).floor())
+		_cells.get_or_add(cell, []).append(houses.size())
+		houses.append({id = s.id, type = "T", pos = pos, length = SchoolStd.length(s.kind), width = SchoolStd.WIDTH, floors = SchoolStd.FLOORS,
+			sections = 1, color = Color.WHITE, seed = 0, tower = 0, front = NAN, xf = s.xf, cell = cell, lod = -1, body = null,
+			leaves = [], occluder = null, std = s, sign = null})
 
 
 # ===== что снаружи =====
@@ -128,6 +146,8 @@ func house_at(pos: Vector3) -> int:
 				if at.x > x2.x and at.x < x2.y and absf(at.z) < h.width / 2.0 and at.y > -0.5 and at.y < _top(h) \
 						and (absf(at.x) < h.length / 2.0 or at.z > h.width / 2.0 - GalleryKit.HALF + GalleryKit.TOWER_BACK):
 					return i
+				if h.type == "T" and SchoolStd.inside(h.std, pos): # спортзал
+					return i
 	return -1
 
 
@@ -147,6 +167,8 @@ static func floors_near(level: int, floors: int) -> Array:
 
 # [пол первого этажа, высота этажа]: у школ этажи свои
 func _levels(h: Dictionary) -> Vector2:
+	if h.type == "T":
+		return Vector2(SchoolStd.LOW, SchoolStd.H)
 	if h.type != "S" or _school == null:
 		return Vector2(HouseKit.LOW, HouseKit.H)
 	return Vector2(_school.floor_y(0), _school.floor_y(1) - _school.floor_y(0))
@@ -163,7 +185,7 @@ func door_near(pos: Vector3) -> Dictionary:
 	var near := 30.0
 	for i: int in _active:
 		var h: Dictionary = houses[i]
-		if h.type == "S": # у школ вход свой
+		if h.type == "S" or h.type == "T": # у школ вход свой
 			continue
 		for s in _doors(h).size():
 			var door := door_pos(h, s)
@@ -179,7 +201,11 @@ func door_near(pos: Vector3) -> Dictionary:
 ## двери подъезда в мире: середина проёма
 func door_pos(h: Dictionary, s: int) -> Vector3:
 	var hinges := _doors(h)
-	return h.xf * ((hinges[s] as Transform3D) * Vector3(HouseKit.DOOR_W / 2.0, 0, 0))
+	return h.xf * ((hinges[s] as Transform3D) * Vector3(_leaf_size(h).x / 2.0, 0, 0))
+
+
+static func _leaf_size(h: Dictionary) -> Vector2:
+	return SchoolStd.LEAF if h.type == "T" else Vector2(HouseKit.DOOR_W, HouseKit.DOOR_H)
 
 
 ## расстояние на плоскости от точки до контура дома
@@ -246,6 +272,7 @@ func _plan(p: Vector3) -> void:
 						_need(h, lod)
 					_leaves(h, lod == 0)
 					_occluder(h, lod == 0 or lod == 1) # ближе MIDDLE
+					_sign(h, lod == 0 or lod == 1)
 				if lod >= 0:
 					seen[i] = true
 				if d < city.solid and h.body == null and not _bodies.has(i):
@@ -258,6 +285,7 @@ func _plan(p: Vector3) -> void:
 			var h: Dictionary = houses[i]
 			_leaves(h, false)
 			_occluder(h, false)
+			_sign(h, false)
 			if h.lod >= 0:
 				h.lod = -1
 				changed[h.cell] = true
@@ -271,11 +299,15 @@ func _plan(p: Vector3) -> void:
 
 
 func _kit_of(type: String) -> GDScript:
+	if type == "T":
+		return SchoolStd
 	return _school if type == "S" else HouseKit
 
 
 # у HouseKit последний аргумент tower, у SchoolKit вместо него front
 func _parts(h: Dictionary) -> Array:
+	if h.type == "T":
+		return [[SchoolStd.part(h.std), Transform3D.IDENTITY]]
 	if h.type == "S":
 		return _school.parts(h.type, h.length, h.width, h.sections, h.front)
 	return HouseKit.parts(h.type, h.length, h.width, h.sections, h.tower)
@@ -288,12 +320,16 @@ func _stair_origins(h: Dictionary) -> Array:
 
 
 func _doors(h: Dictionary) -> Array:
+	if h.type == "T":
+		return SchoolStd.doors(h.std.kind)
 	if h.type == "S":
 		return _school.doors(h.type, h.length, h.width, h.sections, h.front)
 	return HouseKit.doors(h.type, h.length, h.width, h.sections, h.tower)
 
 
 func _solids(h: Dictionary) -> Array:
+	if h.type == "T":
+		return SchoolStd.solids(h.std.kind, h.std.gym, h.std.front)
 	if h.type == "S":
 		return _school.solids(h.type, h.floors, h.length, h.width, h.sections, h.front)
 	return HouseKit.solids(h.type, h.floors, h.length, h.width, h.sections, h.tower)
@@ -309,7 +345,7 @@ func _leaves(h: Dictionary, on: bool) -> void:
 			leaf.queue_free()
 		h.leaves = []
 		return
-	var mesh: Mesh = kit.door(h.type)
+	var mesh: Mesh = SchoolStd.door() if h.type == "T" else kit.door(h.type)
 	var hinges := _doors(h)
 	for s in hinges.size():
 		var hinge: Transform3D = hinges[s]
@@ -319,6 +355,19 @@ func _leaves(h: Dictionary, on: bool) -> void:
 		leaf.transform = h.xf * hinge
 		add_child(leaf)
 		h.leaves.append(leaf)
+
+
+## вывеска единой школы
+func _sign(h: Dictionary, on: bool) -> void:
+	if h.type != "T" or on == (h.sign != null):
+		return
+	if not on:
+		h.sign.queue_free()
+		h.sign = null
+		return
+	h.sign = SchoolStd.signs(h.std)
+	h.sign.transform = h.xf
+	add_child(h.sign)
 
 
 ## стены дома закрывают то, что за ними: видеокарта это не рисует (выключатель Quality.OCCLUSION)
@@ -410,7 +459,7 @@ func _build(cell: Vector2i) -> void:
 			if h.type in GalleryKit.TYPES:
 				if part[0] in ["tower_l", "well", "tower"]:
 					custom.a += GalleryKit.ways(h.tower).find(["tower_l", "well", "tower"].find(part[0]) - 1) + 1
-			elif h.type != "S" and (part[0] == "mid" or part[0] == "mirror"):
+			elif h.type != "S" and h.type != "T" and (part[0] == "mid" or part[0] == "mirror"):
 				entrance += 1
 				custom.a += entrance # номер подъезда для таблички
 			var key := _key(h.type, h.floors, h.lod, part[0])
@@ -489,7 +538,7 @@ func _entrances(p: Vector3, dt: float) -> void:
 		keep[c[1]] = true
 		if not _near.has(c[1]):
 			_near[c[1]] = _open_entrance(c[2], c[3])
-		if houses[c[2]].type != "S":
+		if not houses[c[2]].type in ["S", "T"]:
 			_show_stairs(_near[c[1]], n < INTERIORS and c[0] < INTERIOR, p)
 	for key: String in _near.keys():
 		if not keep.has(key):
@@ -499,7 +548,7 @@ func _entrances(p: Vector3, dt: float) -> void:
 	for c: Array in close:
 		var e: Dictionary = _near[c[1]]
 		_door(e, p, dt)
-		if houses[e.house].type != "S":
+		if not houses[e.house].type in ["S", "T"]:
 			_lamp(e, p, dt, _weak and lit)
 			lit = lit or e.lamp.visible
 	_schools(p)
@@ -511,7 +560,7 @@ func _open_entrance(i: int, s: int) -> Dictionary:
 	root.transform = h.xf
 	add_child(root)
 	var stair := Vector3.ZERO # у школы всё внутри даёт SchoolKit
-	if h.type != "S":
+	if h.type != "S" and h.type != "T":
 		stair = _stair_origins(h)[s]
 		var boxes := HouseStairs.solids(h.floors, HouseKit.H, not _core(h, s))
 		if _side(h, s) < 0.0:
@@ -521,7 +570,7 @@ func _open_entrance(i: int, s: int) -> Dictionary:
 		remove_child(body)
 		root.add_child(body)
 	var hinge: Transform3D = _doors(h)[s]
-	var size := Vector3(HouseKit.DOOR_W, HouseKit.DOOR_H, 0.06)
+	var size := Vector3(_leaf_size(h).x, _leaf_size(h).y, 0.06)
 	var wall := StaticBody3D.new()
 	wall.collision_layer = Layers.CITY
 	wall.collision_mask = 0
@@ -532,7 +581,7 @@ func _open_entrance(i: int, s: int) -> Dictionary:
 	wall.add_child(shape)
 	wall.position = hinge * Vector3(size.x / 2.0, size.y / 2.0, 0)
 	root.add_child(wall)
-	var open_way: bool = _core(h, s) or _kit_of(h.type).door(h.type).get_surface_count() == 0 # K4: вход с крыльца без двери
+	var open_way: bool = h.type != "T" and (_core(h, s) or _kit_of(h.type).door(h.type).get_surface_count() == 0) # K4: вход с крыльца без двери
 	shape.disabled = open_way
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.86, 0.62)
@@ -627,7 +676,7 @@ func _schools(p: Vector3) -> void:
 	var close: Array = [] ## [м, номер дома]
 	for i: int in _active:
 		var h: Dictionary = houses[i]
-		if h.type == "S" and _school != null:
+		if h.type == "T" or h.type == "S" and _school != null:
 			var d := gap(h, p)
 			if d < INTERIOR:
 				close.append([d, i])
@@ -652,6 +701,8 @@ func _schools(p: Vector3) -> void:
 
 
 func _school_floor(f: int, h: Dictionary) -> Node3D:
+	if h.type == "T":
+		return _std_floor(f, h)
 	var node := Node3D.new()
 	var key := "inner|%d|%d|%.1f|%.1f|%d|%.2f" % [f, h.floors, h.length, h.width, h.sections, h.front]
 	if not _meshes.has(key):
@@ -669,6 +720,23 @@ func _school_floor(f: int, h: Dictionary) -> Node3D:
 		var body := _body(_furniture.solids(rooms, lobby), Transform3D.IDENTITY)
 		remove_child(body)
 		node.add_child(body)
+	return node
+
+
+func _std_floor(f: int, h: Dictionary) -> Node3D:
+	var node := Node3D.new()
+	var kind: String = h.std.kind
+	var gym: bool = h.std.gym
+	var key := "std|%s|%d|%s" % [kind, f, gym and f == 0]
+	if not _meshes.has(key):
+		_meshes[key] = SchoolStd.interior(kind, f, gym)
+	node.add_child(_interior(_meshes[key], SchoolStd))
+	node.add_child(SchoolStd.inner_signs(kind, f))
+	var things := SchoolStd.things(kind, f, gym)
+	node.add_child(SchoolFurniture.node_of(things))
+	var body := _body(SchoolFurniture.solids_of(things), Transform3D.IDENTITY)
+	remove_child(body)
+	node.add_child(body)
 	return node
 
 
