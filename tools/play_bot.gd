@@ -134,6 +134,7 @@ class Hands extends Node:
 	var _flip := 0.0
 	var _on_foot := false ## к этой цели дальше пешком
 	var _back := 0.0
+	var _halt_back := 0.0
 	var _blocked := 0.0
 	var _hit_done := false
 
@@ -689,19 +690,24 @@ class Hands extends Node:
 		var fwd := Basis(Vector3.UP, yaw) * Vector3.FORWARD
 		var me := car.global_position
 		var to: Vector3 = z.pos
-		if z.any_side and (me - to).dot(fwd) > 0.0:
-			fwd = -fwd
+		if z.any_side: # издали: с какой стороны едет; рядом: куда уже смотрит нос, разворот не нужен
+			if (me - to).dot(fwd) > 0.0 if _flat(me, to) > 20.0 else (-car.global_basis.z).dot(fwd) < 0.0:
+				fwd = -fwd
 		if _flat(me, to) > 26.0:
 			_drive(car, _road(car, to, hud), TOWN, dt)
 			return
 		var along := (me - to).dot(fwd) ## минус: ещё не доехал
 		var off := (me - to).dot(fwd.cross(Vector3.UP))
 		var nose := (-car.global_basis.z).dot(fwd)
-		if _back > 0.0:
+		if _back > 0.0: # сдаёт назад и выравнивается по прямой: носом чуть в сторону, куда уехал вбок
 			_back -= dt
+			if along < -13.0 or Pilot.room_ahead(car, PI, 4.0, [car.get_rid()]) < 1.0:
+				_back = 0.0
+			var right := fwd.cross(Vector3.UP)
+			var nosed := atan2((-car.global_basis.z).dot(right), nose)
+			var turn := (clampf(off * 0.15, -0.5, 0.5) - nosed) * 2.0
 			_press("move_back", 0.7)
-			var turn := clampf(off * 0.4, -1.0, 1.0)
-			_press("move_right" if turn > 0 else "move_left", absf(turn))
+			_press("move_left" if turn > 0.0 else "move_right", absf(turn))
 			return
 		if absf(off) < 0.9 and nose > 0.93 and absf(along) < 0.8:
 			_brake(car)
@@ -712,11 +718,13 @@ class Hands extends Node:
 				_say("стоит в прямоугольнике, а он не зелёный: вбок %.1f, вдоль %.1f" % [off, along])
 			return
 		_halt = 0.0
-		if along > -1.0 and nose > 0.3: # проехал мимо
-			_back = 3.5
-			_say("промахнулся: вбок %.1f, вдоль %.1f" % [off, along])
-			return
 		var ready: bool = nose > 0.75 and absf(off) < 1.0 - along * 0.35 and along < 0.0
+		if not ready and nose > 0.5 and along > -11.0 and absf(off) < 9.0 and _halt_back <= 0.0: # рядом, но не на прямой
+			_back = 6.0
+			_halt_back = 9.0 # не вышло: следующий раз пробует вперёд
+			_say("сдаёт назад: вбок %.1f, вдоль %.1f" % [off, along])
+			return
+		_halt_back -= dt
 		var aim := to + fwd * minf(along + 5.0, 1.0) if ready else to - fwd * 13.0
 		if not ready and _flat(me, aim) < 5.0:
 			aim = to
