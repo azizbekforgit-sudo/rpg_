@@ -53,6 +53,10 @@ func _ready() -> void:
 	_furniture = load(FURNITURE) if ResourceLoader.exists(FURNITURE) else null
 	read(JSON.parse_string(FileAccess.get_file_as_string(file)))
 	add_schools()
+	if city and city.get_parent() is Game:
+		var guard := SchoolGuard.new()
+		guard.game = city.get_parent()
+		add_child(guard)
 
 
 ## разбор places.json
