@@ -1,0 +1,278 @@
+{
+ "id": "car_wash_guy",
+ "kind": "road",
+ "mood": "funny",
+ "where": {
+  "type": "road_small",
+  "side": "kerb"
+ },
+ "when": {
+  "hours": [
+   8,
+   21
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "cars": {
+  "car": {
+   "model": "Cobalt",
+   "color": [
+    210,
+    40,
+    40
+   ]
+  }
+ },
+ "props": {
+  "bucket": {
+   "model": "chelak"
+  }
+ },
+ "signs": [],
+ "cast": {
+  "guy": {
+   "look": "man_20",
+   "voice": "m1",
+   "name": "Bekzod"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_car",
+   "who": "car",
+   "at": "spot"
+  },
+  {
+   "do": "put_prop",
+   "who": "bucket",
+   "model": "chelak",
+   "at": "spot",
+   "offset": [
+    2.0,
+    0.9
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "guy",
+   "at": "spot",
+   "offset": [
+    1.6,
+    0.0
+   ],
+   "gesture": "sweep",
+   "face": "car"
+  },
+  {
+   "do": "wet",
+   "who": "car",
+   "wait": false,
+   "when": "near:40"
+  },
+  {
+   "do": "say",
+   "who": "guy",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "guy",
+   "text": "help",
+   "options": [
+    {
+     "text": "opt_wash",
+     "goto": "wash",
+     "need": "money:5000"
+    },
+    {
+     "text": "opt_splash",
+     "goto": "splash",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_no",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "wash": [
+   {
+    "do": "pay",
+    "money": 5000,
+    "fail": "poor"
+   },
+   {
+    "do": "say",
+    "who": "guy",
+    "line": "wash_1",
+    "wait": false
+   },
+   {
+    "do": "gesture",
+    "who": "guy",
+    "gesture": "sweep",
+    "face": "player"
+   },
+   {
+    "do": "wet",
+    "who": "mine",
+    "sec": 6
+   },
+   {
+    "do": "shine",
+    "who": "mine",
+    "min": 10
+   },
+   {
+    "do": "say",
+    "who": "guy",
+    "line": "wash_2"
+   },
+   {
+    "do": "remember",
+    "fact": "washed",
+    "who": "guy",
+    "good": true
+   }
+  ],
+  "splash": [
+   {
+    "do": "say",
+    "who": "player",
+    "line": "splash_1"
+   },
+   {
+    "do": "gesture",
+    "who": "guy",
+    "gesture": "stretch",
+    "face": "player"
+   },
+   {
+    "do": "wet",
+    "who": "guy",
+    "sec": 1.5
+   },
+   {
+    "do": "sound",
+    "name": "laugh_m",
+    "who": "guy"
+   },
+   {
+    "do": "say",
+    "who": "guy",
+    "line": "splash_2",
+    "wait": false
+   },
+   {
+    "do": "wet",
+    "who": "player",
+    "sec": 2
+   },
+   {
+    "do": "say",
+    "who": "guy",
+    "line": "splash_3"
+   },
+   {
+    "do": "remember",
+    "fact": "joked",
+    "who": "guy",
+    "good": true
+   }
+  ],
+  "poor": [
+   {
+    "do": "say",
+    "who": "guy",
+    "line": "poor_1"
+   },
+   {
+    "do": "remember",
+    "fact": "talked",
+    "who": "guy",
+    "good": true
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "guy",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "guy",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "washed",
+   "after_min": 20,
+   "do": "discount",
+   "who": "guy",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Aka, moshinani yuvib beraymi?",
+   "ru": "Ака, машину помыть?"
+  },
+  "help": {
+   "uz": "Chelak, latta va quyosh",
+   "ru": "Ведро, тряпка и солнце"
+  },
+  "opt_wash": {
+   "uz": "Yuv, 5 000",
+   "ru": "Мой, 5 000"
+  },
+  "opt_splash": {
+   "uz": "Suv sepib yuboraman",
+   "ru": "Плеснуть в шутку"
+  },
+  "opt_no": {
+   "uz": "Keyin",
+   "ru": "Потом"
+  },
+  "wash_1": {
+   "uz": "Hozir oynadek qilaman, aka!",
+   "ru": "Сейчас будет как зеркало, ака!"
+  },
+  "wash_2": {
+   "uz": "Ana! O'zingizni ko'rib soch tarasangiz bo'ladi!",
+   "ru": "Вот! Хоть причёсывайся, глядя в неё!"
+  },
+  "splash_1": {
+   "uz": "Uka, issiqmi? Mana senga dush!",
+   "ru": "Ука, жарко? Вот тебе душ!"
+  },
+  "splash_2": {
+   "uz": "Voy-voy! Shunaqami? Ushlang bo'lmasa!",
+   "ru": "Ой-ой! Вот так, да? Тогда держите!"
+  },
+  "splash_3": {
+   "uz": "Bo'ldi, aka, taslimman! Zo'r bo'ldi, salqin!",
+   "ru": "Всё, ака, сдаюсь! Хорошо, прохладно стало!"
+  },
+  "poor_1": {
+   "uz": "Mayli, aka, pul bo'lganda keling.",
+   "ru": "Ладно, ака, приезжайте, как будут деньги."
+  },
+  "sad_1": {
+   "uz": "Changda yuravering, aka!",
+   "ru": "Ну и катайтесь в пыли, ака!"
+  },
+  "later_1": {
+   "uz": "Doimiy mijozga arzon yuvaman!",
+   "ru": "Своему клиенту помою дешевле!"
+  }
+ }
+}

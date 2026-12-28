@@ -1,0 +1,370 @@
+{
+ "id": "stalled_damas",
+ "kind": "road",
+ "mood": "noisy",
+ "where": {
+  "type": "crossing",
+  "side": "kerb"
+ },
+ "when": {
+  "hours": [
+   7,
+   22
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "cars": {
+  "damas": {
+   "model": "Damas",
+   "state": "broken"
+  }
+ },
+ "signs": [
+  "hazard_lights"
+ ],
+ "cast": {
+  "driver": {
+   "look": "man_40",
+   "voice": "m4",
+   "name": "Rustam"
+  },
+  "opa": {
+   "look": "woman_40",
+   "voice": "f1",
+   "name": "Zulfiya"
+  },
+  "student": {
+   "look": "man_20",
+   "voice": "m1",
+   "name": "Sardor"
+  },
+  "buvi": {
+   "look": "woman_60",
+   "voice": "f3",
+   "name": "Oysha buvi"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_car",
+   "who": "damas",
+   "at": "spot"
+  },
+  {
+   "do": "put_person",
+   "who": "driver",
+   "at": "spot",
+   "offset": [
+    2.2,
+    1.6
+   ],
+   "gesture": "scratch_head"
+  },
+  {
+   "do": "put_person",
+   "who": "opa",
+   "at": "spot",
+   "offset": [
+    2.6,
+    -1.2
+   ],
+   "gesture": "phone"
+  },
+  {
+   "do": "put_person",
+   "who": "student",
+   "at": "spot",
+   "offset": [
+    3.2,
+    -2.4
+   ],
+   "gesture": "stand"
+  },
+  {
+   "do": "put_person",
+   "who": "buvi",
+   "at": "spot",
+   "offset": [
+    3.4,
+    0.2
+   ],
+   "gesture": "stand"
+  },
+  {
+   "do": "say",
+   "who": "driver",
+   "line": "ask_1",
+   "when": "near:28"
+  },
+  {
+   "do": "say",
+   "who": "opa",
+   "line": "fuss_1"
+  },
+  {
+   "do": "choice",
+   "who": "driver",
+   "text": "help",
+   "options": [
+    {
+     "text": "opt_push",
+     "goto": "push"
+    },
+    {
+     "text": "opt_ride",
+     "goto": "ride",
+     "need": "in_car"
+    },
+    {
+     "text": "opt_no",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "push": [
+   {
+    "do": "say",
+    "who": "student",
+    "line": "push_1",
+    "wait": false
+   },
+   {
+    "do": "push",
+    "who": "damas",
+    "metres": 14,
+    "with": [
+     "student",
+     "opa"
+    ],
+    "fail": "lost"
+   },
+   {
+    "do": "say",
+    "who": "driver",
+    "line": "thanks_1"
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "driver",
+    "good": true
+   },
+   {
+    "do": "say",
+    "who": "buvi",
+    "line": "thanks_2",
+    "wait": false
+   },
+   {
+    "do": "drive_off",
+    "who": "damas",
+    "driver": "driver",
+    "with": [
+     "student",
+     "opa",
+     "buvi"
+    ]
+   }
+  ],
+  "ride": [
+   {
+    "do": "say",
+    "who": "driver",
+    "line": "ride_1",
+    "wait": false
+   },
+   {
+    "do": "give_ride",
+    "who": [
+     "opa",
+     "student",
+     "buvi"
+    ],
+    "drop": [
+     "student"
+    ],
+    "to": "home",
+    "far": [
+     180,
+     420
+    ],
+    "lines": [
+     "trip_1",
+     "trip_2"
+    ],
+    "fail": "lost"
+   },
+   {
+    "do": "say",
+    "who": "student",
+    "line": "bye_1",
+    "wait": false
+   },
+   {
+    "do": "give_ride",
+    "who": [
+     "opa",
+     "buvi"
+    ],
+    "drop": [
+     "opa"
+    ],
+    "to": "home",
+    "far": [
+     180,
+     420
+    ],
+    "lines": [
+     "trip_3"
+    ],
+    "fail": "lost"
+   },
+   {
+    "do": "say",
+    "who": "opa",
+    "line": "bye_2",
+    "wait": false
+   },
+   {
+    "do": "give_ride",
+    "who": "buvi",
+    "to": "home",
+    "far": [
+     180,
+     420
+    ],
+    "lines": [
+     "trip_4"
+    ],
+    "fail": "lost"
+   },
+   {
+    "do": "say",
+    "who": "buvi",
+    "line": "bye_3"
+   },
+   {
+    "do": "get",
+    "money": 15000
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "driver",
+    "good": true
+   }
+  ],
+  "lost": [
+   {
+    "do": "remember",
+    "fact": "left_halfway",
+    "who": "driver",
+    "good": false
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "opa",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "driver",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "helped",
+   "after_min": 20,
+   "do": "greet_on_road",
+   "who": "driver",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Uka, Damas o'chdi, yordam bering!",
+   "ru": "Ука, Дамас заглох, помогите!"
+  },
+  "fuss_1": {
+   "uz": "Voy, ishga kech qolyapman-ku!",
+   "ru": "Ой, я же на работу опаздываю!"
+  },
+  "help": {
+   "uz": "Marshrutka o'chib qoldi",
+   "ru": "Маршрутка заглохла"
+  },
+  "opt_push": {
+   "uz": "Birga itaramiz",
+   "ru": "Толкнём вместе"
+  },
+  "opt_ride": {
+   "uz": "Odamlarni o'zim eltaman",
+   "ru": "Развезу людей сам"
+  },
+  "opt_no": {
+   "uz": "Yo'q, shoshyapman",
+   "ru": "Нет, спешу"
+  },
+  "push_1": {
+   "uz": "Qani, bir, ikki, uch, itardik!",
+   "ru": "А ну, раз, два, три, взяли!"
+  },
+  "thanks_1": {
+   "uz": "Bo'ldi, yurdi! O'tiringlar, ketdik! Uka, endi sizga Damas tekin!",
+   "ru": "Всё, завёлся! Садитесь, поехали! Ука, для вас Дамас теперь бесплатный!"
+  },
+  "thanks_2": {
+   "uz": "Barakalla, bolam!",
+   "ru": "Молодец, болам!"
+  },
+  "ride_1": {
+   "uz": "Baraka toping, uka! O'tiringlar, akangiz eltib qo'yadi!",
+   "ru": "Спасибо, ука! Садитесь, человек вас довезёт!"
+  },
+  "trip_1": {
+   "uz": "Mashinangiz zo'r ekan, aka.",
+   "ru": "Классная у вас машина, ака."
+  },
+  "trip_2": {
+   "uz": "Imtihonim bor edi, ulgurarkanman!",
+   "ru": "У меня экзамен, успеваю!"
+  },
+  "trip_3": {
+   "uz": "Damasda uch kishi bir o'rindiqda o'tirgandik. Bu yerda esa jannat!",
+   "ru": "В Дамасе мы втроём на одном сиденье сидели. А тут рай!"
+  },
+  "trip_4": {
+   "uz": "Sekinroq hayda, bolam, shoshadigan joyim yo'q.",
+   "ru": "Не гони, болам, мне спешить некуда."
+  },
+  "bye_1": {
+   "uz": "Rahmat, aka! Tilak bildiring!",
+   "ru": "Спасибо, ака! Пожелайте удачи!"
+  },
+  "bye_2": {
+   "uz": "Rahmat, uka, qutqardingiz!",
+   "ru": "Спасибо, ука, выручили!"
+  },
+  "bye_3": {
+   "uz": "Umringdan baraka top, bolam. Mana, muzqaymoqqa.",
+   "ru": "Живи долго, болам. Вот, на мороженое."
+  },
+  "sad_1": {
+   "uz": "Hech kim to'xtamaydi-ya!",
+   "ru": "Никто ведь не остановится!"
+  },
+  "later_1": {
+   "uz": "Uka! Sizga Damas tekin, esingizda bo'lsin!",
+   "ru": "Ука! Для вас Дамас бесплатный, помните!"
+  }
+ }
+}

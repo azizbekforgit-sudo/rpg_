@@ -1,0 +1,182 @@
+{
+ "id": "road_inspector",
+ "kind": "road",
+ "mood": "funny",
+ "where": {
+  "type": "road_big",
+  "side": "kerb"
+ },
+ "when": {
+  "hours": [
+   7,
+   23
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "cop": {
+   "look": "Patrolman",
+   "voice": "m4",
+   "name": "Serjant Toshmatov"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_person",
+   "who": "cop",
+   "at": "spot",
+   "offset": [
+    2.2,
+    2.0
+   ],
+   "gesture": "stand"
+  },
+  {
+   "do": "say",
+   "who": "cop",
+   "line": "ask_1",
+   "when": "near:45",
+   "wait": false
+  },
+  {
+   "do": "stop_here",
+   "who": "cop",
+   "passed": 45,
+   "fail": "fled"
+  },
+  {
+   "do": "gesture",
+   "who": "cop",
+   "gesture": "stand",
+   "face": "player"
+  },
+  {
+   "do": "say",
+   "who": "cop",
+   "line": "papers_1"
+  },
+  {
+   "do": "choice",
+   "who": "cop",
+   "text": "help",
+   "options": [
+    {
+     "text": "opt_show",
+     "goto": "show"
+    },
+    {
+     "text": "opt_flee",
+     "goto": "fled",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "show": [
+   {
+    "do": "say",
+    "who": "player",
+    "line": "show_1"
+   },
+   {
+    "do": "say",
+    "who": "cop",
+    "line": "joke_1"
+   },
+   {
+    "do": "gesture",
+    "who": "cop",
+    "gesture": "wave",
+    "face": "player"
+   },
+   {
+    "do": "say",
+    "who": "cop",
+    "line": "joke_2"
+   },
+   {
+    "do": "remember",
+    "fact": "honest",
+    "who": "cop",
+    "good": true
+   }
+  ],
+  "fled": [
+   {
+    "do": "sound",
+    "name": "siren_police",
+    "who": "cop",
+    "volume": 0.6
+   },
+   {
+    "do": "say",
+    "who": "cop",
+    "line": "fled_1",
+    "wait": false
+   },
+   {
+    "do": "remember",
+    "fact": "fled",
+    "who": "cop",
+    "good": false
+   },
+   {
+    "do": "star"
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "honest",
+   "after_min": 20,
+   "do": "greet_on_road",
+   "who": "cop",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Hoy, haydovchi, chetga oling!",
+   "ru": "Эй, водитель, к обочине!"
+  },
+  "help": {
+   "uz": "Inspektor hujjat so'rayapti",
+   "ru": "Инспектор просит права"
+  },
+  "opt_show": {
+   "uz": "Prava ko'rsataman",
+   "ru": "Показать права"
+  },
+  "opt_flee": {
+   "uz": "Ketib qolaman",
+   "ru": "Уехать"
+  },
+  "papers_1": {
+   "uz": "Assalomu alaykum! Pravani ko'raylik-chi.",
+   "ru": "Ассалому алейкум! Права покажите."
+  },
+  "show_1": {
+   "uz": "Mana, hammasi joyida, o'rtoq serjant.",
+   "ru": "Вот, всё в порядке, товарищ сержант."
+  },
+  "joke_1": {
+   "uz": "Suratda boshqa odam-ku! Ha, sochingiz olingan ekan, uzr.",
+   "ru": "А на фото-то другой человек! А, это вы подстриглись, виноват."
+  },
+  "joke_2": {
+   "uz": "Oq yo'l! Kamarni taqing, onangiz xavotir olmasin.",
+   "ru": "Счастливого пути! Пристегнитесь, чтобы мама не волновалась."
+  },
+  "fled_1": {
+   "uz": "To'xta! Raqamini yozib oldim!",
+   "ru": "Стой! Номер я записал!"
+  },
+  "later_1": {
+   "uz": "O'sha halol haydovchi! O'tavering, aka!",
+   "ru": "Тот самый честный водитель! Проезжайте, ака!"
+  }
+ }
+}

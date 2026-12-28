@@ -1,0 +1,358 @@
+{
+ "id": "melon_seller",
+ "kind": "road",
+ "mood": "money",
+ "where": {
+  "type": "road_big",
+  "side": "kerb"
+ },
+ "when": {
+  "hours": [
+   7,
+   21
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "cars": {
+  "car": {
+   "model": "Lacetti"
+  }
+ },
+ "props": {
+  "pile": {
+   "model": "qovunlar"
+  },
+  "pile_2": {
+   "model": "qovunlar"
+  },
+  "melon_1": {
+   "model": "melon"
+  },
+  "melon_2": {
+   "model": "melon"
+  }
+ },
+ "signs": [],
+ "cast": {
+  "seller": {
+   "look": "qovun_sotuvchi",
+   "voice": "m3",
+   "name": "Sobir"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_car",
+   "who": "car",
+   "at": "spot"
+  },
+  {
+   "do": "put_prop",
+   "who": "pile",
+   "model": "qovunlar",
+   "at": "spot",
+   "offset": [
+    2.9,
+    -1.6
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "pile_2",
+   "model": "qovunlar",
+   "at": "spot",
+   "offset": [
+    3.0,
+    0.8
+   ],
+   "yaw": 70
+  },
+  {
+   "do": "put_prop",
+   "who": "melon_1",
+   "model": "melon",
+   "at": "spot",
+   "offset": [
+    1.5,
+    -3.0
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "melon_2",
+   "model": "melon",
+   "at": "spot",
+   "offset": [
+    1.1,
+    -3.2
+   ],
+   "yaw": 40
+  },
+  {
+   "do": "put_person",
+   "who": "seller",
+   "at": "spot",
+   "offset": [
+    2.0,
+    -0.4
+   ],
+   "gesture": "arrange"
+  },
+  {
+   "do": "say",
+   "who": "seller",
+   "line": "ask_1",
+   "when": "near:28"
+  },
+  {
+   "do": "choice",
+   "who": "seller",
+   "text": "help",
+   "options": [
+    {
+     "text": "opt_buy",
+     "goto": "buy",
+     "need": "money:30000"
+    },
+    {
+     "text": "opt_bargain",
+     "goto": "bargain",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_unload",
+     "goto": "unload",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_no",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "buy": [
+   {
+    "do": "pay",
+    "money": 30000,
+    "fail": "poor"
+   },
+   {
+    "do": "sound",
+    "name": "money",
+    "who": "seller"
+   },
+   {
+    "do": "say",
+    "who": "seller",
+    "line": "buy_1"
+   },
+   {
+    "do": "goto",
+    "to": "gift"
+   }
+  ],
+  "bargain": [
+   {
+    "do": "say",
+    "who": "seller",
+    "line": "bargain_1"
+   },
+   {
+    "do": "mini",
+    "game": "prices",
+    "price": 40000,
+    "tries": 2,
+    "who": "seller",
+    "yes": "yes_1",
+    "no": "no_1",
+    "title": "help",
+    "fail": "poor"
+   },
+   {
+    "do": "goto",
+    "to": "gift"
+   }
+  ],
+  "unload": [
+   {
+    "do": "say",
+    "who": "seller",
+    "line": "unload_1",
+    "wait": false
+   },
+   {
+    "do": "carry",
+    "what": "melon_1",
+    "to": "spot",
+    "offset": [
+     2.4,
+     -2.6
+    ],
+    "take": "take",
+    "put": "put",
+    "fail": "poor"
+   },
+   {
+    "do": "carry",
+    "what": "melon_2",
+    "to": "spot",
+    "offset": [
+     2.8,
+     -3.0
+    ],
+    "take": "take",
+    "put": "put",
+    "fail": "poor"
+   },
+   {
+    "do": "say",
+    "who": "seller",
+    "line": "unload_2"
+   },
+   {
+    "do": "goto",
+    "to": "gift"
+   }
+  ],
+  "gift": [
+   {
+    "do": "car_gift",
+    "what": "melon",
+    "min": 10
+   },
+   {
+    "do": "get",
+    "health": 20,
+    "text": "toast"
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "seller",
+    "good": true
+   },
+   {
+    "do": "say",
+    "who": "seller",
+    "line": "bye_1"
+   }
+  ],
+  "poor": [
+   {
+    "do": "say",
+    "who": "seller",
+    "line": "poor_1"
+   },
+   {
+    "do": "remember",
+    "fact": "talked",
+    "who": "seller",
+    "good": true
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "seller",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "seller",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "helped",
+   "after_min": 20,
+   "do": "discount",
+   "who": "seller",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Keling, aka! Qovun asal-asal!",
+   "ru": "Подходите, ака! Дыни как мёд!"
+  },
+  "help": {
+   "uz": "Qovun va tarvuz",
+   "ru": "Дыни и арбузы"
+  },
+  "opt_buy": {
+   "uz": "Bitta olaman, 30 000",
+   "ru": "Возьму одну за 30 000"
+  },
+  "opt_bargain": {
+   "uz": "Savdolashaman",
+   "ru": "Поторгуюсь"
+  },
+  "opt_unload": {
+   "uz": "Tushirishga yordam beraman",
+   "ru": "Помогу разгрузить"
+  },
+  "opt_no": {
+   "uz": "Rahmat, kerak emas",
+   "ru": "Спасибо, не надо"
+  },
+  "take": {
+   "uz": "Qovunni olish",
+   "ru": "Взять дыню"
+  },
+  "put": {
+   "uz": "Qo'yish",
+   "ru": "Положить"
+  },
+  "toast": {
+   "uz": "Qovun mashinangizda",
+   "ru": "Дыня едет с вами"
+  },
+  "buy_1": {
+   "uz": "Eng shirinini tanladim, ukam!",
+   "ru": "Самую сладкую вам выбрал, укам!"
+  },
+  "bargain_1": {
+   "uz": "Mirzacho'lniki bu! Qani, narxini ayting.",
+   "ru": "Это же мирзачульская! Ну, называйте цену."
+  },
+  "yes_1": {
+   "uz": "Mayli, sizga bo'laqolsin! Qo'lni tashlang!",
+   "ru": "Ладно, для вас так и быть! По рукам!"
+  },
+  "no_1": {
+   "uz": "Voy, aka, bu narxga urug'ini ham bermayman!",
+   "ru": "Ой, ака, за столько я и семечек не дам!"
+  },
+  "unload_1": {
+   "uz": "Barakalla! Mana bu ikkitasini chetga qo'ying.",
+   "ru": "Вот молодец! Эти две положите в сторонку."
+  },
+  "unload_2": {
+   "uz": "Belim og'rirdi, qutqardingiz. Bittasi sizga, puli kerakmas!",
+   "ru": "Спина болит, выручили. Одна вам, денег не надо!"
+  },
+  "bye_1": {
+   "uz": "Ismingizni eslab qoldim. Yana keling!",
+   "ru": "Имя ваше запомнил. Приходите ещё!"
+  },
+  "poor_1": {
+   "uz": "Mayli, aka, keyingi safar olarsiz.",
+   "ru": "Ладно, ака, в другой раз возьмёте."
+  },
+  "sad_1": {
+   "uz": "Eh, asalni tashlab ketdi-ya!",
+   "ru": "Эх, мимо мёда проехал!"
+  },
+  "later_1": {
+   "uz": "Aziz aka! Sizga arzonroq beraman!",
+   "ru": "Азиз-ака! Вам дешевле отдам!"
+  }
+ }
+}

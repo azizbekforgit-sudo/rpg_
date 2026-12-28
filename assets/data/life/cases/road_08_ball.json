@@ -1,0 +1,323 @@
+{
+ "id": "ball_on_road",
+ "kind": "road",
+ "mood": "funny",
+ "where": {
+  "type": "road_small",
+  "side": "kerb"
+ },
+ "when": {
+  "hours": [
+   9,
+   20
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "props": {
+  "ball": {
+   "model": "futbol_tupi"
+  },
+  "bag_1": {
+   "model": "ryukzak"
+  },
+  "bag_2": {
+   "model": "ryukzak"
+  }
+ },
+ "signs": [],
+ "cast": {
+  "kid_1": {
+   "look": "boy",
+   "voice": "m1",
+   "name": "Jasur"
+  },
+  "kid_2": {
+   "look": "boy",
+   "voice": "m1",
+   "name": "Temur"
+  },
+  "kid_3": {
+   "look": "girl",
+   "voice": "f2",
+   "name": "Madina"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_prop",
+   "who": "ball",
+   "model": "futbol_tupi",
+   "at": "spot"
+  },
+  {
+   "do": "put_prop",
+   "who": "bag_1",
+   "model": "ryukzak",
+   "at": "spot",
+   "offset": [
+    -1.4,
+    9
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "bag_2",
+   "model": "ryukzak",
+   "at": "spot",
+   "offset": [
+    1.4,
+    9
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "kid_1",
+   "at": "spot",
+   "offset": [
+    2.6,
+    -1.5
+   ],
+   "gesture": "wave",
+   "face": "ball"
+  },
+  {
+   "do": "put_person",
+   "who": "kid_2",
+   "at": "spot",
+   "offset": [
+    2.4,
+    6.5
+   ],
+   "gesture": "clap",
+   "face": "ball"
+  },
+  {
+   "do": "put_person",
+   "who": "kid_3",
+   "at": "spot",
+   "offset": [
+    3.4,
+    3.0
+   ],
+   "gesture": "wave",
+   "face": "ball"
+  },
+  {
+   "do": "say",
+   "who": "kid_1",
+   "line": "ask_1",
+   "when": "near:30"
+  },
+  {
+   "do": "choice",
+   "who": "ball",
+   "text": "help",
+   "options": [
+    {
+     "text": "opt_play",
+     "goto": "play"
+    },
+    {
+     "text": "opt_take",
+     "goto": "take",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_no",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "play": [
+   {
+    "do": "say",
+    "who": "kid_1",
+    "line": "play_1",
+    "wait": false
+   },
+   {
+    "do": "kick",
+    "who": "ball",
+    "kid": "kid_1",
+    "gate": [
+     0,
+     9
+    ],
+    "fail": "leave"
+   }
+  ],
+  "goal": [
+   {
+    "do": "sound",
+    "name": "kid",
+    "who": "kid_2"
+   },
+   {
+    "do": "gesture",
+    "who": "kid_1",
+    "gesture": "clap"
+   },
+   {
+    "do": "gesture",
+    "who": "kid_2",
+    "gesture": "stretch"
+   },
+   {
+    "do": "gesture",
+    "who": "kid_3",
+    "gesture": "clap"
+   },
+   {
+    "do": "say",
+    "who": "kid_2",
+    "line": "goal_1"
+   },
+   {
+    "do": "say",
+    "who": "kid_1",
+    "line": "invite_1"
+   },
+   {
+    "do": "remember",
+    "fact": "scored",
+    "who": "kid_1",
+    "good": true
+   }
+  ],
+  "pass": [
+   {
+    "do": "gesture",
+    "who": "kid_1",
+    "gesture": "clap"
+   },
+   {
+    "do": "say",
+    "who": "kid_1",
+    "line": "pass_1"
+   },
+   {
+    "do": "say",
+    "who": "kid_3",
+    "line": "invite_1"
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "kid_1",
+    "good": true
+   }
+  ],
+  "take": [
+   {
+    "do": "remove",
+    "who": "ball",
+    "now": true
+   },
+   {
+    "do": "gesture",
+    "who": "kid_3",
+    "gesture": "cry"
+   },
+   {
+    "do": "say",
+    "who": "kid_1",
+    "line": "take_1"
+   },
+   {
+    "do": "remember",
+    "fact": "took_ball",
+    "who": "kid_1",
+    "good": false
+   }
+  ],
+  "leave": [
+   {
+    "do": "walk_to",
+    "who": "kid_1",
+    "at": "ball",
+    "speed": "run"
+   },
+   {
+    "do": "say",
+    "who": "kid_1",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "kid_1",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "helped",
+   "after_min": 20,
+   "do": "yard_knows",
+   "who": "kid_1",
+   "line": "later_1"
+  },
+  {
+   "if": "scored",
+   "after_min": 20,
+   "do": "yard_knows",
+   "who": "kid_1",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Amaki, to'pni tepib yuboring!",
+   "ru": "Дядя, пните мяч!"
+  },
+  "help": {
+   "uz": "To'p yo'lga chiqib ketdi",
+   "ru": "Мяч вылетел на дорогу"
+  },
+  "opt_play": {
+   "uz": "Tepaman",
+   "ru": "Пнуть"
+  },
+  "opt_take": {
+   "uz": "To'pni olib ketaman",
+   "ru": "Забрать мяч"
+  },
+  "opt_no": {
+   "uz": "Yo'q, shoshyapman",
+   "ru": "Нет, спешу"
+  },
+  "play_1": {
+   "uz": "Menga pas bering yoki sumkalar orasiga uring!",
+   "ru": "Пас мне или бейте между сумок!"
+  },
+  "goal_1": {
+   "uz": "Go-o-ol! Amaki haqiqiy futbolchi ekan!",
+   "ru": "Го-о-ол! Дядя настоящий футболист!"
+  },
+  "pass_1": {
+   "uz": "Zo'r pas! Rahmat, aka!",
+   "ru": "Классный пас! Спасибо, ака!"
+  },
+  "invite_1": {
+   "uz": "Ertaga ham keling, bizda darvozabon yo'q!",
+   "ru": "Приходите завтра, у нас вратаря нет!"
+  },
+  "take_1": {
+   "uz": "Hoy! Bu bizning to'pimiz-ku! Oyimga aytaman!",
+   "ru": "Эй! Это же наш мяч! Маме скажу!"
+  },
+  "sad_1": {
+   "uz": "Mayli, o'zim olaman...",
+   "ru": "Ладно, сам возьму..."
+  },
+  "later_1": {
+   "uz": "Aka, o'ynaymizmi? Bugun siz darvozabon!",
+   "ru": "Ака, поиграем? Сегодня вы на воротах!"
+  }
+ }
+}

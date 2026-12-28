@@ -1,0 +1,199 @@
+{
+ "id": "runaway_ram",
+ "kind": "road",
+ "mood": "funny",
+ "where": {
+  "type": "road_small",
+  "side": "kerb"
+ },
+ "when": {
+  "hours": [
+   7,
+   20
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "props": {
+  "sheep": {
+   "model": "sheep"
+  }
+ },
+ "signs": [],
+ "cast": {
+  "owner": {
+   "look": "chapan_bobo",
+   "voice": "m5",
+   "name": "Ergash bobo"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_prop",
+   "who": "sheep",
+   "model": "sheep",
+   "at": "spot",
+   "offset": [
+    -0.5,
+    14
+   ],
+   "yaw": 60
+  },
+  {
+   "do": "put_person",
+   "who": "owner",
+   "at": "spot",
+   "offset": [
+    2.4,
+    0
+   ],
+   "gesture": "wave",
+   "face": "sheep"
+  },
+  {
+   "do": "say",
+   "who": "owner",
+   "line": "ask_1",
+   "when": "near:35"
+  },
+  {
+   "do": "choice",
+   "who": "owner",
+   "text": "help",
+   "options": [
+    {
+     "text": "opt_help",
+     "goto": "help"
+    },
+    {
+     "text": "opt_no",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "help": [
+   {
+    "do": "say",
+    "who": "owner",
+    "line": "help_1",
+    "wait": false
+   },
+   {
+    "do": "herd",
+    "who": "owner",
+    "fail": "lost"
+   },
+   {
+    "do": "gesture",
+    "who": "owner",
+    "gesture": "clap",
+    "face": "player"
+   },
+   {
+    "do": "say",
+    "who": "owner",
+    "line": "thanks_1"
+   },
+   {
+    "do": "get",
+    "health": 50,
+    "text": "toast"
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "owner",
+    "good": true
+   },
+   {
+    "do": "say",
+    "who": "owner",
+    "line": "thanks_2"
+   }
+  ],
+  "lost": [
+   {
+    "do": "say",
+    "who": "owner",
+    "line": "lost_1"
+   },
+   {
+    "do": "remember",
+    "fact": "tried",
+    "who": "owner",
+    "good": true
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "owner",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "owner",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "helped",
+   "after_min": 20,
+   "do": "yard_knows",
+   "who": "owner",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Bolam, qo'yim qochdi, ushla!",
+   "ru": "Болам, баран сбежал, держи!"
+  },
+  "help": {
+   "uz": "Qo'y yo'lda yuribdi",
+   "ru": "Баран гуляет по дороге"
+  },
+  "opt_help": {
+   "uz": "Ushlab beraman",
+   "ru": "Помогу поймать"
+  },
+  "opt_no": {
+   "uz": "Yo'q, shoshyapman",
+   "ru": "Нет, спешу"
+  },
+  "toast": {
+   "uz": "Bir lagan osh yedingiz",
+   "ru": "Вы съели лаган плова"
+  },
+  "help_1": {
+   "uz": "Mashina bilan men tomonga hayda yoki piyoda ushla!",
+   "ru": "Гони его машиной ко мне или лови пешком!"
+  },
+  "thanks_1": {
+   "uz": "Ushladik! Tezligini qara, Neksiyadan ham chopqir!",
+   "ru": "Поймали! Ну и скорость, быстрее Нексии!"
+  },
+  "thanks_2": {
+   "uz": "Yur, bolam, osh tayyor. Bu qo'ydan emas, qo'rqma!",
+   "ru": "Пойдём, болам, плов готов. Не из этого барана, не бойся!"
+  },
+  "lost_1": {
+   "uz": "Mayli, qorni ochsa o'zi keladi.",
+   "ru": "Ладно, проголодается, сам придёт."
+  },
+  "sad_1": {
+   "uz": "Eh, tizzam og'rimasa o'zim yetardim!",
+   "ru": "Эх, не болело бы колено, сам бы догнал!"
+  },
+  "later_1": {
+   "uz": "Bolam, keldingmi? Osh damda, o'tir!",
+   "ru": "Болам, пришёл? Плов доходит, садись!"
+  }
+ }
+}

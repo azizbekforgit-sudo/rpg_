@@ -1,0 +1,227 @@
+{
+ "id": "grandma_bags",
+ "kind": "road",
+ "mood": "kind",
+ "where": {
+  "type": "road_big",
+  "side": "kerb",
+  "near": "avtobus_bekati"
+ },
+ "when": {
+  "hours": [
+   6,
+   22
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "props": {
+  "bag_1": {
+   "model": "safar_sumkasi"
+  },
+  "bag_2": {
+   "model": "xarid_savati"
+  }
+ },
+ "cast": {
+  "buvi": {
+   "look": "atlas_buvi",
+   "voice": "f3",
+   "name": "Hojar buvi"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_person",
+   "who": "buvi",
+   "at": "spot",
+   "offset": [
+    0.4,
+    2.4
+   ],
+   "gesture": "wave",
+   "yaw": 0
+  },
+  {
+   "do": "put_prop",
+   "who": "bag_1",
+   "model": "safar_sumkasi",
+   "at": "spot",
+   "offset": [
+    1.1,
+    2.3
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "bag_2",
+   "model": "xarid_savati",
+   "at": "spot",
+   "offset": [
+    -0.3,
+    2.4
+   ]
+  },
+  {
+   "do": "say",
+   "who": "buvi",
+   "line": "ask_1",
+   "when": "near:28"
+  },
+  {
+   "do": "choice",
+   "who": "buvi",
+   "text": "help",
+   "options": [
+    {
+     "text": "opt_ride",
+     "goto": "ride"
+    },
+    {
+     "text": "opt_no",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "ride": [
+   {
+    "do": "say",
+    "who": "buvi",
+    "line": "ride_1",
+    "wait": false
+   },
+   {
+    "do": "remove",
+    "who": "bag_1"
+   },
+   {
+    "do": "remove",
+    "who": "bag_2"
+   },
+   {
+    "do": "give_ride",
+    "who": "buvi",
+    "to": "home",
+    "far": [
+     300,
+     700
+    ],
+    "lines": [
+     "trip_1",
+     "trip_2",
+     "trip_3"
+    ],
+    "fail": "lost"
+   },
+   {
+    "do": "say",
+    "who": "buvi",
+    "line": "thanks_1"
+   },
+   {
+    "do": "get",
+    "health": 30,
+    "text": "toast"
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "buvi",
+    "good": true
+   }
+  ],
+  "lost": [
+   {
+    "do": "say",
+    "who": "buvi",
+    "line": "lost_1"
+   },
+   {
+    "do": "remember",
+    "fact": "left_halfway",
+    "who": "buvi",
+    "good": false
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "buvi",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "buvi",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "helped",
+   "after_min": 20,
+   "do": "yard_knows",
+   "who": "buvi",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Bolam, uyga tashlab qo'y, jon bolam!",
+   "ru": "Болам, подвези до дома, родной!"
+  },
+  "help": {
+   "uz": "Buvi ikki sumka bilan",
+   "ru": "Бабушка с двумя сумками"
+  },
+  "opt_ride": {
+   "uz": "O'tiring, buvijon, tekinga",
+   "ru": "Садитесь, буви, бесплатно"
+  },
+  "opt_no": {
+   "uz": "Yo'q, shoshyapman",
+   "ru": "Нет, спешу"
+  },
+  "toast": {
+   "uz": "Buvi yo'lga patir berdi",
+   "ru": "Бабушка дала в дорогу патыр"
+  },
+  "ride_1": {
+   "uz": "Voy, rahmat! Mashinangni yaqinroq qo'y, bolam.",
+   "ru": "Ой, спасибо! Подгони машину поближе, болам."
+  },
+  "trip_1": {
+   "uz": "Nevaramga olma oldim. Bozorda hammasi qimmat-ey!",
+   "ru": "Внуку яблок взяла. На базаре всё так дорого!"
+  },
+  "trip_2": {
+   "uz": "Uylanganmisan, bolam? Mahallada yaxshi qiz bor.",
+   "ru": "Женат, болам? У нас в махалле хорошая девушка есть."
+  },
+  "trip_3": {
+   "uz": "Avtobusni bir soat kutdim. O'zi kelmaydi.",
+   "ru": "Автобус час ждала. Не идёт и всё."
+  },
+  "thanks_1": {
+   "uz": "Rahmat, bolam! Mana senga patir, yo'lda yeysan.",
+   "ru": "Рахмат, болам! Вот тебе патыр, в дороге поешь."
+  },
+  "lost_1": {
+   "uz": "Mayli, bolam, avtobusni kutaman.",
+   "ru": "Ладно, болам, подожду автобус."
+  },
+  "sad_1": {
+   "uz": "Mayli, bolam, yo'ling oq bo'lsin.",
+   "ru": "Ладно, болам, доброй тебе дороги."
+  },
+  "later_1": {
+   "uz": "Buvimni olib kelgan yigit shu! Assalomu alaykum!",
+   "ru": "Это он бабушку привёз! Ассалому алейкум!"
+  }
+ }
+}

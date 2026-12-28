@@ -1,0 +1,372 @@
+{
+ "id": "spilled_bread",
+ "kind": "road",
+ "mood": "kind",
+ "where": {
+  "type": "road_small",
+  "side": "kerb"
+ },
+ "when": {
+  "hours": [
+   6,
+   20
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "over": {
+  "r": 3.0,
+  "goto": "over"
+ },
+ "props": {
+  "cart": {
+   "model": "aravacha"
+  },
+  "basket": {
+   "model": "non_savat"
+  },
+  "non_0": {
+   "model": "non"
+  },
+  "non_1": {
+   "model": "non"
+  },
+  "non_2": {
+   "model": "non"
+  },
+  "non_3": {
+   "model": "non"
+  },
+  "non_4": {
+   "model": "non"
+  },
+  "non_5": {
+   "model": "non"
+  },
+  "non_6": {
+   "model": "non"
+  },
+  "non_7": {
+   "model": "non"
+  }
+ },
+ "signs": [],
+ "cast": {
+  "baker": {
+   "look": "osh_paz",
+   "voice": "m5",
+   "name": "Hamid"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_prop",
+   "who": "cart",
+   "model": "aravacha",
+   "at": "spot",
+   "offset": [
+    1.6,
+    1.0,
+    0.45
+   ],
+   "yaw": 30
+  },
+  {
+   "do": "tip",
+   "who": "cart",
+   "deg": 85
+  },
+  {
+   "do": "put_prop",
+   "who": "basket",
+   "model": "non_savat",
+   "at": "spot",
+   "offset": [
+    2.4,
+    -1.2
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "baker",
+   "at": "spot",
+   "offset": [
+    2.6,
+    0.0
+   ],
+   "gesture": "cry",
+   "face": "spot"
+  },
+  {
+   "do": "put_prop",
+   "who": "non_0",
+   "model": "non",
+   "at": "spot",
+   "offset": [
+    0.6,
+    0.0
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "non_1",
+   "model": "non",
+   "at": "spot",
+   "offset": [
+    -0.77,
+    0.7
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "non_2",
+   "model": "non",
+   "at": "spot",
+   "offset": [
+    0.12,
+    -1.34
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "non_3",
+   "model": "non",
+   "at": "spot",
+   "offset": [
+    0.97,
+    1.26
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "non_4",
+   "model": "non",
+   "at": "spot",
+   "offset": [
+    -1.77,
+    -0.31
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "non_5",
+   "model": "non",
+   "at": "spot",
+   "offset": [
+    1.68,
+    -1.07
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "non_6",
+   "model": "non",
+   "at": "spot",
+   "offset": [
+    -0.56,
+    2.09
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "non_7",
+   "model": "non",
+   "at": "spot",
+   "offset": [
+    -1.07,
+    -2.06
+   ]
+  },
+  {
+   "do": "say",
+   "who": "baker",
+   "line": "ask_1",
+   "when": "near:32"
+  },
+  {
+   "do": "choice",
+   "who": "baker",
+   "text": "help",
+   "options": [
+    {
+     "text": "opt_pick",
+     "goto": "pick"
+    },
+    {
+     "text": "opt_no",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "pick": [
+   {
+    "do": "say",
+    "who": "baker",
+    "line": "pick_1",
+    "wait": false
+   },
+   {
+    "do": "remove",
+    "who": "non_0"
+   },
+   {
+    "do": "remove",
+    "who": "non_1"
+   },
+   {
+    "do": "remove",
+    "who": "non_2"
+   },
+   {
+    "do": "remove",
+    "who": "non_3"
+   },
+   {
+    "do": "remove",
+    "who": "non_4"
+   },
+   {
+    "do": "remove",
+    "who": "non_5"
+   },
+   {
+    "do": "remove",
+    "who": "non_6"
+   },
+   {
+    "do": "remove",
+    "who": "non_7"
+   },
+   {
+    "do": "mini",
+    "game": "collect",
+    "model": "non",
+    "count": 8,
+    "radius": 2.4,
+    "at": "spot",
+    "take": "take",
+    "title": "help",
+    "fail": "lost"
+   },
+   {
+    "do": "say",
+    "who": "baker",
+    "line": "thanks_1"
+   },
+   {
+    "do": "eat",
+    "model": "non",
+    "sec": 3,
+    "heal": 60
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "baker",
+    "good": true
+   },
+   {
+    "do": "say",
+    "who": "baker",
+    "line": "thanks_2"
+   }
+  ],
+  "over": [
+   {
+    "do": "say",
+    "who": "baker",
+    "line": "over_1"
+   },
+   {
+    "do": "remember",
+    "fact": "crushed",
+    "who": "baker",
+    "good": false
+   }
+  ],
+  "lost": [
+   {
+    "do": "say",
+    "who": "baker",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "left_halfway",
+    "who": "baker",
+    "good": false
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "baker",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "baker",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "helped",
+   "after_min": 20,
+   "do": "discount",
+   "who": "baker",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Voy, nonlarim! Bosib ketmang, aka!",
+   "ru": "Ой, лепёшки! Не наедьте, ака!"
+  },
+  "help": {
+   "uz": "Nonlar yo'lga sochilib ketdi",
+   "ru": "Лепёшки рассыпались по дороге"
+  },
+  "opt_pick": {
+   "uz": "Terishaman",
+   "ru": "Помогу собрать"
+  },
+  "opt_no": {
+   "uz": "Yo'q, shoshyapman",
+   "ru": "Нет, спешу"
+  },
+  "take": {
+   "uz": "Nonni olish",
+   "ru": "Поднять лепёшку"
+  },
+  "pick_1": {
+   "uz": "Rahmat, uka! Nonni yerda qoldirib bo'lmaydi.",
+   "ru": "Спасибо, ука! Нельзя хлебу на земле лежать."
+  },
+  "thanks_1": {
+   "uz": "Mana, issig'idan oling, hozirgina tandirdan!",
+   "ru": "Вот, берите горячую, только из тандыра!"
+  },
+  "thanks_2": {
+   "uz": "Qo'lingiz dard ko'rmasin, uka!",
+   "ru": "Пусть руки ваши не знают боли, ука!"
+  },
+  "over_1": {
+   "uz": "Non ustidan yurdi-ya! Uyat, uka, uyat!",
+   "ru": "По хлебу проехал! Стыдно, ука, стыдно!"
+  },
+  "sad_1": {
+   "uz": "Mayli, o'zim terib olaman...",
+   "ru": "Ладно, сам соберу..."
+  },
+  "later_1": {
+   "uz": "Uka, sizga non doim arzon!",
+   "ru": "Ука, для вас лепёшки всегда дешевле!"
+  }
+ }
+}
