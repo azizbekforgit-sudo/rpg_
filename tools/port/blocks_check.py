@@ -2,13 +2,13 @@
 """Проверка новых домов по числам, по всем домам из assets/blocks/places.json.
   python tools/port/blocks_check.py [другой places.json] [папка с копией assets]
 Нужна чистая карта в tools/port/streets_lib/cache (её делает build_streets.py). Печатает BLOCKS_OK или список и код 1."""
-import json, math, pathlib, pickle, re, sys, collections
+import json, math, pathlib, pickle, re, struct, sys, collections
 for _s in (sys.stdout, sys.stderr): _s.reconfigure(encoding='utf-8', errors='replace')
 import numpy as np, shapely
 from shapely import Polygon
 ROOT = pathlib.Path(__file__).resolve().parents[2]; CACHE = ROOT / 'tools/port/streets_lib/cache'
 sys.path.insert(0, str(ROOT / 'tools/port/streets_lib'))
-from raster import City
+from raster import City, outline
 import load
 from friend import houses as friend_parts
 
@@ -56,6 +56,46 @@ def doors(h):
     return [-h['length'] / 2 + s * (i + .5) + (-1 if i % 2 else 1) * (at + DOOR_X) for i in range(n)]
 
 
+def walls(folder):
+    """невидимые стены кусков карты: прямоугольники сверху, низ и верх"""
+    out = [np.zeros((0, 16))]; inside = load.hide()
+    for d in ('map', 'districts'):
+        for n in json.load(open(folder / d / 'index.json'))['chunks']:
+            f = folder / d / f'{n}.nvm'
+            if not f.exists():
+                continue
+            b = f.read_bytes(); g, ns = struct.unpack_from('<2I', b, 4); o = 12
+            for _ in range(g):
+                o += 16 + struct.unpack_from('<4I', b, o)[3] * 64
+            a = np.frombuffer(b, '<f4', ns * 16, o).reshape(-1, 16).astype(float)
+            if n != 'big':
+                ox, oz = (int(v) * 64. for v in n.split('_')); a[:, 3] += ox; a[:, 11] += oz
+            for k in range(3):               # у стен в базисе только поворот, размер лежит в 12..14
+                a[:, [k, 4 + k, 8 + k]] *= np.abs(a[:, [12 + k]])
+            if d == 'map' and len(a):        # как Hide.cut в игре: под новыми районами стены старой карты не строятся
+                wide, high, deep = (np.abs(a[:, k:k + 3]).sum(1) for k in (0, 4, 8))
+                gone = inside(a[:, 3], a[:, 11])
+                if n == 'big':               # большая деталь прячется только целиком
+                    for i in np.flatnonzero(gone):
+                        gx, gz = np.meshgrid(np.linspace(-.49, .49, int(wide[i] // 4) + 2), np.linspace(-.49, .49, int(deep[i] // 4) + 2))
+                        gone[i] = inside(a[i, 3] + wide[i] * gx.ravel(), a[i, 11] + deep[i] * gz.ravel()).all()
+                a = a[~(gone & ~((high < .6) & (np.minimum(wide, deep) > 30) & (a[:, 7] < 1)))]
+            out.append(a)
+    a = np.concatenate(out)
+    tall = np.abs(a[:, 4:7]).sum(1) / 2
+    return shapely.polygons(outline(a)[0]), a[:, 7] - tall, a[:, 7] + tall
+
+
+def body_box(h):
+    """место нового дома вместе с наружной башней"""
+    half, w = h['length'] / 2, h['width'] / 2
+    body = rect(h, -half, half, -w, w)
+    if abs(h['tower']) != 1:
+        return body
+    s = h['tower']
+    return body.union(rect(h, s * half, s * (half + TOWER_W), w - TOWER_D, w))
+
+
 def main():
     path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'assets/blocks/places.json'
     if not path.exists():
@@ -82,6 +122,10 @@ def main():
     solid = np.flatnonzero((nc.top > .6) & (nc.low < 2.0) & (now[:, 15] > .3) & (nc.area > .02) & (nc.area < 4000))
     solid_poly = shapely.polygons(nc.poly[solid]); tree = shapely.STRtree(solid_poly)
 
+    wall, wall_low, wall_top = walls(load.A); wall_tree = shapely.STRtree(wall)
+    boxes = [body_box(h) for h in H]; box_tree = shapely.STRtree(boxes)
+
+    now_names = {tuple(k): n for k, n in zip(np.round(P0[:, [3, 7, 11]] * 20).astype(int).tolist(), names)}
     bad = collections.defaultdict(list); shops = 0
     near_by = collections.defaultdict(list)      # соседнее здание стоит вплотную: дома не двигаем, это не ошибка
     solid_mid = now[solid][:, [3, 11]]
@@ -173,6 +217,15 @@ def main():
                    and solid_poly[j].intersection(front).area > .02]
             if hit:
                 (near_by if neighbour(h, hit) else bad)['перед дверью занято'].append(f'{hid} подъезд {n}: деталей {len(hit)}')
+            # проход от двери: 3 м наружу по ширине 0,8 м пусты, чей бы ни был мешающий предмет
+            way = rect(h, x - .4, x + .4, w + .05, w + 3.0); low, top = h['y'] + .35, h['y'] + 2.0
+            a = [j for j in tree.query(way, 'intersects') if nc.top[solid[j]] > low and nc.low[solid[j]] < top and solid_poly[j].intersection(way).area > .005]
+            b = [j for j in wall_tree.query(way, 'intersects') if wall_top[j] > low and wall_low[j] < top and wall[j].intersection(way).area > .005]
+            c_ = [H[j]['id'] for j in box_tree.query(way, 'intersects') if H[j]['id'] != hid and boxes[j].intersection(way).area > .005]
+            if a or b or c_:           # своё (крыльцо, мелочь самого дома) это ошибка, чужое здание не трогаем
+                mine = any(now_names.get(tuple(k), '').split(':')[0] == hid.split(':')[0] and nc.top[solid[j]] <= h['y'] + 1.3
+                           for j in a for k in [np.round(now[solid[j], [3, 7, 11]] * 20).astype(int).tolist()])
+                (bad if mine else near_by)['проход от двери занят'].append(f'{hid} подъезд {n}: деталей {len(a)}, стен {len(b)}, новые дома {c_}')
 
         a = rect(h, -half, half, -w, w).intersection(road).area
         if a > .5:
