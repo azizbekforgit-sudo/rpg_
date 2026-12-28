@@ -5,7 +5,8 @@ class_name SchoolKit
 ## на 1-м этаже гардероб, столовая, учительская и директор. У каждого торца лестница HouseStairs
 ## (развёрнута на PI, чтобы этажная площадка выходила в коридор). Мебель ставит SchoolFurniture по rooms() и lobby_spot().
 ## front (не NAN): главная вывеска на стороне -Z, под ней вторая дверь в этом X и проход шириной 2P в коридор.
-## Число считает tools/port/blocks.py: середина оконного пролёта между кабинетами.
+## Число считает tools/port/blocks.py. От 900 до 1100: дворовой двери нет, дверь под вывеской в X = front - 1000.
+## 2000: дверей нет совсем (в корпус входят через соседний). Разбирают yard_door() и sign_x().
 
 const H := 3.3
 const LOW := HouseStairs.LOW
@@ -39,6 +40,18 @@ static func material() -> ShaderMaterial:
 	return HouseKit.material()
 
 
+## есть ли дверь со двора
+static func yard_door(front: float) -> bool:
+	return is_nan(front) or front < 500.0
+
+
+## X двери под вывеской или NAN, если её нет
+static func sign_x(front: float) -> float:
+	if yard_door(front):
+		return front
+	return NAN if front > 1500.0 else front - 1000.0
+
+
 static func floor_y(f: int) -> float:
 	return LOW + H * f
 
@@ -57,6 +70,7 @@ static func layout(length: float, width: float) -> Dictionary:
 
 ## кабинеты этажа f слева направо: [x0, x1, вид]. На 1-м этаже проход от двери под вывеской свободен
 static func floor_rooms(l: Dictionary, f: int, front: float) -> Array:
+	front = sign_x(front)
 	var spans := [[l.xa, l.xb]]
 	if f == 0 and not is_nan(front):
 		spans = [[l.xa, front - PASS - T], [front + PASS + T, l.xb]]
@@ -148,10 +162,13 @@ static func stair_origins(_type: String, length: float, width: float, _sections 
 	return [Vector3(-x, 0, l.cell_z), Vector3(x, 0, l.cell_z)]
 
 
-## петли входных дверей: посередине двора и, если есть front, под вывеской (развёрнута, открывается наружу);
+## петли входных дверей: посередине двора (если есть) и, если есть дверь под вывеской, (развёрнута, открывается наружу);
 ## размеры проёма как у HouseKit, порог на floor_y(0)
 static func doors(_type: String, _length: float, width: float, _sections := 0, front := NAN) -> Array:
-	var out := [Transform3D(Basis.IDENTITY, Vector3(-HouseKit.DOOR_W / 2, LOW, width / 2 - 0.1))]
+	var out := []
+	if yard_door(front):
+		out.append(Transform3D(Basis.IDENTITY, Vector3(-HouseKit.DOOR_W / 2, LOW, width / 2 - 0.1)))
+	front = sign_x(front)
 	if not is_nan(front):
 		out.append(Transform3D(Basis(Vector3.UP, PI), Vector3(front + HouseKit.DOOR_W / 2, LOW, -width / 2 + 0.1)))
 	return out
@@ -183,6 +200,8 @@ static func solids(_type: String, floors: int, length: float, width: float, _sec
 	var z := width / 2
 	var d := HouseKit.DOOR_W / 2
 	var out := []
+	var yard := yard_door(front)
+	front = sign_x(front)
 	if is_nan(front):
 		_box(out, -x, x, 0, top, -z, -z + OUT)
 	else:
@@ -194,14 +213,18 @@ static func solids(_type: String, floors: int, length: float, width: float, _sec
 		out.append(HouseStairs._ramp(Vector3(front, LOW, -z - PORCH), Vector3(front, 0, -z - PORCH - RAMP), 2.6))
 	_box(out, -x, -x + OUT, 0, top, -z + OUT, z - OUT)
 	_box(out, x - OUT, x, 0, top, -z + OUT, z - OUT)
-	_box(out, -x, -d, 0, top, z - OUT, z)
-	_box(out, d, x, 0, top, z - OUT, z)
-	_box(out, -d, d, LOW + HouseKit.DOOR_H, top, z - OUT, z)
+	if yard:
+		_box(out, -x, -d, 0, top, z - OUT, z)
+		_box(out, d, x, 0, top, z - OUT, z)
+		_box(out, -d, d, LOW + HouseKit.DOOR_H, top, z - OUT, z)
+	else:
+		_box(out, -x, x, 0, top, z - OUT, z)
 	_box(out, -x + OUT, x - OUT, 0, LOW, -z + OUT, z - OUT) # пол 1-го этажа
-	_box(out, -d, d, 0, LOW, z - OUT, z) # порог
 	_box(out, -x + OUT, x - OUT, roof - 0.2, roof, -z + OUT, z - OUT)
-	_box(out, -1.3, 1.3, 0, LOW, z, z + PORCH)
-	out.append(HouseStairs._ramp(Vector3(0, LOW, z + PORCH), Vector3(0, 0, z + PORCH + RAMP), 2.6))
+	if yard:
+		_box(out, -d, d, 0, LOW, z - OUT, z) # порог
+		_box(out, -1.3, 1.3, 0, LOW, z, z + PORCH)
+		out.append(HouseStairs._ramp(Vector3(0, LOW, z + PORCH), Vector3(0, 0, z + PORCH + RAMP), 2.6))
 	out.append_array(_inner(floors, length, width, front))
 	return out
 
@@ -266,8 +289,10 @@ static func walk_path(_type: String, floors: int, length: float, width: float, _
 	var z := width / 2
 	var sx: float = -(l.x_in - HouseStairs.W / 2)
 	var row: float = l.zf - 0.72
+	var yard := yard_door(front)
+	front = sign_x(front)
 	var at := 0.0 if is_nan(front) else front
-	var side := 1.0 if is_nan(front) else -1.0
+	var side := 1.0 if is_nan(front) and yard else -1.0
 	var out := [Vector3(at, 0, side * (z + PORCH + RAMP + 0.6)), Vector3(at, LOW, side * (z + PORCH / 2)), Vector3(at, LOW, row),
 		Vector3(l.xa + 0.5, LOW, row), Vector3(sx, LOW, row)]
 	for p: Vector3 in HouseStairs.path(floors, H).slice(2):
@@ -304,13 +329,14 @@ static func section(_type: String, floors: int, lod: int, part: String) -> Array
 	var d := HouseKit.DOOR_W / 2
 	var sill := LOW + HouseKit.DOOR_H
 	var front := p[3].to_float() if p.size() > 3 else NAN
-	var at := {1: 0.0} ## сторона -> X двери на ней
+	var at := {} ## сторона -> X двери на ней
+	if yard_door(front):
+		at[1] = 0.0
+	front = sign_x(front)
 	if not is_nan(front):
 		at[-1] = front
 	for s: int in [1, -1]:
-		var door_bay := -1
-		if at.has(s):
-			door_bay = clampi(floori((at[s] + x) / bay), 0, n - 1)
+		var door_x: float = at.get(s, INF) ## пролёты, задетые дверью, на 1-м этаже без окна
 		if lod == 0:
 			_front(b, s, -x, x, 0, LOW, z, 0, HouseKit.PLINTH, HouseKit.FIXED)
 			for i in n:
@@ -318,10 +344,10 @@ static func section(_type: String, floors: int, lod: int, part: String) -> Array
 				var c := a + bay / 2
 				for f in floors:
 					var y := floor_y(f)
-					if f == 0 and i == door_bay:
-						_wall(b, s, a, at[s] - d, y, y + H, z)
-						_wall(b, s, at[s] + d, a + bay, y, y + H, z)
-						_wall(b, s, at[s] - d, at[s] + d, sill, y + H, z)
+					if f == 0 and a < door_x + d and a + bay > door_x - d:
+						_wall(b, s, a, minf(door_x - d, a + bay), y, y + H, z)
+						_wall(b, s, maxf(door_x + d, a), a + bay, y, y + H, z)
+						_wall(b, s, maxf(a, door_x - d), minf(a + bay, door_x + d), sill, y + H, z)
 					else:
 						_window(b, s, a, a + bay, y, c, half, z, f * 64 + i + (32 if s < 0 else 0))
 			_wall(b, s, -x, x, roof, top, z)
@@ -340,9 +366,9 @@ static func section(_type: String, floors: int, lod: int, part: String) -> Array
 					_front(b, s, -x + 0.6, x - 0.6, y + 1.0, y + 2.6, z, 0.02, Color.WHITE, HouseKit.GLASS, f + (8 if s < 0 else 0))
 					continue
 				for i in n:
-					if f == 0 and i == door_bay:
-						continue
 					var c := -x + bay * (i + 0.5)
+					if f == 0 and c - half < door_x + d and c + half > door_x - d:
+						continue
 					_front(b, s, c - half, c + half, y + 0.9, y + 2.7, z, 0.02, Color.WHITE, HouseKit.GLASS, f * 64 + i + (32 if s < 0 else 0))
 		# бортик изнутри
 		_front(b, -s, -x, x, roof, top, z, -(2 * z - 0.25), HouseKit.CONCRETE, HouseKit.FIXED)
@@ -461,7 +487,9 @@ static func _storey(type: String, f: int, floors: int, length: float, width: flo
 	b.flat(-side, side, zc, zf, 0.005, FLOOR, HouseKit.INSIDE)
 	b.under(l.xa, l.xb, zc, zf, CEIL, HouseKit.WHITE, HouseKit.INSIDE)
 	var d := HouseKit.DOOR_W / 2
-	if f == 0:
+	var yard := yard_door(front)
+	front = sign_x(front)
+	if f == 0 and yard:
 		_paint(b, Vector2(l.xa, zf), Vector2(-d, zf), 0, CEIL, Vector3(0, 0, -1))
 		_paint(b, Vector2(d, zf), Vector2(l.xb, zf), 0, CEIL, Vector3(0, 0, -1))
 		_paint(b, Vector2(-d, zf), Vector2(d, zf), HouseKit.DOOR_H, CEIL, Vector3(0, 0, -1))
@@ -469,7 +497,7 @@ static func _storey(type: String, f: int, floors: int, length: float, width: flo
 		_paint(b, Vector2(l.xa, zf), Vector2(l.xb, zf), 0, CEIL, Vector3(0, 0, -1))
 	var x: float = l.xa + 1.6
 	while x < l.xb - 1.4:
-		if f > 0 or absf(x) > 1.8:
+		if f > 0 or not yard or absf(x) > 1.8:
 			_pane(b, x, zf - 0.01, -1.0)
 		x += BAY
 	# задняя стена коридора: проёмы кабинетов и закрытые двери
