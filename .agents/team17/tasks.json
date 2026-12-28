@@ -1,5 +1,5 @@
 {
- "phase": 1,
+ "phase": 2,
  "names": {
   "1": "Главные ошибки",
   "2": "Остальные ошибки"
@@ -10,128 +10,138 @@
    "who": "A1",
    "phase": 1,
    "text": "Ошибка 1. Подробно: docs/plan17/PLAN.md, задача 1",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 2,
    "who": "A1",
    "phase": 1,
    "text": "Ошибка 5. Подробно: docs/plan17/PLAN.md, задача 2",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 3,
    "who": "A1",
    "phase": 1,
    "text": "Ошибка 13. Подробно: docs/plan17/PLAN.md, задача 3",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 4,
    "who": "A2",
    "phase": 1,
    "text": "Ошибка 6: меню, пауза, настройки. Подробно: docs/plan17/PLAN.md, задача 4",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 5,
    "who": "A2",
    "phase": 1,
    "text": "Ошибка 6: магазин, банк, автосалон, гудки и багажник. Подробно: docs/plan17/PLAN.md, задача 5",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 6,
    "who": "A3",
    "phase": 1,
    "text": "Ошибка 2: сначала D8, потом G7 и школы из списка. В `blocks_check.py` добавь проверку: от двери наружу 3 м свободно по ширине 0,8 м. Подробно: docs/plan17/PLAN.md, задача 6",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 7,
    "who": "A3",
    "phase": 1,
    "text": "Ошибка 10. Подробно: docs/plan17/PLAN.md, задача 7",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 8,
    "who": "A4",
    "phase": 1,
    "text": "Ошибка 4. Смерть от падения идёт обычным путём `hurt`. Телепорт, миссии и посадка в машину урон не дают. Подробно: docs/plan17/PLAN.md, задача 8",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 9,
    "who": "A4",
    "phase": 1,
    "text": "Ошибка 7. Подробно: docs/plan17/PLAN.md, задача 9",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 10,
    "who": "A1",
    "phase": 2,
    "text": "Ошибка 12. Подробно: docs/plan17/PLAN.md, задача 10",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 11,
    "who": "A1",
    "phase": 2,
    "text": "Ошибки 16 и 17. Подробно: docs/plan17/PLAN.md, задача 11",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 12,
    "who": "A2",
    "phase": 2,
    "text": "Ошибка 15. Подробно: docs/plan17/PLAN.md, задача 12",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 13,
    "who": "A2",
    "phase": 2,
    "text": "Ошибка 6: `room_text.gd` и `room_use.gd`. Подробно: docs/plan17/PLAN.md, задача 13",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 14,
    "who": "A3",
    "phase": 2,
    "text": "Ошибка 3. Проход из двери в холл свободен, `walk_path` тоже дополни. Подробно: docs/plan17/PLAN.md, задача 14",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 15,
    "who": "A3",
    "phase": 2,
    "text": "Ошибки 9 и 11. Подробно: docs/plan17/PLAN.md, задача 15",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 16,
    "who": "A4",
    "phase": 2,
    "text": "Ошибка 8. Соперник не телепортируется и не едет быстрее 135 км/ч. Подробно: docs/plan17/PLAN.md, задача 16",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 17,
    "who": "A4",
    "phase": 2,
    "text": "Ошибка 14. Подробно: docs/plan17/PLAN.md, задача 17",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 18,
    "who": "A4",
    "phase": 2,
    "text": "Старые проверки ждут старую карту: `test_s1_lamps`, `test_s1_look`, `test_s1_props`, `test_s1_trees`, `test_s4_graph`, `test_a5_punch`. Поправь ожидания по нынешним файлам, саму игру под них не меняй. Подробно: docs/plan17/PLAN.md, задача 18",
-   "status": "todo"
+   "status": "done"
   }
  ],
- "alive": {},
- "seen": {}
+ "alive": {
+  "A1": 1798449174.1947966,
+  "A2": 1798449003.6687186,
+  "A3": 1798449326.9751492,
+  "A4": 1798449285.9821246
+ },
+ "seen": {
+  "A1": 24,
+  "A2": 23,
+  "A3": 26,
+  "A4": 24
+ }
 }
