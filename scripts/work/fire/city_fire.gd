@@ -96,7 +96,7 @@ func _scene(kind: String) -> void:
 func play(dt: float) -> void:
 	var left: Array = water.alive()
 	part = clampf(1.0 - float(left.size()) / maxf(1.0, _count), 0.0, 1.0)
-	if act not in ["drive", "down", "thanks"]:
+	if act not in ["drive", "down", "thanks"] and not hiding: # от милиции прячется: огонь ждёт
 		_clock += dt
 		water.grow(GROW * dt)
 		if _clock >= SPREAD * (_spread + 1) and _spread < data.spread.size() and not left.is_empty():
@@ -111,6 +111,9 @@ func play(dt: float) -> void:
 				once(str(_owner), "fire_" + str(data.kind))
 				go_park(2)
 		"park":
+			if left.is_empty(): # потушил, не доставив машину
+				_done()
+				return
 			if not parked():
 				return
 			if ladder:
@@ -124,6 +127,11 @@ func play(dt: float) -> void:
 				go("top", 4, "fire_top", 300.0)
 			elif strayed():
 				go_park(2)
+		"top" when not ladder.top() and not left.is_empty(): # машину увезли, герой снова на земле
+			if ladder.ready_car():
+				go_ladder(3, "fire_climb")
+			else:
+				go_park(2)
 		"cannon", "foot", "top":
 			_fight(left, near_)
 		"down":
@@ -133,7 +141,7 @@ func play(dt: float) -> void:
 
 func _fight(left: Array, near_: Dictionary) -> void:
 	if left.is_empty():
-		if act == "top": # герой сам спускается, платим уже на земле
+		if act == "top" and ladder.top(): # герой сам спускается, платим уже на земле
 			go("down", 4, "fire_down")
 			ladder.fold()
 			ladder.down()

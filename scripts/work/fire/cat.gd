@@ -80,6 +80,9 @@ func play(dt: float) -> void:
 				go("take", 3, "cat_climb")
 				work.aim(_high)
 				once("player", "cat_calm")
+		"take":
+			if not ladder.top(): # машину увезли, герой снова на земле
+				go_ladder(3, "cat_climb") if ladder.ready_car() else go_park(2)
 		"down":
 			if ladder.phase == "" and ground_zone.is_empty(): # спустился
 				var n: Variant = npc(_kid)
@@ -111,6 +114,9 @@ func _give() -> void:
 	if things and things.hands and things.hands.held == _cat:
 		things.hands.give()
 		add_child(_cat)
+	if not is_instance_valid(_cat): # взял в руки другое, и кот пропал
+		_cat = Props.build("cat")
+		own(_cat)
 	var n: Variant = npc(_kid)
 	_cat.global_position = (n.pos if n != null else _low) + Vector3(0.5, 0, 0)
 	work.say(str(_kid), "cat_thanks")

@@ -12,6 +12,7 @@ var _carry := false
 var _away := Vector3.ZERO
 var _spent := 0.0
 var _big := false
+var _put_down := false ## сел в машину с водителем на руках: тот ждёт на земле
 
 
 func begin() -> void:
@@ -47,7 +48,7 @@ func _hood() -> Vector3:
 func play(dt: float) -> void:
 	if not is_instance_valid(_car):
 		return
-	if act not in ["drive", "park"]:
+	if act not in ["drive", "park"] and not hiding:
 		_spent += dt
 	if _spent > BOOM and not _big:
 		_big = true
@@ -61,10 +62,16 @@ func play(dt: float) -> void:
 				go_park(2)
 		"park":
 			if parked():
+				_car.halt() # стоит как вкопанная: дверь не уедет от круга
 				go("door", 3, "crash_door", 240.0)
 				walk_zone(_door())
+		"door":
+			var gone: Vector3 = _door() - ground_zone.pos
+			if Vector2(gone.x, gone.z).length() > 0.7: # машину всё-таки толкнули: круг за дверью
+				walk_zone(_door())
 		"carry":
-			_hold_man()
+			if not _hold_man():
+				return
 			if hero().global_position.distance_to(_car.global_position) >= AWAY * 0.8 and near(ground_zone.pos, 1.5):
 				_lay()
 		"engine":
@@ -117,13 +124,29 @@ func _free_away() -> Vector3:
 	return _away
 
 
-## водитель на руках: лежит перед героем на высоте груди
-func _hold_man() -> void:
+## водитель на руках: лежит перед героем на высоте груди. false: лежит на земле, герой за рулём или ещё не вернулся
+func _hold_man() -> bool:
 	var player := hero()
 	var turn := Basis(Vector3.UP, player.yaw)
 	var people := game.sys("people")
+	var n: Variant = npc(_man)
+	if n == null:
+		return false
+	if player.seated():
+		if not _put_down:
+			_put_down = true
+			people.place(_man, floor_at(n.pos), n.yaw)
+			people.set_state(_man, "Down")
+		walk_zone(n.pos)
+		return false
+	if _put_down:
+		if not near(n.pos, 1.6):
+			return false
+		_put_down = false
+		walk_zone(_free_away())
 	people.place(_man, player.global_position + turn * Vector3(0.75, 0.85, -0.5), player.yaw + PI / 2)
 	people.set_state(_man, "Down")
+	return true
 
 
 func _lay() -> void:

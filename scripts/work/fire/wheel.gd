@@ -43,6 +43,12 @@ func play(_dt: float) -> void:
 				count("wheel_climb", _saved, 3)
 			elif strayed():
 				go_park(2)
+		"take":
+			if not ladder.top(): # машину увезли, герой снова на земле
+				if ladder.ready_car():
+					_next()
+				else:
+					go_park(2)
 		"down":
 			_bring()
 

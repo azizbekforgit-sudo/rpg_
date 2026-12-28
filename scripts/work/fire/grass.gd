@@ -65,11 +65,12 @@ func play(dt: float) -> void:
 			go_park(2)
 		return
 	if act == "park":
-		if parked():
+		if parked() or left.is_empty():
 			work.radio("grass_wind")
 			go("fight", 3, "grass_fight", 300.0)
 		return
-	_wind -= dt
+	if not hiding:
+		_wind -= dt
 	if _wind <= 0.0:
 		_wind = WIND
 		if not left.is_empty() and _jumped < JUMPS and not _free.is_empty():

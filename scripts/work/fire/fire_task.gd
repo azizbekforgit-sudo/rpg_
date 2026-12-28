@@ -26,6 +26,7 @@ var _trail: Array[Vector3] = [] ## где прошёл герой: по нему
 var _hold := 0.0
 var _hold_on := false
 var _hold_done := Callable()
+var _hold_from := Vector3.ZERO ## где герой начал держать: отошёл, сначала
 var _ending_in := -1.0
 var _pay := 1.0
 var _said := {}
@@ -240,13 +241,14 @@ func end() -> void:
 func hold(done: Callable) -> void:
 	_hold_on = true
 	_hold = 0.0
+	_hold_from = hero().global_position
 	_hold_done = done
 
 
 func _holding(dt: float) -> void:
 	if not _hold_on:
 		return
-	if not (Game.testing or Input.is_action_pressed("interact")):
+	if not (Game.testing or Input.is_action_pressed("interact")) or hero().seated() or not near(_hold_from, 1.0):
 		_hold_on = false
 		return
 	_hold += dt

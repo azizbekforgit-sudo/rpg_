@@ -75,7 +75,7 @@ func _people() -> void:
 
 
 func play(dt: float) -> void:
-	if act not in ["drive", "park"]:
+	if act not in ["drive", "park"] and not hiding:
 		_spent += dt
 	var windows: Array = water.alive(true)
 	var rooms: Array = water.alive(false)
@@ -91,7 +91,7 @@ func play(dt: float) -> void:
 					once("teacher", "school_window")
 				go_park(2, "school_park")
 		"park":
-			if parked():
+			if parked() or windows.is_empty():
 				go("windows", 2, "school_cannon", 240.0)
 		"windows":
 			if windows.is_empty():

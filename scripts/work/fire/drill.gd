@@ -47,7 +47,7 @@ func _make_hose() -> void:
 
 
 func play(dt: float) -> void:
-	if _going:
+	if _going and not hiding:
 		_run += dt
 		work.clock(maxf(0.1, SLOW - _run))
 	match act:
@@ -64,6 +64,9 @@ func play(dt: float) -> void:
 			if ladder.phase == "" and hero().global_position.distance_to(ladder.exit_to) < 1.5: # сам сошёл в окно
 				go("doll", 4, "drill_up", 150.0)
 				walk_zone(_p.doll)
+		"doll":
+			if ladder.phase == "" and hero().global_position.y < ladder.exit_to.y - 1.5: # выпал из окна
+				go_ladder(4, "drill_up", 150.0)
 		"leave":
 			if ladder.phase == "" and hero().global_position.y < _p.finish.y + 1.5:
 				go("finish", 6, "drill_down", 150.0)
