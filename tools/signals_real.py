@@ -302,8 +302,35 @@ def hide():
                         have[cx, cz] = rows
                     for a, y, b, sz in have[cx, cz]:
                         if math.hypot(a-x, b-z) < 6.5 and (sz in LENS and y > 2 or sz in KIND and abs(KIND[sz]-y) < .12): out.add((round(a, 2), round(y, 2), round(b, 2))); seen.add(i)
+    near = leftovers() - out; out |= near
     json.dump([list(p) for p in sorted(out)], open(A/'signals_hide.json', 'w', encoding='utf-8'), separators=(',', ':'))
-    print(f'Старых светофоров карты {len(P)}, детали нашлись у {len(seen)}, спрятать деталей {len(out)}.')
+    print(f'Старых светофоров карты {len(P)}, детали нашлись у {len(seen)}, спрятать деталей {len(out)} (из них рядом с новыми без записи в prop_index {len(near)}).')
+
+# план 18, задача 7: светофоры новых районов и арки, которых нет в prop_index. Детали по размерам
+HEADS = {(.34,.42,1.2),(.35,.42,1.2),(.35,.4,1.1),(.3,.34,1.0),(.3,.4,.7)}
+DARK = {(.18,.18,6.2),(.2,.2,6.2),(.2,.2,6.4),(.14,.14,3.61),(.14,.14,4.0),(.14,.14,5.51),(.14,.14,6.0),(.14,.14,7.0)}
+BARE = {(.2,.2,6.4),(.14,.14,7.0),(.05,.26,.26)}   # арки и линзы, у которых голову уже спрятали: тоже опорные
+LAMP = {(.12,.12,.12),(.12,.26,.26),(.05,.24,.24),(.05,.26,.26),(.05,.28,.28),(.04,.22,.22)}
+
+def leftovers():
+    """детали старых светофоров, стоящих рядом (25 м) с новыми столбами из signals.json"""
+    J = json.load(open(A/'signals.json', encoding='utf-8'))['junctions']
+    new = [p for j in J for w in j['ways'] for p in ([w['mast']] if 'mast' in w else w['poles'])] + [h for j in J for c in j['walks'] for h in c['heads']]
+    close = lambda x, z, r, pts: any(math.hypot(x-p[0], z-p[1]) < r for p in pts)
+    rows = []
+    for d in ('map', 'districts'):
+        for cx, cz in {(int((p[0]+e)//64), int((p[1]+f)//64)) for p in new for e in (-40, 0, 40) for f in (-40, 0, 40)}:
+            f = ROOT/'assets'/d/f'{cx}_{cz}.nvm'
+            if not f.exists(): continue
+            raw = f.read_bytes(); c, k = struct.unpack_from('<2I', raw, 4); o = 12
+            for _ in range(c):
+                m = struct.unpack_from('<4I', raw, o)[3]; o += 16
+                for q in struct.iter_unpack('<16f', raw[o:o+m*64]):
+                    rows.append((q[3]+cx*64, q[7], q[11]+cz*64, tuple(sorted(round(math.sqrt(sum(q[a+4*b]**2 for b in range(3))), 2) for a in range(3))), sum(q[12:15])))
+                o += m*64
+    heads = [(r[0], r[2]) for r in rows if (r[3] in HEADS or r[3] in BARE and r[1] > 2) and r[4] < .2 and close(r[0], r[2], 32, new)]
+    return {(round(x, 2), round(y, 2), round(z, 2)) for x, y, z, sz, col in rows
+            if (sz in HEADS | DARK and col < .2 or sz in LAMP and y > 2) and close(x, z, 8.5, heads) and close(x, z, 30, new)}
 
 def main():
     if '--hide' in sys.argv: hide(); return
