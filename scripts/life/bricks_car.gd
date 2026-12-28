@@ -371,7 +371,7 @@ func _make_rope() -> MeshInstance3D:
 	box.material = m
 	var out := MeshInstance3D.new()
 	out.mesh = box
-	game.add_child(out)
+	run.life.add_child(out)
 	_own.append(out)
 	return out
 
@@ -739,7 +739,7 @@ func _wet() -> String:
 		m.albedo_color = Color(0.75, 0.9, 1.0)
 		bit.material = m
 		drops.mesh = bit
-		game.add_child(drops)
+		run.life.add_child(drops)
 		drops.global_position = at + Vector3.UP * 0.8
 		drops.set_meta("wet", true)
 		_own.append(drops)
@@ -761,7 +761,7 @@ func _puddle(at: Vector3) -> void:
 	disc.bottom_radius = 1.3
 	disc.height = 0.012
 	disc.radial_segments = 9
-	var out := Convoy._add(game, disc, Color(0.22, 0.3, 0.38, 0.45), at + Vector3.UP * 0.02)
+	var out := Convoy._add(run.life, disc, Color(0.22, 0.3, 0.38, 0.45), at + Vector3.UP * 0.02)
 	var m := disc.material as StandardMaterial3D
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.1

@@ -1,0 +1,234 @@
+{
+ "id": "wedding_convoy",
+ "kind": "road",
+ "mood": "noisy",
+ "where": {
+  "type": "road_big",
+  "side": "kerb"
+ },
+ "when": {
+  "hours": [
+   10,
+   22
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "guest": {
+   "look": "man_40",
+   "voice": "m2",
+   "name": "Farhod"
+  }
+ },
+ "steps": [
+  {
+   "do": "convoy",
+   "cars": 6,
+   "far": [
+    450,
+    1000
+   ],
+   "fail": "end"
+  },
+  {
+   "do": "put_person",
+   "who": "guest",
+   "at": "convoy_5",
+   "offset": [
+    2.6,
+    -9
+   ],
+   "gesture": "wave"
+  },
+  {
+   "do": "walk_to",
+   "who": "guest",
+   "at": "convoy_5",
+   "offset": [
+    2.6,
+    -2
+   ],
+   "speed": "run",
+   "wait": false
+  },
+  {
+   "do": "say",
+   "who": "guest",
+   "line": "ask_1",
+   "when": "near:35",
+   "wait": false
+  },
+  {
+   "do": "choice",
+   "text": "help",
+   "options": [
+    {
+     "text": "opt_join",
+     "goto": "join",
+     "need": "in_car"
+    },
+    {
+     "text": "opt_guest",
+     "goto": "guest",
+     "need": "in_car"
+    },
+    {
+     "text": "opt_no",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "join": [
+   {
+    "do": "follow_convoy",
+    "cheer": "cheer_1",
+    "overtake": "over_1",
+    "fail": "lost"
+   },
+   {
+    "do": "goto",
+    "to": "party"
+   }
+  ],
+  "guest": [
+   {
+    "do": "say",
+    "who": "guest",
+    "line": "guest_1",
+    "wait": false
+   },
+   {
+    "do": "give_ride",
+    "who": "guest",
+    "to": "convoy",
+    "lines": [
+     "trip_1",
+     "trip_2"
+    ],
+    "fail": "lost"
+   },
+   {
+    "do": "say",
+    "who": "guest",
+    "line": "thanks_1",
+    "wait": false
+   },
+   {
+    "do": "get",
+    "money": 30000
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "guest",
+    "good": true
+   },
+   {
+    "do": "goto",
+    "to": "party"
+   }
+  ],
+  "party": [
+   {
+    "do": "feast"
+   },
+   {
+    "do": "get",
+    "health": 50,
+    "text": "toast"
+   },
+   {
+    "do": "remember",
+    "fact": "at_wedding",
+    "who": "guest",
+    "good": true
+   }
+  ],
+  "lost": [
+   {
+    "do": "follow_convoy",
+    "quiet": true
+   }
+  ],
+  "leave": [
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "guest",
+    "good": false
+   },
+   {
+    "do": "follow_convoy",
+    "quiet": true
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "at_wedding",
+   "after_min": 5,
+   "do": "radio_mention",
+   "who": "guest",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Aka, to'yga kech qoldim, yetkazing!",
+   "ru": "Ака, опоздал на свадьбу, догоним!"
+  },
+  "help": {
+   "uz": "To'y karvoni ketyapti",
+   "ru": "Едет свадебная колонна"
+  },
+  "opt_join": {
+   "uz": "Karvonga qo'shilaman",
+   "ru": "Пристроюсь в хвост"
+  },
+  "opt_guest": {
+   "uz": "Mehmonni olib ketaman",
+   "ru": "Подвезу гостя"
+  },
+  "opt_no": {
+   "uz": "O'z yo'limga ketaman",
+   "ru": "Поеду своей дорогой"
+  },
+  "cheer_1": {
+   "uz": "Chal, aka, chal! Bugun bizda to'y!",
+   "ru": "Гуди, ака, гуди! У нас сегодня свадьба!"
+  },
+  "over_1": {
+   "uz": "Hoy, kelindan oldin qayoqqa?!",
+   "ru": "Эй, куда вперёд невесты?!"
+  },
+  "guest_1": {
+   "uz": "Galstuk bog'laguncha hamma ketib qolibdi!",
+   "ru": "Пока галстук завязывал, все уехали!"
+  },
+  "trip_1": {
+   "uz": "Kuyov sinfdoshim. Kelin esa undan ikki barobar aqlli!",
+   "ru": "Жених мой одноклассник. А невеста вдвое его умнее!"
+  },
+  "trip_2": {
+   "uz": "Signal chaling, aka, bizni eshitishsin!",
+   "ru": "Гудите, ака, пусть нас слышат!"
+  },
+  "thanks_1": {
+   "uz": "Ulgurdik! Siz ham mehmonsiz, qochib ketmang!",
+   "ru": "Успели! Вы тоже гость, не убегайте!"
+  },
+  "toast": {
+   "uz": "To'y oshi yedingiz",
+   "ru": "Вас накормили свадебным пловом"
+  },
+  "later_1": {
+   "uz": "Bugun shaharda to'y bo'ldi. Karvonga qo'shilgan notanish haydovchiga kelin-kuyov rahmat aytishdi!",
+   "ru": "Сегодня в городе гуляла свадьба. Незнакомому водителю, который ехал в колонне, молодые передают спасибо!"
+  }
+ }
+}

@@ -19,6 +19,7 @@ const LOST_FOR := 12.0 ## с
 const SHAKEN := 1.5 ## с после удара машина сама по себе
 const STUCK := 30.0 ## с на месте: дорогу не освободили
 const HAIRPIN := 1500.0 ## studs: на столько длиннее объезд, лишь бы не крутой разворот
+const WAVE := 3.0 ## с машут игроку
 const PARTY := 30.0 ## с праздника
 const RIBBON := [Color(0.93, 0.2, 0.38), Color(1.0, 0.85, 0.3)]
 # ==============================
@@ -42,6 +43,7 @@ var _honk := 1.0
 var _stuck := 0.0
 var _behind := 0.0
 var _party := 0.0
+var _wave := 0.0 ## с: ещё машут
 var _dance := 0.0
 var _guests: Array = []
 var _music: AudioStreamPlayer3D
@@ -305,6 +307,9 @@ func move(dt: float) -> void:
 		pull(car, p[1] * _speed + (off * 1.2).limit_length(4.0), p[1])
 	if not arrived:
 		_horns(dt)
+	if _wave > 0.0:
+		_wave -= dt
+		_drivers_pose("car_drive" if _wave <= 0.0 else ("car_wave_1" if fmod(_wave, 0.6) < 0.3 else "car_wave_2"))
 	_watch_player(dt)
 	run.spot = middle()
 
@@ -337,9 +342,19 @@ func _horns(dt: float) -> void:
 		(cars.pick_random() as Car).extras.horn()
 
 
+## игрок погудел: все гудят в ответ и машут из окон
 func honk_all() -> void:
+	_wave = WAVE
 	for car: Car in cars:
 		car.extras.horn()
+
+
+func _drivers_pose(pose: String) -> void:
+	var people := game.sys("people")
+	for i in cars.size():
+		var n: Variant = people.get_npc(run.person("convoy_%d_driver" % i)) if people else null
+		if n != null and n.seat >= 0:
+			n.anim = pose
 
 
 ## где игрок: в хвосте, впереди или отстал
@@ -464,7 +479,7 @@ func party_start() -> void:
 	_music.bus = &"World"
 	_music.unit_size = 12.0
 	_music.max_distance = 90.0
-	game.add_child(_music)
+	run.life.add_child(_music)
 	_music.global_position = middle_ + Vector3.UP * 1.5
 	_music.play()
 	_party = PARTY
@@ -476,7 +491,7 @@ func _hand_horn(at: Vector3, to: Vector3, size: float) -> void:
 	if not ResourceLoader.exists(file):
 		return
 	var horn: Node3D = (load(file) as PackedScene).instantiate()
-	game.add_child(horn)
+	run.life.add_child(horn)
 	var look := (to - at).normalized()
 	horn.global_transform = Transform3D(Basis.looking_at((look + Vector3.UP * 0.55).normalized()).scaled(Vector3.ONE * size), at + Vector3.UP * (1.45 + 0.35 * size) + look * (0.25 + 0.95 * size))
 	_props.append(horn)
