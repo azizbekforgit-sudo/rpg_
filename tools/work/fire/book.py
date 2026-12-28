@@ -82,7 +82,7 @@ tasks = [
         lot('booth', 'booth', -607.5, 1352.5, [(-.6, 1.6, -1.35, False), (.7, .6, -1.35, False)], [(0, 2.9, -.6, False), (1.5, .8, .3, False)], owner='man_50')]),
     T('crash', 'crash', 0, 2, [80000, 110000], [crash('a', -540, 1262, 'sedan'), crash('b', -330, 1100, 'pickup'), crash('c', -651.5, 1358.5, 'sedan'), crash('d', -235.5, 1246, 'sedan')]),
     T('grass', 'grass', 0, 2, [70000, 100000], [dict(id=k, at=r2(*p)) for k, p in dict(a=(-653, 1161), b=(-499.5, 1438), c=(-342, 1357)).items()]),
-    T('drill', 'drill', 0, 1, [30000, 50000], [dict(id='yard')], car=False),
+    T('drill', 'drill', 0, 1, [30000, 50000], [dict(id='yard')], car=False, siren=False),
     T('wheel', 'wheel', 0, 3, [120000, 160000], [dict(id='park', at=wheel_at, cabin=[-727.8, 6.8, -53.0])])]
 # ключ | кто | голос | узбекский | русский. Без голоса: цели и подсказки, их только читают
 L = '''hire_1|boss|m3|Assalomu alaykum, uka! Kechagina bitta o'g'lon keldi, sirenani eshitib qochib ketdi.|Ассаламу алейкум, ука! Вчера один парень пришёл, сирену услышал и убежал.

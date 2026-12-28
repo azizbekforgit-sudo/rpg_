@@ -811,7 +811,8 @@
     {
      "id": "yard"
     }
-   ]
+   ],
+   "siren": false
   },
   {
    "id": "wheel",
