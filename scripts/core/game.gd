@@ -42,6 +42,7 @@ const SYSTEMS := {
 	taxi = "res://scripts/game/taxi.gd",
 	things = "res://scripts/life/things.gd",
 	life = "res://scripts/life/cases.gd",
+	work = "res://scripts/work/work.gd",
 	story = "res://scripts/game/story.gd",
 	hud = "res://scripts/game/hud.gd",
 	touch = "res://scripts/game/touch.gd",
