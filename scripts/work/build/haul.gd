@@ -9,6 +9,7 @@ const HIT := 25.0 ## км/ч: удар сильнее роняет часть г
 const LOSE := [12.0, 25.0] ## % груза за удар
 const TILT_LOSE := 12.0 ## % за секунду на боку
 const FAST_LOSE := 4.0 ## % за секунду, если окна везут быстрее предела
+const AWAY := 12.0 ## м до места: ближе за руль не зовём
 const FEW := 20.0 ## %: меньше этого не платят
 const NIGHT := 1.15 ## ночью платят больше
 # ==============================
@@ -80,7 +81,9 @@ func parking_car() -> Car:
 
 func go(dt: float) -> void:
 	if not is_instance_valid(truck):
+		lost_car()
 		return
+	_guide()
 	_hit = maxf(0.0, _hit - dt)
 	_said = maxf(0.0, _said - dt)
 	match phase:
@@ -90,6 +93,24 @@ func go(dt: float) -> void:
 			_drive(dt)
 		"unload":
 			_unloading(dt)
+
+
+## пешком далеко от прямоугольника: сначала круг у двери грузовика, сел: снова прямоугольник
+func _guide() -> void:
+	var enter := game.sys("enter")
+	if phase == "unload" or _t > 0.0 or enter == null:
+		return
+	var goal := site.at(from, "truck") if phase == "load" else site.at(to, "zone")
+	var away: bool = enter.car_of_player() != truck and not enter.busy() and truck.global_position.distance_to(goal) > AWAY
+	if away and step_key != "sit_truck":
+		step_to(step_no, "sit_truck", 420.0)
+		walk_zone(work.ground(truck.global_transform * Vector3(-truck.half.x - 0.9, 0, truck.seats[truck.driver_seat()].pos.z)))
+	elif not away and step_key == "sit_truck":
+		if phase == "load":
+			step_to(1, "go_load", 240.0)
+			park_here(from, "truck", truck)
+		else:
+			_go_zone()
 
 
 # ---------- погрузка ----------
@@ -188,7 +209,8 @@ func lose(n: float) -> void:
 	if _said <= 0.0:
 		_said = 8.0
 		work.radio("haul_drop")
-	_count()
+	if step_key == "to_zone":
+		_count()
 	if cargo < FEW:
 		fail("cargo_lost")
 

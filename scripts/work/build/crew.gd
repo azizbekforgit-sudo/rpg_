@@ -112,7 +112,7 @@ func _guide() -> void:
 	else:
 		step_to(2 + want, "pick_crew", 420.0)
 		work.goal("pick_crew", inside(), crew.size())
-		var road: Dictionary = game.sys("cars").road_under(stops[want])
+		var road := PoliceTask.curb(stops[want])
 		park_zone(road.pos if not road.is_empty() else stops[want], road.get("yaw", 0.0), room_for(van), true)
 
 

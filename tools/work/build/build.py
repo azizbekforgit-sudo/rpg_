@@ -429,7 +429,7 @@ def main():
     glb(OUT / 'outside.glb', out); glb(OUT / 'parts.glb', parts); glb(OUT / 'far.glb', far)
     sites = [{'x': 206, 'z': 1104, 'yaw': 10}, {'x': 1459, 'z': -904, 'yaw': 0}, {'x': 1569, 'z': 442, 'yaw': -90}]
     place = {**sites[0], 'about': 'sites: три площадки, метры карты. Остальное в осях площадки: x вправо от ворот, z от дома. Пишет tools/work/build/build.py',
-        'sites': sites, 'ground': [[-22, -22, 22, -22, 22, 22, -22, 22]],
+        'sites': sites, 'ground': [[-22, -22, 22, -22, 22, 22, -22, 22], [-36, 2, -22, 2, -22, 10, -36, 10]],  # второй кусок: выезд из ворот без деревьев и знаков
         'points': {'boss': [-15.5, GR, 13.9], 'gate': [-21, GR, 6], 'road': [-26, .1, 6], 'zone': [-2, GR, 6], 'zone_half': [3, 2], 'truck': [9, GR, 6, 90], 'forklift': [-8, GR, 12.4, 0], 'stock': [-15.5, GR, 12.6],
             'brick_pallet': [3.0, GR, .2], 'carry_to': [-9.5, GR, 1.0], 'sand': [4.6, GR, 16.4], 'sand_stand': [3.9, GR, 15.7], 'carry_stand': [-9.5, GR, 2.4], 'cement': [-1.4, GR, 16.6], 'water': [-.4, GR, 14.1], 'mixer': [1.6, 1.25, 15.2], 'mixer_use': [1.6, GR, 13.9], 'form': [20.2, GR, 1.0],
             'planks': [[3.4, 12.5], [20, 12.5], [20, 3.0]], 'jib': hinge, 'walls': [[x, GR, -2.6] for x in (-6.5, -.5, 2.5, 5.5, 8.5, 14.5)], 'paint': [[HX + x, FL, HZ + 7.16] for x in (-13.5, -10.5, -4.5, -1.5, 1.5, 4.5, 10.5, 13.5)],

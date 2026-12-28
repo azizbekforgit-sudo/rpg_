@@ -107,7 +107,7 @@ func _sand() -> void:
 		return
 	_pause = 0.7
 	sand += 1
-	if bag == null:
+	if not carrying():
 		take("shovel")
 		var heap := site.prop("shovel_sand")
 		bag.add_child(heap)
@@ -193,7 +193,7 @@ func go(dt: float) -> void:
 
 func _roll(dt: float) -> void:
 	var player := game.sys("player")
-	if player.seated(): # бросил тачку и сел в машину: начать от мешалки
+	if player.seated() or not site.here(player.global_position) == where: # сел в машину, ушёл или увезла милиция: тачка снова у мешалки
 		_barrow.global_transform = Transform3D(site.xf(where).basis, _stand())
 		_mortar.visible = false
 		_go("barrow")

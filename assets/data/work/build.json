@@ -1137,6 +1137,16 @@
    "voice": "m3",
    "uz": "Endi qurilishga qayt, hovliga kirib to'xta.",
    "ru": "Теперь обратно на стройку, заедь во двор и встань."
+  },
+  "sit_truck": {
+   "uz": "Yuk mashinasiga o'tir",
+   "ru": "Сядь в грузовик"
+  },
+  "help_sit_truck": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinani tashlab ketma, uka! Eshigi yonida sariq doira bor, o'tir.",
+   "ru": "Не бросай машину, ука! У двери жёлтый круг, садись."
   }
  }
 }

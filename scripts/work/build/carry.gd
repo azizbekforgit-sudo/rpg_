@@ -63,7 +63,22 @@ func _stand() -> Vector3:
 	return work.ground(truck.global_transform * Vector3(0, 0, h.z + 0.9))
 
 
+## с грузом в руках в грузовик не сесть: второе нажатие E подряд сажало за руль, и вещь терялась
+func _lock(on: bool) -> void:
+	if not is_instance_valid(truck):
+		return
+	if on:
+		truck.set_meta("story_locked", true)
+	elif truck == work.car():
+		truck.set_meta("story_locked", null)
+
+
+func stop() -> void:
+	_lock(false)
+
+
 func _next() -> void:
+	_lock(in_hand > 0)
 	if in_hand > 0:
 		step_to(2, "st_put", 180.0)
 		walk_zone(at("carry_stand"))
@@ -75,6 +90,8 @@ func _next() -> void:
 
 
 func ask(pos: Vector3) -> Dictionary:
+	if not is_instance_valid(truck):
+		return {}
 	if in_hand > 0:
 		return prompt(pos, at("carry_to"), "put_item", _put)
 	return prompt(pos, _side(pos), "take_item", _take, 2.2) if done < total else {}
@@ -114,7 +131,8 @@ func _put() -> void:
 
 
 func go(_dt: float) -> void:
-	if not is_instance_valid(truck):
+	if not is_instance_valid(truck): # вещи были в его кузове
+		lost_car()
 		return
 	if in_hand > 0 and not carrying(): # уронил: вещь снова в кузове
 		for i in in_hand:
