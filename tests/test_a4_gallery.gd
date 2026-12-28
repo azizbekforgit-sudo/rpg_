@@ -150,6 +150,7 @@ func test_blocks(t: Object) -> void:
 		blocks._close_entrance(e)
 	blocks._active[0] = true
 	t.ok(blocks.door_near(blocks.door_pos(h, 2)).section == 2, "ближайшая дверь это третий вход")
+	h.type = "K4" # открытые галереи остались только у него (план 21)
 	var top := HouseKit.LOW + HouseKit.H * 3
 	t.ok(blocks.on_gallery(h.xf * Vector3(20, top, 4.6)) and blocks.inside(h.xf * Vector3(0, top, 1.5)), "галерея это улица, лестница внутри")
 	t.ok(blocks.inside(h.xf * Vector3(119.0 / 2.0 + 2.0, top, 2.0)) and not blocks.inside(h.xf * Vector3(-119.0 / 2.0 - 2.0, top, 2.0)), "башня снаружи только у торца +X")

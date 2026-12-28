@@ -4,7 +4,8 @@ extends Node3D
 ## Дом рисуется секциями через MultiMesh, по клетке 192 м. Модели и расстановку даёт HouseKit (school_kit.gd для школ),
 ## столкновения снаружи тоже он, внутри HouseStairs. Вблизи: двери подъездов, лестница, лампа с датчиком.
 ## Внутри рисуется только этаж игрока и соседние (план 16, задача 21).
-## У G7, K4, D8 входы в башнях на торцах, у длинных ещё посередине (GalleryKit), tower это 16-е поле строки.
+## У K4, D8 входы в башнях на торцах, у длинных ещё посередине (GalleryKit), tower это 16-е поле строки.
+## Тип "U" (высокие дома, план 21): дом стоит на карте со своим видом, здесь только его контур; подъезды в own_shafts.gd.
 ## Местные оси дома: ноль на земле в середине, X вдоль дома, +Z во двор.
 
 static var file := "res://assets/blocks/places.json" ## check_doors.gd умеет подставить другой список
@@ -40,12 +41,16 @@ var _at := Vector2.INF
 var _school: GDScript
 var _furniture: GDScript
 var _inner := {} ## номер школы -> {view: Node3D, floors: {этаж -> Node3D}}
+var _own := OwnShafts.new() ## подъезды домов "U"
 var _phone := false
 var _weak := false ## телефон или «низкая» (Quality.weak): бюджет телефона
 
 
 func _ready() -> void:
 	_phone = Game.quality == "phone"
+	_own.city = city
+	_own.meshes = _meshes
+	add_child(_own)
 	if not FileAccess.file_exists(file):
 		set_process(false)
 		return
@@ -99,30 +104,32 @@ func add_schools() -> void:
 
 ## всё рядом с city.target построено: ждёт экран загрузки
 func idle() -> bool:
+	if not _own.idle():
+		return false
 	if houses.is_empty() or city == null or city.target == null:
 		return true
 	var p := city.target.global_position
 	return _at.distance_to(Vector2(p.x, p.z)) <= STEP and _dirty.is_empty() and _want_mesh.is_empty() and _bodies.is_empty()
 
 
-## точка внутри дома (там только подъезд: квартиры сплошные). Открытая галерея это улица
+## точка внутри дома (там только подъезд: квартиры сплошные). Открытая галерея это улица, у "U" внутри только лестница
 func inside(pos: Vector3) -> bool:
 	var i := house_at(pos)
-	return i >= 0 and not _open_gallery(houses[i], pos)
+	return i >= 0 and houses[i].type != "U" and not _open_gallery(houses[i], pos) or _own.inside(pos)
 
 
-## точка на открытой галерее G7 или K4 (у D8 это закрытый коридор)
+## точка на открытой галерее K4 (у D8 это закрытый коридор)
 func on_gallery(pos: Vector3) -> bool:
 	var i := house_at(pos)
 	return i >= 0 and _open_gallery(houses[i], pos)
 
 
 static func _open_gallery(h: Dictionary, pos: Vector3) -> bool:
-	if h.type != "G7" and h.type != "K4":
+	if h.type != "K4":
 		return false
 	var at: Vector3 = h.xf.affine_inverse() * pos
 	var body := GalleryKit.body(h.length, h.tower)
-	var first := HouseKit.LOW + (HouseKit.H if h.type == "K4" else 0.0)
+	var first := HouseKit.LOW + HouseKit.H
 	return at.x > body.x and at.x < body.y and at.z > h.width / 2.0 - GalleryKit.depth(h.type) and at.y > first - 0.3
 
 
@@ -183,7 +190,7 @@ func _top(h: Dictionary) -> float:
 	return height(h.floors, l.x, l.y)
 
 
-## ближайшая дверь подъезда в пределах 30 м: {id, pos, out (наружу), house, section} или пусто
+## ближайшая дверь подъезда в пределах 30 м: {id, pos, out (наружу), house (-1 у домов "U"), section} или пусто
 func door_near(pos: Vector3) -> Dictionary:
 	var best := {}
 	var near := 30.0
@@ -197,7 +204,8 @@ func door_near(pos: Vector3) -> Dictionary:
 			if d < near:
 				near = d
 				best = {id = h.id, pos = door, out = h.xf.basis.z, house = i, section = s}
-	return best
+	var own := _own.door_near(pos, near)
+	return best if own.is_empty() else own
 
 
 # ===== геометрия =====
@@ -267,6 +275,8 @@ func _plan(p: Vector3) -> void:
 		for y in range(middle.y - r, middle.y + r + 1):
 			for i: int in _cells.get(Vector2i(x, y), []):
 				var h: Dictionary = houses[i]
+				if h.type == "U": # дом уже на карте
+					continue
 				var d := gap(h, p)
 				var lod := lod_for(d, h.lod, near, MIDDLE, far)
 				if lod != h.lod:
@@ -381,7 +391,7 @@ func _occluder(h: Dictionary, on: bool) -> void:
 			h.occluder.queue_free()
 			h.occluder = null
 		return
-	if h.occluder != null or h.type != "P5" and h.type != "N": # у других типов проёмы и галереи свои
+	if h.occluder != null or h.type != "P5": # у других типов проёмы и галереи свои
 		return
 	var shape := ArrayOccluder3D.new()
 	var arrays := occluder_arrays(h)
