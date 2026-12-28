@@ -181,7 +181,7 @@ func _board(dt: float) -> void:
 			continue
 		var side: Vector3 = work.ground(van.global_transform * Vector3((1.0 if (van.global_transform.affine_inverse() * n.pos).x > 0.0 else -1.0) * (van.half.x + 0.8), 0, 0))
 		if c.wait == 0.0:
-			people.move_to(c.id, [side], 2.6)
+			people.move_to(c.id, BuildDetour.path(n.pos, side, [BuildDetour.car_box(van)]), 2.6) # вокруг автобуса, а не сквозь
 		c.wait += dt
 		if Vector2(n.pos.x - van.global_position.x, n.pos.z - van.global_position.z).length() < BOARD or c.wait > PATIENCE:
 			var seat := _free_seat()
