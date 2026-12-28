@@ -14,6 +14,7 @@ const UZ := {
 	"Ударил мирного: плата меньше. Ещё %d, и снимут со смены": "Begunoh odamni urdingiz: haq kamayadi. Yana %d ta bo'lsa, smenadan olishadi",
 	"Снят со смены": "Smenadan chetlatildingiz", "Ты бил мирных людей. Вернись через 2 минуты": "Begunoh odamlarni urdingiz. 2 daqiqadan keyin qayting",
 	"Рано. Приходи через %s": "Hali erta. %s dan keyin keling",
+	"Сзади мало места, проедь вперёд": "Orqada joy kam, oldinga yuring",
 	"Время вышло, заплатили за сделанное": "Vaqt tugadi, qilingan ish uchun to'landi",
 }
 
