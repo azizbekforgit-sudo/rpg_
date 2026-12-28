@@ -302,6 +302,10 @@ func _accept(id: String) -> void:
 func _look_invite() -> void:
 	if _starting:
 		return
+	var work := game.sys("work")
+	if work and work.busy(): # идёт рабочая задача: миссию предложим потом
+		_invite = {}
+		return
 	var next := next_chapter()
 	if next.is_empty() or _invite.get("id", next.get("id", "")) != next.get("id", ""):
 		_invite = {}
