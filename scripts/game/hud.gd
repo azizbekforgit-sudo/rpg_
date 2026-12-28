@@ -34,6 +34,7 @@ const GOAL_LEFT := 16.0 ## px: плашка цели от края
 const VIEW_MIN := 90.0 ## м: радиус карты пешком
 const VIEW_MAX := 150.0
 const CELL := 200.0 ## м: ячейка поиска дорог
+const PAIR_GAP := 10.0 ## м: щель между двумя сторонами одной улицы на карте не шире этого
 const ARRIVE := 15.0 ## м: у своей точки
 const OWN := Color("4c9bff") ## цвет стрелки и линии: своя точка
 const TAXI := Color("ffc42e")
@@ -376,19 +377,65 @@ func _load_roads() -> void:
 	if not data is Dictionary:
 		return
 	var nodes: Array = data.nodes
+	var sides := [] # односторонние куски, a→b по ходу
 	for l: Array in data.links:
 		var a := Vector2(nodes[int(l[0]) - 1][0], nodes[int(l[0]) - 1][1]) * U.STUD
 		var b := Vector2(nodes[int(l[1]) - 1][0], nodes[int(l[1]) - 1][1]) * U.STUD
 		var width: float = ((l[2] + l[3]) * l[4] + l[5]) * U.STUD
 		var seg := [a, b, width, str(l[9]) in ["trunk", "primary", "secondary"]]
-		var lo := Vector2i((a.min(b) / CELL).floor())
-		var hi := Vector2i((a.max(b) / CELL).floor())
+		_put(_grid, seg)
+		if int(l[3]) == 0:
+			sides.append(seg)
+		elif int(l[2]) == 0:
+			sides.append([b, a, width, seg[3]])
+	for seg: Array in joins(sides): # bigmap.gd берёт дороги из _grid, щель закрыта и там
+		_put(_grid, seg)
+
+
+static func _put(grid: Dictionary, seg: Array) -> void:
+	var a: Vector2 = seg[0]
+	var b: Vector2 = seg[1]
+	var lo := Vector2i((a.min(b) / CELL).floor())
+	var hi := Vector2i((a.max(b) / CELL).floor())
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			(grid.get_or_add(Vector2i(x, y), []) as Array).append(seg)
+
+
+## две стороны широкой улицы лежат в графе отдельно, и на карте это две полоски.
+## sides: односторонние куски [a, b, ширина, главная], a→b по ходу. Ответ: куски, которые заливают щель
+## от своей оси до оси встречной стороны (движение правое, встречная слева)
+static func joins(sides: Array) -> Array:
+	var grid := {}
+	for seg: Array in sides:
+		_put(grid, seg)
+	var out := []
+	for seg: Array in sides:
+		var a: Vector2 = seg[0]
+		var b: Vector2 = seg[1]
+		var along := a.direction_to(b)
+		var left := Vector2(along.y, -along.x)
+		var mid := (a + b) / 2.0
+		var best := INF
+		var lo := Vector2i(((mid - Vector2(40, 40)) / CELL).floor())
+		var hi := Vector2i(((mid + Vector2(40, 40)) / CELL).floor())
 		for x in range(lo.x, hi.x + 1):
 			for y in range(lo.y, hi.y + 1):
-				var key := Vector2i(x, y)
-				if not _grid.has(key):
-					_grid[key] = []
-				_grid[key].append(seg)
+				for other: Array in grid.get(Vector2i(x, y), []):
+					var c: Vector2 = other[0]
+					var e: Vector2 = other[1]
+					var back := c.direction_to(e)
+					if other[3] != seg[3] or along.dot(back) > -0.95:
+						continue
+					var t := (mid - c).dot(back)
+					if t < 0.0 or t > c.distance_to(e):
+						continue
+					var side := (c + back * t - mid).dot(left)
+					if side > 0.0 and side < best and side - (seg[2] + other[2]) / 2.0 <= PAIR_GAP:
+						best = side
+		if best < INF:
+			out.append([a + left * best / 2.0, b + left * best / 2.0, best, seg[3]])
+	return out
 
 
 func _make_beam() -> MeshInstance3D:
