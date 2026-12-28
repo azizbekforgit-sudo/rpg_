@@ -6,8 +6,8 @@ const Props := preload("res://scripts/world/props.gd")
 
 ## план 7, п. 11: с какой скорости сбивается и сколько скорости уходит
 func test_speeds(t: Object) -> void:
-	for r: Array in [["bin", 0.0, 10.0], ["bench", 0.0, 10.0], ["lamp_post", 0.0, 25.0], ["tree", 1.0, 25.0], ["tree", 1.3, 40.0]]:
-		var need := PropStrength.from(r[0], r[1], 1)
+	for r: Array in [["bin", 0.0, 10.0], ["bench", 0.0, 10.0], ["lamp_post", 0.0, 25.0], ["tree", 1.0, 40.0], ["tree", 1.3, 40.0]]:
+		var need := PropStrength.from(r[0], r[1])
 		t.near(need, r[2], 0.001, "порог " + r[0])
 		t.ok(PropStrength.after((need - 1.0) / PropStrength.KMH, 1.0, need) < 0.0, r[0] + ": медленнее порога стоит")
 		for k: float in [1.01, 1.7, 5.0]:
@@ -16,16 +16,28 @@ func test_speeds(t: Object) -> void:
 			t.ok(lost >= 0.0999 and lost <= 0.4001, "%s: ушло %.2f скорости" % [r[0], lost])
 
 
+## план 19, задача 4: чинара и карагач со стволом от 0,25 м стоят как стена, остальные падают
 func test_thick_trees(t: Object) -> void:
+	var wide := 0.26 / U.STUD
+	t.ok(PropStrength.from("tree", wide, TreeModel.CHINAR) == INF and PropStrength.from("tree", wide, TreeModel.KARAGACH) == INF, "толстые чинара и карагач стоят")
+	t.near(PropStrength.from("tree", 0.24 / U.STUD, TreeModel.CHINAR), 40.0, 0.001, "тонкая чинара падает")
+	t.near(PropStrength.from("tree", wide, TreeModel.POPLAR), 40.0, 0.001, "тополь падает")
 	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
 	var all := 0
 	var thick := 0
+	var named := false # породу 10..14 пишет сборка карты
 	for key: String in chunks:
 		for row: Array in chunks[key].t:
-			if int(row[6]) != 2:
-				all += 1
-				thick += int(PropStrength.from("tree", float(row[5]), int(row[0])) == INF)
-	t.ok(thick > 0 and thick <= all * 0.1, "стоят насмерть %d из %d" % [thick, all])
+			named = named or int(row[6]) >= 10
+			var species := TreeModel.species(int(row[0]), int(row[6]), 0.0)
+			if species == TreeModel.BUSH:
+				continue
+			all += 1
+			thick += int(PropStrength.from("tree", PropStrength.trunk_of(PackedFloat64Array(row), species), species) == INF)
+	if not named:
+		print("  карта не собрана, пород нет: долю толстых деревьев не проверяем")
+		return
+	t.ok(thick > all * 0.35 and thick < all * 0.65, "стоят насмерть %d из %d" % [thick, all])
 
 
 func test_touches(t: Object) -> void:
