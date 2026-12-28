@@ -157,6 +157,14 @@ func parked() -> bool:
 	return fits(car.global_transform, ground_zone)
 
 
+## пора ставить машину, а герой не в ней и не рядом с местом: пешком или в чужой
+func without_car() -> bool:
+	var car := parking_car()
+	var enter := game.sys("enter") if game else null
+	return ground_zone.get("kind") == "park" and car != null and enter != null and enter.car_of_player() != car \
+		and not near(ground_zone.pos, 12.0)
+
+
 ## середина машины у середины прямоугольника: на глаз машина внутри
 static func fits(xf: Transform3D, z: Dictionary) -> bool:
 	var local := Transform3D(Basis(Vector3.UP, z.yaw), z.pos).affine_inverse() * xf.origin
@@ -202,7 +210,7 @@ func reach(pos: Vector3) -> bool:
 func reach_near(pos: Vector3) -> bool:
 	if reach(pos):
 		return true
-	for r: float in [1.2, 2.4]:
+	for r: float in [1.2, 2.4, 4.0]:
 		for i in 8:
 			if reach(pos + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * r):
 				return true

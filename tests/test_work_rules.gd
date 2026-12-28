@@ -61,3 +61,21 @@ func test_cars(t: Object) -> void:
 	t.ok(again.at() != null and again.at().distance_to(Vector3(20, 0, 20)) < 0.5, "место своей машины не сохранилось")
 	again.free()
 	e._close(game)
+
+
+## служебную били на вызове: задача ждёт ту же машину, в которой сидит игрок
+func test_car_survives(t: Object) -> void:
+	var e := Engine_.new()
+	var game: Game = await e._world()
+	var work: Work = game._systems.work
+	work.jobs.build.car = {kind = "truck", spots = [[8.0, 0.0, 14.0, 90.0]]}
+	work.begin_shift("build", false)
+	var car := work.car()
+	for i in 20:
+		car.hurt(1000.0)
+	for i in 100:
+		work._watch_car(0.1)
+	t.ok(work.car() == car and car.health > 0.0, "вместо побитой служебной выдали другую")
+	work.end_shift()
+	t.ok(car.least_health == 0.0, "после смены машина осталась небьющейся")
+	e._close(game)

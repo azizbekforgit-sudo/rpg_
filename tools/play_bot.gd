@@ -715,7 +715,7 @@ class Hands extends Node:
 			if _halt > 4.0:
 				_halt = 0.0
 				_back = 3.0
-				_say("стоит в прямоугольнике, а он не зелёный: вбок %.1f, вдоль %.1f" % [off, along])
+				_say("стоит в прямоугольнике, а он не зелёный: вбок %.1f, вдоль %.1f, поворот %.0f°, скорость %.2f, служебная: %s" % [off, along, rad_to_deg(acos(clampf(nose, -1.0, 1.0))), car.linear_velocity.length(), game.sys("work").car() == car])
 			return
 		_halt = 0.0
 		var ready: bool = nose > 0.75 and absf(off) < 1.0 - along * 0.35 and along < 0.0

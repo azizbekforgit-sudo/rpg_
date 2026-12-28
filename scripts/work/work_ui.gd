@@ -52,6 +52,8 @@ func text() -> String:
 	var out := str(g[0])
 	if work.task and work.task.hiding:
 		return W.t("Сначала уйди от милиции")
+	if work.task and work.task.without_car():
+		return W.t("Садись в служебную машину")
 	if out == "" and not work.busy():
 		out = W.t("Жди вызова по рации") if work._next >= 0.0 else W.t("На смене: работу даёт начальник")
 	if g[1] >= 0:

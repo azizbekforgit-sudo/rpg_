@@ -23,6 +23,7 @@ const AGAIN_IN := 15.0 ## с после провала
 const FREE_NO := 2 ## отказов за смену бесплатно
 const NO_COST := 10000
 const CAR_COST := 20000
+const CAR_LEAST := 30.0 ## здоровье: ниже служебная за смену не падает, иначе задача ждёт новую машину, а игрок сидит в старой
 const BAN := 120.0 ## с: снят со смены за мирных
 const HITS := 3 ## столько мирных ударил полицейский за смену: снят
 const HIT_COST := 0.2 ## доля платы за каждого мирного
@@ -58,6 +59,7 @@ var asked: PackedStringArray = [] ## [задача, вариант]: следу�
 var hits := 0 ## мирных за смену ударил полицейский
 var blink := 0.0 ## с: стрелка мигает после подсказки
 var _cut := 0.0 ## доля, которую снимут с этой задачи
+var _sacked := false ## со следующего шага снят со смены
 var _hurt := {} ## кого уже посчитали
 var _aim: Variant = null ## Vector3 или Node3D
 var _marked: Variant = null ## что сейчас стоит в hud
@@ -337,6 +339,7 @@ func person(look: String, pos: Vector3, opts := {}) -> int:
 ## машина больше не нужна: рядом с героем не исчезает на глазах
 func leave_car(c: Car) -> void:
 	c.set_meta("goes", false)
+	c.least_health = 0.0
 	var enter := game.sys("enter")
 	if not game.testing and (enter and enter.car_of_player() == c or c.global_position.distance_to(game.focus().global_position) < CAR_GONE):
 		_late.append(c)
@@ -372,6 +375,7 @@ func begin_shift(job_id: String, speech := true) -> bool:
 	job = job_id
 	refused = 0
 	hits = 0
+	_sacked = false
 	_hurt.clear()
 	_skip = ""
 	if dress:
@@ -404,6 +408,7 @@ func end_shift(line := "bye") -> void:
 	var c := car()
 	if c: # во дворе остаётся до следующей смены, далеко от двора уедет сама
 		c.set_meta("story_locked", true)
+		c.least_health = 0.0
 		if c.global_position.distance_to(place(job).origin) > 60.0:
 			leave_car(c)
 			_car = null
@@ -621,6 +626,7 @@ func _give_car() -> void:
 		return
 	if is_instance_valid(_car) and not _car.is_queued_for_deletion() and _car.get_meta("work_car", "") == job and _car.health > 0.0:
 		_car.remove_meta("story_locked")
+		_car.least_health = CAR_LEAST
 		return
 	if is_instance_valid(_car):
 		leave_car(_car)
@@ -632,6 +638,7 @@ func _give_car() -> void:
 	var yaw := place(job).basis.get_euler().y + deg_to_rad(float(s[3]) if s.size() > 3 else 0.0)
 	_car = cars.spawn(str(info.kind), ground(at(job, s)), yaw, {color = Color.html(info.color)} if info.has("color") else {})
 	_car.set_meta("work_car", job)
+	_car.least_health = CAR_LEAST
 	_broken = 0.0
 	if worlds.has(job) and worlds[job].has_method("dress_car"):
 		worlds[job].dress_car(_car)
@@ -674,6 +681,9 @@ func tick(dt: float) -> void:
 	_drain(dt)
 	if job == "":
 		return
+	if _sacked:
+		_sack()
+		return
 	var story := game.sys("story")
 	if story and story.busy(): # согласился на миссию: смена кончилась
 		end_shift("")
@@ -681,7 +691,10 @@ func tick(dt: float) -> void:
 	blink = maxf(0.0, blink - dt)
 	var wanted := game.sys("wanted")
 	if task: # ищет милиция: задача ждёт, время шага стоит
+		var hid := task.hiding
 		task.hiding = wanted != null and wanted.stars > 0
+		if hid and not task.hiding: # убежал далеко: «уехал от цели» считаем уже отсюда
+			aim(_aim)
 	_watch_car(dt)
 	_mark()
 	_siren()
@@ -803,10 +816,16 @@ func peaceful_hit() -> void:
 		if hud:
 			hud.toast(W.f("Ударил мирного: плата меньше. Ещё %d, и снимут со смены", [HITS - hits]), 5.0)
 		return
+	_sacked = true # не здесь: идёт разбор удара, людей задачи сейчас убирать нельзя
+
+
+func _sack() -> void:
+	_sacked = false
 	var id := job
 	end_shift("")
 	_bans[id] = BAN
 	_hurt.clear()
+	var hud := game.sys("hud")
 	if hud:
 		hud.title(W.t("Снят со смены"), 6.0, W.t("Ты бил мирных людей. Вернись через 2 минуты"), Hud.RED)
 

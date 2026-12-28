@@ -81,6 +81,7 @@ func test_three_peaceful(t: Object) -> void:
 	hit.call(ids[1])
 	t.ok(work.on_shift(), "сняли раньше третьего")
 	hit.call(ids[2])
+	work.tick(0.1)
 	t.ok(not work.on_shift() and work.why_not("police") == "rest" and work.ban_left("police") > 119.0, "после третьего не снят на 2 минуты")
 	for i in 1210:
 		work.tick(0.1)
