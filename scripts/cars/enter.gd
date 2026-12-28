@@ -31,6 +31,8 @@ const BIKE_FIND := 2.5 ## м: E у велика
 const BIKE_TIME := 0.4 ## с: садится без двери
 const BIKE_STEP_OFF := 12.0 ## км/ч: медленнее сходит, быстрее падает
 
+const Night := preload("res://scripts/world/night.gd")
+
 var game: Game
 var locked := false ## во время видео из машины не выйти. Меняет только core/state.gd
 var _car: Car
@@ -56,6 +58,7 @@ var _hold := -1.0 ## держат E на ходу
 var _let_go := false ## после E отпустил ход: новое нажатие отменит посадку
 var _now := 0.0
 var _jam := 0.0 ## с: газ нажат, а машина стоит
+var _lamps_off := false ## выключил фары руками: до утра сами не включаются
 var _free_left := FREE_HOLD ## с: ещё держать R
 var _best := {} ## подсказка этого кадра
 var _fleet := {}
@@ -547,6 +550,8 @@ func eject() -> void:
 # ===== кадр =====
 
 func _physics_process(dt: float) -> void:
+	if _lamps_off and not _dark():
+		_lamps_off = false # утро: вечером включатся снова
 	_now += dt
 	if game == null or not game.is_ready:
 		return
@@ -663,6 +668,11 @@ func _step_enter(p: Node, dt: float) -> void:
 	_apply(machine_step(_state, "tick", _now))
 
 
+func _dark() -> bool:
+	var night := game.sys("night")
+	return night != null and Night.dark(night.hour) > 0.5
+
+
 func _drive(p: Node, dt: float) -> void:
 	if not p.active or locked:
 		_jam = 0.0
@@ -692,7 +702,10 @@ func _drive(p: Node, dt: float) -> void:
 		if _free_left <= 0.0:
 			_to_road()
 	if Input.is_action_just_pressed("lights"):
+		_lamps_off = _car.extras.lights
 		_car.extras.set_lights(not _car.extras.lights)
+	elif not _lamps_off and _dark():
+		_car.extras.set_lights(true) # уже горят ближним: внутри ничего не делает
 	if InputMap.has_action("horn") and Input.is_action_just_pressed("horn"): # звук даёт car_extras
 		var traffic := game.sys("traffic")
 		if traffic:
