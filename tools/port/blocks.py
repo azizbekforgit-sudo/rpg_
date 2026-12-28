@@ -421,4 +421,7 @@ def main():
     json.dump({'cell':CELL,'cells':cells},open(DST/'assets/blocks/places.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
     print('вырезано из кусков',cut[0],'столкновений',cut[1])
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    main()
+    if '--dry' not in sys.argv and not [a for a in sys.argv[1:] if a!='--dry']:
+        sys.path.insert(0,str(ROOT/'tools/port'));import schools;schools.main()      # одна школа на месте старых корпусов (assets/blocks/schools.json)

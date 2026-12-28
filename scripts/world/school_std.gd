@@ -79,6 +79,11 @@ static func all() -> Array:
 	return _all
 
 
+## номера связей foot_graph.json, которые идут сквозь школы
+static func closed_links() -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string(FILE)).get("foot", []) if FileAccess.file_exists(FILE) else []
+
+
 static func find(id: String) -> Dictionary:
 	for s: Dictionary in all():
 		if s.id == id:
