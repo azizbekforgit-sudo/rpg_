@@ -10,7 +10,6 @@ const LOSE := [12.0, 25.0] ## % груза за удар
 const TILT_LOSE := 12.0 ## % за секунду на боку
 const FAST_LOSE := 4.0 ## % за секунду, если окна везут быстрее предела
 const FEW := 20.0 ## %: меньше этого не платят
-const SLOW := 0.8 ## м/с: стоит
 const NIGHT := 1.15 ## ночью платят больше
 # ==============================
 ## груз: сетка и места в кузове (x, z в осях машины, м)
@@ -45,7 +44,6 @@ func begin() -> void:
 	if truck == null or truck.kind != "truck":
 		var spot := site.at(0, "truck")
 		truck = own_car(game.sys("cars").spawn("truck", spot, site.yaw(0, 90.0)))
-		truck.set_meta("story_locked", true)
 	from = maxi(0, site.here(truck.global_position))
 	where = from
 	to = clampi(int(data.get("to", 1)), 0, site.count() - 1)
@@ -65,9 +63,9 @@ func begin() -> void:
 		one.position = Vector3(p[0], 1.2 - truck.height, p[1])
 		one.visible = false
 		_bed.append(one)
-	stage("load", 240.0)
-	work.aim(site.at(from, "truck"))
-	work.goal("go_load")
+	steps(4)
+	step_to(1, "go_load", 240.0)
+	park_here(from, "truck", truck)
 
 
 func _in_lot(i: int) -> bool:
@@ -75,12 +73,9 @@ func _in_lot(i: int) -> bool:
 	return absf(l.x) < 20.0 and absf(l.z) < 20.0
 
 
-## середина грузовика в жёлтом прямоугольнике, передом или задом
-func in_zone() -> bool:
-	var l := site.local(to, truck.global_position)
-	var z: Array = site.data.points.zone
-	var h: Array = site.data.points.zone_half
-	return absf(l.x - z[0]) <= h[0] and absf(l.z - z[2]) <= h[1]
+## в прямоугольник встаёт грузовик рейса, даже если он не служебный
+func parking_car() -> Car:
+	return truck
 
 
 func go(dt: float) -> void:
@@ -100,11 +95,18 @@ func go(dt: float) -> void:
 # ---------- погрузка ----------
 
 func _loading(dt: float) -> void:
-	if not _in_lot(from) or absf(truck.speed) > SLOW:
+	if not parked():
+		if _t > 0.0: # сдвинулся: погрузка с начала, прямоугольник на месте
+			_t = 0.0
+			_drop_fork()
+			for one: Node3D in _bed:
+				one.visible = false
+			step_to(1, "go_load", 240.0)
+			park_here(from, "truck", truck)
 		return
 	if _t == 0.0:
-		work.aim(null)
-		work.goal("loading")
+		step_to(2, "loading", 60.0)
+		park_here(from, "truck", truck)
 		work.say("loader", "loader_2")
 		if from == 0 and site.forklift:
 			_forklift_from = site.forklift.position
@@ -132,9 +134,7 @@ func _loading(dt: float) -> void:
 	var limit := float(data.get("max", 0)) > 0.0 and kind == "window"
 	work.say("loader", "loader_1")
 	work.radio("haul_window" if limit else ("haul_back" if kind in ["trash", "scaf"] else ("haul_night" if data.get("night", false) else "haul_go")))
-	stage("drive", 700.0)
-	work.aim(site.at(to, "zone"))
-	_count()
+	_go_zone()
 
 
 ## к борту, вилы вверх, назад на место
@@ -160,6 +160,12 @@ func _drop_fork() -> void:
 
 
 # ---------- дорога ----------
+
+func _go_zone() -> void:
+	step_to(3, "to_zone", 700.0)
+	park_here(to, "zone", truck)
+	_count()
+
 
 func _count() -> void:
 	show_text("%s: %d %%. %s" % [work.text_of("cargo"), roundi(cargo), work.text_of("to_zone")])
@@ -197,11 +203,11 @@ func _drive(dt: float) -> void:
 	if over:
 		return
 	part = 0.2 + 0.5 * cargo / 100.0 if _in_lot(to) else 0.2
-	if in_zone() and absf(truck.speed) < SLOW:
+	if parked():
 		phase = "unload"
 		_t = 0.0
-		stage("unload", 90.0)
-		work.goal("unloading")
+		step_to(4, "unloading", 90.0)
+		park_here(to, "zone", truck)
 		work.say("worker", "unload_1")
 		_send(true)
 
@@ -229,10 +235,9 @@ func _send(first: bool) -> void:
 
 
 func _unloading(dt: float) -> void:
-	if not in_zone() or absf(truck.speed) > SLOW * 2.0: # уехал: доедет, продолжим
+	if not parked(): # уехал: доедет, продолжим
 		phase = "drive"
-		_count()
-		stage("drive", 300.0)
+		_go_zone()
 		return
 	_t += dt
 	_send(false)

@@ -37,10 +37,19 @@ func show_text(text: String) -> void:
 	work.line_goal = [text, -1, -1]
 
 
-## строка E у точки; далеко: {}
-func prompt(pos: Vector3, p: Vector3, line: String, call: Callable, reach := REACH) -> Dictionary:
+## строка E у точки или в жёлтом круге шага; далеко: {}
+func prompt(pos: Vector3, p: Vector3, line: String, call: Callable, reach_ := REACH, hold := false) -> Dictionary:
 	var d := Vector2(pos.x - p.x, pos.z - p.z).length()
-	return {dist = d, at = p + Vector3.UP, text = work.text_of(line), call = call} if d <= reach else {}
+	return {dist = d, at = p + Vector3.UP, text = work.text_of(line), call = call, hold = hold} if d <= reach_ or in_circle() else {}
+
+
+## куда ставить машину: прямоугольник по её размеру, вдоль проезда площадки, любой стороной
+func park_here(i: int, p: Variant, car: Car) -> void:
+	park_zone(site.at(i, p), site.yaw(i, 90.0), room_for(car), true)
+
+
+static func room_for(car: Car) -> Vector2:
+	return Vector2(maxf(3.4, car.half.x * 2.0 + 1.2), car.half.z * 2.0 + 1.6)
 
 
 func nothing() -> void:
@@ -56,10 +65,10 @@ func hero() -> Vector3:
 	return game.sys("player").global_position
 
 
-## герой пешком и ближе r
+## герой пешком и ближе r или в жёлтом круге шага
 func beside(p: Vector3, r := REACH) -> bool:
 	var h := hero()
-	return not game.sys("player").seated() and Vector2(h.x - p.x, h.z - p.z).length() <= r
+	return not game.sys("player").seated() and (Vector2(h.x - p.x, h.z - p.z).length() <= r or in_circle())
 
 
 func hands() -> Node:

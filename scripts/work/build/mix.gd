@@ -6,6 +6,12 @@ const OFF := 0.9 ## м от середины досок: дальше разол
 const OFF_FOR := 0.35 ## с
 const PUSH := {LeftShoulder = Vector3(28, 0, 0), RightShoulder = Vector3(28, 0, 0), LeftElbow = Vector3(12, 0, 0), RightElbow = Vector3(12, 0, 0)}
 
+## порядок шагов, их строки и где стоять
+const ORDER := ["sand", "cement", "bag", "water", "spin", "barrow", "roll"]
+const LINE := {sand = "sand", cement = "take_cement", bag = "put_cement", water = "pour_water", spin = "spin", barrow = "take_barrow", roll = "roll_goal"}
+const PLACE := {sand = "sand_stand", cement = "cement", bag = "mixer_use", water = "water", spin = "mixer_use"}
+const W := preload("res://scripts/work/work_words.gd")
+
 var phase := "sand"
 var barrows := 3
 var poured := 0
@@ -21,6 +27,7 @@ var _spin := 0.0
 var _off := 0.0
 var _pause := 0.0
 var _path := PackedVector2Array()
+var _leg := 1 ## к какому углу досок ведёт круг
 
 
 func begin() -> void:
@@ -47,6 +54,7 @@ func begin() -> void:
 	_barrow.add_child(_mortar)
 	_mortar.position = Vector3(0, 0.74, -0.35)
 	_mortar.visible = false
+	steps(ORDER.size())
 	_go("sand")
 
 
@@ -56,19 +64,25 @@ func _put(what: String, p: Vector3) -> Node3D:
 	return one
 
 
+## тачка у мешалки
 func _stand() -> Vector3:
 	return at([3.0, 0.1, 13.2])
 
 
 func _go(to: String) -> void:
 	phase = to
-	var p: Vector3 = at({sand = "sand", cement = "cement", bag = "mixer_use", water = "water", spin = "mixer_use", barrow = "mixer_use", roll = "form"}[to])
-	work.aim(p)
-	if to == "roll":
-		show_text(work.text_of("roll_goal"))
+	step_to(ORDER.find(to) + 1, LINE[to], 90.0 if to != "roll" else 150.0)
+	_leg = 1
+	walk_zone(_stand() if to == "barrow" else at([_path[1].x, 0.1, _path[1].y]) if to == "roll" else at(PLACE[to]))
+	_say_step()
+
+
+## «Кинуть лопату песка: 1 из 3» или «Налить воды. Тачек: 1 из 3»
+func _say_step() -> void:
+	if phase == "sand":
+		work.goal(step_key, sand, need_sand)
 	else:
-		work.goal("barrows", poured + 1, barrows)
-	stage(to, 90.0 if to != "roll" else 150.0)
+		show_text("%s. %s: %s" % [work.text_of(step_key), work.text_of("barrows"), W.f("%d из %d", [poured + 1, barrows])])
 
 
 func ask(pos: Vector3) -> Dictionary:
@@ -82,10 +96,10 @@ func ask(pos: Vector3) -> Dictionary:
 		"water":
 			return prompt(pos, at("water"), "pour_water", _water)
 		"spin":
-			return prompt(pos, at("mixer_use"), "spin", nothing)
+			return prompt(pos, at("mixer_use"), "spin", nothing, REACH, true)
 		"barrow":
 			return prompt(pos, _barrow.global_position, "take_barrow", _grab)
-	return prompt(pos, at("form"), "pour", _pour)
+	return prompt(pos, at("form"), "pour", _pour) if _leg >= _path.size() - 1 else {}
 
 
 func _sand() -> void:
@@ -98,6 +112,7 @@ func _sand() -> void:
 		var heap := site.prop("shovel_sand")
 		bag.add_child(heap)
 	sound("land", at("sand"), 0.5)
+	_say_step()
 	if sand >= need_sand:
 		put_away()
 		_go("cement")
@@ -168,7 +183,7 @@ func go(dt: float) -> void:
 	if phase == "spin" and beside(at("mixer_use")) and holding():
 		_spin += dt
 		site.drum(where).rotate_object_local(Vector3.UP, dt * 5.0)
-		show_text("%s: %d %%" % [work.text_of("spin"), int(minf(1.0, _spin / SPIN) * 100.0)])
+		ring(_spin / SPIN)
 		if _spin >= SPIN:
 			work.say(mate(), "mix_ready")
 			_go("barrow")
@@ -187,6 +202,9 @@ func _roll(dt: float) -> void:
 	_barrow.global_transform = Transform3D(turn, player.global_position - turn.z * 0.75)
 	var l := site.local(where, player.global_position)
 	var p := Vector2(l.x, l.z)
+	if _leg < _path.size() - 1 and p.distance_to(_path[_leg]) < 1.5: # угол пройден: круг дальше по доскам
+		_leg += 1
+		walk_zone(at([_path[_leg].x, 0.1, _path[_leg].y]))
 	if p.x < _path[0].x + 0.5 and p.distance_to(_path[0]) < 4.0 or p.distance_to(_path[-1]) < 2.6: # у мешалки и у опалубки досок нет
 		_off = 0.0
 		return

@@ -72,14 +72,20 @@ func _goals(site: BuildSite, i: int) -> Dictionary:
 	var out := {}
 	for n: String in ["boss", "zone", "truck", "brick_pallet", "carry_to", "sand", "cement", "water", "mixer_use", "form"]:
 		out[n] = site.at(i, n)
-	out["тачка"] = site.at(i, [3.0, 0.1, 13.2])
+	out["круг: тачка"] = site.at(i, [3.0, 0.1, 13.2])
+	for n: String in ["sand_stand", "cement", "mixer_use", "water", "carry_stand"]:
+		out["круг: " + n] = site.at(i, n)
+	for p: Array in site.data.points.planks:
+		out["круг: доски %s" % [p]] = site.at(i, p)
+	var pallet: Array = site.data.points.brick_pallet
+	out["круг: кирпич"] = site.at(i, [pallet[0], 0.1, pallet[2] + 1.2])
 	for k: int in site.data.points.walls.size():
 		var w: Array = site.data.points.walls[k]
-		out["стенка %d" % k] = site.at(i, [w[0], 0.1, w[2] + 0.9])
+		out["круг: стенка %d" % k] = site.at(i, [w[0], 0.1, w[2] + 0.9])
 	if site.stage(i) >= 8:
 		for k: int in site.data.points.paint.size():
 			var p: Array = site.data.points.paint[k]
-			out["краска %d" % k] = site.at(i, [p[0], 0.1, p[2] + 1.0])
+			out["круг: краска %d" % k] = site.at(i, [p[0], 0.1, p[2] + 1.0])
 	return out
 
 
@@ -119,7 +125,7 @@ func test_points_open(t: Object) -> void:
 			var goals := _goals(site, i)
 			for n: String in goals:
 				var d := _near(seen, goals[n])
-				t.ok(d < USE, "площадка %d ступень %d: %s не достать, ближе %.1f м не подойти" % [i, stage, n, d])
+				t.ok(d < (0.45 if n.begins_with("круг") else USE), "площадка %d ступень %d: %s не достать, ближе %.1f м не подойти" % [i, stage, n, d])
 			if stage >= 2:
 				for k: int in site.data.points.doors.size():
 					var door: Array = site.data.points.doors[k]

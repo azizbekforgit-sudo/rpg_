@@ -126,6 +126,16 @@ func test_lines(t: Object) -> void:
 		if l.has("who"):
 			spoken += 1
 			t.ok(l.has("voice"), key + ": нет голоса")
+	var scripts := ""
+	for f in DirAccess.get_files_at("res://scripts/work/build"):
+		if f.ends_with(".gd"):
+			scripts += FileAccess.get_file_as_string("res://scripts/work/build/" + f)
+	var mix: Dictionary = load("res://scripts/work/build/mix.gd").LINE
+	var found := RegEx.create_from_string("step_to\\([^,]+, \"([a-z_]+)\"").search_all(scripts).map(func(m: RegExMatch) -> String: return m.get_string(1))
+	t.ok(found.size() >= 12, "шагов в коде %d" % found.size())
+	for key: String in found + mix.values():
+		t.ok(book.lines.has(key), "нет строки шага " + key)
+		t.ok(book.lines.has("help_" + key), "нет подсказки help_" + key)
 	t.ok(spoken >= 50, "реплик %d" % spoken)
 	for row: Dictionary in book.tasks:
 		t.ok(row.variants.size() >= 4 and row.variants.size() <= 6, row.id + ": вариантов 4–6")

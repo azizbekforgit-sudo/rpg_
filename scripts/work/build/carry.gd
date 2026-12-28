@@ -11,6 +11,7 @@ var item := "cement"
 var in_hand := 0
 
 var _bed: Array = []
+var _truck_at := Vector3.ZERO ## где стоял грузовик, когда рисовали круг
 
 
 func begin() -> void:
@@ -27,7 +28,7 @@ func begin() -> void:
 		own(one)
 		one.position = Vector3(-0.6 + (i % 3) * 0.6 if item != "pipes" else 0.0, 1.2 - truck.height + (i / 3) * float(LIFT[item]) if item != "pipes" else 1.2 - truck.height + i * 0.22, 3.2 - (i % 3) * 0.15)
 		_bed.append(one)
-	stage("carry", 420.0)
+	steps(2)
 	_next()
 
 
@@ -52,13 +53,25 @@ func _side(pos: Vector3) -> Vector3:
 	return truck.global_transform * Vector3(clampf(l.x, -h.x, h.x), 0.0, clampf(l.z, 0.0, h.z))
 
 
-func _back() -> Vector3:
-	return truck.global_transform * Vector3(0, 0, truck.half.z + 0.8)
+## где стоять у грузовика: сзади, а если там стена, то сбоку
+func _stand() -> Vector3:
+	var h: Vector3 = truck.half
+	for l: Vector3 in [Vector3(0, 0, h.z + 0.9), Vector3(-h.x - 0.9, 0, h.z * 0.5), Vector3(h.x + 0.9, 0, h.z * 0.5)]:
+		var p := work.ground(truck.global_transform * l)
+		if reach(p):
+			return p
+	return work.ground(truck.global_transform * Vector3(0, 0, h.z + 0.9))
 
 
 func _next() -> void:
-	work.aim(at("carry_to") if in_hand > 0 else _back())
-	work.goal("carried", done, total)
+	if in_hand > 0:
+		step_to(2, "st_put", 180.0)
+		walk_zone(at("carry_stand"))
+	else:
+		step_to(1, "st_take", 180.0)
+		_truck_at = truck.global_position
+		walk_zone(_stand())
+	work.goal(step_key, done, total)
 
 
 func ask(pos: Vector3) -> Dictionary:
@@ -107,5 +120,7 @@ func go(_dt: float) -> void:
 		for i in in_hand:
 			(_bed[total - 1 - done - i] as Node3D).visible = true
 		in_hand = 0
+		_next()
+	elif in_hand == 0 and truck.global_position.distance_to(_truck_at) > 1.0 and truck.linear_velocity.length() < 0.5: # отъехал: круг за ним
 		_next()
 	slow(in_hand > 0, HEAVY if in_hand < 2 else HEAVY * 0.85)

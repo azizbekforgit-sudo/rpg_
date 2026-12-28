@@ -30,8 +30,9 @@ func begin() -> void:
 	var spots: int = site.data.points.paint.size()
 	total = clampi(int(data.get("n", 8)), 1, spots)
 	_from = clampi(int(data.get("from", 0)), 0, spots - total)
-	stage("color", 240.0)
-	work.aim(_place(0))
+	steps(2)
+	step_to(1, "paint_ask", 240.0)
+	walk_zone(_place(0))
 	work.choose_line("paint_ask", ["paint_1", "paint_2", "paint_3"], _picked)
 
 
@@ -45,7 +46,6 @@ func _picked(i: int) -> void:
 	_mat.roughness = 0.9
 	work.say(mate(), "paint_go")
 	take("roller")
-	stage("paint", 300.0)
 	_next()
 
 
@@ -57,8 +57,9 @@ func _place(k: int) -> Vector3:
 
 func _next() -> void:
 	_t = 0.0
-	work.aim(_place(done))
-	work.goal("painted", done, total)
+	step_to(2, "roll", 120.0)
+	walk_zone(_place(done))
+	work.goal("roll", done, total)
 	var p: Array = site.data.points.paint[_from + done]
 	_coat = own(Node3D.new()) as Node3D
 	_coat.global_transform = site.xf(where) * Transform3D(Basis.IDENTITY, Vector3(p[0], p[1], p[2] + 0.02))
@@ -85,7 +86,7 @@ func _grow(k: float) -> void:
 
 
 func ask(pos: Vector3) -> Dictionary:
-	return prompt(pos, _place(done), "roll", nothing) if color >= 0 and done < total else {}
+	return prompt(pos, _place(done), "roll", nothing, REACH, true) if color >= 0 and done < total else {}
 
 
 func go(dt: float) -> void:
@@ -110,6 +111,7 @@ func go(dt: float) -> void:
 	if not on:
 		return
 	_t += dt
+	ring(_t / EACH)
 	_grow(_t / EACH)
 	if _t < EACH:
 		return

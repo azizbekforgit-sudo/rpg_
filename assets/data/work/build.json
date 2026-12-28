@@ -1001,6 +1001,142 @@
   "stage_12": {
    "uz": "Mashinalar uchun joy",
    "ru": "Стоянка"
+  },
+  "st_take": {
+   "uz": "Mashinadan yukni ol",
+   "ru": "Возьми груз у грузовика"
+  },
+  "st_put": {
+   "uz": "Taglikka qo'y",
+   "ru": "Положи на поддон"
+  },
+  "st_pack": {
+   "uz": "Taglikdan g'isht ol",
+   "ru": "Возьми кирпичи с поддона"
+  },
+  "st_lay": {
+   "uz": "Yorug' chiziq yonida bosib tur: devor ter",
+   "ru": "Держи у светлой линии: клади стену"
+  },
+  "help_go_load": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yuk mashinasini ko'k to'rtburchakka qo'y, uka. To'g'ri turib to'xtasang, o'zimiz yuklaymiz.",
+   "ru": "Поставь грузовик в синий прямоугольник, ука. Встанешь ровно и остановишься, сами загрузим."
+  },
+  "help_loading": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Joyingdan qimirlama, hozir yuklab bo'lamiz.",
+   "ru": "Стой на месте, сейчас догрузим."
+  },
+  "help_to_zone": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yo'l xaritada. Boshqa qurilishga bor, ko'k to'rtburchakka kir va to'xta.",
+   "ru": "Путь на карте. Доезжай до другой стройки, заедь в синий прямоугольник и встань."
+  },
+  "help_unloading": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Tur, uka, yigitlar tushirib olishsin.",
+   "ru": "Постой, ука, ребята разгрузят."
+  },
+  "help_st_take": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashina yonidagi sariq doiraga tur va yukni ol.",
+   "ru": "Встань в жёлтый круг у грузовика и возьми груз."
+  },
+  "help_st_put": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yukni taglik yonidagi sariq doiraga olib bor va qo'y.",
+   "ru": "Неси груз в жёлтый круг у поддона и клади."
+  },
+  "help_st_pack": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "G'ishtli taglik yonidagi sariq doiraga tur va ol.",
+   "ru": "Встань в жёлтый круг у поддона с кирпичом и бери."
+  },
+  "help_st_lay": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Sariq doiraga tur, tugmani bosib tur. O'zi teriladi.",
+   "ru": "Встань в жёлтый круг и держи кнопку, стена сама пойдёт."
+  },
+  "help_sand": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qum uyumi yonidagi doiraga tur, belkurak bilan tashla.",
+   "ru": "Встань в круг у кучи песка и кидай лопатой."
+  },
+  "help_take_cement": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Sement qoplari yonidagi doiraga bor, bittasini ol.",
+   "ru": "Иди в круг у мешков цемента, возьми один."
+  },
+  "help_put_cement": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qopni qorgich yoniga olib bor va sol.",
+   "ru": "Неси мешок к мешалке и засыпай."
+  },
+  "help_pour_water": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Suv bochkasi yonidagi doiraga tur.",
+   "ru": "Встань в круг у бочки с водой."
+  },
+  "help_spin": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qorgich yonida tugmani bosib tur, halqa to'lguncha.",
+   "ru": "Держи кнопку у мешалки, пока кольцо не заполнится."
+  },
+  "help_take_barrow": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Aravacha doirada turibdi, uni ol.",
+   "ru": "Тачка стоит в круге, бери её."
+  },
+  "help_roll_goal": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Taxtalar bo'ylab sariq doiradan doiraga yur.",
+   "ru": "Иди по доскам от круга к кругу, до опалубки."
+  },
+  "help_paint_ask": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Rangni tanla, uka. Tanlamasang, o'zim tanlayman.",
+   "ru": "Выбирай цвет, ука. Не выберешь, сам выберу."
+  },
+  "help_roll": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Devor yonidagi doiraga tur va tugmani bosib tur.",
+   "ru": "Встань в круг у стены и держи кнопку."
+  },
+  "help_sit_van": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mikroavtobus hovlida, eshigi yonida sariq doira bor. O'tir!",
+   "ru": "Микроавтобус во дворе, у двери жёлтый круг. Садись!"
+  },
+  "help_pick_crew": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Ishchilar yo'l bo'yida. Ko'k to'rtburchakda to'xta, o'zlari chiqishadi.",
+   "ru": "Рабочие у дороги. Встань в синий прямоугольник, сами сядут."
+  },
+  "help_back_crew": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Endi qurilishga qayt, hovliga kirib to'xta.",
+   "ru": "Теперь обратно на стройку, заедь во двор и встань."
   }
  }
 }

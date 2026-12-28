@@ -24,6 +24,7 @@ var _joke := 10.0
 var _jokes: Array = []
 var _hat := 0.0
 var _greeted := {}
+var _shown := -2 ## что показывает место на земле: -1 дверь, 0–1 остановка, 2 стройка
 
 
 func begin() -> void:
@@ -50,7 +51,7 @@ func begin() -> void:
 	var home := at("zone")
 	var road: float = home.distance_to(stops[0]) + stops[0].distance_to(stops[1]) + stops[1].distance_to(home)
 	work.clock(road * CURVE / PACE + SPARE)
-	stage("get", 420.0)
+	steps(4)
 	_next()
 
 
@@ -81,14 +82,46 @@ func _stop() -> int:
 func _next() -> void:
 	var s := _stop()
 	part = 0.2 * inside()
+	_shown = -2
 	if s < 0:
 		phase = "back"
-		stage("back", 420.0)
-		work.aim(at("zone"))
-		work.goal("back_crew")
+	_guide()
+
+
+func parking_car() -> Car:
+	return van
+
+
+func _aboard() -> bool:
+	var enter := game.sys("enter")
+	return enter == null or enter.car_of_player() == van
+
+
+## шаг и место на земле: пешком к двери автобуса, за рулём к остановке или на стройку
+func _guide() -> void:
+	var want := -1 if not _aboard() else (2 if phase == "back" else _stop())
+	if want == _shown:
 		return
-	work.aim(stops[s])
-	work.goal("pick_crew", inside(), crew.size())
+	_shown = want
+	if want == -1:
+		step_to(1, "sit_van", 420.0)
+		walk_zone(work.ground(van.global_transform * Vector3(-van.half.x - 0.9, 0, van.seats[van.driver_seat()].pos.z)))
+	elif want == 2:
+		step_to(4, "back_crew", 420.0)
+		park_here(where, "zone", van)
+	else:
+		step_to(2 + want, "pick_crew", 420.0)
+		work.goal("pick_crew", inside(), crew.size())
+		var road: Dictionary = game.sys("cars").road_under(stops[want])
+		park_zone(road.pos if not road.is_empty() else stops[want], road.get("yaw", 0.0), room_for(van), true)
+
+
+## E у автобуса сажает за руль: своя подсказка, чтобы не спорила с чужими машинами
+func ask(pos: Vector3) -> Dictionary:
+	if not is_instance_valid(van) or _aboard():
+		return {}
+	var door := van.global_transform * Vector3(-van.half.x - 0.9, 0, van.seats[van.driver_seat()].pos.z)
+	return prompt(pos, door, "sit_van", func() -> void: game.sys("enter").enter(van))
 
 
 func restored(npc: int) -> void:
@@ -109,6 +142,7 @@ func go(dt: float) -> void:
 	if not late and work.clock_left <= 0.0:
 		late = true
 		work.say("mason", "crew_late")
+	_guide()
 	_hat -= dt
 	if _hat <= 0.0:
 		_hat = 0.5
