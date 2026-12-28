@@ -41,6 +41,7 @@ var car: Car
 var lights := false
 var horn_kind := 0 ## номер в HORNS
 var siren := false
+var siren_tone := 1.0 ## высота сирены: гудок служебной меняет (work.gd)
 var _far := false ## фары светятся без лучей
 static var _shines := {} ## цвет -> материал
 var roof_up := false
@@ -219,7 +220,7 @@ func _hear(dt: float, manned: bool, speed: float, side: float) -> void:
 	_events(dt, manned, ms)
 	var want: Array = [] ## [имя, громкость, высота], важное первым
 	if siren:
-		want.append(["siren_fire" if car.kind == "fire" else "siren_police", SIREN, 1.0])
+		want.append(["siren_fire" if car.kind == "fire" else "siren_police", SIREN, siren_tone])
 	if manned:
 		var kind := motor(car.kind)
 		var gas := absf(car.throttle)
