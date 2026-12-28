@@ -1,0 +1,94 @@
+{
+ "phase": 1,
+ "names": {
+  "1": "Живой город: 18 случаев, память, голос, картинка"
+ },
+ "tasks": [
+  {
+   "id": 1,
+   "who": "A1",
+   "phase": 1,
+   "text": "Двигатель случаев: режиссёр, кирпичики, летопись. Подробно: docs/plan20/PLAN.md, задача 1",
+   "status": "todo"
+  },
+  {
+   "id": 2,
+   "who": "A1",
+   "phase": 1,
+   "text": "Подсказки и выбор на экране, слова на двух языках. Подробно: docs/plan20/PLAN.md, задача 2",
+   "status": "todo"
+  },
+  {
+   "id": 3,
+   "who": "A1",
+   "phase": 1,
+   "text": "Город помнит: последствия случаев. Подробно: docs/plan20/PLAN.md, задача 3",
+   "status": "todo"
+  },
+  {
+   "id": 4,
+   "who": "A2",
+   "phase": 1,
+   "text": "Кирпичики для машин. Подробно: docs/plan20/PLAN.md, задача 4",
+   "status": "todo"
+  },
+  {
+   "id": 5,
+   "who": "A2",
+   "phase": 1,
+   "text": "Девять случаев на дороге. Подробно: docs/plan20/PLAN.md, задача 5",
+   "status": "todo"
+  },
+  {
+   "id": 6,
+   "who": "A2",
+   "phase": 1,
+   "text": "Свадебный кортеж целиком. Подробно: docs/plan20/PLAN.md, задача 6",
+   "status": "todo"
+  },
+  {
+   "id": 7,
+   "who": "A3",
+   "phase": 1,
+   "text": "Кирпичики для людей и вещей. Подробно: docs/plan20/PLAN.md, задача 7",
+   "status": "todo"
+  },
+  {
+   "id": 8,
+   "who": "A3",
+   "phase": 1,
+   "text": "Девять случаев во дворе, на базаре и в парке. Подробно: docs/plan20/PLAN.md, задача 8",
+   "status": "todo"
+  },
+  {
+   "id": 9,
+   "who": "A3",
+   "phase": 1,
+   "text": "Тапчан, чай и нарды работают всегда. Подробно: docs/plan20/PLAN.md, задача 9",
+   "status": "todo"
+  },
+  {
+   "id": 10,
+   "who": "A4",
+   "phase": 1,
+   "text": "Картинка как в роликах. Подробно: docs/plan20/PLAN.md, задача 10",
+   "status": "todo"
+  },
+  {
+   "id": 11,
+   "who": "A4",
+   "phase": 1,
+   "text": "Голоса случаев через ElevenLabs. Подробно: docs/plan20/PLAN.md, задача 11",
+   "status": "todo"
+  },
+  {
+   "id": 12,
+   "who": "A4",
+   "phase": 1,
+   "text": "Проверки без окна на все 18 случаев. Подробно: docs/plan20/PLAN.md, задача 12",
+   "status": "todo"
+  }
+ ],
+ "alive": {},
+ "seen": {}
+}
