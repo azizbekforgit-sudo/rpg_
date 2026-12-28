@@ -148,3 +148,42 @@ func test_looks(t: Object) -> void:
 	for m: String in Cases.MODELS:
 		t.ok(Car.INFO.has(life.kind_of(m)), "машина " + m)
 	life.free()
+
+
+## окно ответов не налезает на кнопки телефона, карту и стрелку
+func test_pick_place(t: Object) -> void:
+	var Hud := preload("res://scripts/game/hud.gd")
+	var Touch := preload("res://scripts/game/touch.gd")
+	for v: Vector2 in [Vector2(640, 360), Vector2(740, 360), Vector2(800, 360), Vector2(915, 412)]:
+		for r: Rect2 in Hud.pick_rects(v, true, 3):
+			t.ok(Rect2(Vector2.ZERO, v).encloses(r) and r.size.x > 100.0, "на экране %s: %s" % [v, r])
+			t.ok(not r.intersects(Hud.guide_rect(v, true)) and not r.intersects(Hud.map_rect(v, true)), "стрелка и карта %s" % v)
+			for name_: String in Touch.ITEMS:
+				t.ok(not r.intersects(Touch.rect(name_, v)), "кнопка %s на %s: %s" % [name_, v, r])
+	for v: Vector2 in [Vector2(1152, 648), Vector2(1920, 1080)]:
+		for r: Rect2 in Hud.pick_rects(v, false, 3):
+			t.ok(not r.intersects(Hud.map_rect(v, false)) and not r.intersects(Hud.guide_rect(v, false)), "ПК %s" % v)
+
+
+func test_window(t: Object) -> void:
+	var game: Game = await _world()
+	var life: Node = game._systems.life
+	var hud: CanvasLayer = load(Game.SYSTEMS.hud).new()
+	hud.game = game
+	game._systems.hud = hud
+	hud.process_mode = Node.PROCESS_MODE_DISABLED
+	game.get_meta("root").add_child(hud)
+	game._focus.position = Vector3(2, 0, 2)
+	var run: Run = life.begin(BOOK, Vector3.ZERO, 0.0)
+	_steps(game, run, 5.0)
+	t.ok(life.signs().is_empty() or life.signs()[0].mood == "kind", "значок настроения")
+	life.ask(game._focus.position).call.call()
+	t.ok(hud.picking() and hud._pick.list.size() == 2, "окно открыто, дорогого ответа нет")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_2
+	key.pressed = true
+	hud._input(key)
+	_steps(game, run, 0.2)
+	t.ok(not hud.picking() and life.chronicle.has("demo", "passed_by"), "цифра 2: второй ответ")
+	run.wipe()
+	_close(game)

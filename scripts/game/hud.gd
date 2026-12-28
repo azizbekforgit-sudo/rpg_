@@ -47,6 +47,11 @@ const FLASH := 0.8 ## с: плашка светлеет перед поворо�
 const RADIO_TIME := 3.0 ## с: станция и песня слева снизу
 const TALK_FAR := 40.0 ## м: дальше подписи реплик не видно
 const TALKS := 3 ## подписей сразу
+# случаи на улице (scripts/life)
+const MOODS := {kind = Color(1.0, 0.45, 0.5), funny = Color(1.0, 0.77, 0.18), noisy = Color(0.72, 0.5, 1.0), money = Color(0.47, 0.86, 0.51), mystery = Color(0.45, 0.75, 1.0)}
+const PICK_ROW := [40.0, 36.0] ## px: высота ответа на ПК и на телефоне
+const PICK_WIDE := 420.0
+const PICK_LOW := [0.8, 0.86] ## низ окна ответов: доля высоты экрана
 
 var game: Game
 
@@ -96,6 +101,7 @@ var _redraw := 0.0
 var _demo := ""
 var _radio := ["", "", 0.0] ## станция, песня, осталось секунд
 var _talks: Array = [] ## [{id, text, shout, left}]
+var _pick := {} ## окно ответов случая: {owner, head, list: [текст], call: (номер)}
 
 
 # ---------- чистые функции ----------
@@ -329,6 +335,114 @@ func _arrive() -> void:
 	var sounds := game.sys("sounds")
 	if sounds and sounds.has_method("screen"):
 		sounds.screen("ui_click", 0.5)
+
+
+# ---------- ответы случая ----------
+
+## окно с ответами: игра не стоит, машина едет. Звать можно каждый кадр: сменит то, что показано
+func choose(owner: Object, head: String, list: Array, call: Callable) -> void:
+	_pick = {owner = owner, head = head, list = list, call = call}
+
+
+func choose_off(owner: Object) -> void:
+	if _pick.get("owner") == owner:
+		_pick = {}
+
+
+## окно видно: идёт игра, на экране нет выбора пассажиру и телефона в руке
+func picking() -> bool:
+	if _pick.is_empty() or _pick.list.is_empty():
+		return false
+	var state := game.sys("state")
+	var talk := game.sys("ride_talk")
+	return (state == null or state.playing()) and not (talk != null and talk._shown())
+
+
+## где строки ответов (в единицах экрана hud): по центру внизу, над репликами; на телефоне между кнопками
+static func pick_rects(v: Vector2, phone: bool, n: int) -> Array:
+	var width := minf(PICK_WIDE, v.x - SAY_SIDES * 2.0) if phone else minf(PICK_WIDE, v.x * 0.4)
+	var row: float = PICK_ROW[int(phone)]
+	var step := row + 4.0
+	var top: float = v.y * PICK_LOW[int(phone)] - n * step
+	return range(n).map(func(i: int) -> Rect2: return Rect2((v.x - width) / 2.0, top + i * step, width, row))
+
+
+## цифры 1–3 и палец. Мышь только когда виден курсор
+func _input(event: InputEvent) -> void:
+	if game == null or not picking():
+		return
+	var i := -1
+	if event is InputEventKey and event.pressed and not event.echo:
+		i = event.physical_keycode - KEY_1
+	elif event is InputEventScreenTouch and event.pressed or event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and event.device != InputEvent.DEVICE_ID_EMULATION and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+		var rects := pick_rects(_ui.size / scale.x, _phone(), _pick.list.size())
+		for k in rects.size():
+			if rects[k].has_point(event.position / scale.x):
+				i = k
+	if i < 0 or i >= _pick.list.size():
+		return
+	get_viewport().set_input_as_handled()
+	var sounds := game.sys("sounds")
+	if sounds:
+		sounds.screen("ui_click", 0.6)
+	_pick.call.call(i)
+
+
+func _paint_pick(v: Vector2, phone: bool) -> void:
+	if not picking():
+		return
+	var rects := pick_rects(v, phone, _pick.list.size())
+	var fs := 15 if phone else 18
+	_text(Vector2(v.x / 2, rects[0].position.y - 10.0), _pick.head, fs + 1, ACCENT, 0, true)
+	for i in rects.size():
+		var box: Rect2 = rects[i]
+		_box(box, PLATE)
+		var size := fs
+		while size > 9 and _font.get_string_size(_pick.list[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > box.size.x - 48.0:
+			size -= 1
+		var y := box.get_center().y + 6.0
+		_text(Vector2(box.position.x + 14, y), str(i + 1), fs, ACCENT)
+		_text(Vector2(box.position.x + 36, y), _pick.list[i], size)
+
+
+## значки случаев издалека: кружок цвета настроения. На мини-карте их нет
+func _paint_signs() -> void:
+	var life := game.sys("life")
+	var cam := get_viewport().get_camera_3d()
+	if life == null or cam == null:
+		return
+	for s: Dictionary in life.signs():
+		if cam.is_position_behind(s.pos):
+			continue
+		var p := cam.unproject_position(s.pos) / scale.x
+		var r := 11.0 if _phone() else 15.0
+		var color: Color = MOODS.get(s.mood, ACCENT)
+		_ui.draw_circle(p, r, Color(PLATE, 0.88 * s.k))
+		_ui.draw_arc(p, r, 0, TAU, 28, Color(color, s.k), 2.0, true)
+		_mood(p, r * 0.55, s.mood, Color(color, s.k))
+
+
+## рисунок настроения: сердце, улыбка, нота, монета, вопрос. Рисуем сами: в шрифте таких букв нет
+func _mood(c: Vector2, r: float, mood: String, color: Color) -> void:
+	match mood:
+		"kind":
+			_ui.draw_circle(c + Vector2(-0.45, -0.25) * r, r * 0.52, color)
+			_ui.draw_circle(c + Vector2(0.45, -0.25) * r, r * 0.52, color)
+			_ui.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.92, 0.0) * r, c + Vector2(0.92, 0.0) * r, c + Vector2(0, 1.0) * r]), color)
+		"funny":
+			_ui.draw_circle(c + Vector2(-0.45, -0.4) * r, r * 0.2, color)
+			_ui.draw_circle(c + Vector2(0.45, -0.4) * r, r * 0.2, color)
+			_ui.draw_arc(c, r * 0.8, 0.35, PI - 0.35, 14, color, 2.0, true)
+		"noisy":
+			_ui.draw_circle(c + Vector2(-0.3, 0.6) * r, r * 0.38, color)
+			_ui.draw_line(c + Vector2(0.05, 0.6) * r, c + Vector2(0.05, -0.9) * r, color, 2.0, true)
+			_ui.draw_line(c + Vector2(0.05, -0.9) * r, c + Vector2(0.7, -0.45) * r, color, 2.0, true)
+		"money":
+			_ui.draw_circle(c, r * 0.85, color)
+			_ui.draw_circle(c, r * 0.45, Color(PLATE, color.a))
+		_:
+			_text(c + Vector2(0, r * 0.75), "?", int(r * 2.1), color, 0)
 
 
 # ---------- сборка ----------
@@ -630,6 +744,7 @@ func _paint() -> void:
 	if car == null:
 		car = MyRide.of(game)
 	var driving := car != null or _demo == "car"
+	_paint_signs()
 	_paint_talks()
 	_paint_goal(v, phone)
 	_paint_marker(v)
@@ -646,6 +761,7 @@ func _paint() -> void:
 	elif not phone and _hints_on and _fighting():
 		_paint_hints(v, Keys.TABLE.fight)
 	_paint_bottom(v, phone)
+	_paint_pick(v, phone)
 	_paint_radio(v, phone)
 	_paint_center(v)
 

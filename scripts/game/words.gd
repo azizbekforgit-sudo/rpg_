@@ -6,6 +6,8 @@ static var uz := false ## ставит menu.gd из настроек
 
 const UZ := {
 	"Попросить": "So'rash", "Мальчик": "Bola", "Девочка": "Qizaloq",
+	# случаи на улице (scripts/life)
+	"Помочь": "Yordam berish", "Проехать мимо": "O'tib ketish", "Пройти мимо": "O'tib ketish", "Поторговаться": "Savdolashish", "Подвезти": "Olib borib qo'yish", "Подойти": "Yaqinlashish", "Толкнуть": "Itarish", "Взять на трос": "Arqonga olish",
 	"Не вышло": "Bo'lmadi", "Вы": "Siz", "сум": "so'm", "км/ч": "km/soat", "м": "m", "ФАРЫ": "CHIROQ", "ПОЙМАЛИ": "QO'LGA TUSHDINGIZ",
 	"Следующая миссия: %s": "Keyingi missiya: %s", "Следующая миссия": "Keyingi missiya", "Миссия. ": "Missiya. ", "Глава 1. ": "1-bob. ",
 	"Сядь в жёлтое такси: подойди и нажми %s": "Sariq taksiga o'tiring: yaqin borib %s bosing",
