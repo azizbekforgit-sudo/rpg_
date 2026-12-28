@@ -37,6 +37,11 @@ void fragment() {
 		base *= 1.0 + n * 0.22 + (wide - 0.5) * 0.5 + (mid - 0.5) * 0.22;
 		float crack = (1.0 - smoothstep(0.002, 0.012, abs(mid - 0.5))) * smoothstep(0.5, 0.62, wide);
 		base *= 1.0 - crack * 0.5 * near;
+		float joint = 1.0 - smoothstep(0.012, 0.012 + w.x * 1.5, abs(mod(UV.x, 7.0) - 3.5)); // шов поперёк улицы
+		base *= 1.0 - joint * 0.35 * near * (1.0 - smoothstep(0.03, 0.12, w.x));
+		if (fine > 0.0) { // камешки под ногами
+			base *= 1.0 + (texture(noise_tex, q / 0.31).r - 0.5) * 0.35 * (1.0 - smoothstep(8.0, 30.0, length(VERTEX)));
+		}
 		r = 0.88 + (mid - 0.5) * 0.15;
 	} else if (kind == 1) { // плитка 40 на 20 вразбежку, вдоль улицы
 		vec2 cell = vec2(0.4, 0.2);

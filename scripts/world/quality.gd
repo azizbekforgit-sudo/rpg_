@@ -12,8 +12,7 @@ const LEVELS := [
 ## fine: рисунок материалов, grass: трава и рельеф, detail: детали домов и дорог, cones: конусы света у фонарей,
 ## rays: туман с лучами, SSAO и мягкие края теней
 const HEAVY := ["fine", "grass", "cones", "rays"] ## на телефоне выключено на любом уровне
-const SHADOW_FAR := [0.0, 100.0, 160.0] ## м, тени от солнца на ПК по уровням
-const SHADOW_FAR_PHONE := [0.0, 36.0, 60.0]
+const SHADOW_FAR := [0.0, 100.0, 160.0] ## м, тени от солнца на ПК по уровням. На телефоне их нет: остаются пятна под машинами и людьми (spots.gd)
 const OCCLUSION := true ## не рисовать то, что за домами (коробки ставит blocks.gd). false: выключить
 const SUN_SIZE := 0.7 ## градусы: больше = тень мягче вдали от предмета. Только на «красивой»
 const LOW_SCALE := 0.75 ## на «низкой» мир рисуется в этой доле разрешения, надписи остаются чёткими
@@ -128,13 +127,18 @@ func apply(to: int) -> void:
 	view.scaling_3d_scale = LOW_SCALE if level == 1 else 1.0
 	view.msaa_3d = Viewport.MSAA_DISABLED if phone or level == 1 else Viewport.MSAA_2X
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if full else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	light(full)
+
+
+## тени, свечение и лучи под уровень
+func light(full: bool) -> void:
 	if sun:
-		sun.shadow_enabled = level > 1
-		sun.directional_shadow_max_distance = maxf(1.0, (SHADOW_FAR_PHONE if phone else SHADOW_FAR)[level - 1])
+		sun.shadow_enabled = level > 1 and not phone
+		sun.directional_shadow_max_distance = maxf(1.0, SHADOW_FAR[level - 1])
 		sun.directional_shadow_blend_splits = full
 		sun.light_angular_distance = SUN_SIZE if full else 0.0
-	if env: # свечение (NavoiBloom старой карты) на уровнях 2 и 3
-		env.glow_enabled = level >= 2
+	if env: # свечение (NavoiBloom старой карты) на уровнях 2 и 3, на телефоне никогда
+		env.glow_enabled = level >= 2 and not phone
 		if RenderingServer.get_current_rendering_method() == "forward_plus": # mobile этого не умеет
 			env.volumetric_fog_enabled = value("rays") > 0.0
 			env.volumetric_fog_length = 96.0

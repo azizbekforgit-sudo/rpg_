@@ -87,12 +87,12 @@ func apply(h: float) -> void:
 		sun.light_energy = lerpf(1.55, 0.18, k)
 		var env: Environment = look.env
 		var sky := env.sky.sky_material as ProceduralSkyMaterial
-		var horizon := Color(0.93, 0.8, 0.62).lerp(Color(0.09, 0.1, 0.2), k)
+		var horizon := WorldLook.HORIZON.lerp(Color(0.09, 0.1, 0.2), k)
 		sky.sky_top_color = Color(0.2, 0.42, 0.72).lerp(Color(0.015, 0.025, 0.08), k)
 		sky.sky_horizon_color = horizon
 		sky.ground_horizon_color = horizon
 		sky.ground_bottom_color = Color(0.45, 0.4, 0.34).lerp(Color(0.04, 0.04, 0.06), k)
-		env.fog_light_color = Color(0.9, 0.78, 0.62).lerp(Color(0.08, 0.09, 0.17), k)
+		env.fog_light_color = WorldLook.HAZE.lerp(Color(0.08, 0.09, 0.17), k)
 		env.ambient_light_color = Color(0.66, 0.68, 0.76).lerp(Color(0.28, 0.34, 0.6), k)
 		env.ambient_light_energy = lerpf(0.75, 0.55, k)
 		look.grade(k)
@@ -105,6 +105,9 @@ func apply(h: float) -> void:
 		if lamps:
 			lamps.set_glow(lerpf(0.25, 2.5, k))
 			_pools.lamps = lamps
+	var film: Node = game.sys("film")
+	if film:
+		film.set_night(k)
 	_pools.strength(k)
 
 

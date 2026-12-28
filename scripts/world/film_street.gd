@@ -10,14 +10,14 @@ const PANEL := [Color8(222, 190, 128), Color8(142, 90, 56), Color8(196, 204, 213
 const BALCONY := [Color8(214, 178, 112), Color8(196, 140, 92), Color8(62, 152, 168)]
 const AWNING := [Color8(206, 52, 44), Color8(240, 180, 48), Color8(48, 140, 82)]
 const GLASS := Color8(38, 50, 80)
-const LIT := Color8(250, 208, 112)
+const LIT := Color8(250, 208, 112, 128) ## прозрачность 0.5: метка «горит ночью» для film.gdshader
 const FRAME := Color8(246, 243, 234)
 const ROOF := Color8(128, 112, 98)
 const BLACK := Color8(30, 31, 36)
 
 var game: Game
 var _todo: Array = [] ## дома, которые ещё не построены
-var _mat: StandardMaterial3D
+var _mat := ShaderMaterial.new()
 var _wait := 0.0
 var _lamp_list: Array = [] ## [x, z, поворот]; их сбивает машина, как все фонари города
 var _lamp_mm: MultiMesh
@@ -50,10 +50,7 @@ class Draw:
 
 
 func _ready() -> void:
-	_mat = StandardMaterial3D.new()
-	_mat.vertex_color_use_as_albedo = true
-	_mat.vertex_color_is_srgb = true
-	_mat.roughness = 0.9
+	_mat.shader = preload("res://shaders/film.gdshader")
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/film_street.json"))
 	if not data is Dictionary:
 		return
@@ -74,6 +71,11 @@ func _ready() -> void:
 		_solid(body, Vector3(PORTAL.x, PORTAL.y, PORTAL.z), Vector3(0, PORTAL.y / 2, 0))
 		add_child(body)
 		_todo.append({node = body, make = _portal})
+
+
+## 0 днём, 1 ночью: окна и плафоны горят (night.gd)
+func set_night(k: float) -> void:
+	_mat.set_shader_parameter("night", k)
 
 
 func _solid(body: StaticBody3D, size: Vector3, at: Vector3) -> void:
@@ -160,7 +162,7 @@ func _lamps(list: Array) -> void:
 	d.box(Vector3(0, 3.7, 0), Vector3(0.15, 7.4, 0.15), BLACK)
 	d.box(Vector3(0, 7.35, -0.95), Vector3(0.1, 0.1, 2.0), BLACK)
 	d.box(Vector3(0, 7.3, -1.9), Vector3(0.34, 0.12, 0.8), BLACK)
-	d.box(Vector3(0, 7.22, -1.9), Vector3(0.26, 0.06, 0.66), Color8(255, 244, 206))
+	d.box(Vector3(0, 7.22, -1.9), Vector3(0.26, 0.06, 0.66), Color8(255, 244, 206, 128))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = d.st.commit()

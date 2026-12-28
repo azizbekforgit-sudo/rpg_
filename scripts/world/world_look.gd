@@ -5,6 +5,9 @@ extends Node3D
 const RAYS := 0.0016 ## густота воздуха для лучей солнца: больше 0.004 уже молоко
 const CONTRAST := 1.05
 const SATURATION := 1.08
+const Spots := preload("res://scripts/world/spots.gd")
+const HORIZON := Color(0.96, 0.8, 0.59) ## тёплый край неба днём
+const HAZE := Color(0.76, 0.8, 0.88) ## дымка: дома вдали светлее и голубее, чем вблизи
 
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
@@ -25,15 +28,13 @@ func _ready() -> void:
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.2 # меньше: полосы на стенах, больше: тень отрывается от предмета
 	sun.light_volumetric_fog_energy = 1.0
-	if Game.quality == "phone": # два каскада: теней в кадре в разы меньше
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 	var sky := ProceduralSkyMaterial.new()
 	sky.sky_top_color = Color(0.2, 0.42, 0.72)
-	sky.sky_horizon_color = Color(0.93, 0.8, 0.62)
-	sky.ground_horizon_color = Color(0.93, 0.8, 0.62)
+	sky.sky_horizon_color = HORIZON
+	sky.ground_horizon_color = HORIZON
 	sky.ground_bottom_color = Color(0.45, 0.4, 0.34)
-	sky.sky_curve = 0.12
+	sky.sky_curve = 0.2 # тёплая полоса у горизонта шире, как в ролике
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	env.sky.sky_material = sky
@@ -45,12 +46,14 @@ func _ready() -> void:
 	env.glow_intensity = 0.35
 	env.glow_hdr_threshold = 1.7
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.9, 0.78, 0.62)
+	env.fog_light_color = HAZE
+	env.fog_aerial_perspective = 0.0 if Game.quality == "phone" else 0.4 # у самого края город растворяется в цвете неба
+	env.fog_sun_scatter = 0.12 # против солнца дымка теплее
 	env.fog_mode = Environment.FOG_MODE_DEPTH # край загруженного города прячется в дымке
 	var far := 230.0 if Game.quality == "phone" else 450.0 # как City.far
 	env.fog_depth_begin = far * 0.15
 	env.fog_depth_end = far * 1.05
-	env.fog_depth_curve = 1.3
+	env.fog_depth_curve = 1.1
 	env.fog_density = 1.0
 	env.fog_sky_affect = 0.0
 	env.volumetric_fog_density = RAYS
@@ -74,6 +77,9 @@ func _ready() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	var spots := Spots.new() # тёмные пятна под машинами и людьми
+	spots.look = self
+	add_child(spots)
 	quality.sun = sun
 	quality.env = env
 	add_child(quality) # последним: он настраивает тени, лучи и сглаживание под уровень

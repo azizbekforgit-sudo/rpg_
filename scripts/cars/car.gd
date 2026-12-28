@@ -263,6 +263,14 @@ static func _material(key: String, source: BaseMaterial3D) -> BaseMaterial3D:
 			m.vertex_color_is_srgb = true
 			m.roughness = 0.7
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		elif key == "Paint": # краска: мягкий блик от солнца и неба
+			m.roughness = 0.36
+			m.metallic = 0.08
+			m.metallic_specular = 0.6
+			if Game.quality != "phone": # лак поверх краски
+				m.clearcoat_enabled = true
+				m.clearcoat = 0.45
+				m.clearcoat_roughness = 0.22
 		_shared[id] = m
 	return _shared[id]
 
