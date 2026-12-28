@@ -66,7 +66,7 @@ static func format_sum(n: int, short: bool = false) -> String:
 	if short and n >= 1000000:
 		var tenths := n / 100000
 		var t := "%d,%d" % [tenths / 10, tenths % 10]
-		return t.trim_suffix(",0") + " млн"
+		return t.trim_suffix(",0") + Words.t(" млн")
 	var s := str(n)
 	var out := ""
 	while s.length() > 3:
@@ -373,12 +373,12 @@ func buy(id: String) -> String:
 	var fighting: bool = combat != null and combat.has_method("busy") and combat.busy()
 	var why := shop_check(id, _near(_shops, SHOP_RANGE), money, player.hp, FightModel.HP, fighting)
 	if why != "":
-		return why
+		return Words.t(why)
 	var item := shop_item(id)
 	if not spend(item.price, "shop"):
-		return "Не хватает денег"
+		return Words.t("Не хватает денег")
 	player.heal(item.heal)
-	return item.name + " куплено"
+	return Words.f("%s куплено", [Words.t(item.name)])
 
 
 func move_money(op: String, amount: Variant) -> String:
@@ -386,12 +386,12 @@ func move_money(op: String, amount: Variant) -> String:
 		return ""
 	_moved = _clock
 	if not _near(_atms, BANK_RANGE):
-		return "Банкомат далеко"
+		return Words.t("Банкомат далеко")
 	var r := bank_move(_profile(), op, amount)
 	if r[0] == 0:
-		return r[1]
+		return Words.t(r[1])
 	_tell()
-	return ("Положено " if op == "put" else "Снято ") + format_sum(r[0])
+	return Words.f("Положено %s" if op == "put" else "Снято %s", [format_sum(r[0])])
 
 
 func _process(dt: float) -> void:

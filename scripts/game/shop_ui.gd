@@ -1,28 +1,41 @@
 extends CanvasLayer
 ## Кнопки «МАГАЗИН» и «БАНК» у точки и их окна. Старое: Shop.client, Bank.client.
 
+const Words := preload("res://scripts/game/words.gd")
+
 var economy: Node
 
 var _open := {} ## "shop"/"bank" -> Button
 var _panel := {} ## "shop"/"bank" -> Control
 var _balance: Label
 var _was := {}
+var _words: Array = [] ## [кнопка, её надпись]: язык меняют в меню, окна уже построены
+var _uz := false
 
 
 func _ready() -> void:
 	layer = 25
 	add_to_group("windows") # menu.gd закрывает по Esc
 	var keys := not DisplayServer.is_touchscreen_available()
-	_open.shop = _button("МАГАЗИН (B)" if keys else "МАГАЗИН", Vector2(150, 52))
-	_open.bank = _button("БАНК (N)" if keys else "БАНК", Vector2(150, 52))
+	_open.shop = _button("", Vector2(150, 52))
+	_open.bank = _button("", Vector2(150, 52))
 	for name_: String in _open:
 		var b: Button = _open[name_]
 		b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_KEEP_SIZE, 12)
 		b.pressed.connect(toggle.bind(name_))
 		b.visible = false
 		add_child(b)
+	_words.append([_open.shop, func() -> String: return Words.t("МАГАЗИН") + (" (B)" if keys else "")])
+	_words.append([_open.bank, func() -> String: return Words.t("БАНК") + (" (N)" if keys else "")])
 	_panel.shop = _shop_panel()
 	_panel.bank = _bank_panel()
+	_relabel()
+
+
+func _relabel() -> void:
+	_uz = Words.uz
+	for pair: Array in _words:
+		(pair[0] as Button).text = (pair[1] as Callable).call()
 
 
 func _button(text: String, size: Vector2 = Vector2(300, 46)) -> Button:
@@ -59,10 +72,12 @@ func _column(rows: Array) -> Control:
 func _shop_panel() -> Control:
 	var rows := []
 	for item: Dictionary in economy.ITEMS:
-		var b := _button("%s · %s · +%d" % [item.name, economy.format_sum(item.price), item.heal])
+		var b := _button("")
+		_words.append([b, func() -> String: return "%s · %s · +%d" % [Words.t(item.name), economy.format_sum(item.price), item.heal]])
 		b.pressed.connect(func() -> void: _note(economy.buy(item.id)))
 		rows.append(b)
-	var close := _button("ЗАКРЫТЬ")
+	var close := _button("")
+	_words.append([close, func() -> String: return Words.t("ЗАКРЫТЬ")])
 	close.pressed.connect(toggle.bind("shop"))
 	rows.append(close)
 	return _column(rows)
@@ -81,12 +96,13 @@ func _bank_panel() -> Control:
 	for amount: Variant in [100000, 500000, "all"]:
 		var line := HBoxContainer.new()
 		for op: String in ["put", "take"]:
-			var label: String = ("Положить " if op == "put" else "Снять ") + ("всё" if amount is String else economy.format_sum(amount))
-			var b := _button(label, Vector2(190, 46))
+			var b := _button("", Vector2(190, 46))
+			_words.append([b, func() -> String: return Words.f("Положить %s" if op == "put" else "Снять %s", [Words.t("всё") if amount is String else economy.format_sum(amount)])])
 			b.pressed.connect(func() -> void: _note(economy.move_money(op, amount)))
 			line.add_child(b)
 		rows.append(line)
-	var close := _button("ЗАКРЫТЬ")
+	var close := _button("")
+	_words.append([close, func() -> String: return Words.t("ЗАКРЫТЬ")])
 	close.pressed.connect(toggle.bind("bank"))
 	rows.append(close)
 	return _column(rows)
@@ -123,6 +139,8 @@ func close_window() -> void:
 
 
 func _process(_dt: float) -> void:
+	if _uz != Words.uz:
+		_relabel()
 	for name_: String in ["shop", "bank"]: # опрос, а не события: так работают и нажатия из снимков и с экрана
 		var down := Input.is_action_pressed(name_)
 		if down and not _was.get(name_, false):
@@ -134,4 +152,4 @@ func _process(_dt: float) -> void:
 			close_window()
 		_open[name_].visible = _near(name_) and not panel.visible
 	if _panel.bank.visible:
-		_balance.text = "Наличные %s · В банке %s" % [economy.format_sum(economy.money, true), economy.format_sum(economy.bank, true)]
+		_balance.text = Words.f("Наличные %s · В банке %s", [economy.format_sum(economy.money, true), economy.format_sum(economy.bank, true)])

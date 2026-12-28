@@ -18,6 +18,7 @@ const SCRAPE_TO := 6.0 ## м/с: слабее на ходу слышно ещё 
 const GEARS := [0.0, 0.16, 0.34, 0.58, 1.0] ## доля наибольшей скорости, где включается передача
 const HORN_WAIT := 3.0 ## с: столько водитель терпит игрока перед бампером
 ## гудки на выбор: название, звук, [высота тона каждого голоса]. 0: заводской, по виду машины
+const Words := preload("res://scripts/game/words.gd")
 const HORNS := [["Заводской", "", [1.0]], ["Звонкий", "horn_mini", [1.25]], ["Двойной", "horn_sedan", [1.0, 1.26]],
 	["Грузовой", "horn_truck", [1.0]], ["Теплоход", "horn_truck", [0.7, 0.88]]]
 const LIBRARY := "res://scripts/game/sounds.gd"
@@ -450,7 +451,7 @@ func ask(pos: Vector3) -> Dictionary:
 	var d := at.distance_to(pos)
 	if d > 8.0 * S:
 		return {}
-	return {dist = d, at = at, text = lid.close if lid_open else lid.open, call = func() -> void: lid_open = not lid_open}
+	return {dist = d, at = at, text = Words.t(lid.close if lid_open else lid.open), call = func() -> void: lid_open = not lid_open}
 
 
 func hop() -> bool:

@@ -11,6 +11,7 @@ var _at := Vector3.ZERO
 var _center: CenterContainer
 var _head: Label
 var _list: VBoxContainer
+var _close: Button
 
 
 func _ready() -> void:
@@ -39,7 +40,8 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
-	box.add_child(_button("Yopish" if Words.uz else "ЗАКРЫТЬ", close_window))
+	_close = _button("", close_window)
+	box.add_child(_close)
 
 
 func open(at: Vector3) -> void:
@@ -79,6 +81,7 @@ func _show() -> void:
 		_list.remove_child(c)
 		c.queue_free()
 	var money: int = weapons.game.sys("economy").money
+	_close.text = "Yopish" if Words.uz else "ЗАКРЫТЬ"
 	_head.text = ("Naqd %s so'm" if Words.uz else "Наличные %s сум") % Economy.format_sum(money)
 	for id: String in weapons.LIST:
 		var d: Dictionary = weapons.def(id)

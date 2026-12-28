@@ -32,6 +32,7 @@ const COLORS := [["Белый", "f2f2f0"], ["Чёрный", "17181b"], ["Сер�
 # ====================================================
 const PAGES := [["buy", "КУПИТЬ"], ["tune", "УЛУЧШИТЬ"], ["garage", "ГАРАЖ"]]
 const FAR := 26.0 ## м от середины салона: ушёл, окно закрылось
+const Words := preload("res://scripts/game/words.gd")
 
 var game: Game
 var _page := "buy"
@@ -40,6 +41,7 @@ var _middle := Vector3.ZERO
 var _center: CenterContainer
 var _head: Label
 var _tabs := {}
+var _close: Button
 var _scroll: ScrollContainer
 var _list: VBoxContainer
 
@@ -77,7 +79,8 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
-	box.add_child(_button("ЗАКРЫТЬ", close_window))
+	_close = _button("", close_window)
+	box.add_child(_close)
 
 
 static func _back(color: Color) -> StyleBoxFlat:
@@ -127,7 +130,7 @@ func _process(_dt: float) -> void:
 
 
 static func _sum(n: int) -> String:
-	return preload("res://scripts/game/economy.gd").format_sum(n) + " сум"
+	return preload("res://scripts/game/economy.gd").format_sum(n) + " " + Words.t("сум")
 
 
 func _note(text: String) -> void:
@@ -139,8 +142,8 @@ func _note(text: String) -> void:
 static func title_of(kind: String) -> String:
 	for s: Dictionary in SALE:
 		if s.kind == kind:
-			return s.title
-	return "Такси" if kind == "taxi" else str(Car.INFO.get(kind, {}).get("title", kind))
+			return Words.t(s.title)
+	return Words.t("Такси" if kind == "taxi" else str(Car.INFO.get(kind, {}).get("title", kind)))
 
 
 ## запись своей текущей машины или {}
@@ -156,7 +159,10 @@ func _show(page: String) -> void:
 		_list.remove_child(c)
 		c.queue_free()
 	var economy: Node = game.sys("economy")
-	_head.text = "Наличные %s · Рейтинг %d" % [_sum(economy.money), economy.level()]
+	_head.text = Words.f("Наличные %s · Рейтинг %d", [_sum(economy.money), economy.level()])
+	for p: Array in PAGES:
+		(_tabs[p[0]] as Button).text = Words.t(p[1])
+	_close.text = Words.t("ЗАКРЫТЬ")
 	for p: String in _tabs:
 		(_tabs[p] as Button).modulate = Color(1.0, 0.82, 0.35) if p == page else Color.WHITE
 	match page:
@@ -183,10 +189,10 @@ func _page_buy(economy: Node) -> void:
 	for s: Dictionary in SALE:
 		var right := _sum(s.price)
 		if s.kind in have:
-			right = "уже ваша"
+			right = Words.t("уже ваша")
 		elif economy.level() < s.level:
-			right = "%s · с рейтинга %d" % [_sum(s.price), s.level]
-		var b := _button("%s · %s" % [s.title, right], _buy.bind(s))
+			right = Words.f("%s · с рейтинга %d", [_sum(s.price), s.level])
+		var b := _button("%s · %s" % [Words.t(s.title), right], _buy.bind(s))
 		b.disabled = s.kind in have or economy.level() < s.level
 		_list.add_child(b)
 
@@ -201,17 +207,17 @@ func _pay(price: int) -> bool:
 	var economy: Node = game.sys("economy")
 	if economy.spend(price, "car"):
 		return true
-	_note("Не хватает " + _sum(price - economy.money))
+	_note(Words.f("Не хватает %s", [_sum(price - economy.money)]))
 	return false
 
 
 func _buy(s: Dictionary) -> void:
 	if _busy():
-		_note("Сначала закончите миссию")
+		_note(Words.t("Сначала закончите миссию"))
 		return
 	if not _pay(s.price):
 		return
-	_roll_out(game.sys("garage").add(s.kind), "Куплено: " + s.title)
+	_roll_out(game.sys("garage").add(s.kind), Words.f("Куплено: %s", [Words.t(s.title)]))
 
 
 ## выкатить машину из гаража на дорогу перед салоном
@@ -219,11 +225,11 @@ func _roll_out(i: int, text: String) -> void:
 	var garage: Node = game.sys("garage")
 	var at: Dictionary = game.sys("cars").road_spot(_front, garage.list[i].kind)
 	if at.is_empty():
-		_note(text + ". Дорога занята, выкатите её на странице «Гараж»")
+		_note(Words.f("%s. Дорога занята, выкатите её на странице «Гараж»", [text]))
 		_show("garage")
 		return
 	garage.pick(i, at.pos, at.yaw)
-	_note(text + ". Стоит у входа")
+	_note(Words.f("%s. Стоит у входа", [text]))
 	close_window()
 
 
@@ -232,31 +238,31 @@ func _roll_out(i: int, text: String) -> void:
 func _page_tune() -> void:
 	var mine := _mine()
 	if mine.is_empty():
-		_line("Своей машины нет")
+		_line(Words.t("Своей машины нет"))
 		return
 	var garage: Node = game.sys("garage")
-	_line("Машина: " + title_of(mine.kind))
+	_line(Words.f("Машина: %s", [title_of(mine.kind)]))
 	for p: Dictionary in PARTS:
 		var level: int = garage.level(p.id)
 		var full: bool = level >= CarPhysics.MOST
-		var b := _button("%s %d из %d · %s · %s" % [p.title, level, CarPhysics.MOST, p.what, "готово" if full else _sum(p.prices[level])], _upgrade.bind(p))
+		var b := _button(Words.f("%s %d из %d · %s · %s", [Words.t(p.title), level, CarPhysics.MOST, Words.t(p.what), Words.t("готово") if full else _sum(p.prices[level])]), _upgrade.bind(p))
 		b.disabled = full
 		_list.add_child(b)
-	_line("Цвет, " + _sum(PAINT))
+	_line(Words.f("Цвет, %s", [_sum(PAINT)]))
 	var colors := GridContainer.new()
 	colors.columns = 4
 	_list.add_child(colors)
 	for c: Array in COLORS:
-		var b := _button(c[0], _paint.bind(c))
+		var b := _button(Words.t(c[0]), _paint.bind(c))
 		b.custom_minimum_size.x = 134
 		var dark := Color(c[1]).get_luminance() < 0.4
 		b.add_theme_stylebox_override("normal", _back(Color(c[1])))
 		b.add_theme_color_override("font_color", Color.WHITE if dark else Color.BLACK)
 		colors.add_child(b)
-	_line("Гудок, " + _sum(HORN))
+	_line(Words.f("Гудок, %s", [_sum(HORN)]))
 	for i in CarExtras.HORNS.size():
 		var now: bool = int(mine.get("horn", 0)) == i
-		var b := _button(CarExtras.HORNS[i][0] + (" · стоит" if now else ""), _horn.bind(i))
+		var b := _button(Words.t(CarExtras.HORNS[i][0]) + (Words.t(" · стоит") if now else ""), _horn.bind(i))
 		b.disabled = now
 		_list.add_child(b)
 
@@ -267,21 +273,21 @@ func _upgrade(p: Dictionary) -> void:
 	if level >= CarPhysics.MOST or not _pay(p.prices[level]):
 		return
 	garage.upgrade(p.id)
-	_note("%s: ступень %d" % [p.title, level + 1])
+	_note(Words.f("%s: ступень %d", [Words.t(p.title), level + 1]))
 	_show("tune")
 
 
 func _paint(c: Array) -> void:
 	if _pay(PAINT):
 		game.sys("garage").paint(c[1])
-		_note("Цвет: " + c[0])
+		_note(Words.f("Цвет: %s", [Words.t(c[0])]))
 		_show("tune")
 
 
 func _horn(i: int) -> void:
 	if _pay(HORN):
 		game.sys("garage").set_horn(i)
-		_note("Гудок: " + CarExtras.HORNS[i][0])
+		_note(Words.f("Гудок: %s", [Words.t(CarExtras.HORNS[i][0])]))
 		_show("tune")
 
 
@@ -291,13 +297,13 @@ func _page_garage() -> void:
 	var garage: Node = game.sys("garage")
 	for i: int in garage.list.size():
 		var out: bool = i == garage.now and garage.car() != null
-		var b := _button(title_of(garage.list[i].kind) + (" · на улице, подогнать к салону" if out else " · выкатить"), _take.bind(i))
+		var b := _button(title_of(garage.list[i].kind) + Words.t(" · на улице, подогнать к салону" if out else " · выкатить"), _take.bind(i))
 		_list.add_child(b)
-	_line("Угнанные машины в гараж не ставят")
+	_line(Words.t("Угнанные машины в гараж не ставят"))
 
 
 func _take(i: int) -> void:
 	if _busy():
-		_note("Сначала закончите миссию")
+		_note(Words.t("Сначала закончите миссию"))
 		return
 	_roll_out(i, title_of(game.sys("garage").list[i].kind))

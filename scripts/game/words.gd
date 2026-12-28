@@ -75,6 +75,29 @@ const UZ := {
 	"Точно? Место, где вы вышли, забудется": "Aniqmi? Chiqqan joyingiz unutiladi", "Настройки": "Sozlamalar", "Выход": "Chiqish", "Загружаю Навои": "Navoiy yuklanmoqda",
 	"Пауза": "Pauza", "Выйти из миссии": "Missiyadan chiqish", "Выход из игры": "O'yindan chiqish", "Графика": "Grafika", "Язык": "Til",
 	"авто": "avto", "низкая": "past", "обычная": "o'rtacha", "красивая": "chiroyli", "Громкость": "Ovoz balandligi", "Чувствительность": "Sezgirlik", "Назад": "Orqaga",
+	# магазин и банк
+	"МАГАЗИН": "DO'KON", "БАНК": "BANK", "ЗАКРЫТЬ": "YOPISH", "Вода": "Suv", "Чай": "Choy", "Лепёшка": "Non", "Самса": "Somsa", "Плов": "Osh",
+	"Положить %s": "Qo'yish: %s", "Снять %s": "Yechish: %s", "всё": "hammasi", "Наличные %s · В банке %s": "Naqd: %s · Bankda: %s", " млн": " mln",
+	"Нет такой операции": "Bunday amal yo'q", "Нет такой суммы": "Bunday summa yo'q", "Не хватает денег": "Pul yetmaydi", "Нет такого товара": "Bunday mahsulot yo'q",
+	"Магазин далеко": "Do'kon uzoqda", "Вы не голодны": "Qorningiz to'q", "%s куплено": "%s sotib olindi", "Банкомат далеко": "Bankomat uzoqda",
+	"Положено %s": "Qo'yildi: %s", "Снято %s": "Yechildi: %s",
+	# автосалон и гараж
+	"КУПИТЬ": "SOTIB OLISH", "УЛУЧШИТЬ": "YAXSHILASH", "ГАРАЖ": "GARAJ", "Такси": "Taksi",
+	"Хэтчбек": "Xetchbek", "Минивэн": "Miniven", "Кроссовер": "Krossover", "Бизнес-седан": "Biznes sedan", "Кабриолет": "Kabriolet", "Семейный джип": "Oilaviy jip",
+	"Купе-кроссовер": "Kupe-krossover", "Электромобиль": "Elektromobil", "Купе": "Kupe", "Спорт-седан": "Sport sedan", "Суперкар": "Superkar",
+	"Мотор": "Motor", "Тормоза": "Tormozlar", "Шины": "Shinalar", "быстрее разгон": "tezroq tezlanadi", "короче путь до остановки": "qisqaroq tormoz yo'li", "быстрее в повороте": "burilishda tezroq",
+	"Белый": "Oq", "Чёрный": "Qora", "Серебро": "Kumushrang", "Красный": "Qizil", "Синий": "Ko'k", "Голубой": "Havorang", "Зелёный": "Yashil", "Жёлтый": "Sariq",
+	"Оранжевый": "To'q sariq", "Фиолетовый": "Binafsha", "Бежевый": "Och jigarrang", "Бордовый": "To'q qizil",
+	"уже ваша": "allaqachon sizniki", "%s · с рейтинга %d": "%s · %d-reytingdan", "Не хватает %s": "Yana %s kerak", "Сначала закончите миссию": "Avval missiyani tugating",
+	"Куплено: %s": "Sotib olindi: %s", "%s. Дорога занята, выкатите её на странице «Гараж»": "%s. Yo'l band, uni «Garaj» sahifasidan chiqaring", "%s. Стоит у входа": "%s. Kirish oldida turibdi",
+	"Своей машины нет": "O'z mashinangiz yo'q", "Машина: %s": "Mashina: %s", "Наличные %s · Рейтинг %d": "Naqd: %s · Reyting: %d",
+	"%s %d из %d · %s · %s": "%s %d/%d · %s · %s", "готово": "tayyor", "Цвет, %s": "Rang, %s", "Гудок, %s": "Signal, %s", " · стоит": " · o'rnatilgan",
+	"%s: ступень %d": "%s: %d-daraja", "Цвет: %s": "Rang: %s", "Гудок: %s": "Signal: %s",
+	" · на улице, подогнать к салону": " · ko'chada, salonga olib kelish", " · выкатить": " · chiqarish", "Угнанные машины в гараж не ставят": "Olib qochilgan mashinalar garajga qo'yilmaydi",
+	# гудки и багажник
+	"Заводской": "Zavodniki", "Звонкий": "Jarangdor", "Двойной": "Qo'shaloq", "Грузовой": "Yuk mashinasiniki", "Теплоход": "Teploxod",
+	"Открыть багажник": "Yukxonani ochish", "Закрыть багажник": "Yukxonani yopish", "Открыть капот": "Kapotni ochish", "Закрыть капот": "Kapotni yopish",
+	"Открыть борт": "Bortni ochish", "Закрыть борт": "Bortni yopish", "Открыть ящик": "Qutini ochish", "Закрыть ящик": "Qutini yopish",
 }
 ## причина провала -> [что попробовать, по-узбекски]
 const TIPS := {
