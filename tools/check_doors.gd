@@ -62,7 +62,7 @@ func _initialize() -> void:
 						print("  дверь ", s, " школы ", h.id, " закрыта: ", why)
 				schools.append([h, open])
 				continue
-			var why := await _enter(blocks, h, randi() % maxi(1, h.sections) if type == "P5" else 0)
+			var why := await _enter(blocks, h, randi() % maxi(1, h.sections) if type == "P5" or type == "N" else 0)
 			if why != "":
 				fails += 1
 				print("НЕ ВОШЁЛ ", type, " ", h.id, " у (%d, %d): " % [h.pos.x, h.pos.z], why)
@@ -82,7 +82,7 @@ func _initialize() -> void:
 ## "" вошёл, иначе где застрял
 func _enter(blocks: Node, h: Dictionary, s: int) -> String:
 	var way: Array = []
-	if h.type == "P5" or h.type == "S":
+	if h.type == "P5" or h.type == "N" or h.type == "S":
 		var d: Vector3 = blocks.door_pos(h, s)
 		var o: Vector3 = h.xf.basis.z * (-1.0 if h.type == "S" and s == 1 else 1.0)
 		way = [d + o * (6.0 if h.type == "S" else 5.0), d + o * 1.0, d - o * (2.0 if h.type == "S" else 1.2)]

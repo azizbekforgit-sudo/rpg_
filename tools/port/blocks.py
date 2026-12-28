@@ -5,7 +5,8 @@
 import sys,json,math,struct,pathlib,collections,zlib,pickle,re
 for _s in(sys.stdout,sys.stderr):_s.reconfigure(encoding='utf-8',errors='replace')
 ROOT=pathlib.Path(__file__).resolve().parents[2]
-TYPES=('P5','G7','K4','D8','S')      # для каких типов уже есть модель
+TYPES=('P5','N','G7','K4','D8','S')  # для каких типов уже есть модель
+SECTIONED=('P5','N')                 # подъезды по секциям; N (tower_kit) везде как P5
 BLDG=re.compile(r'/(DetailedBuildings|Buildings|Landmarks)/(Bldg_\d+|s\d+_b\d+)(/|$)')     # дома старой карты
 CELL,AROUND,GROUND,DEFAULT=192,2.2,.25,(226,219,203)
 SEC,SEC_MIN,SEC_MAX,WIDE=17.4,14.,21.,22.      # секция, её допустимая длина; шире WIDE это не дом-пластина (школ это не касается)
@@ -20,7 +21,7 @@ def sections(h):
     """число подъездов: из houses.json, а если секция выходит короче SEC_MIN или длиннее SEC_MAX, ближайшее к SEC.
     Дома длиной 21-28 м в пределы не помещаются ни с одним числом: берётся то, где растяжение меньше"""
     L,n=h['length'],h['sections']
-    if h['type']!='P5':return n                  # у них вход в башне, секций нет
+    if h['type'] not in SECTIONED:return n                  # у них вход в башне, секций нет
     if n and SEC_MIN<=L/n<=SEC_MAX:return n
     return min(range(1,int(L/10)+2),key=lambda n:(not SEC_MIN<=L/n<=SEC_MAX,abs(math.log(L/n/SEC))))
 
@@ -179,8 +180,9 @@ def main():
         return (top[i]<=Y0+1.3 and wide<=20) or (wide<6 and top[i]<Y0+3.5)
     def yard_thing(h,i,side=1):
         """чужая мелочь перед дверью: забор, ворота, столб, лавка. Стены домов, навесы и вывески не трогаем"""
-        if old[i] and not(max(size[i,0],size[i,2])<2.5 and top[i]<Y0+1.5) or side*local(h,xz[i])[1]<h['width']/2+.3:return False
         thin,wide=sorted((size[i,0],size[i,2]))
+        if h['type']=='S' and thin<.2 and wide>=14 and size[i,1]<1.3 and top[i]<Y0+1.8 and side*local(h,xz[i])[1]>=h['width']/2+.3:return True      # длинный низкий забор поперёк двора школы
+        if old[i] and not(max(size[i,0],size[i,2])<2.5 and top[i]<Y0+1.5) or side*local(h,xz[i])[1]<h['width']/2+.3:return False
         return low[i]<Y0+1.9 and thin<.6 and wide<14 or wide<3 and top[i]<Y0+3.
     loose=lambda h,i,side=1:leftover(h,i,side) or yard_thing(h,i,side)
     def hit_by(h,side=1):
@@ -190,7 +192,7 @@ def main():
         if h['type']!='S':continue
         rest=[body_poly(o) for o in new if o is not h]
         def shut():
-            p=way(h,0.);return hit_by(h)(p) or any(p.intersection(g).area>.005 for g in rest)
+            p=way(h,0.,1,WAY_W,CLEAR_OUT);return hit_by(h)(p) or any(p.intersection(g).area>.005 for g in rest)      # на все 6 м, а не на 3
         if not shut():continue
         h['yard']*=-1
         if shut():h['yard']*=-1
@@ -255,7 +257,7 @@ def main():
         cells['%d_%d'%(math.floor(h['x']/CELL),math.floor(h['z']/CELL))].append(
             [h['id'],h['type'],h['x'],round(y,3),h['z'],h['yaw'],h['length'],h['width'],h['floors'],h['sections'],h['yard'],*rgb,zlib.crc32(h['id'].encode())%65536,h['tower'],*([h['front']] if 'front' in h else [])])
     print('домов',len(new),'снято деталей',int(gone.sum()),'с магазинами',sum(bool(z) for z in shops.values()),'без старых деталей',len(empty),empty[:5])
-    bad=[(h['id'],round(h['length']/h['sections'],1)) for h in new if h['type']=='P5' and not SEC_MIN<=h['length']/h['sections']<=SEC_MAX]
+    bad=[(h['id'],round(h['length']/h['sections'],1)) for h in new if h['type'] in SECTIONED and not SEC_MIN<=h['length']/h['sections']<=SEC_MAX]
     print('секций вне %d-%d м:'%(SEC_MIN,SEC_MAX),len(bad),bad[:5])
     print('по типам',dict(collections.Counter(h['type'] for h in new)))
     print('школы с дверью под вывеской',[(h['id'],h['front']) for h in new if 'front' in h])

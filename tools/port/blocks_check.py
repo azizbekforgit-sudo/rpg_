@@ -49,7 +49,7 @@ def doors(h):
         return [end + s * (PORCH_X if h['type'] == 'K4' else TOWER_DOOR)]
     if h['type'] == 'S':
         return [0.0]                          # SchoolKit.doors: вход посередине двора
-    if h['type'] != 'P5':
+    if h['type'] not in ('P5', 'N'):
         return []
     n = max(1, int(h['sections'])); s = h['length'] / n; k = (s - STAIR) / (SEC - STAIR)
     at = STAIR_AT * k + STAIR / 2 - s / 2
