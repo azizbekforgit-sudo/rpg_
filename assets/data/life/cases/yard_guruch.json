@@ -1,0 +1,219 @@
+{
+ "id": "yard_guruch",
+ "kind": "yard",
+ "mood": "kind",
+ "where": {
+  "type": "yard"
+ },
+ "when": {
+  "hours": [
+   8,
+   20
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "bola": {
+   "look": "boy",
+   "voice": "m1",
+   "name": "Sardor"
+  },
+  "ona": {
+   "look": "woman_40",
+   "voice": "f1",
+   "name": "Nodira opa"
+  }
+ },
+ "cars": {},
+ "props": {
+  "qop": {
+   "model": "sack"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_person",
+   "who": "bola",
+   "at": "spot",
+   "offset": [
+    1.0,
+    9.0
+   ],
+   "face": "spot",
+   "gesture": "pull"
+  },
+  {
+   "do": "put_prop",
+   "who": "qop",
+   "at": "spot",
+   "offset": [
+    1.0,
+    8.4
+   ]
+  },
+  {
+   "do": "say",
+   "who": "bola",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "bola",
+   "text": "ask_help",
+   "options": [
+    {
+     "text": "opt_carry",
+     "goto": "carry",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_leave",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "carry": [
+   {
+    "do": "gesture",
+    "who": "bola",
+    "gesture": "stand"
+   },
+   {
+    "do": "say",
+    "who": "bola",
+    "line": "go_1",
+    "wait": false
+   },
+   {
+    "do": "carry",
+    "what": "qop",
+    "to": "spot",
+    "offset": [
+     0.6,
+     -0.6
+    ],
+    "take": "take",
+    "put": "put",
+    "fail": "leave"
+   },
+   {
+    "do": "walk_to",
+    "who": "bola",
+    "at": "spot",
+    "offset": [
+     -1.2,
+     0.6
+    ],
+    "speed": "run",
+    "wait": false
+   },
+   {
+    "do": "put_person",
+    "who": "ona",
+    "at": "spot",
+    "offset": [
+     -0.4,
+     -1.0
+    ],
+    "face": "player",
+    "gesture": "stand"
+   },
+   {
+    "do": "say",
+    "who": "ona",
+    "line": "thanks_1"
+   },
+   {
+    "do": "eat",
+    "model": "piyola",
+    "sec": 4,
+    "heal": 30
+   },
+   {
+    "do": "say",
+    "who": "bola",
+    "line": "thanks_2"
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "ona",
+    "good": true
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "bola",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "bola",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "helped",
+   "after_min": 20,
+   "do": "yard_knows",
+   "who": "ona",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Aka, qop og'ir ekan, yordam bering!",
+   "ru": "Ака, мешок тяжёлый, помогите!"
+  },
+  "ask_help": {
+   "uz": "Guruchni eltib berasizmi?",
+   "ru": "Донести рис?"
+  },
+  "opt_carry": {
+   "uz": "Eshikkacha eltish",
+   "ru": "Донести до подъезда"
+  },
+  "opt_leave": {
+   "uz": "O'zing uddalaysan",
+   "ru": "Сам справишься"
+  },
+  "go_1": {
+   "uz": "Anavi eshik, aka, yaqin.",
+   "ru": "Вон та дверь, ака, близко."
+  },
+  "take": {
+   "uz": "Qopni ko'tarish",
+   "ru": "Поднять мешок"
+  },
+  "put": {
+   "uz": "Qopni qo'yish",
+   "ru": "Поставить мешок"
+  },
+  "thanks_1": {
+   "uz": "Voy, rahmat, uka! Choy ichib keting.",
+   "ru": "Ой, спасибо, братишка! Выпейте чаю."
+  },
+  "thanks_2": {
+   "uz": "Kattalashsam, men ham sizdek kuchli bo'laman!",
+   "ru": "Вырасту, буду сильный, как вы!"
+  },
+  "sad_1": {
+   "uz": "Mayli, dam olib-dam olib boraman.",
+   "ru": "Ладно, дойду с передышками."
+  },
+  "later_1": {
+   "uz": "Sardorga yordam bergan yigit! Salom, uka!",
+   "ru": "Это вы Сардору помогли! Здравствуйте, братишка!"
+  }
+ }
+}

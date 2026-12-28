@@ -1,0 +1,305 @@
+{
+ "id": "yard_nard",
+ "kind": "yard",
+ "mood": "kind",
+ "where": {
+  "type": "yard",
+  "near": "tapchan"
+ },
+ "when": {
+  "hours": [
+   8,
+   21
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "bobo": {
+   "look": "Grandpa Karim",
+   "voice": "m4",
+   "name": "Karim bobo"
+  },
+  "ota": {
+   "look": "chapan_bobo",
+   "voice": "m5",
+   "name": "Sobir ota"
+  }
+ },
+ "cars": {},
+ "props": {
+  "choynak": {
+   "model": "choynak_piyola"
+  },
+  "doska": {
+   "model": "nard"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_person",
+   "who": "bobo",
+   "at": "spot",
+   "offset": [
+    -0.8,
+    0.32
+   ],
+   "yaw": -90,
+   "gesture": "sit"
+  },
+  {
+   "do": "put_person",
+   "who": "ota",
+   "at": "spot",
+   "offset": [
+    0.8,
+    0.32
+   ],
+   "yaw": 90,
+   "gesture": "sit"
+  },
+  {
+   "do": "put_prop",
+   "who": "choynak",
+   "at": "spot",
+   "offset": [
+    -0.16,
+    0.12,
+    0.78
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "doska",
+   "at": "spot",
+   "offset": [
+    0.12,
+    0.42,
+    0.78
+   ]
+  },
+  {
+   "do": "say",
+   "who": "bobo",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "bobo",
+   "text": "ask_play",
+   "options": [
+    {
+     "text": "opt_play",
+     "goto": "play",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_tea",
+     "goto": "tea",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_leave",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "play": [
+   {
+    "do": "say",
+    "who": "ota",
+    "line": "sit_1",
+    "wait": false
+   },
+   {
+    "do": "sit",
+    "at": "spot",
+    "text": "seat",
+    "fail": "leave"
+   },
+   {
+    "do": "mini",
+    "game": "dice",
+    "title": "nard",
+    "ok": "won",
+    "fail": "lost"
+   }
+  ],
+  "won": [
+   {
+    "do": "gesture",
+    "who": "ota",
+    "gesture": "clap"
+   },
+   {
+    "do": "say",
+    "who": "bobo",
+    "line": "won_1"
+   },
+   {
+    "do": "remember",
+    "fact": "played",
+    "who": "bobo",
+    "good": true
+   },
+   {
+    "do": "goto",
+    "to": "drink"
+   }
+  ],
+  "lost": [
+   {
+    "do": "gesture",
+    "who": "ota",
+    "gesture": "clap"
+   },
+   {
+    "do": "say",
+    "who": "bobo",
+    "line": "lost_1"
+   },
+   {
+    "do": "remember",
+    "fact": "played",
+    "who": "bobo",
+    "good": true
+   },
+   {
+    "do": "goto",
+    "to": "drink"
+   }
+  ],
+  "tea": [
+   {
+    "do": "sit",
+    "at": "spot",
+    "text": "seat",
+    "fail": "leave"
+   },
+   {
+    "do": "remember",
+    "fact": "drank_tea",
+    "who": "bobo",
+    "good": true
+   },
+   {
+    "do": "goto",
+    "to": "drink"
+   }
+  ],
+  "drink": [
+   {
+    "do": "say",
+    "who": "ota",
+    "line": "tea_1",
+    "wait": false
+   },
+   {
+    "do": "eat",
+    "model": "piyola",
+    "sec": 4,
+    "heal": 25
+   },
+   {
+    "do": "say",
+    "who": "bobo",
+    "line": "thanks_1"
+   },
+   {
+    "do": "stand_up"
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "bobo",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "bobo",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "played",
+   "after_min": 20,
+   "do": "yard_knows",
+   "who": "bobo",
+   "line": "later_1"
+  },
+  {
+   "if": "drank_tea",
+   "after_min": 20,
+   "do": "yard_knows",
+   "who": "bobo",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Bolam, bitta odam yetmayapti, kel!",
+   "ru": "Сынок, одного не хватает, иди к нам!"
+  },
+  "ask_play": {
+   "uz": "Tapchanga o'tirasizmi?",
+   "ru": "Присядете к старикам?"
+  },
+  "opt_play": {
+   "uz": "Nard o'ynash",
+   "ru": "Сыграть в нарды"
+  },
+  "opt_tea": {
+   "uz": "Choy ichish",
+   "ru": "Выпить чаю"
+  },
+  "opt_leave": {
+   "uz": "Shoshyapman, otaxon",
+   "ru": "Спешу, отец"
+  },
+  "sit_1": {
+   "uz": "O'tir, bolam, oyog'ingni yech, tortinma.",
+   "ru": "Садись, сынок, разувайся, не стесняйся."
+  },
+  "seat": {
+   "uz": "Tapchanga o'tirish",
+   "ru": "Сесть на тапчан"
+  },
+  "nard": {
+   "uz": "Nard: kim ko'p tashlaydi",
+   "ru": "Нарды: у кого больше очков"
+  },
+  "won_1": {
+   "uz": "Voy, bu bola bizni yutdi-ku! Qoyil!",
+   "ru": "Ой, да этот парень нас обыграл! Молодец!"
+  },
+  "lost_1": {
+   "uz": "Xafa bo'lma, bolam, men ellik yildan beri o'ynayman.",
+   "ru": "Не горюй, сынок, я полвека играю."
+  },
+  "tea_1": {
+   "uz": "Ma, choy issiq, ohista ich.",
+   "ru": "На, чай горячий, пей не спеша."
+  },
+  "thanks_1": {
+   "uz": "Rahmat, bolam. Eshigimiz doim ochiq.",
+   "ru": "Спасибо, сынок. Наша дверь всегда открыта."
+  },
+  "sad_1": {
+   "uz": "Mayli, bolam, keyingi safar o'tirarsan.",
+   "ru": "Ладно, сынок, в другой раз посидишь."
+  },
+  "later_1": {
+   "uz": "Ie, nardchi keldi! Assalomu alaykum, bolam!",
+   "ru": "О, наш игрок в нарды! Ассалому алайкум, сынок!"
+  }
+ }
+}

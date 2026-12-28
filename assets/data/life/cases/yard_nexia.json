@@ -1,0 +1,346 @@
+{
+ "id": "yard_nexia",
+ "kind": "yard",
+ "mood": "funny",
+ "where": {
+  "type": "road_small",
+  "side": "kerb"
+ },
+ "when": {
+  "hours": [
+   8,
+   20
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "bola": {
+   "look": "boy",
+   "voice": "m1",
+   "name": "Jasur"
+  },
+  "usta": {
+   "look": "Mechanic Tariq",
+   "voice": "m3",
+   "name": "Anvar usta"
+  }
+ },
+ "cars": {
+  "mashina": {
+   "model": "Nexia",
+   "state": "broken",
+   "hazard": false
+  }
+ },
+ "props": {
+  "oyoq": {
+   "model": "oyoqlar"
+  },
+  "quti": {
+   "model": "asbob_qutisi"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_car",
+   "who": "mashina",
+   "at": "spot"
+  },
+  {
+   "do": "put_prop",
+   "who": "oyoq",
+   "at": "spot",
+   "offset": [
+    1.2,
+    0.3
+   ],
+   "yaw": -90
+  },
+  {
+   "do": "put_prop",
+   "who": "quti",
+   "at": "spot",
+   "offset": [
+    1.7,
+    1.3
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "bola",
+   "at": "spot",
+   "offset": [
+    2.0,
+    -0.5
+   ],
+   "face": "mashina",
+   "gesture": "heal"
+  },
+  {
+   "do": "say",
+   "who": "bola",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "bola",
+   "text": "ask_help",
+   "options": [
+    {
+     "text": "opt_key",
+     "goto": "key",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_leave",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "key": [
+   {
+    "do": "say",
+    "who": "bola",
+    "line": "hint_1",
+    "wait": false
+   },
+   {
+    "do": "mini",
+    "game": "pick",
+    "title": "which",
+    "options": [
+     "k10",
+     "k17",
+     "otv"
+    ],
+    "right": 1,
+    "tries": 2,
+    "ok": "right",
+    "fail": "wrong"
+   }
+  ],
+  "right": [
+   {
+    "do": "sound",
+    "name": "cloth",
+    "at": "spot"
+   },
+   {
+    "do": "remove",
+    "who": "oyoq"
+   },
+   {
+    "do": "put_person",
+    "who": "usta",
+    "at": "spot",
+    "offset": [
+     2.0,
+     0.5
+    ],
+    "face": "player",
+    "gesture": "stand"
+   },
+   {
+    "do": "say",
+    "who": "usta",
+    "line": "out_1"
+   },
+   {
+    "do": "choice",
+    "who": "usta",
+    "text": "ask_start",
+    "options": [
+     {
+      "text": "opt_start",
+      "goto": "begin",
+      "need": "on_foot"
+     },
+     {
+      "text": "opt_go",
+      "goto": "bye"
+     }
+    ]
+   }
+  ],
+  "begin": [
+   {
+    "do": "mini",
+    "game": "tempo",
+    "title": "start_t",
+    "press": "start_b",
+    "hits": 3,
+    "misses": 3,
+    "speed": 0.9,
+    "zone": 0.24,
+    "ok": "works",
+    "fail": "bye"
+   }
+  ],
+  "works": [
+   {
+    "do": "gesture",
+    "who": "bola",
+    "gesture": "clap"
+   },
+   {
+    "do": "gesture",
+    "who": "usta",
+    "gesture": "wave"
+   },
+   {
+    "do": "say",
+    "who": "usta",
+    "line": "thanks_1"
+   },
+   {
+    "do": "remember",
+    "fact": "fixed",
+    "who": "usta",
+    "good": true
+   }
+  ],
+  "bye": [
+   {
+    "do": "say",
+    "who": "usta",
+    "line": "bye_1"
+   },
+   {
+    "do": "remember",
+    "fact": "gave_key",
+    "who": "usta",
+    "good": true
+   }
+  ],
+  "wrong": [
+   {
+    "do": "say",
+    "who": "bola",
+    "line": "wrong_1"
+   },
+   {
+    "do": "remember",
+    "fact": "wrong_key",
+    "who": "bola",
+    "good": true
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "bola",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "bola",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "fixed",
+   "after_min": 20,
+   "do": "discount",
+   "who": "usta",
+   "line": "later_1"
+  },
+  {
+   "if": "gave_key",
+   "after_min": 20,
+   "do": "discount",
+   "who": "usta",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Aka, dadamga kalit uzatib yuboring!",
+   "ru": "Ака, подайте папе ключ!"
+  },
+  "ask_help": {
+   "uz": "Kalit uzatasizmi?",
+   "ru": "Подать ключ?"
+  },
+  "opt_key": {
+   "uz": "Kalit qidirish",
+   "ru": "Поискать ключ"
+  },
+  "opt_leave": {
+   "uz": "O'zing uzat, uka",
+   "ru": "Сам подай, братишка"
+  },
+  "hint_1": {
+   "uz": "Dadam aytdi: eng kattasi, o'n yettilik.",
+   "ru": "Папа сказал: самый большой, на семнадцать."
+  },
+  "which": {
+   "uz": "Qaysi kalit?",
+   "ru": "Какой ключ?"
+  },
+  "k10": {
+   "uz": "O'nlik kalit",
+   "ru": "Ключ на 10"
+  },
+  "k17": {
+   "uz": "O'n yettilik kalit",
+   "ru": "Ключ на 17"
+  },
+  "otv": {
+   "uz": "Otvyortka",
+   "ru": "Отвёртка"
+  },
+  "out_1": {
+   "uz": "Uf, chiqdim! Rahmat, uka. Endi o't oldirib ko'r.",
+   "ru": "Уф, вылез! Спасибо, братишка. Попробуй завести."
+  },
+  "ask_start": {
+   "uz": "Neksiyani o't oldirasizmi?",
+   "ru": "Завести Нексию?"
+  },
+  "opt_start": {
+   "uz": "O't oldirish",
+   "ru": "Завести"
+  },
+  "opt_go": {
+   "uz": "Ketishim kerak",
+   "ru": "Мне пора"
+  },
+  "start_t": {
+   "uz": "Startyorni paytida bosing",
+   "ru": "Поймай стартер"
+  },
+  "start_b": {
+   "uz": "Bosish",
+   "ru": "Крутить"
+  },
+  "thanks_1": {
+   "uz": "Ishladi! Moshinang buzilsa, menga kel, arzon qilaman.",
+   "ru": "Работает! Сломается машина, приезжай, сделаю дёшево."
+  },
+  "bye_1": {
+   "uz": "Rahmat, uka. Kerak bo'lsam, garajdaman.",
+   "ru": "Спасибо, братишка. Понадоблюсь, я в гараже."
+  },
+  "wrong_1": {
+   "uz": "Bu emas ekan. Mayli, o'zim topaman, rahmat.",
+   "ru": "Не тот. Ладно, сам найду, спасибо."
+  },
+  "sad_1": {
+   "uz": "Dada, u aka ketib qoldi.",
+   "ru": "Пап, тот ака ушёл."
+  },
+  "later_1": {
+   "uz": "Seni taniyman, uka! Senga arzon.",
+   "ru": "Я тебя знаю, братишка! Тебе дешевле."
+  }
+ }
+}

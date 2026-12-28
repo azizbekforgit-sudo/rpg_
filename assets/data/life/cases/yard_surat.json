@@ -1,0 +1,204 @@
+{
+ "id": "yard_surat",
+ "kind": "yard",
+ "mood": "kind",
+ "where": {
+  "type": "park"
+ },
+ "when": {
+  "hours": [
+   8,
+   21
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "yigit": {
+   "look": "man_20",
+   "voice": "m1",
+   "name": "Bekzod"
+  },
+  "qiz": {
+   "look": "woman_20",
+   "voice": "f1",
+   "name": "Malika"
+  }
+ },
+ "cars": {},
+ "props": {},
+ "steps": [
+  {
+   "do": "put_person",
+   "who": "yigit",
+   "at": "spot",
+   "offset": [
+    -0.4,
+    0
+   ],
+   "yaw": 0,
+   "gesture": "wave"
+  },
+  {
+   "do": "put_person",
+   "who": "qiz",
+   "at": "spot",
+   "offset": [
+    0.4,
+    0
+   ],
+   "yaw": 0
+  },
+  {
+   "do": "say",
+   "who": "yigit",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "yigit",
+   "text": "ask_help",
+   "options": [
+    {
+     "text": "opt_photo",
+     "goto": "photo",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_leave",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "photo": [
+   {
+    "do": "say",
+    "who": "qiz",
+    "line": "pose_1",
+    "wait": false
+   },
+   {
+    "do": "gesture",
+    "who": "yigit",
+    "gesture": "stand",
+    "face": "player"
+   },
+   {
+    "do": "gesture",
+    "who": "qiz",
+    "gesture": "wave",
+    "face": "player"
+   },
+   {
+    "do": "photo",
+    "who": [
+     "yigit",
+     "qiz"
+    ],
+    "text": "shoot",
+    "ok": "good",
+    "fail": "leave"
+   }
+  ],
+  "good": [
+   {
+    "do": "gesture",
+    "who": "qiz",
+    "gesture": "clap"
+   },
+   {
+    "do": "say",
+    "who": "qiz",
+    "line": "thanks_1"
+   },
+   {
+    "do": "say",
+    "who": "yigit",
+    "line": "sent_1"
+   },
+   {
+    "do": "get",
+    "text": "album"
+   },
+   {
+    "do": "remember",
+    "fact": "took_photo",
+    "who": "yigit",
+    "good": true
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "yigit",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "yigit",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "took_photo",
+   "after_min": 20,
+   "do": "greet_on_road",
+   "who": "yigit",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Aka, bizni suratga olib bera olasizmi?",
+   "ru": "Ака, можете нас сфотографировать?"
+  },
+  "ask_help": {
+   "uz": "Suratga olasizmi?",
+   "ru": "Сфотографировать?"
+  },
+  "opt_photo": {
+   "uz": "Telefonni olish",
+   "ru": "Взять телефон"
+  },
+  "opt_leave": {
+   "uz": "Shoshyapman",
+   "ru": "Спешу"
+  },
+  "pose_1": {
+   "uz": "Voy, sochim joyidami? Tayyormiz!",
+   "ru": "Ой, причёска как? Мы готовы!"
+  },
+  "shoot": {
+   "uz": "Suratga olish",
+   "ru": "Снять"
+  },
+  "thanks_1": {
+   "uz": "Zo'r chiqibdi! Rahmat, aka!",
+   "ru": "Классно вышло! Спасибо, ака!"
+  },
+  "sent_1": {
+   "uz": "Sizga ham yubordim, esdalikka.",
+   "ru": "Вам тоже отправил, на память."
+  },
+  "album": {
+   "uz": "Surat telefoningizda: Kamera, albom",
+   "ru": "Снимок в телефоне: Камера, альбом"
+  },
+  "sad_1": {
+   "uz": "Mayli, selfi qilamiz.",
+   "ru": "Ладно, сделаем селфи."
+  },
+  "later_1": {
+   "uz": "Aka, suratingizni ramkaga soldik!",
+   "ru": "Ака, ваш снимок у нас в рамке!"
+  }
+ }
+}

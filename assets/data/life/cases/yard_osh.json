@@ -1,0 +1,395 @@
+{
+ "id": "yard_osh",
+ "kind": "yard",
+ "mood": "kind",
+ "where": {
+  "type": "yard",
+  "near": "tapchan"
+ },
+ "when": {
+  "hours": [
+   10,
+   20
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "oshpaz": {
+   "look": "osh_paz",
+   "voice": "m2",
+   "name": "Rustam aka"
+  },
+  "opa": {
+   "look": "atlas_buvi",
+   "voice": "f3",
+   "name": "Hadicha opa"
+  }
+ },
+ "cars": {},
+ "props": {
+  "qozon": {
+   "model": "osh_qozoni"
+  },
+  "olov": {
+   "model": "olov"
+  },
+  "tutun": {
+   "model": "tutun"
+  },
+  "otin": {
+   "model": "firewood"
+  },
+  "lagan": {
+   "model": "osh_lagani"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_prop",
+   "who": "qozon",
+   "at": "spot",
+   "offset": [
+    2.6,
+    2.4
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "olov",
+   "at": "spot",
+   "offset": [
+    2.6,
+    2.4,
+    0.15
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "tutun",
+   "at": "spot",
+   "offset": [
+    2.6,
+    2.4,
+    1.1
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "otin",
+   "at": "spot",
+   "offset": [
+    -3.4,
+    3.0
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "lagan",
+   "at": "spot",
+   "offset": [
+    0.0,
+    0.32,
+    0.78
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "oshpaz",
+   "at": "spot",
+   "offset": [
+    2.6,
+    3.4
+   ],
+   "yaw": 180,
+   "gesture": "stir"
+  },
+  {
+   "do": "put_person",
+   "who": "opa",
+   "at": "spot",
+   "offset": [
+    -0.8,
+    0.32
+   ],
+   "yaw": -90,
+   "gesture": "sit"
+  },
+  {
+   "do": "say",
+   "who": "oshpaz",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "oshpaz",
+   "text": "ask_help",
+   "options": [
+    {
+     "text": "opt_wood",
+     "goto": "wood",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_stir",
+     "goto": "stir",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_leave",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "wood": [
+   {
+    "do": "carry",
+    "what": "otin",
+    "to": "qozon",
+    "offset": [
+     -1.0,
+     0.6
+    ],
+    "take": "take_wood",
+    "put": "put_wood",
+    "fail": "leave"
+   },
+   {
+    "do": "say",
+    "who": "oshpaz",
+    "line": "thanks_1"
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "oshpaz",
+    "good": true
+   },
+   {
+    "do": "choice",
+    "who": "oshpaz",
+    "text": "ask_more",
+    "options": [
+     {
+      "text": "opt_stir",
+      "goto": "stir"
+     },
+     {
+      "text": "opt_eat",
+      "goto": "eat"
+     },
+     {
+      "text": "opt_go",
+      "goto": "bye"
+     }
+    ]
+   }
+  ],
+  "stir": [
+   {
+    "do": "say",
+    "who": "oshpaz",
+    "line": "stir_1",
+    "wait": false
+   },
+   {
+    "do": "mini",
+    "game": "tempo",
+    "title": "stir_t",
+    "press": "stir_b",
+    "hits": 5,
+    "misses": 3,
+    "speed": 0.7,
+    "pose": "sweep",
+    "ok": "stirred",
+    "fail": "burnt"
+   }
+  ],
+  "stirred": [
+   {
+    "do": "say",
+    "who": "oshpaz",
+    "line": "good_1"
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "oshpaz",
+    "good": true
+   },
+   {
+    "do": "goto",
+    "to": "eat"
+   }
+  ],
+  "burnt": [
+   {
+    "do": "say",
+    "who": "oshpaz",
+    "line": "burnt_1"
+   },
+   {
+    "do": "goto",
+    "to": "eat"
+   }
+  ],
+  "eat": [
+   {
+    "do": "say",
+    "who": "opa",
+    "line": "sit_1",
+    "wait": false
+   },
+   {
+    "do": "sit",
+    "at": "spot",
+    "text": "seat",
+    "fail": "bye"
+   },
+   {
+    "do": "eat",
+    "model": "non",
+    "sec": 4,
+    "heal": 60
+   },
+   {
+    "do": "say",
+    "who": "opa",
+    "line": "eat_1"
+   },
+   {
+    "do": "stand_up"
+   },
+   {
+    "do": "remember",
+    "fact": "ate_osh",
+    "who": "oshpaz",
+    "good": true
+   }
+  ],
+  "bye": [
+   {
+    "do": "say",
+    "who": "oshpaz",
+    "line": "bye_1"
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "oshpaz",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "oshpaz",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "helped",
+   "after_min": 20,
+   "do": "yard_knows",
+   "who": "oshpaz",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Uka, qarashvor, o'tin tugayapti!",
+   "ru": "Братишка, помоги, дрова кончаются!"
+  },
+  "ask_help": {
+   "uz": "Oshga yordam berasizmi?",
+   "ru": "Поможете с пловом?"
+  },
+  "opt_wood": {
+   "uz": "O'tin olib kelish",
+   "ru": "Принести дрова"
+  },
+  "opt_stir": {
+   "uz": "Oshni kavlash",
+   "ru": "Помешать плов"
+  },
+  "opt_leave": {
+   "uz": "Vaqtim yo'q, aka",
+   "ru": "Некогда, ака"
+  },
+  "opt_eat": {
+   "uz": "O'tirib osh yeyish",
+   "ru": "Сесть есть плов"
+  },
+  "opt_go": {
+   "uz": "Rahmat, boraman",
+   "ru": "Спасибо, пойду"
+  },
+  "take_wood": {
+   "uz": "O'tinni olish",
+   "ru": "Взять дрова"
+  },
+  "put_wood": {
+   "uz": "O'choqqa qo'yish",
+   "ru": "Положить к очагу"
+  },
+  "thanks_1": {
+   "uz": "Barakalla, uka! Endi olov zo'r bo'ladi.",
+   "ru": "Молодец, братишка! Теперь огонь что надо."
+  },
+  "ask_more": {
+   "uz": "Yana qarashasizmi?",
+   "ru": "Ещё поможете?"
+  },
+  "stir_1": {
+   "uz": "Kapgirni ol. Shoshma, bir maromda.",
+   "ru": "Бери шумовку. Не спеши, ровно."
+  },
+  "stir_t": {
+   "uz": "Osh: bir maromda kavlang",
+   "ru": "Плов: мешай ровно"
+  },
+  "stir_b": {
+   "uz": "Kavlash",
+   "ru": "Помешать"
+  },
+  "good_1": {
+   "uz": "Zo'r! Guruchi dona-dona bo'ldi.",
+   "ru": "Отлично! Рис зёрнышко к зёрнышку."
+  },
+  "burnt_1": {
+   "uz": "Tagi sal oldi, mayli, qazmog'i ham shirin.",
+   "ru": "Снизу прихватило, ничего, корочка тоже вкусная."
+  },
+  "sit_1": {
+   "uz": "Keling, bolam, dasturxonga o'tiring.",
+   "ru": "Идите, сынок, садитесь за дастархан."
+  },
+  "seat": {
+   "uz": "Dasturxonga o'tirish",
+   "ru": "Сесть за дастархан"
+  },
+  "eat_1": {
+   "uz": "Oling, oling, yana soling!",
+   "ru": "Берите, берите, ещё накладывайте!"
+  },
+  "bye_1": {
+   "uz": "Xo'p, uka, yo'lingiz oq bo'lsin.",
+   "ru": "Хорошо, братишка, светлой дороги."
+  },
+  "sad_1": {
+   "uz": "Mayli, uka, osh sovimasdan qayt.",
+   "ru": "Ладно, братишка, вернись, пока плов не остыл."
+  },
+  "later_1": {
+   "uz": "Osh kuni yordam bergan yigit-ku! Salom, uka!",
+   "ru": "Да это тот, кто с пловом помог! Привет, братишка!"
+  }
+ }
+}

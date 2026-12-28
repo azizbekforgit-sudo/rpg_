@@ -1,0 +1,393 @@
+{
+ "id": "yard_somsa",
+ "kind": "yard",
+ "mood": "kind",
+ "where": {
+  "type": "bazaar",
+  "near": "tandir"
+ },
+ "when": {
+  "hours": [
+   7,
+   20
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "novvoy": {
+   "look": "Chef Antonio",
+   "voice": "m3",
+   "name": "Botir aka"
+  },
+  "bir": {
+   "look": "man_40",
+   "voice": "m1",
+   "name": ""
+  },
+  "ikki": {
+   "look": "woman_40",
+   "voice": "f1",
+   "name": ""
+  },
+  "buvi": {
+   "look": "Grandma Rose",
+   "voice": "f3",
+   "name": "Zulfiya buvi"
+  }
+ },
+ "cars": {},
+ "props": {
+  "tutun": {
+   "model": "tutun"
+  },
+  "stol": {
+   "model": "xontaxta"
+  },
+  "lagan": {
+   "model": "somsa_lagani"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_prop",
+   "who": "tutun",
+   "at": "spot",
+   "offset": [
+    0,
+    0,
+    1.7
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "stol",
+   "at": "spot",
+   "offset": [
+    1.6,
+    1.2
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "lagan",
+   "at": "spot",
+   "offset": [
+    1.6,
+    1.2,
+    0.37
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "novvoy",
+   "at": "spot",
+   "offset": [
+    1.6,
+    0.4
+   ],
+   "yaw": 0,
+   "gesture": "arrange"
+  },
+  {
+   "do": "put_person",
+   "who": "bir",
+   "at": "spot",
+   "offset": [
+    1.6,
+    2.2
+   ],
+   "face": "novvoy"
+  },
+  {
+   "do": "put_person",
+   "who": "ikki",
+   "at": "spot",
+   "offset": [
+    1.6,
+    3.1
+   ],
+   "face": "novvoy"
+  },
+  {
+   "do": "put_person",
+   "who": "buvi",
+   "at": "spot",
+   "offset": [
+    3.0,
+    4.6
+   ],
+   "face": "novvoy"
+  },
+  {
+   "do": "say",
+   "who": "novvoy",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "novvoy",
+   "text": "ask_line",
+   "options": [
+    {
+     "text": "opt_line",
+     "goto": "line",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_leave",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "line": [
+   {
+    "do": "say",
+    "who": "bir",
+    "line": "line_1"
+   },
+   {
+    "do": "gesture",
+    "who": "bir",
+    "gesture": "eat",
+    "sec": 1
+   },
+   {
+    "do": "walk_to",
+    "who": "bir",
+    "at": "spot",
+    "offset": [
+     -3,
+     6
+    ],
+    "wait": false
+   },
+   {
+    "do": "walk_to",
+    "who": "ikki",
+    "at": "spot",
+    "offset": [
+     1.6,
+     2.2
+    ]
+   },
+   {
+    "do": "wait",
+    "sec": 2
+   },
+   {
+    "do": "say",
+    "who": "ikki",
+    "line": "line_2"
+   },
+   {
+    "do": "walk_to",
+    "who": "ikki",
+    "at": "spot",
+    "offset": [
+     -4,
+     5
+    ],
+    "wait": false
+   },
+   {
+    "do": "walk_to",
+    "who": "buvi",
+    "at": "spot",
+    "offset": [
+     2.6,
+     3.2
+    ]
+   },
+   {
+    "do": "say",
+    "who": "novvoy",
+    "line": "last_1"
+   },
+   {
+    "do": "choice",
+    "who": "novvoy",
+    "text": "ask_last",
+    "options": [
+     {
+      "text": "opt_buy",
+      "goto": "buy",
+      "need": "money:6000"
+     },
+     {
+      "text": "opt_give",
+      "goto": "give"
+     },
+     {
+      "text": "opt_go",
+      "goto": "bye"
+     }
+    ]
+   }
+  ],
+  "buy": [
+   {
+    "do": "pay",
+    "money": 6000,
+    "fail": "bye"
+   },
+   {
+    "do": "eat",
+    "model": "somsa",
+    "sec": 3.5,
+    "heal": 100
+   },
+   {
+    "do": "say",
+    "who": "novvoy",
+    "line": "thanks_1"
+   },
+   {
+    "do": "remember",
+    "fact": "bought_somsa",
+    "who": "novvoy",
+    "good": true
+   }
+  ],
+  "give": [
+   {
+    "do": "gesture",
+    "who": "buvi",
+    "gesture": "wave"
+   },
+   {
+    "do": "say",
+    "who": "buvi",
+    "line": "thanks_2"
+   },
+   {
+    "do": "say",
+    "who": "novvoy",
+    "line": "kind_1"
+   },
+   {
+    "do": "eat",
+    "model": "somsa",
+    "sec": 3.5,
+    "heal": 100
+   },
+   {
+    "do": "remember",
+    "fact": "gave_way",
+    "who": "novvoy",
+    "good": true
+   }
+  ],
+  "bye": [
+   {
+    "do": "say",
+    "who": "novvoy",
+    "line": "bye_1"
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "novvoy",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "novvoy",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "bought_somsa",
+   "after_min": 20,
+   "do": "discount",
+   "who": "novvoy",
+   "line": "later_1"
+  },
+  {
+   "if": "gave_way",
+   "after_min": 20,
+   "do": "discount",
+   "who": "novvoy",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Issiq somsa! Tandirdan hozir uzdim!",
+   "ru": "Горячая самса! Только из тандыра!"
+  },
+  "ask_line": {
+   "uz": "Navbatga turasizmi?",
+   "ru": "Встать в очередь?"
+  },
+  "opt_line": {
+   "uz": "Navbatga turish",
+   "ru": "Встать в очередь"
+  },
+  "opt_leave": {
+   "uz": "Qornim to'q",
+   "ru": "Я сыт"
+  },
+  "line_1": {
+   "uz": "Menga ikkita, piyozi ko'pidan.",
+   "ru": "Мне две, где лука побольше."
+  },
+  "line_2": {
+   "uz": "Rahmat, hidi butun bozorga ketibdi.",
+   "ru": "Спасибо, запах на весь базар."
+  },
+  "last_1": {
+   "uz": "Uka, bittagina qoldi! Olasanmi?",
+   "ru": "Братишка, одна осталась! Берёшь?"
+  },
+  "ask_last": {
+   "uz": "Oxirgi somsa, orqada buvi turibdi",
+   "ru": "Последняя самса, а сзади бабушка"
+  },
+  "opt_buy": {
+   "uz": "Sotib olish, 6 000",
+   "ru": "Купить, 6 000"
+  },
+  "opt_give": {
+   "uz": "Buviga berish",
+   "ru": "Уступить бабушке"
+  },
+  "opt_go": {
+   "uz": "Olmayman",
+   "ru": "Не надо"
+  },
+  "thanks_1": {
+   "uz": "Yoqimli ishtaha, uka! Yana kel.",
+   "ru": "Приятного аппетита, братишка! Приходи ещё."
+  },
+  "thanks_2": {
+   "uz": "Voy, umringdan baraka top, bolam!",
+   "ru": "Ой, долгих тебе лет, сынок!"
+  },
+  "kind_1": {
+   "uz": "Barakalla. Ma, o'zimga olib qo'ygandim, senga.",
+   "ru": "Молодец. Держи, себе оставлял, тебе отдам."
+  },
+  "bye_1": {
+   "uz": "Mayli, uka, bozor katta.",
+   "ru": "Ладно, братишка, базар большой."
+  },
+  "sad_1": {
+   "uz": "Hidiga ham to'xtamadi-ya!",
+   "ru": "Даже на запах не остановился!"
+  },
+  "later_1": {
+   "uz": "Doimiy mijozim keldi! Senga arzon, uka.",
+   "ru": "Мой постоянный покупатель! Тебе дешевле, братишка."
+  }
+ }
+}

@@ -1,0 +1,427 @@
+{
+ "id": "yard_dutor",
+ "kind": "yard",
+ "mood": "noisy",
+ "where": {
+  "type": "square"
+ },
+ "when": {
+  "hours": [
+   10,
+   22
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "chi": {
+   "look": "dutor_chi",
+   "voice": "m5",
+   "name": "Olim hofiz"
+  },
+  "t1": {
+   "look": "man_40",
+   "voice": "m2",
+   "name": ""
+  },
+  "t2": {
+   "look": "woman_20",
+   "voice": "f2",
+   "name": ""
+  },
+  "t3": {
+   "look": "talaba",
+   "voice": "m1",
+   "name": ""
+  }
+ },
+ "cars": {},
+ "props": {
+  "dutor": {
+   "model": "dutor"
+  },
+  "gilof": {
+   "model": "ochiq_cholgu_gilofi"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_person",
+   "who": "chi",
+   "at": "spot",
+   "offset": [
+    0,
+    0
+   ],
+   "yaw": 0,
+   "gesture": "music"
+  },
+  {
+   "do": "put_prop",
+   "who": "dutor",
+   "at": "spot",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "do": "attach",
+   "what": "dutor",
+   "who": "chi",
+   "offset": [
+    0.05,
+    0.32,
+    0.62
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "gilof",
+   "at": "spot",
+   "offset": [
+    0,
+    1.3
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "t1",
+   "at": "spot",
+   "offset": [
+    -10.4,
+    8.16
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "t2",
+   "at": "spot",
+   "offset": [
+    9.6,
+    9.12
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "t3",
+   "at": "spot",
+   "offset": [
+    1.6,
+    11.04
+   ]
+  },
+  {
+   "do": "tune",
+   "who": "chi"
+  },
+  {
+   "do": "say",
+   "who": "chi",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "chi",
+   "text": "ask_help",
+   "options": [
+    {
+     "text": "opt_listen",
+     "goto": "listen",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_money",
+     "goto": "money",
+     "need": "money:5000"
+    },
+    {
+     "text": "opt_leave",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "listen": [
+   {
+    "do": "walk_to",
+    "who": "t1",
+    "at": "spot",
+    "offset": [
+     -2.6,
+     3.4
+    ],
+    "wait": false
+   },
+   {
+    "do": "walk_to",
+    "who": "t2",
+    "at": "spot",
+    "offset": [
+     2.4,
+     3.8
+    ],
+    "wait": false
+   },
+   {
+    "do": "walk_to",
+    "who": "t3",
+    "at": "spot",
+    "offset": [
+     0.4,
+     4.6
+    ],
+    "wait": false
+   },
+   {
+    "do": "wait",
+    "sec": 6
+   },
+   {
+    "do": "gesture",
+    "who": "t1",
+    "gesture": "clap",
+    "face": "chi"
+   },
+   {
+    "do": "gesture",
+    "who": "t2",
+    "gesture": "clap",
+    "face": "chi"
+   },
+   {
+    "do": "gesture",
+    "who": "t3",
+    "gesture": "stand",
+    "face": "chi"
+   },
+   {
+    "do": "say",
+    "who": "chi",
+    "line": "song_1"
+   },
+   {
+    "do": "choice",
+    "who": "chi",
+    "text": "ask_dance",
+    "options": [
+     {
+      "text": "opt_dance",
+      "goto": "dance",
+      "need": "on_foot"
+     },
+     {
+      "text": "opt_money",
+      "goto": "money",
+      "need": "money:5000"
+     },
+     {
+      "text": "opt_go",
+      "goto": "bye"
+     }
+    ]
+   }
+  ],
+  "money": [
+   {
+    "do": "pay",
+    "money": 5000,
+    "fail": "bye"
+   },
+   {
+    "do": "sound",
+    "name": "money",
+    "at": "spot"
+   },
+   {
+    "do": "gesture",
+    "who": "chi",
+    "gesture": "bow",
+    "sec": 1.5
+   },
+   {
+    "do": "gesture",
+    "who": "chi",
+    "gesture": "music"
+   },
+   {
+    "do": "say",
+    "who": "chi",
+    "line": "thanks_1"
+   },
+   {
+    "do": "remember",
+    "fact": "gave_money",
+    "who": "chi",
+    "good": true
+   }
+  ],
+  "dance": [
+   {
+    "do": "say",
+    "who": "t2",
+    "line": "dance_1",
+    "wait": false
+   },
+   {
+    "do": "mini",
+    "game": "tempo",
+    "title": "dance_t",
+    "press": "dance_b",
+    "hits": 6,
+    "misses": 4,
+    "speed": 0.85,
+    "pose": "stretch",
+    "ok": "danced",
+    "fail": "bye"
+   }
+  ],
+  "danced": [
+   {
+    "do": "gesture",
+    "who": "t1",
+    "gesture": "clap"
+   },
+   {
+    "do": "gesture",
+    "who": "t2",
+    "gesture": "clap"
+   },
+   {
+    "do": "gesture",
+    "who": "t3",
+    "gesture": "photo"
+   },
+   {
+    "do": "say",
+    "who": "t3",
+    "line": "wow_1"
+   },
+   {
+    "do": "say",
+    "who": "chi",
+    "line": "thanks_2"
+   },
+   {
+    "do": "remember",
+    "fact": "danced",
+    "who": "chi",
+    "good": true
+   }
+  ],
+  "bye": [
+   {
+    "do": "say",
+    "who": "chi",
+    "line": "bye_1"
+   },
+   {
+    "do": "remember",
+    "fact": "listened",
+    "who": "chi",
+    "good": true
+   }
+  ],
+  "leave": [
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "chi",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "danced",
+   "after_min": 20,
+   "do": "radio_mention",
+   "line": "radio_1"
+  },
+  {
+   "if": "gave_money",
+   "after_min": 20,
+   "do": "greet_on_road",
+   "who": "chi",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Bir kuy eshiting, uka, ko'ngil uchun!",
+   "ru": "Послушай мелодию, братишка, для души!"
+  },
+  "ask_help": {
+   "uz": "Dutorni eshitasizmi?",
+   "ru": "Послушать дутар?"
+  },
+  "opt_listen": {
+   "uz": "Eshitish",
+   "ru": "Послушать"
+  },
+  "opt_money": {
+   "uz": "5 000 so'm berish",
+   "ru": "Дать 5 000 сум"
+  },
+  "opt_leave": {
+   "uz": "O'tib ketish",
+   "ru": "Пройти мимо"
+  },
+  "song_1": {
+   "uz": "Bu kuyni bobom o'rgatgan. Kim raqsga tushadi?",
+   "ru": "Этой мелодии меня дед научил. Кто станцует?"
+  },
+  "ask_dance": {
+   "uz": "Odam yig'ildi. Raqsga tushasizmi?",
+   "ru": "Собрался народ. Станцуете?"
+  },
+  "opt_dance": {
+   "uz": "Raqsga tushish",
+   "ru": "Станцевать"
+  },
+  "opt_go": {
+   "uz": "Rahmat, zo'r",
+   "ru": "Спасибо, здорово"
+  },
+  "thanks_1": {
+   "uz": "Rahmat, uka, qo'ling dard ko'rmasin.",
+   "ru": "Спасибо, братишка, пусть руки не знают боли."
+  },
+  "dance_1": {
+   "uz": "Qani, qani, davrani kengaytiring!",
+   "ru": "Давай, давай, шире круг!"
+  },
+  "dance_t": {
+   "uz": "Raqs: maromni ushlang",
+   "ru": "Танец: держи ритм"
+  },
+  "dance_b": {
+   "uz": "Qars!",
+   "ru": "Хлоп!"
+  },
+  "wow_1": {
+   "uz": "Videoga oldim, kanalga qo'yaman!",
+   "ru": "Я снял, выложу в канал!"
+  },
+  "thanks_2": {
+   "uz": "Ana bu raqs! Radiodagilar ham eshitsin!",
+   "ru": "Вот это танец! Пусть и на радио узнают!"
+  },
+  "bye_1": {
+   "uz": "Xayr, uka, kuy esingda qolsin.",
+   "ru": "Пока, братишка, пусть мелодия останется с тобой."
+  },
+  "later_1": {
+   "uz": "Assalomu alaykum, uka! Dutor hali ham jaranglayapti!",
+   "ru": "Ассалому алайкум, братишка! Дутар всё ещё звенит!"
+  },
+  "radio_1": {
+   "uz": "Shaharda dutor ostida raqsga tushgan yigitni hamma gapiryapti. Mana o'sha kuy!",
+   "ru": "Весь город говорит о парне, который станцевал под дутар. Вот та самая мелодия!"
+  }
+ }
+}

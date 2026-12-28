@@ -1,0 +1,345 @@
+{
+ "id": "yard_tarozi",
+ "kind": "yard",
+ "mood": "money",
+ "where": {
+  "type": "bazaar",
+  "near": "meva_rastasi"
+ },
+ "when": {
+  "hours": [
+   7,
+   19
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "sotuvchi": {
+   "look": "meva_sotuvchi",
+   "voice": "m2",
+   "name": "G'ani aka"
+  },
+  "xaridor": {
+   "look": "Mrs. Dolores",
+   "voice": "f2",
+   "name": ""
+  }
+ },
+ "cars": {},
+ "props": {
+  "stol": {
+   "model": "xontaxta"
+  },
+  "tarozi": {
+   "model": "oshxona_tarozisi"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_prop",
+   "who": "stol",
+   "at": "spot",
+   "offset": [
+    1.9,
+    1.5
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "tarozi",
+   "at": "spot",
+   "offset": [
+    1.9,
+    1.5,
+    0.37
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "sotuvchi",
+   "at": "spot",
+   "offset": [
+    1.9,
+    0.6
+   ],
+   "yaw": 0,
+   "gesture": "wave"
+  },
+  {
+   "do": "put_person",
+   "who": "xaridor",
+   "at": "spot",
+   "offset": [
+    3.1,
+    2.2
+   ],
+   "face": "sotuvchi"
+  },
+  {
+   "do": "say",
+   "who": "sotuvchi",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "sotuvchi",
+   "text": "ask_deal",
+   "options": [
+    {
+     "text": "opt_deal",
+     "goto": "deal",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_check",
+     "goto": "check",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_leave",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "deal": [
+   {
+    "do": "gesture",
+    "who": "sotuvchi",
+    "gesture": "arrange"
+   },
+   {
+    "do": "say",
+    "who": "sotuvchi",
+    "line": "deal_1",
+    "wait": false
+   },
+   {
+    "do": "mini",
+    "game": "prices",
+    "title": "price_t",
+    "price": 30000,
+    "tries": 2,
+    "who": "sotuvchi",
+    "yes": "yes_1",
+    "no": "no_1",
+    "ok": "bought",
+    "fail": "nodeal"
+   }
+  ],
+  "bought": [
+   {
+    "do": "get",
+    "health": 30
+   },
+   {
+    "do": "say",
+    "who": "sotuvchi",
+    "line": "thanks_1"
+   },
+   {
+    "do": "remember",
+    "fact": "bought_fruit",
+    "who": "sotuvchi",
+    "good": true
+   }
+  ],
+  "nodeal": [
+   {
+    "do": "say",
+    "who": "sotuvchi",
+    "line": "nodeal_1"
+   }
+  ],
+  "check": [
+   {
+    "do": "say",
+    "who": "player",
+    "line": "hero_1"
+   },
+   {
+    "do": "say",
+    "who": "xaridor",
+    "line": "hint_1",
+    "wait": false
+   },
+   {
+    "do": "mini",
+    "game": "pick",
+    "title": "trick_t",
+    "options": [
+     "t_plate",
+     "t_arrow",
+     "t_stone"
+    ],
+    "right": 1,
+    "tries": 1,
+    "ok": "caught",
+    "fail": "clean"
+   }
+  ],
+  "caught": [
+   {
+    "do": "gesture",
+    "who": "sotuvchi",
+    "gesture": "scratch_head"
+   },
+   {
+    "do": "say",
+    "who": "sotuvchi",
+    "line": "shame_1"
+   },
+   {
+    "do": "gesture",
+    "who": "xaridor",
+    "gesture": "clap"
+   },
+   {
+    "do": "say",
+    "who": "xaridor",
+    "line": "thanks_2"
+   },
+   {
+    "do": "remember",
+    "fact": "honest_scales",
+    "who": "sotuvchi",
+    "good": true
+   }
+  ],
+  "clean": [
+   {
+    "do": "say",
+    "who": "sotuvchi",
+    "line": "clean_1"
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "sotuvchi",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "sotuvchi",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "honest_scales",
+   "after_min": 20,
+   "do": "discount",
+   "who": "sotuvchi",
+   "line": "later_1"
+  },
+  {
+   "if": "bought_fruit",
+   "after_min": 20,
+   "do": "discount",
+   "who": "sotuvchi",
+   "line": "later_2"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Keling, aka! Anor bor, asaldek!",
+   "ru": "Подходите, ака! Гранаты, как мёд!"
+  },
+  "ask_deal": {
+   "uz": "Anor olasizmi?",
+   "ru": "Возьмёте гранаты?"
+  },
+  "opt_deal": {
+   "uz": "Savdolashish",
+   "ru": "Поторговаться"
+  },
+  "opt_check": {
+   "uz": "Tarozini tekshirish",
+   "ru": "Проверить весы"
+  },
+  "opt_leave": {
+   "uz": "Keyin kelaman",
+   "ru": "Потом зайду"
+  },
+  "deal_1": {
+   "uz": "Birinchi mijozsiz, narxini o'zingiz ayting.",
+   "ru": "Вы первый покупатель, называйте цену."
+  },
+  "price_t": {
+   "uz": "Bir kilo anor",
+   "ru": "Килограмм гранатов"
+  },
+  "yes_1": {
+   "uz": "Bo'ldi, baraka toping!",
+   "ru": "По рукам, дай бог достатка!"
+  },
+  "no_1": {
+   "uz": "Yo'q, aka, tannarxi ham chiqmaydi.",
+   "ru": "Нет, ака, себе в убыток."
+  },
+  "thanks_1": {
+   "uz": "Yeb ko'ring, yana qaytib kelasiz.",
+   "ru": "Попробуйте, ещё вернётесь."
+  },
+  "nodeal_1": {
+   "uz": "Mayli, aka, aylanib keling.",
+   "ru": "Ладно, ака, пройдитесь и возвращайтесь."
+  },
+  "hero_1": {
+   "uz": "Aka, tarozingizni bir ko'ray.",
+   "ru": "Ака, дайте гляну на ваши весы."
+  },
+  "hint_1": {
+   "uz": "Bo'm-bo'sh turibdi, lekin ikki yuz gramm ko'rsatyapti!",
+   "ru": "Пустые стоят, а показывают двести граммов!"
+  },
+  "trick_t": {
+   "uz": "Tarozida nima noto'g'ri?",
+   "ru": "Что с весами не так?"
+  },
+  "t_plate": {
+   "uz": "Pallasi",
+   "ru": "Чаша"
+  },
+  "t_arrow": {
+   "uz": "Strelkasi",
+   "ru": "Стрелка"
+  },
+  "t_stone": {
+   "uz": "Toshi",
+   "ru": "Гиря"
+  },
+  "shame_1": {
+   "uz": "Voy, uyat bo'ldi. Bir hafta hammaga to'g'ri tortaman!",
+   "ru": "Ой, стыдно. Неделю всем вешаю честно!"
+  },
+  "thanks_2": {
+   "uz": "Rahmat, bolam, ko'zing o'tkir ekan.",
+   "ru": "Спасибо, сынок, глаз у тебя острый."
+  },
+  "clean_1": {
+   "uz": "Ko'rdingizmi, aka, tarozim toza!",
+   "ru": "Видите, ака, весы у меня честные!"
+  },
+  "sad_1": {
+   "uz": "Hoy, aka, tekin tatib ko'ring!",
+   "ru": "Эй, ака, попробуйте бесплатно!"
+  },
+  "later_1": {
+   "uz": "Sizga to'g'ri tarozi, aka, arzon ham!",
+   "ru": "Вам честный вес, ака, и дешевле!"
+  },
+  "later_2": {
+   "uz": "Anor yoqdimi, aka? Sizga arzon.",
+   "ru": "Понравились гранаты, ака? Вам дешевле."
+  }
+ }
+}

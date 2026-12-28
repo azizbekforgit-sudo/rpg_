@@ -1,0 +1,351 @@
+{
+ "id": "yard_mushuk",
+ "kind": "yard",
+ "mood": "mystery",
+ "where": {
+  "type": "park"
+ },
+ "when": {
+  "hours": [
+   8,
+   20
+  ],
+  "weather": "any"
+ },
+ "seen_from": 80,
+ "signs": [],
+ "cast": {
+  "qiz": {
+   "look": "girl",
+   "voice": "f1",
+   "name": "Laylo"
+  },
+  "ochir": {
+   "look": "Firefighter Ivan",
+   "voice": "m4",
+   "name": "O't o'chiruvchi"
+  }
+ },
+ "cars": {},
+ "props": {
+  "daraxt": {
+   "model": "daraxt"
+  },
+  "mushuk": {
+   "model": "cat"
+  }
+ },
+ "steps": [
+  {
+   "do": "put_prop",
+   "who": "daraxt",
+   "at": "spot",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "do": "put_prop",
+   "who": "mushuk",
+   "at": "spot",
+   "offset": [
+    0,
+    1.0,
+    2.66
+   ]
+  },
+  {
+   "do": "put_person",
+   "who": "qiz",
+   "at": "spot",
+   "offset": [
+    1.4,
+    2.6
+   ],
+   "face": "mushuk",
+   "gesture": "cry"
+  },
+  {
+   "do": "say",
+   "who": "qiz",
+   "line": "ask_1",
+   "when": "near:25"
+  },
+  {
+   "do": "choice",
+   "who": "qiz",
+   "text": "ask_help",
+   "options": [
+    {
+     "text": "opt_climb",
+     "goto": "climb",
+     "need": "on_foot"
+    },
+    {
+     "text": "opt_fire",
+     "goto": "fire"
+    },
+    {
+     "text": "opt_leave",
+     "goto": "leave",
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "branches": {
+  "climb": [
+   {
+    "do": "say",
+    "who": "qiz",
+    "line": "climb_1",
+    "wait": false
+   },
+   {
+    "do": "mini",
+    "game": "tempo",
+    "title": "climb_t",
+    "press": "climb_b",
+    "hits": 5,
+    "misses": 3,
+    "speed": 0.8,
+    "climb": 1.6,
+    "offset": [
+     0,
+     0.2
+    ],
+    "ok": "saved",
+    "fail": "slipped"
+   }
+  ],
+  "slipped": [
+   {
+    "do": "say",
+    "who": "qiz",
+    "line": "slip_1"
+   },
+   {
+    "do": "choice",
+    "who": "qiz",
+    "text": "ask_again",
+    "options": [
+     {
+      "text": "opt_climb",
+      "goto": "climb",
+      "need": "on_foot"
+     },
+     {
+      "text": "opt_fire",
+      "goto": "fire"
+     },
+     {
+      "text": "opt_leave",
+      "goto": "leave"
+     }
+    ]
+   }
+  ],
+  "saved": [
+   {
+    "do": "attach",
+    "what": "mushuk",
+    "who": "qiz",
+    "offset": [
+     0,
+     0.35,
+     0.75
+    ]
+   },
+   {
+    "do": "gesture",
+    "who": "qiz",
+    "gesture": "stand",
+    "face": "player"
+   },
+   {
+    "do": "say",
+    "who": "qiz",
+    "line": "thanks_1"
+   },
+   {
+    "do": "remember",
+    "fact": "saved_cat",
+    "who": "qiz",
+    "good": true
+   }
+  ],
+  "fire": [
+   {
+    "do": "say",
+    "who": "player",
+    "line": "call_1"
+   },
+   {
+    "do": "fire_truck",
+    "at": "spot"
+   },
+   {
+    "do": "put_person",
+    "who": "ochir",
+    "at": "spot",
+    "offset": [
+     8,
+     -7
+    ],
+    "face": "mushuk"
+   },
+   {
+    "do": "walk_to",
+    "who": "ochir",
+    "at": "spot",
+    "offset": [
+     0.6,
+     1.4
+    ],
+    "speed": "run"
+   },
+   {
+    "do": "gesture",
+    "who": "ochir",
+    "gesture": "stretch",
+    "sec": 3
+   },
+   {
+    "do": "attach",
+    "what": "mushuk",
+    "who": "qiz",
+    "offset": [
+     0,
+     0.35,
+     0.75
+    ]
+   },
+   {
+    "do": "gesture",
+    "who": "ochir",
+    "gesture": "wave"
+   },
+   {
+    "do": "gesture",
+    "who": "qiz",
+    "gesture": "clap",
+    "face": "ochir"
+   },
+   {
+    "do": "say",
+    "who": "ochir",
+    "line": "fire_1"
+   },
+   {
+    "do": "say",
+    "who": "qiz",
+    "line": "thanks_2"
+   },
+   {
+    "do": "remember",
+    "fact": "called_fire",
+    "who": "qiz",
+    "good": true
+   }
+  ],
+  "leave": [
+   {
+    "do": "say",
+    "who": "qiz",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "passed_by",
+    "who": "qiz",
+    "good": false
+   }
+  ]
+ },
+ "later": [
+  {
+   "if": "saved_cat",
+   "after_min": 20,
+   "do": "radio_mention",
+   "line": "radio_1"
+  },
+  {
+   "if": "called_fire",
+   "after_min": 20,
+   "do": "yard_knows",
+   "who": "qiz",
+   "line": "later_1"
+  }
+ ],
+ "lines": {
+  "ask_1": {
+   "uz": "Aka, mushugim tusha olmayapti!",
+   "ru": "Ака, мой котик не может слезть!"
+  },
+  "ask_help": {
+   "uz": "Mushukni qutqarasizmi?",
+   "ru": "Спасти кота?"
+  },
+  "opt_climb": {
+   "uz": "Daraxtga chiqish",
+   "ru": "Залезть на дерево"
+  },
+  "opt_fire": {
+   "uz": "O't o'chiruvchilarni chaqirish",
+   "ru": "Позвать пожарных"
+  },
+  "opt_leave": {
+   "uz": "O'zi tushadi",
+   "ru": "Сам слезет"
+  },
+  "climb_1": {
+   "uz": "Ehtiyot bo'ling, aka, u tirnaydi!",
+   "ru": "Осторожно, ака, он царапается!"
+  },
+  "climb_t": {
+   "uz": "Daraxt: paytida ushlang",
+   "ru": "Дерево: хватайся вовремя"
+  },
+  "climb_b": {
+   "uz": "Tirmashish",
+   "ru": "Лезть"
+  },
+  "slip_1": {
+   "uz": "Voy, og'ridimi? Yana bir urinib ko'ring!",
+   "ru": "Ой, больно? Попробуйте ещё раз!"
+  },
+  "ask_again": {
+   "uz": "Yana chiqasizmi?",
+   "ru": "Полезть ещё раз?"
+  },
+  "thanks_1": {
+   "uz": "Mosh! Topildi! Rahmat, aka, siz qahramonsiz!",
+   "ru": "Мош! Нашёлся! Спасибо, ака, вы герой!"
+  },
+  "call_1": {
+   "uz": "Allo, bir yuz birmi? Bizda mushuk daraxtda.",
+   "ru": "Алло, сто один? У нас кот на дереве."
+  },
+  "fire_1": {
+   "uz": "Mushuk ham odam. Topshiriq bajarildi!",
+   "ru": "Кот тоже человек. Задание выполнено!"
+  },
+  "thanks_2": {
+   "uz": "Haqiqiy o't o'chiruvchi mashinasi! Rahmat, aka!",
+   "ru": "Настоящая пожарная машина! Спасибо, ака!"
+  },
+  "sad_1": {
+   "uz": "Mosh, qo'rqma, men shu yerdaman.",
+   "ru": "Мош, не бойся, я тут."
+  },
+  "later_1": {
+   "uz": "Aka! Mosh endi uyda, sizga salom aytyapti!",
+   "ru": "Ака! Мош теперь дома, передаёт вам привет!"
+  },
+  "radio_1": {
+   "uz": "Bugun parkda bir yigit daraxtdan mushukni tushirib berdi. Barakalla!",
+   "ru": "Сегодня в парке один парень снял с дерева кота. Молодец!"
+  }
+ }
+}

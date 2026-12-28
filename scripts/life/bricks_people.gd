@@ -487,6 +487,12 @@ static func make_prop(model: String) -> Node3D:
 		return (load(path) as PackedScene).instantiate()
 	if model in ["cat", "dog", "puppy", "bouquet", "kazan"]:
 		return Props.build(model)
+	if model in ["tutun", "olov"]: # дым казана и тандыра, огонь под казаном
+		var smoke := CarExtras.puffs(Color(0.82, 0.82, 0.84, 0.35), 14, 3.0, 0.2, 0.7, false) if model == "tutun" \
+			else CarExtras.puffs(Color(1.0, 0.55, 0.12), 8, 0.6, 0.1, 0.8, true)
+		var holder := Node3D.new()
+		holder.add_child(smoke)
+		return holder
 	var root := Node3D.new()
 	var d := Props.Draw.new()
 	var wood := Color8(150, 104, 62)
@@ -525,6 +531,10 @@ static func make_prop(model: String) -> Node3D:
 			d.box(Vector3(0, 0.02, 0), Vector3(0.6, 0.04, 0.4), steel)
 			for i in 6:
 				d.box(Vector3((i % 3 - 1) * 0.18, 0.08, 0.09 if i > 2 else -0.09), Vector3(0.13, 0.09, 0.13), Color8(214, 142, 62), Basis(Vector3.UP, PI / 4))
+		"oyoqlar": # ноги мастера, сам он под машиной
+			for x: float in [-0.13, 0.13]:
+				d.box(Vector3(x, 0.11, 0), Vector3(0.2, 0.2, 0.9), Color8(44, 62, 104))
+				d.box(Vector3(x, 0.17, -0.5), Vector3(0.2, 0.32, 0.13), Color8(40, 36, 34))
 		"daraxt": # дерево с толстой веткой: на ней кот
 			d.box(Vector3(0, 1.5, 0), Vector3(0.42, 3.0, 0.42), Color8(112, 80, 54))
 			d.box(Vector3(0.0, 2.55, -0.65), Vector3(0.2, 0.2, 1.2), Color8(112, 80, 54))
