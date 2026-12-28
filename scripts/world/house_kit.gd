@@ -1,6 +1,6 @@
 class_name HouseKit
 ## Типовые дома Навои кодом (план 16). P5 здесь; G7, K4, D8 (галереи и башня) в gallery_kit.gd, вызываются отсюда же.
-## У G7, K4, D8 есть последний аргумент tower (где башня, см. gallery_kit.gd), подъезд один.
+## У G7, K4, D8 есть последний аргумент tower (где входы, см. gallery_kit.gd): у коротких домов вход один, у длинных до трёх.
 ## Оси дома: ноль на земле, +X вдоль дома, +Z во двор. Поворот дома в мир: HouseKit.basis(yaw, yard).
 ## Модель секции 17,4 x 12 м. Под длину и ширину дома её тянут масштабом из parts(); шейдер тянет все пролёты, кроме лестницы.
 ## INSTANCE_CUSTOM у каждой секции и торца: (цвет стен r, g, b 0..1, случайное число 0..1).
@@ -87,7 +87,7 @@ static func parts(type: String, length: float, width: float, sections := 0, towe
 ## середины лестничных клеток на земле (ноль для HouseStairs и stairs()), в осях дома
 static func stair_origins(type: String, length: float, width: float, sections := 0, tower := 0) -> Array:
 	if type in GalleryKit.TYPES:
-		return GalleryKit.stair_origins(length, width, tower)
+		return GalleryKit.stair_origins(type, length, width, tower)
 	var n := count(length, sections)
 	var each := length / n
 	var out := []
@@ -109,10 +109,10 @@ static func doors(type: String, length: float, width: float, sections := 0, towe
 	return out
 
 
-## путь от входа до двери на верхнем этаже у G7, K4, D8 (для проверки капсулой)
-static func walk_path(type: String, floors: int, length: float, width: float, _sections := 0, tower := 0) -> Array:
+## путь от входа way до двери на верхнем этаже у G7, K4, D8 (для проверки капсулой)
+static func walk_path(type: String, floors: int, length: float, width: float, _sections := 0, tower := 0, way := 0) -> Array:
 	if type in GalleryKit.TYPES:
-		return GalleryKit.walk_path(type, floors, length, width, tower)
+		return GalleryKit.walk_path(type, floors, length, width, tower, way)
 	if type == "N": # первый подъезд: от земли у двери по лестнице до верха
 		var stair: Vector3 = stair_origins(type, length, width, _sections)[0]
 		var out := [stair + Vector3(DOOR_OFF, 0, HouseStairs.D / 2 + 1.2)]
@@ -161,7 +161,7 @@ static func solids(type: String, floors: int, length: float, width: float, secti
 
 # ---------------------------------------------------------------- модели
 
-## lod: 0 всё, 1 стены и балконы, 2 коробка. part: имена из parts() (mid, mirror, end; у галерейных ещё end_r, tower, tower_l)
+## lod: 0 всё, 1 стены и балконы, 2 коробка. part: имена из parts() (mid, mirror, end; у галерейных ещё end_r, tower, tower_l, core, gate, steps, well)
 static func section(type: String, floors: int, lod: int, part: String) -> ArrayMesh:
 	if type in GalleryKit.TYPES:
 		return GalleryKit.section(type, floors, lod, part)
@@ -404,12 +404,15 @@ static func door(type: String) -> ArrayMesh:
 ## один этаж (floor), вход (lobby) или верх (top) лестничной клетки. Середина клетки как у HouseStairs.
 ## floor и top: ноль на полу этажа, y = LOW + H * этаж (top на этаже floors-1). lobby: ноль на земле.
 ## В зеркальной секции отразить по X (MeshInstance3D.scale.x = -1).
+## core_floor и core_top: лестница посередине длинного галерейного дома, площадка открыта на галерею.
 static func stairs(type: String, part := "floor") -> ArrayMesh:
 	var b := Build.new()
 	var tower := type in GalleryKit.TYPES # в башне нет квартир, сбоку выход в тамбур
 	match part:
 		"lobby":
 			_lobby(b, type != "K4")
+		"core_floor", "core_top":
+			_floor(b, part == "core_top", true, true)
 		"top":
 			_floor(b, true, tower)
 		_:
@@ -417,7 +420,7 @@ static func stairs(type: String, part := "floor") -> ArrayMesh:
 	return b.commit()
 
 
-static func _floor(b: Build, last: bool, tower := false) -> void:
+static func _floor(b: Build, last: bool, tower := false, core := false) -> void:
 	var w := HouseStairs.W / 2
 	var d := HouseStairs.D / 2
 	var r := HouseStairs.RUN / 2
@@ -431,29 +434,25 @@ static func _floor(b: Build, last: bool, tower := false) -> void:
 		var x := sx * w
 		var front := mid
 		var back_ramp := y if sx > 0 else high # пол у z = -r (по кругу этажа это одно и то же)
-		var from := 2.2 if tower and sx < 0 else 0.0 # проём в тамбур
+		var from := 2.2 if tower and not core and sx < 0 else 0.0 # проём в тамбур
 		b.wall(Vector3(x, y + from, -d), Vector3(x, y + from, -r), Vector3(x, high, -r), Vector3(x, high, -d), -sx, [from, from, H, H])
 		b.wall(Vector3(x, y, -r), Vector3(x, y, r), Vector3(x, high, r), Vector3(x, high, -r), -sx,
 				[y - back_ramp, y - front, high - front, high - back_ramp])
 		b.wall(Vector3(x, y, r), Vector3(x, y, d), Vector3(x, high, d), Vector3(x, high, r), -sx,
 				[y - front, y - front, high - front, high - front])
-	b.wall(Vector3(-w, y, -d), Vector3(w, y, -d), Vector3(w, high, -d), Vector3(-w, high, -d), 0.0, [0.0, 0.0, H, H])
+	var open := GalleryKit.OPEN_H if core else 0.0 # проём на галерею
+	b.wall(Vector3(-w, y + open, -d), Vector3(w, y + open, -d), Vector3(w, high, -d), Vector3(-w, high, -d), 0.0, [open, open, H, H])
 	# передняя стена с окном: от верха двери, окно 1,3 x 1,0 как снаружи
 	var lo := y + (DOOR_H - LOW)
 	var v0 := y + 1.8
 	var v1 := y + 2.8
 	var hi := high if last else high + (DOOR_H - LOW)
-	_front(b, -w, w, lo, v0, d, mid)
-	_front(b, -w, -0.65, v0, minf(v1, hi), d, mid)
-	_front(b, 0.65, w, v0, minf(v1, hi), d, mid)
-	if last:
-		_front(b, -0.65, 0.65, v0, hi, d, mid)
-		b.under(-w, w, -d, d, high, WHITE, INSIDE)
+	if core: # внутри дома окна нет
+		_front(b, -w, w, y, high, d, mid)
+		if last:
+			b.under(-w, w, -d, d, high, WHITE, INSIDE)
 	else:
-		_front(b, -w, w, v1, hi, d, mid)
-		b.face(-1, -0.65, 0.65, v0, v1, 0, Color8(170, 205, 235), INSIDE, 1, -(d - 0.01))
-		for u: float in [-0.65, -0.03, 0.59]:
-			b.face(-1, u, u + 0.06, v0, v1, 0, WHITE, INSIDE, 0, -(d - 0.02))
+		_stair_window(b, w, d, lo, v0, v1, hi, high, mid, last)
 	# четыре двери
 	var dz := -d + HouseStairs.LAND / 2
 	if not tower:
@@ -472,6 +471,21 @@ static func _floor(b: Build, last: bool, tower := false) -> void:
 	_flight(b, -side, fw, high, mid, -r, r, 9)
 	_rail(b, Vector3(0.03, y, -r), Vector3(0.03, mid, r))
 	_rail(b, Vector3(-0.03, mid, r), Vector3(-0.03, high, -r))
+
+
+## передняя стена клетки с окном 1,3 x 1,0
+static func _stair_window(b: Build, w: float, d: float, lo: float, v0: float, v1: float, hi: float, high: float, mid: float, last: bool) -> void:
+	_front(b, -w, w, lo, v0, d, mid)
+	_front(b, -w, -0.65, v0, minf(v1, hi), d, mid)
+	_front(b, 0.65, w, v0, minf(v1, hi), d, mid)
+	if last:
+		_front(b, -0.65, 0.65, v0, hi, d, mid)
+		b.under(-w, w, -d, d, high, WHITE, INSIDE)
+	else:
+		_front(b, -w, w, v1, hi, d, mid)
+		b.face(-1, -0.65, 0.65, v0, v1, 0, Color8(170, 205, 235), INSIDE, 1, -(d - 0.01))
+		for u: float in [-0.65, -0.03, 0.59]:
+			b.face(-1, u, u + 0.06, v0, v1, 0, WHITE, INSIDE, 0, -(d - 0.02))
 
 
 static func _front(b: Build, x0: float, x1: float, y0: float, y1: float, z: float, floor_y: float) -> void:

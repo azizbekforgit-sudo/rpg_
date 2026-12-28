@@ -3,6 +3,7 @@ extends SceneTree
 ##   python tools/godot.py doors          по 12 пятиэтажек и семиэтажек, все школы, общежития и дома у кинотеатра, минут 5
 ##   python tools/godot.py doors S        только один тип: P5, G7, K4, D8, S
 ##   python tools/godot.py doors mikro8_maktab:669    один дом
+##   python tools/godot.py doors G7 places=C:/x.json    другой список домов вместо assets/blocks/places.json
 ##   python tools/godot.py doors all      все дома, около часа
 ## Печатает НЕ ВОШЁЛ по каждой закрытой двери и DOORS_OK или DOORS_BAD число.
 
@@ -21,6 +22,9 @@ var _clock := 0.0
 func _initialize() -> void:
 	seed(5)
 	Game.testing = true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("places="):
+			Blocks.file = a.trim_prefix("places=")
 	Game.quality = "pc"
 	game = load("res://scenes/navoi.tscn").instantiate()
 	root.add_child(game)
@@ -39,7 +43,13 @@ func _initialize() -> void:
 	var bad := 0
 	var schools := [] ## [корпус школы, вошёл ли хоть в одну дверь]
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return by.has(a))
-	var ids := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return ":" in a)
+	var ids := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return ":" in a and not a.begins_with("places="))
+	for a in OS.get_cmdline_user_args(): # тип, которого на карте нет, не «всё открыто»
+		if a != "all" and not by.has(a) and not ":" in a and not a.begins_with("places="):
+			print("НЕ ВОШЁЛ ", a, ": таких домов в places.json нет")
+			print("DOORS_BAD 1")
+			quit()
+			return
 	for type: String in by:
 		if not only.is_empty() and type not in only:
 			continue
@@ -62,10 +72,12 @@ func _initialize() -> void:
 						print("  дверь ", s, " школы ", h.id, " закрыта: ", why)
 				schools.append([h, open])
 				continue
-			var why := await _enter(blocks, h, randi() % maxi(1, h.sections) if type == "P5" or type == "N" else 0)
-			if why != "":
-				fails += 1
-				print("НЕ ВОШЁЛ ", type, " ", h.id, " у (%d, %d): " % [h.pos.x, h.pos.z], why)
+			var doors := [randi() % maxi(1, h.sections)] if type == "P5" else range(blocks._doors(h).size()) # пятиэтажек много: один подъезд, у остальных каждый вход
+			for s: int in doors:
+				var why := await _enter(blocks, h, s)
+				if why != "":
+					fails += 1
+					print("НЕ ВОШЁЛ ", type, " ", h.id, " вход ", s + 1, " из ", blocks._doors(h).size(), " у (%d, %d): " % [h.pos.x, h.pos.z], why)
 		if type == "S": # корпус, зажатый другими корпусами, не ошибка, если рядом открыт другой корпус этой же школы
 			for one: Array in schools:
 				var h: Dictionary = one[0]
@@ -89,7 +101,7 @@ func _enter(blocks: Node, h: Dictionary, s: int) -> String:
 			o = h.xf.basis * (blocks._doors(h)[s] as Transform3D).basis.z
 		way = [d + o * (6.0 if h.type == "S" else 5.0), d + o * 1.0, d - o * (2.0 if h.type == "S" else 1.2)]
 	else:
-		for p: Vector3 in blocks._kit_of(h.type).walk_path(h.type, h.floors, h.length, h.width, h.sections, h.tower).slice(0, 4):
+		for p: Vector3 in blocks._kit_of(h.type).walk_path(h.type, h.floors, h.length, h.width, h.sections, h.tower, s).slice(0, 4):
 			way.append(h.xf * p)
 		way.push_front(way[0] + h.xf.basis.z * 4.0)
 	player.teleport(way[0] + Vector3.UP * 0.5, 0.0)

@@ -4,10 +4,10 @@ extends Node3D
 ## Дом рисуется секциями через MultiMesh, по клетке 192 м. Модели и расстановку даёт HouseKit (school_kit.gd для школ),
 ## столкновения снаружи тоже он, внутри HouseStairs. Вблизи: двери подъездов, лестница, лампа с датчиком.
 ## Внутри рисуется только этаж игрока и соседние (план 16, задача 21).
-## У G7, K4, D8 один подъезд в башне на торце (GalleryKit), tower это 16-е поле строки. Их столкновения целиком даёт HouseKit.
+## У G7, K4, D8 входы в башнях на торцах, у длинных ещё посередине (GalleryKit), tower это 16-е поле строки.
 ## Местные оси дома: ноль на земле в середине, X вдоль дома, +Z во двор.
 
-const FILE := "res://assets/blocks/places.json"
+static var file := "res://assets/blocks/places.json" ## check_doors.gd умеет подставить другой список
 const SCHOOL := "res://scripts/world/school_kit.gd"
 const FURNITURE := "res://scripts/world/school_furniture.gd"
 # ===== что можно крутить =====
@@ -46,12 +46,12 @@ var _weak := false ## телефон или «низкая» (Quality.weak): б�
 
 func _ready() -> void:
 	_phone = Game.quality == "phone"
-	if not FileAccess.file_exists(FILE):
+	if not FileAccess.file_exists(file):
 		set_process(false)
 		return
 	_school = load(SCHOOL) if ResourceLoader.exists(SCHOOL) else null
 	_furniture = load(FURNITURE) if ResourceLoader.exists(FURNITURE) else null
-	read(JSON.parse_string(FileAccess.get_file_as_string(FILE)))
+	read(JSON.parse_string(FileAccess.get_file_as_string(file)))
 
 
 ## разбор places.json
@@ -99,18 +99,19 @@ static func _open_gallery(h: Dictionary, pos: Vector3) -> bool:
 	if h.type != "G7" and h.type != "K4":
 		return false
 	var at: Vector3 = h.xf.affine_inverse() * pos
-	var body := GalleryKit.frame(h.length, h.tower) # [сторона башни, середина корпуса, половина длины]
+	var body := GalleryKit.body(h.length, h.tower)
 	var first := HouseKit.LOW + (HouseKit.H if h.type == "K4" else 0.0)
-	return absf(at.x - body[1]) < body[2] and at.z > h.width / 2.0 - GalleryKit.depth(h.type) and at.y > first - 0.3
+	return at.x > body.x and at.x < body.y and at.z > h.width / 2.0 - GalleryKit.depth(h.type) and at.y > first - 0.3
 
 
 ## [x0, x1] дома по местной X вместе с башней снаружи торца
 static func span(h: Dictionary) -> Vector2:
 	var out := Vector2(-h.length / 2.0, h.length / 2.0)
-	if h.type in GalleryKit.TYPES and absi(h.tower) != 2:
-		if h.tower < 0:
+	if h.type in GalleryKit.TYPES:
+		var ends := GalleryKit.ends(h.tower)
+		if ends[0] == 1:
 			out.x -= GalleryKit.TOWER_W
-		else:
+		if ends[1] == 1:
 			out.y += GalleryKit.TOWER_W
 	return out
 
@@ -164,7 +165,7 @@ func door_near(pos: Vector3) -> Dictionary:
 		var h: Dictionary = houses[i]
 		if h.type == "S": # у школ вход свой
 			continue
-		for s in h.sections:
+		for s in _doors(h).size():
 			var door := door_pos(h, s)
 			var d := door.distance_to(pos)
 			if d < near:
@@ -309,9 +310,11 @@ func _leaves(h: Dictionary, on: bool) -> void:
 		h.leaves = []
 		return
 	var mesh: Mesh = kit.door(h.type)
-	for hinge: Transform3D in _doors(h):
+	var hinges := _doors(h)
+	for s in hinges.size():
+		var hinge: Transform3D = hinges[s]
 		var leaf := MeshInstance3D.new()
-		leaf.mesh = mesh
+		leaf.mesh = null if _core(h, s) else mesh
 		leaf.material_override = kit.material()
 		leaf.transform = h.xf * hinge
 		add_child(leaf)
@@ -404,7 +407,10 @@ func _build(cell: Vector2i) -> void:
 		var entrance := 0
 		for part: Array in _parts(h):
 			var custom := data
-			if h.type != "S" and (part[0] == "mid" or part[0] == "mirror"):
+			if h.type in GalleryKit.TYPES:
+				if part[0] in ["tower_l", "well", "tower"]:
+					custom.a += GalleryKit.ways(h.tower).find(["tower_l", "well", "tower"].find(part[0]) - 1) + 1
+			elif h.type != "S" and (part[0] == "mid" or part[0] == "mirror"):
 				entrance += 1
 				custom.a += entrance # номер подъезда для таблички
 			var key := _key(h.type, h.floors, h.lod, part[0])
@@ -507,11 +513,11 @@ func _open_entrance(i: int, s: int) -> Dictionary:
 	var stair := Vector3.ZERO # у школы всё внутри даёт SchoolKit
 	if h.type != "S":
 		stair = _stair_origins(h)[s]
-		var boxes := HouseStairs.solids(h.floors)
+		var boxes := HouseStairs.solids(h.floors, HouseKit.H, not _core(h, s))
 		if _side(h, s) < 0.0:
 			for box: Array in boxes:
 				box[0].x = -box[0].x
-		var body := _body(boxes, Transform3D.IDENTITY, stair)
+		var body := _body(boxes, Transform3D(_turn(h, s), stair))
 		remove_child(body)
 		root.add_child(body)
 	var hinge: Transform3D = _doors(h)[s]
@@ -526,7 +532,7 @@ func _open_entrance(i: int, s: int) -> Dictionary:
 	wall.add_child(shape)
 	wall.position = hinge * Vector3(size.x / 2.0, size.y / 2.0, 0)
 	root.add_child(wall)
-	var open_way: bool = _kit_of(h.type).door(h.type).get_surface_count() == 0 # K4: вход с крыльца без двери
+	var open_way: bool = _core(h, s) or _kit_of(h.type).door(h.type).get_surface_count() == 0 # K4: вход с крыльца без двери
 	shape.disabled = open_way
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.86, 0.62)
@@ -547,8 +553,17 @@ func _close_entrance(e: Dictionary) -> void:
 ## -1: дверь и лестница отражены по X (зеркальная секция, у галерейных башня на торце -X)
 static func _side(h: Dictionary, s: int) -> float:
 	if h.type in GalleryKit.TYPES:
-		return GalleryKit.side_of(h.tower)
+		return -1.0 if GalleryKit.ways(h.tower)[s] < 0 else 1.0
 	return -1.0 if s % 2 == 1 else 1.0
+
+
+## вход посередине длинного галерейного дома: ступени и проём без двери, лестница повёрнута к галерее
+static func _core(h: Dictionary, s: int) -> bool:
+	return h.type in GalleryKit.TYPES and GalleryKit.ways(h.tower)[s] == 0
+
+
+static func _turn(h: Dictionary, s: int) -> Basis:
+	return Basis(Vector3.UP, PI) if _core(h, s) else Basis.IDENTITY
 
 
 ## лестница внутри: этаж игрока и соседние. Вход с нуля земли, этажи и верх с нуля своего пола
@@ -561,8 +576,9 @@ func _show_stairs(e: Dictionary, on: bool, p: Vector3) -> void:
 func _stair_floor(f: int, h: Dictionary, e: Dictionary) -> Node3D:
 	var node := Node3D.new()
 	var top: bool = f == h.floors - 1
-	node.add_child(_inside_mesh(h, "top" if top else "floor", HouseKit.LOW + HouseKit.H * f, e))
-	if f == 0:
+	var core := _core(h, e.section)
+	node.add_child(_inside_mesh(h, ("core_" if core else "") + ("top" if top else "floor"), HouseKit.LOW + HouseKit.H * f, e))
+	if f == 0 and not core:
 		node.add_child(_inside_mesh(h, "lobby", 0.0, e))
 	return node
 
@@ -572,8 +588,7 @@ func _inside_mesh(h: Dictionary, part: String, y: float, e: Dictionary) -> MeshI
 	if not _meshes.has(key):
 		_meshes[key] = _kit_of(h.type).stairs(h.type, part)
 	var mi := _interior(_meshes[key], _kit_of(h.type))
-	mi.position = e.stair + Vector3(0, y, 0)
-	mi.scale.x = _side(h, e.section)
+	mi.transform = Transform3D(_turn(h, e.section) * Basis.from_scale(Vector3(_side(h, e.section), 1, 1)), e.stair + Vector3(0, y, 0))
 	return mi
 
 
