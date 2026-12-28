@@ -9,58 +9,68 @@
    "who": "A1",
    "phase": 1,
    "text": "Новостройки: новый тип дома N. Подробно: docs/plan18/PLAN.md, задача 1",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 2,
    "who": "A1",
    "phase": 1,
    "text": "Входы видно издалека. Подробно: docs/plan18/PLAN.md, задача 2",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 3,
    "who": "A2",
    "phase": 1,
    "text": "Школа внутри: собрать по этажам. Подробно: docs/plan18/PLAN.md, задача 3",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 4,
    "who": "A2",
    "phase": 1,
    "text": "Парадный вход школы. Подробно: docs/plan18/PLAN.md, задача 4",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 5,
    "who": "A3",
    "phase": 1,
    "text": "Обойти все дома роботом и открыть закрытые. Подробно: docs/plan18/PLAN.md, задача 5",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 6,
    "who": "A3",
    "phase": 1,
    "text": "Сборка карты сама ловит столбы на дороге. Подробно: docs/plan18/PLAN.md, задача 6",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 7,
    "who": "A4",
    "phase": 1,
    "text": "Старые светофоры рядом с новыми. Подробно: docs/plan18/PLAN.md, задача 7",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 8,
    "who": "A4",
    "phase": 1,
    "text": "Управление: подсказки и проверки. Подробно: docs/plan18/PLAN.md, задача 8",
-   "status": "todo"
+   "status": "done"
   }
  ],
- "alive": {},
- "seen": {}
+ "alive": {
+  "A1": 1798462492.6679518,
+  "A2": 1798462326.4216042,
+  "A3": 1798462612.0149837,
+  "A4": 1798462352.5459683
+ },
+ "seen": {
+  "A1": 18,
+  "A2": 15,
+  "A3": 20,
+  "A4": 15
+ }
 }
