@@ -13,7 +13,8 @@ for s in (sys.stdout, sys.stderr):
 ROOT = pathlib.Path(os.environ.get("TEAM_ROOT") or pathlib.Path(__file__).resolve().parents[1])
 DIR = ROOT / ".agents" / "common"
 OLD, FRESH, WAIT = 1200, 180, 90  # с: замок брошен; файл правят прямо сейчас; сколько ждать в take
-OWN = {"W": r"^(scripts/work/|tests/test_(work|build|police|fire))"}
+OWN = {"W": r"^(scripts/work/|tests/test_(work|build|police|fire))",
+       "R": r"^(scripts/work/|scripts/world/school|tools/play_bot|tools/check_doors|tests/test_(work|build|police|fire|school))"}
 
 
 def git(*args):
