@@ -13,6 +13,11 @@ const MERGE := ["plastic", "wood", "fabric", "stone", "asphalt", "ground", "gras
 const KINDS := ["plastic", "wood", "fabric", "stone", "asphalt", "ground", "grass", "metal", "neon"] ## номер вида в part.gdshader
 ## что отделяется от стекла и неона при чтении куска: номер вместо класса
 enum { SHARED = -1, LAKE = -2, WINDOW = -3 }
+## дали (lod) окон в высоких домах (tools/port/own_houses.py): вблизи каждое окно само, вдали ряд окон одной коробкой, рисует window.gdshader
+enum { ROW = 3, PANE = 4 }
+const PANE_FAR := 180.0 ## м до середины куска: дальше окна рядами
+const PANE_FAR_PHONE := 75.0 ## 30 м до окна и полкуска
+const PANE_LAP := 25.0 ## м, где видно и то и другое: у окон и рядов одного куска середины чуть разные
 const LAKES := [Color8(63, 139, 190), Color8(60, 119, 128)] ## цвета воды на карте
 const SHORE := "res://assets/map/shore" ## .png и .json: расстояние до берега (tools/port/cover.py)
 const POST_WIDE := 0.4 ## м: тоньше этого и прямо стоит: столб, а не стена (props.gd)
@@ -396,7 +401,7 @@ static func split(groups: Array, class_names: Array, corner: Vector3, shores: Ar
 					lake.append_array(PackedFloat32Array([place.x, place.y, place.z, 0.0]))
 				WINDOW:
 					window.append_array(row)
-					window.append_array(PackedFloat32Array([1.0 if title == "neon" else 0.0, 0.0, 0.0, 0.0]))
+					window.append_array(PackedFloat32Array([1.0 if title == "neon" else 0.0, 1.0 if g[2] == ROW else 0.0, 0.0, 0.0]))
 				_:
 					rest.append_array(row)
 		if not rest.is_empty():
@@ -573,6 +578,7 @@ func _accept(n: String, data: Dictionary) -> void:
 	var common := n.ends_with("big")
 	var reach_mid := dmid if n.begins_with(D) else mid
 	var reach_near := dnear if n.begins_with(D) else near
+	var panes := PANE_FAR_PHONE if Game.quality == "phone" else PANE_FAR
 	var kept: Array = []
 	for g: Array in data.groups:
 		if g[3] == 0: # всё из группы сняли новые дома: пустую не рисуем
@@ -587,8 +593,12 @@ func _accept(n: String, data: Dictionary) -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = _mats[g[1]] if g[1] >= 0 else {SHARED: _shared, LAKE: _lake, WINDOW: _window}[g[1]]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if g[2] == 2 or g[1] == LAKE or g[1] == WINDOW or (g[2] == 1 and Game.quality == "phone") or (g[1] >= 0 and classes[g[1]] == "glass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		if not common and g[2] > 0:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if g[2] >= 2 or g[1] == LAKE or g[1] == WINDOW or (g[2] == 1 and Game.quality == "phone") or (g[1] >= 0 and classes[g[1]] == "glass") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if g[2] == ROW:
+			mi.visibility_range_begin = 0.0 if common else panes - PANE_LAP
+		elif g[2] == PANE:
+			mi.visibility_range_end = 0.0 if common else panes
+		elif not common and g[2] > 0:
 			mi.visibility_range_end = (reach_mid if g[2] == 1 else reach_near) + chunk * 0.7
 		node.add_child(mi)
 		if not common: # из общего куска предметы не вынимают
