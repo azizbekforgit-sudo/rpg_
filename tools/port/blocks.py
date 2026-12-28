@@ -44,7 +44,7 @@ def tower_poly(h,end,far):
 
 def school_front(h,signs):
     """X второй двери школы на стороне -Z (SchoolKit, front) или None. Нужна, когда главная вывеска висит на этой стороне,
-    а не над дворовой дверью. X это середина оконного пролёта вне кабинетов, ближайшая к вывеске"""
+    а не над дворовой дверью. X ровно под вывеской, не ближе 3,6 м к торцу (кабинеты SchoolKit обтекают проход сами)"""
     u=(math.cos(h['yaw'])*h['yard'],-math.sin(h['yaw'])*h['yard']);v=(math.sin(h['yaw'])*h['yard'],math.cos(h['yaw'])*h['yard'])
     L,W=h['length']/2,h['width']/2;found=[]
     for s in signs:
@@ -52,8 +52,8 @@ def school_front(h,signs):
         face=s['normal'][0]*v[0]+s['normal'][2]*v[1]
         if s['w']>=3 and 'SPORT' not in s['text'] and abs(a)<L and W-.8<abs(b)<W+8 and face*b>0 and abs(face)>.9:found.append((b>0,s['w'],a))
     if not found or any(f[0] for f in found):return None
-    xs=school_bays(h);a=max(found,key=lambda f:f[1])[2]
-    return min(xs,key=lambda x:abs(x-a)) if xs else None
+    a=max(found,key=lambda f:f[1])[2];edge=L-3.6
+    return round(float(max(-edge,min(edge,a))),2) if edge>0 else None
 
 def school_bays(h):
     """X оконных пролётов стороны -Z, где может стоять вторая дверь школы"""
@@ -66,6 +66,11 @@ def school_bays(h):
     if n%2==0:n+=1 if h['length']/n>3 else -1
     bay=h['length']/n
     return [round(x,2) for x in(-L+bay*(i+.5) for i in range(n)) if lo<=x<=hi]
+
+def front_field(h):
+    """последнее поле строки places.json: X второй двери; 1000+X, когда дворовой нет; 2000, когда дверей нет (school_kit.gd)"""
+    if h.get('noyard'):return [round(1000+h['front'],2) if 'front' in h else 2000.]
+    return [h['front']] if 'front' in h else []
 
 def way(h,d,side=1,WAY_W=WAY_W,WAY_OUT=WAY_OUT):
     """проход WAY_W x WAY_OUT перед дверью в точке d по местной X; side=-1: дверь на стороне -Z"""
@@ -209,10 +214,11 @@ def main():
         if h['type']!='S':continue
         rest=[body_poly(o) for o in all_ if o['id']!=h['id'] and math.hypot(o['x']-h['x'],o['z']-h['z'])<150]
         free=lambda d,side:(lambda p:not hit_by(h,side)(p) and all(p.intersection(g).area<.005 for g in rest))(way(h,d,side,WAY_W,CLEAR_OUT))      # и дальше 3 м: длинный забор закрывает двор целиком
-        if free(0.,1) or 'front' in h and free(h['front'],-1):continue
+        h['noyard']=not free(0.,1)                # дворовую дверь не открыть: её не будет (SchoolKit.yard_door)
+        if not h['noyard'] or 'front' in h and free(h['front'],-1):continue
         xs=[x for x in school_bays(h) if free(x,-1)]
         if xs:h['front']=min(xs,key=lambda x:abs(x-h.get('front',0.)));print('дверь в другом пролёте',h['id'],h['front'])
-        else:lost.append(h['id'])
+        else:lost.append(h['id']);h.pop('front',None)      # ни одной двери
     print('ШКОЛЫ БЕЗ ВХОДА',lost)
     # корпус без входа не ошибка, если рядом открыт другой корпус этой же школы (как в tools/check_doors.gd)
     shut=[(h['id'],round(h['x']),round(h['z'])) for h in new if h['id'] in lost and not any(o['type']=='S' and o['id'] not in lost
@@ -226,7 +232,7 @@ def main():
             more=np.array(TP.query_ball_point((h['x'],h['z']),r+TOWER_X),int)
             more=more[(file_[more]==h['id'].split(':')[0].split('/')[0])&(in_tower(h,xz[more])<=.2)]
             idx=np.union1d(idx,more).astype(int)
-        for d,side in[(d,1) for d in doors(h)]+([(h['front'],-1)] if 'front' in h else []):
+        for d,side in[(d,1) for d in doors(h) if not h.get('noyard')]+([(h['front'],-1)] if 'front' in h else []):
             p=way(h,d,side,CLEAR_W,CLEAR_OUT);paths.append(p);q=way(h,d,side,CLEAR_W)
             idx=np.union1d(idx,[stay[j] for j in stay_tree.query(p,'intersects') if stay_poly[j].intersection(p).area>.005 and (yard_thing(h,stay[j],side) or stay_poly[j].intersects(q) and leftover(h,stay[j],side))]).astype(int)
         idx=idx[top[idx]>=GROUND]
@@ -247,7 +253,8 @@ def main():
     cells=collections.defaultdict(list);empty=[]
     for h in new:
         u=np.array([math.cos(h['yaw']),-math.sin(h['yaw'])]);v=np.array([math.sin(h['yaw']),math.cos(h['yaw'])])*h['yard']
-        q=np.array([h['x'],h['z']])+u*h['yard']*np.array(doors(h))[:,None]+v*(h['width']/2+.4)     # перед каждой дверью
+        xs,side=([h['front']],-1) if h.get('noyard') and 'front' in h else (doors(h),1)
+        q=np.array([h['x'],h['z']])+u*h['yard']*np.array(xs)[:,None]+v*side*(h['width']/2+.4)     # перед каждой дверью
         H=np.maximum(ct.at(q[:,0],q[:,1])[3],0.)
         H=np.where(shapely.contains_xy(walk,q[:,0],q[:,1])&~shapely.contains_xy(road,q[:,0],q[:,1]),np.maximum(H,.303),H)
         y=float(max(sorted(set(H.tolist())),key=lambda v:(np.abs(H-v-.08)<=.19).sum())+.08)  # высота одна на дом: та, что подходит большинству дверей
@@ -259,11 +266,12 @@ def main():
         if h['type']=='D8':rgb=(228,228,224) if h['id'].startswith('vosxod') else (230,218,186)    # белые стены Восхода, кремовая плитка общежитий
         if not len(idx):empty.append(h['id'])
         cells['%d_%d'%(math.floor(h['x']/CELL),math.floor(h['z']/CELL))].append(
-            [h['id'],h['type'],h['x'],round(y,3),h['z'],h['yaw'],h['length'],h['width'],h['floors'],h['sections'],h['yard'],*rgb,zlib.crc32(h['id'].encode())%65536,h['tower'],*([h['front']] if 'front' in h else [])])
+            [h['id'],h['type'],h['x'],round(y,3),h['z'],h['yaw'],h['length'],h['width'],h['floors'],h['sections'],h['yard'],*rgb,zlib.crc32(h['id'].encode())%65536,h['tower'],*front_field(h)])
     print('домов',len(new),'снято деталей',int(gone.sum()),'с магазинами',sum(bool(z) for z in shops.values()),'без старых деталей',len(empty),empty[:5])
     bad=[(h['id'],round(h['length']/h['sections'],1)) for h in new if h['type'] in SECTIONED and not SEC_MIN<=h['length']/h['sections']<=SEC_MAX]
     print('секций вне %d-%d м:'%(SEC_MIN,SEC_MAX),len(bad),bad[:5])
     print('по типам',dict(collections.Counter(h['type'] for h in new)))
+    print('школы без дворовой двери',[(h['id'],front_field(h)[0]) for h in new if h.get('noyard')])
     print('школы с дверью под вывеской',[(h['id'],h['front']) for h in new if 'front' in h])
     print('башни (тип, поле tower)',sorted(collections.Counter((h['type'],h['tower']) for h in new if h['tower']).items()))
     if dry:return

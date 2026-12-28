@@ -84,7 +84,9 @@ func _enter(blocks: Node, h: Dictionary, s: int) -> String:
 	var way: Array = []
 	if h.type == "P5" or h.type == "N" or h.type == "S":
 		var d: Vector3 = blocks.door_pos(h, s)
-		var o: Vector3 = h.xf.basis.z * (-1.0 if h.type == "S" and s == 1 else 1.0)
+		var o: Vector3 = h.xf.basis.z
+		if h.type == "S": # наружу смотрит сама дверь: без дворовой двери под вывеской это индекс 0
+			o = h.xf.basis * (blocks._doors(h)[s] as Transform3D).basis.z
 		way = [d + o * (6.0 if h.type == "S" else 5.0), d + o * 1.0, d - o * (2.0 if h.type == "S" else 1.2)]
 	else:
 		for p: Vector3 in blocks._kit_of(h.type).walk_path(h.type, h.floors, h.length, h.width, h.sections, h.tower).slice(0, 4):
