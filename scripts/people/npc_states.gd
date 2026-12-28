@@ -321,6 +321,11 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			if d.t >= DOOR_WAIT:
 				n.objective = null
 				return "done"
+		"market": # дошёл до супермаркета: дальше его ведёт shop_folk.gd
+			var shop: Node = b.game.sys("shop") if b.get("game") else null
+			if shop and shop.folk and shop.folk.welcome(n.id):
+				return ""
+			finished = true
 		_:
 			finished = true
 	if finished:

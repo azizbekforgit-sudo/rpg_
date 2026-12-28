@@ -33,6 +33,8 @@ const ORDER := ["UpperTorso", "LowerTorso", "Head", "LeftUpperArm", "LeftLowerAr
 const WEAR := {
 	black = {color = [32, 32, 36], scarf = [12, 12, 14], legs = true},
 	red = {color = [110, 22, 40], scarf = [190, 24, 30], legs = false},
+	shop_red = {color = [206, 28, 48], legs = false}, # супермаркет: зал и кассы, без шарфа
+	shop_white = {color = [240, 240, 240], legs = false}, # пекарь и мясник
 }
 
 static var people := {}
@@ -100,7 +102,7 @@ static func _mesh(d: Dictionary, wear := "") -> ArrayMesh:
 		center[r[0]] = [i, r[3]]
 		var head: bool = r[0] == "Head"
 		_add(st[0], _prim("head" if head else "box"), Transform3D(Basis.from_scale(Vector3.ONE * 1.2 if head else r[2]), r[3]), _dressed(r[0], d[r[1]], wear), i)
-		if head and WEAR.has(wear): # шарф на лице
+		if head and WEAR.has(wear) and WEAR[wear].has("scarf"): # шарф на лице
 			_add(st[0], _prim("scarf"), Transform3D(Basis.from_scale(Vector3(1.3, 0.45, 1.3)), r[3] + Vector3(0, -0.28, 0)), WEAR[wear].scarf, i)
 		used[0] = true
 	for q: Array in d.details:

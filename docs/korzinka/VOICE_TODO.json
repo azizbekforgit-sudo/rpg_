@@ -1,0 +1,266 @@
+{
+ "npc2/f1_k_hello_2": [
+  "f1",
+  "Assalomu alaykum, marhamat!"
+ ],
+ "npc2/f2_k_hello_1": [
+  "f2",
+  "Xush kelibsiz! Mahsulotlarni lentaga qo'ying."
+ ],
+ "npc2/f2_k_hello_2": [
+  "f2",
+  "Assalomu alaykum! Charchamayapsizmi?"
+ ],
+ "npc2/m3_k_hello_1": [
+  "m3",
+  "Salom, aka! Marhamat, qo'yavering."
+ ],
+ "npc2/f2_k_bag_1": [
+  "f2",
+  "Paket olasizmi?"
+ ],
+ "npc2/m3_k_bag_1": [
+  "m3",
+  "Paket beraymi?"
+ ],
+ "npc2/f2_k_total_1": [
+  "f2",
+  "Hisob ekranda, marhamat."
+ ],
+ "npc2/f2_k_total_2": [
+  "f2",
+  "Bo'ldi. Kartangizni tekkizing."
+ ],
+ "npc2/m3_k_total_1": [
+  "m3",
+  "Tayyor, aka. Karta bilanmi?"
+ ],
+ "npc2/f2_k_bye_1": [
+  "f2",
+  "Rahmat, osh bo'lsin!"
+ ],
+ "npc2/f2_k_bye_2": [
+  "f2",
+  "Yaxshi boring, yana kutamiz!"
+ ],
+ "npc2/m3_k_bye_1": [
+  "m3",
+  "Rahmat, aka! Omad!"
+ ],
+ "npc2/f2_k_poor_1": [
+  "f2",
+  "Voy, kartada pul yetmadi-ku."
+ ],
+ "npc2/m3_k_poor_1": [
+  "m3",
+  "Aka, pul yetmayapti."
+ ],
+ "npc2/f2_k_next_1": [
+  "f2",
+  "Bu yoqqa o'ting, kassa bo'sh."
+ ],
+ "npc2/m3_k_next_1": [
+  "m3",
+  "Navbatdagi, keling!"
+ ],
+ "npc2/f2_k_weigh_1": [
+  "f2",
+  "Buni tortib beraman hozir."
+ ],
+ "npc2/f1_k_weigh_1": [
+  "f1",
+  "Olmani tarozida tortamiz."
+ ],
+ "npc2/m1_s_choose_1": [
+  "m1",
+  "Non olish kerak, esimdan chiqmasin."
+ ],
+ "npc2/m1_s_choose_2": [
+  "m1",
+  "Shakar yana qimmatlashibdi-ku."
+ ],
+ "npc2/m2_s_choose_1": [
+  "m2",
+  "Xotin nima degandi? Yog'mi, sutmi?"
+ ],
+ "npc2/m2_s_choose_2": [
+  "m2",
+  "Chegirmasi bor ekan, ikkita olaman."
+ ],
+ "npc2/m4_s_choose_1": [
+  "m4",
+  "Bolalarga shirinlik olaman."
+ ],
+ "npc2/m4_s_choose_2": [
+  "m4",
+  "Qiyma yangimi, uka?"
+ ],
+ "npc2/m5_s_choose_1": [
+  "m5",
+  "Ko'zoynagim qani, narxi ko'rinmayapti."
+ ],
+ "npc2/m5_s_choose_2": [
+  "m5",
+  "Bozorda arzonroq edi, bolam."
+ ],
+ "npc2/f1_s_choose_1": [
+  "f1",
+  "Mandarin juda chiroyli ekan!"
+ ],
+ "npc2/f1_s_choose_2": [
+  "f1",
+  "Yogurt qayerda ekan-a?"
+ ],
+ "npc2/f2_s_choose_1": [
+  "f2",
+  "Mehmon keladi, tezroq olay."
+ ],
+ "npc2/f2_s_choose_2": [
+  "f2",
+  "Voy, pishloq shuncha pulmi?"
+ ],
+ "npc2/f3_s_choose_1": [
+  "f3",
+  "Nevaralarimga konfet olaman."
+ ],
+ "npc2/f3_s_choose_2": [
+  "f3",
+  "Noni issiqmi, qizim?"
+ ],
+ "npc2/m3_s_choose_1": [
+  "m3",
+  "Bro, chips bilan kola olamiz."
+ ],
+ "npc2/m3_s_choose_2": [
+  "m3",
+  "Pulim faqat muzqaymoqqa yetadi."
+ ],
+ "npc2/m1_s_excuse_1": [
+  "m1",
+  "Kechirasiz, o'tib olay."
+ ],
+ "npc2/m2_s_excuse_1": [
+  "m2",
+  "Aravangizni suring, iltimos."
+ ],
+ "npc2/f1_s_excuse_1": [
+  "f1",
+  "Voy, kechirasiz!"
+ ],
+ "npc2/f2_s_excuse_1": [
+  "f2",
+  "Sekinroq, bu yer poyga emas!"
+ ],
+ "npc2/f3_s_excuse_1": [
+  "f3",
+  "Bolam, oyog'imni bosding!"
+ ],
+ "npc2/m5_s_excuse_1": [
+  "m5",
+  "Shoshma, bolam, yiqitasan!"
+ ],
+ "npc2/m1_s_queue_1": [
+  "m1",
+  "Navbat bormi, kim oxirgi?"
+ ],
+ "npc2/m4_s_queue_1": [
+  "m4",
+  "Bitta kassa ishlayaptimi yana?"
+ ],
+ "npc2/f1_s_queue_1": [
+  "f1",
+  "Menda faqat non, o'tkazib yuboring."
+ ],
+ "npc2/f2_s_queue_1": [
+  "f2",
+  "Navbat bilan, iltimos!"
+ ],
+ "npc2/m5_s_queue_1": [
+  "m5",
+  "Oyoqda turish og'ir, bolam."
+ ],
+ "npc2/m4_b_bread_1": [
+  "m4",
+  "Issiq non! Tandirdan hozir uzildi!"
+ ],
+ "npc2/m4_b_bread_2": [
+  "m4",
+  "Oling, patir hali issiq."
+ ],
+ "npc2/m4_b_bread_3": [
+  "m4",
+  "Somsa tayyor, keling!"
+ ],
+ "npc2/m2_b_meat_1": [
+  "m2",
+  "Go'sht yangi, bugun kelgan."
+ ],
+ "npc2/m2_b_meat_2": [
+  "m2",
+  "Oshga mana bunisi zo'r."
+ ],
+ "npc2/m2_b_meat_3": [
+  "m2",
+  "Necha kilo beray?"
+ ],
+ "npc2/m1_g_guard_1": [
+  "m1",
+  "Aka, to'lamagan tovarni qoldiring."
+ ],
+ "npc2/m1_g_guard_2": [
+  "m1",
+  "Do'konda yugurmang, iltimos."
+ ],
+ "npc2/m1_g_guard_3": [
+  "m1",
+  "To'xtang! Qayerga?"
+ ],
+ "npc2/host_a_radio_1": [
+  "host",
+  "Hurmatli xaridorlar! Bugun mandarin va anorga chegirma."
+ ],
+ "npc2/host_a_radio_2": [
+  "host",
+  "Novvoyxonamizda issiq patir tayyor. Shoshiling!"
+ ],
+ "npc2/host_a_radio_3": [
+  "host",
+  "Hurmatli mijozlar, ikkinchi kassa ochildi."
+ ],
+ "npc2/host_a_radio_4": [
+  "host",
+  "Do'konimiz tungi birgacha ishlaydi. Xaridingiz barakali bo'lsin!"
+ ],
+ "npc2/player_h_hero_1": [
+  "player",
+  "Aravani olay, bugun ko'p narsa kerak."
+ ],
+ "npc2/player_h_hero_2": [
+  "player",
+  "Issiq non hidi! Och qoldim."
+ ],
+ "npc2/player_h_hero_4": [
+  "player",
+  "Uyda bu tugagandi."
+ ],
+ "npc2/player_h_hero_5": [
+  "player",
+  "Oyim shuni aytgandi."
+ ],
+ "npc2/player_h_hero_6": [
+  "player",
+  "Narxi yomon emas."
+ ],
+ "npc2/player_h_hero_8": [
+  "player",
+  "Ko'p olib yubordim shekilli."
+ ],
+ "npc2/player_h_hero_13": [
+  "player",
+  "Kechirasiz, bilmay qoldim."
+ ],
+ "npc2/player_h_hero_14": [
+  "player",
+  "Taksida qoldirgan mijozim kutyapti, tezroq!"
+ ]
+}
