@@ -1,5 +1,8 @@
 class_name RoomText
 ## Русские слова вместо английских и расцветки копий: перенос shared/Rooms/RoomText.luau.
+## Узбекские переводы этих русских слов лежат в game/words.gd.
+
+const Words := preload("res://scripts/game/words.gd")
 
 const RU := {
 	"O'tirish": "Сесть", "Kursi": "Стул", "Tribuna": "Трибуна",
@@ -70,7 +73,7 @@ const PALETTES := [
 
 
 static func say(text: String) -> String:
-	return RU.get(text, text)
+	return Words.t(RU.get(text, text))
 
 
 static func sign_text(place_kind: String, text: String, title: String) -> String:

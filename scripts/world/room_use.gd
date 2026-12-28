@@ -3,6 +3,7 @@ extends Node3D
 ## Жизнь заведений (из server/Rooms/RoomServer и client/Rooms/RoomLook): кнопки, двери, барабаны и щётки,
 ## касса, стирка, мойка, вода, реплики и вещь в руке. Данные комнаты в studs.
 
+const Words := preload("res://scripts/game/words.gd")
 const TICK := 0.25
 const DOOR_NEAR := 9.0 ## studs
 const LAUNDRY := 12.0 ## с
@@ -47,7 +48,7 @@ static func prompts(room: Dictionary) -> Array:
 func ask(pos: Vector3) -> Dictionary:
 	var player: Node = rooms.game.sys("player")
 	if player and is_instance_valid(_chair) and player.seated():
-		return {dist = 0.0, text = "Встать", call = _stand}
+		return {dist = 0.0, text = Words.t("Встать"), call = _stand}
 	var best := {}
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var look := -cam.global_basis.z if cam else Vector3.ZERO
@@ -93,13 +94,13 @@ func use(room: Dictionary, p: Dictionary) -> void:
 				return
 			var goods: Dictionary = RoomLogic.GOODS[p.arg]
 			if not _spend(null, goods.price):
-				say(at, "Не хватает денег: %s сум." % _money(goods.price))
+				say(at, Words.f("Не хватает денег: %s сум.", [_money(goods.price)]))
 				return
 			_give(room, p.arg)
 			_heal(goods.heal)
-			say(at, "%s, %s сум. Пожалуйста!" % [goods.name, _money(goods.price)])
+			say(at, Words.f("%s, %s сум. Пожалуйста!", [Words.t(goods.name), _money(goods.price)]))
 		"take":
-			say(at, "В корзине: %d" % RoomLogic.take(baskets, "me"), 2.0)
+			say(at, Words.f("В корзине: %d", [RoomLogic.take(baskets, "me")]), 2.0)
 		"pay":
 			if _fighting():
 				return
@@ -108,9 +109,9 @@ func use(room: Dictionary, p: Dictionary) -> void:
 				say(at, "Корзина пустая. Сначала возьмите товар.")
 			elif result[0] == "paid":
 				_heal(RoomLogic.PRODUCT_HEAL)
-				say(at, "С вас %s сум. Спасибо, заходите ещё!" % _money(result[1]), 4.0)
+				say(at, Words.f("С вас %s сум. Спасибо, заходите ещё!", [_money(result[1])]), 4.0)
 			else:
-				say(at, "Не хватает денег: нужно %s сум." % _money(result[1]), 4.0)
+				say(at, Words.f("Не хватает денег: нужно %s сум.", [_money(result[1])]), 4.0)
 		"laundry":
 			_laundry(room, p.arg, at)
 
@@ -221,7 +222,7 @@ func _give(room: Dictionary, title: String) -> void:
 ## белое облачко с репликой
 func say(at: Vector3, text: String, sec := 3.0) -> void:
 	var label := Label3D.new()
-	label.text = text
+	label.text = Words.t(text) # реплики людей (RoomText.HELLO) переводятся здесь
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.font_size = 48
@@ -342,7 +343,7 @@ func _stations(room: Dictionary) -> void:
 		if near and car:
 			var seen: Dictionary = _washes.get_or_add(room.place.id, {})
 			if seen.is_empty() and car.health < 100.0:
-				say(car.global_position, "Ремонт %s сум. Не нужно: выезжайте назад." % _money(RoomLogic.WASH_PRICE), 5.0)
+				say(car.global_position, Words.f("Ремонт %s сум. Не нужно: выезжайте назад.", [_money(RoomLogic.WASH_PRICE)]), 5.0)
 			if RoomLogic.wash_step(seen, station.name):
 				_wash(car)
 	if car == null or car.global_position.distance_to(room.node.global_position) > 60.0 * U.STUD:
@@ -363,9 +364,9 @@ func _wash(car: Node3D) -> void:
 		say(car.global_position, "Машина чистая!")
 	elif result == "fixed":
 		car.repair()
-		say(car.global_position, "Чисто и починено. %s сум." % _money(RoomLogic.WASH_PRICE), 4.0)
+		say(car.global_position, Words.f("Чисто и починено. %s сум.", [_money(RoomLogic.WASH_PRICE)]), 4.0)
 	else:
-		say(car.global_position, "Помыли бесплатно. Ремонт: %s сум." % _money(RoomLogic.WASH_PRICE), 4.0)
+		say(car.global_position, Words.f("Помыли бесплатно. Ремонт: %s сум.", [_money(RoomLogic.WASH_PRICE)]), 4.0)
 
 
 func _light(group: Node3D, color: Color) -> void:
