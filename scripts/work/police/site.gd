@@ -9,7 +9,8 @@ const ROOM_ON := 70.0 ## м: ближе видно комнату внутри
 const ROOM_OFF := 85.0
 const FAR_FROM := 190.0 ## м: дальше простой вид
 const FAR_END := 900.0
-const DOOR_NEAR := 2.4 ## м
+const DOOR_NEAR := 2.4 ## м: перед жителем
+const DOOR_HERO := 6.0 ## м: перед героем раньше, чтобы вход был виден; пока он внутри, двери открыты
 const DOOR_TIME := 0.45 ## с
 const GATE_NEAR := 13.0 ## м: шлагбаум видит машину
 const GATE_TIME := 1.1
@@ -399,7 +400,7 @@ func _watch() -> void:
 	if far > 120.0:
 		return
 	var door := spot("door")
-	_door_want = _near(focus.global_position, door)
+	_door_want = inside(focus.global_position) or _near(focus.global_position, door, DOOR_HERO)
 	var people := game.sys("people")
 	if people and not _door_want:
 		for n: Object in people.near(door, DOOR_NEAR):
@@ -419,8 +420,8 @@ func may_pass(e: Dictionary) -> bool:
 	return e.driver == "player" and (xf.affine_inverse() * (e.pos as Vector3)).z < float(data.points.barrier[2]) + 0.5
 
 
-static func _near(a: Vector3, b: Vector3) -> bool:
-	return Vector2(a.x - b.x, a.z - b.z).length() < DOOR_NEAR and absf(a.y - b.y) < 2.0
+static func _near(a: Vector3, b: Vector3, r: float) -> bool:
+	return Vector2(a.x - b.x, a.z - b.z).length() < r and absf(a.y - b.y) < 2.0
 
 
 func _show_room(far: float) -> void:
