@@ -5,7 +5,7 @@ extends Node
 signal changed(n: int)
 signal busted(stars: int)
 
-const POINTS := {"hit": 10, "carjack": 20, "runOver": 25, "weapon": 30, "knockout": 40, "hitCop": 60, "downCop": 100}
+const POINTS := {"hit": 10, "theft": 20, "carjack": 20, "runOver": 25, "weapon": 30, "knockout": 40, "hitCop": 60, "downCop": 100}
 const STARS := [20, 60, 140, 260, 420]
 const STAR_HIDE := 10.0 ## с: полиция не видит столько, и гаснет одна звезда, потом следующая
 const HUNT_WAIT := 25.0 ## с: отсчёт не идёт, пока первый экипаж едет к месту, но не дольше этого
