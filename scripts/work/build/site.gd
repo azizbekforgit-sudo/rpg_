@@ -39,6 +39,7 @@ var _sites: Array = [] ## {xf, node, camp, house, far, body, stage, shown, solid
 var _meshes := {} ## файл -> {имя: Mesh}
 var _mats := {}
 var _paints: Array = [] ## материал стен: кирпич, штукатурка, три цвета
+var _piles: Array = [] ## привезённое лежит, пока герой рядом
 var _left := 0.0
 var _dark := -1.0
 
@@ -505,6 +506,7 @@ func _physics_process(dt: float) -> void:
 	var me := game.focus().global_position
 	for i in _sites.size():
 		watch(i, me.distance_to(xf(i).origin), 0.5)
+	_sweep_piles(me)
 	_night()
 
 
@@ -652,8 +654,47 @@ func back_to_work(i: int) -> void:
 	var spots: Array = data.points.crew
 	for k: int in _sites[i].people.size():
 		var id: int = _sites[i].people[k]
-		if people.get_npc(id) != null:
-			people.move_to(id, [at(i, spots[(k + i) % spots.size()])])
+		var n: Variant = people.get_npc(id)
+		if n != null:
+			people.move_to(id, way(i, n.pos, at(i, spots[(k + i) % spots.size()])))
+
+
+# ---------- обход и штабели ----------
+
+## путь пешком по площадке: вокруг машин и всего твёрдого, а не насквозь. extra: ещё препятствия (BuildDetour.box)
+func way(i: int, from: Vector3, to: Vector3, extra: Array = []) -> Array:
+	var boxes := extra.duplicate()
+	for n: String in _parts_solid(i):
+		for r: Array in solids(n):
+			var b := BuildDetour.thing_box(xf(i), r)
+			if not b.is_empty():
+				boxes.append(b)
+	var cars := game.sys("cars") if game else null
+	if cars:
+		for car: Car in cars.all:
+			if car.is_inside_tree() and car.global_position.distance_to(xf(i).origin) < HERE:
+				boxes.append(BuildDetour.car_box(car))
+	return BuildDetour.path(from, to, boxes)
+
+
+## вещь штабеля остаётся на площадке и после задачи
+func add_pile(i: int, node: Node3D, place: Transform3D) -> void:
+	_sites[i].node.add_child(node)
+	node.global_transform = place
+	_piles.append(node)
+
+
+func pile_near(pos: Vector3, r: float) -> bool:
+	return _piles.any(func(n: Variant) -> bool: return is_instance_valid(n) and n.visible and (n as Node3D).global_position.distance_to(pos) < r)
+
+
+func _sweep_piles(me: Vector3) -> void:
+	for n: Variant in _piles.duplicate():
+		if not is_instance_valid(n):
+			_piles.erase(n)
+		elif me.distance_to((n as Node3D).global_position) > CROWD_GONE:
+			_piles.erase(n)
+			n.queue_free()
 
 
 # ---------- после задачи ----------
