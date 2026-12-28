@@ -13,7 +13,7 @@ from shapely.ops import unary_union
 from scipy import ndimage
 from scipy.spatial import cKDTree
 ROOT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT/'tools/port/streets_lib'))
-from raster import City,load,graph,srgb,C as CELL
+from raster import City,load,graph,srgb,GREEN_TOP,GREEN_MIN,cells,C as CELL
 OUT=ROOT/'assets/streets';S=.28;Y=.168          # высота асфальта = высота графа дорог (0,6 studs)
 CURB_H,CURB_W=.15,.18; LAWN,WALK={2:3.0,1:1.8,0:2.6},{2:3.0,1:2.2,0:2.2}; TACTW,REDW=.5,2.0; EDGE=.08; R_CORNER={2:7.,1:5.,0:3.}
 WALK_Y=Y+.135; LAWN_Y=Y+.115; CH=64.
@@ -59,6 +59,29 @@ def islands(road,N,L):
                     g=[g for g in polys(opening(p.buffer(3.2).intersection(free),.8),5) if g.distance(p)<1.5]
                     out+=sorted(g,key=lambda g:-g.area)[:1]
     return unary_union(out) if out else shapely.MultiPolygon()
+def cut_flat(ct,FH,street,gone):
+    """что снять с карты: плоское под улицей. drop: номера деталей, rest: их остатки вне улицы [(контур, номер)]"""
+    P=ct.P;lawn=ct.k==2;soil=lawn|(P[:,17]==ct.ground)                         # газон и земля: внутри улицы их не бывает, чьи бы ни были
+    flat=np.flatnonzero(((ct.top<.40)|lawn&(ct.top<GREEN_TOP)&(ct.area>GREEN_MIN))&(ct.top>-.015)&(ct.h*2<.9)&(P[:,16]!=2));T=STRtree([Polygon(p) if not c else Point(p.mean(0)).buffer(r,quad_segs=8) for p,c,r in zip(ct.poly[flat],ct.fc[flat],ct.rad[flat])])
+    flatfr=FH[flat];drop=[];rest=[]
+    G=cells(street,128.);GT=STRtree(G);ij=GT.query(T.geometries,'intersects');by=collections.defaultdict(list)
+    for i,j in ij.T:by[int(i)].append(int(j))
+    for i,js in by.items():
+        g=T.geometries[i];
+        if not g.is_valid:g=g.buffer(0)
+        a=g.area
+        if a<1e-4:continue
+        d=g
+        for j in js:d=d.difference(G[j])
+        k=int(flat[i])
+        if gone[k]:drop.append(k);continue                                       # старая полоса тротуара: заменена целиком, остатков нет
+        if flatfr[i] and ct.top[k]>.2 and not soil[k] and d.area>=a/3:continue    # крыльцо и отмостка дома друга: хотя бы треть вне улицы
+        if a<30000 or ct.top[k]>0.12:
+            if d.area>a*.985 and not(lawn[k] and a-d.area>GREEN_MIN):continue
+            drop.append(k)
+            if d.area>.05:rest+=[(p,k) for p in polys(d.simplify(.02),.05)]
+        elif ct.top[k]>Y-.03:drop.append(k);rest+=[(p,k) for p in polys(d.simplify(.02),.05)]
+    return drop,rest
 def main():
     t0=time.time();say=lambda *a:print(round(time.time()-t0,1),*a,flush=True)
     P,cl=load();ct=City(P,cl);N,L,_=graph();OUT.mkdir(parents=True,exist_ok=True)
@@ -134,33 +157,8 @@ def main():
     tact=yall.intersection(yr(a2)).difference(yr(a1)).difference(ylawn);red=unary_union([yall.difference(yr(a2)).difference(ylawn),bigred]);red=unary_union(polys(opening(red,.25),1.5))
     lawn=unary_union([lawn,ylawn]);band=unary_union([band,yall,bigred]);band=closing(band,.03).difference(keepout).simplify(.03);lawn=lawn.simplify(.03).intersection(band);red=red.simplify(.03);tact=tact.simplify(.03);walk=unary_union(polys(band.difference(lawn),.5));say('дворы: газон',round(ylawn.area),'тротуар',round(yall.area-ylawn.area),'красная лента',round(red.area))
     street=unary_union([solid.buffer(CURB_W),band]);nearold=shapely.dwithin(allr,shapely.points(P[:,[3,11]]),12.);gone=(old|oldc)&nearold
-    # 6. что снять с карты: плоское под улицей. Частично попавшее режется, остаток уходит в сетку
-    flat=np.flatnonzero((ct.top<.40)&(ct.top>-.015)&(ct.h*2<.9)&(P[:,16]!=2));T=STRtree([Polygon(p) if not c else Point(p.mean(0)).buffer(r,quad_segs=8) for p,c,r in zip(ct.poly[flat],ct.fc[flat],ct.rad[flat])])
-    flatfr=FH[flat];prep=[];drop=[];rest=[]
-    tiles=[]
-    minx,minz,maxx,maxz=street.bounds;st=128.
-    grid={}
-    for gx in range(int(minx//st),int(maxx//st)+1):
-        for gz in range(int(minz//st),int(maxz//st)+1):
-            g=street.intersection(box(gx*st,gz*st,gx*st+st,gz*st+st));
-            if not g.is_empty:grid[gx,gz]=g
-    G=list(grid.values());GT=STRtree(G);ij=GT.query(T.geometries,'intersects');by=collections.defaultdict(list)
-    for i,j in ij.T:by[int(i)].append(int(j))
-    for i,js in by.items():
-        g=T.geometries[i];
-        if not g.is_valid:g=g.buffer(0)
-        a=g.area
-        if a<1e-4:continue
-        d=g
-        for j in js:d=d.difference(G[j])
-        k=int(flat[i])
-        if gone[k]:drop.append(k);continue                                       # старая полоса тротуара: заменена целиком, остатков нет
-        if flatfr[i] and ct.top[k]>.2:continue                                   # крыльцо и отмостка дома друга
-        if a<30000 or ct.top[k]>0.12:
-            if d.area>a*.985:continue
-            drop.append(k)
-            if d.area>.05:rest+=[(p,k) for p in polys(d.simplify(.02),.05)]
-        elif ct.top[k]>Y-.03:drop.append(k);rest+=[(p,k) for p in polys(d.simplify(.02),.05)]
+    # 6. что снять с карты: плоское под улицей. Частично попавшее режется, остаток уходит в сетку (cut_flat)
+    drop,rest=cut_flat(ct,FH,street,gone)
     say('плоских снято',len(drop),'остатков',len(rest))
     # 7. стоячее на проезжей части
     carriage=road;edge=carriage.boundary

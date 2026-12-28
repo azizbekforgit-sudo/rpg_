@@ -19,3 +19,5 @@ if after:
     import re
     from scipy.spatial import cKDTree
     T=cKDTree(np.load('tools/port/streets_lib/cache/prov_p.npy'));nm=pickle.load(open('tools/port/streets_lib/cache/prov_n.pkl','rb'));d,j=T.query(P[ins][:,[3,7,11]]);print(collections.Counter(re.sub(r'\d+','#',nm[k])[:40] if q<.05 else 'новое/сдвинутое' for q,k in zip(d,j)).most_common(12));m=mx[ins];print('крупнее 3 м',int((m>3).sum()));print([(round(P[i,3]),round(P[i,11]),round(mx[i],1),round(ct.low[i],2)) for i in ins[:8]])
+    bad,text=R.green_report(ct,road);print(text)
+    if bad:raise SystemExit('СТОП: '+text)                                   # build_streets.py на этом встаёт
