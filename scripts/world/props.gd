@@ -13,6 +13,8 @@ const BACK := 90.0 ## с до возврата
 const CLEAR := 120.0 ## м: возвращаем, когда игрока рядом нет
 const GONE := 250.0 ## м: уехал так далеко: всё сбитое там возвращается сразу
 const FLYING := 12
+const POST := "lamp_map" ## тонкая стойка карты у дороги (tools/port/posts.py): падает как lamp_post
+const ARM := 2.0 ## м: деталь выше этого может быть рукой фонаря (PropStrength.reach)
 const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
 
 signal knocked(kind: String, pos: Vector3, kg: float, speed: float) ## сбит предмет; speed машины, м/с (для звука)
@@ -43,6 +45,9 @@ func load_index() -> void:
 	for row: Array in JSON.parse_string(FileAccess.get_file_as_string(FILE)):
 		var id := int(row[0])
 		kinds[id] = row[1]
+		if row[1] == POST: # список сделан по готовой карте: прятать нечего
+			_add({id = id, kind = "lamp_post", at = Vector2(row[2], row[3]), y = NAN, yaw = 0.0, trunk = float(row[5]), source = "", key = ""})
+			continue
 		if row[1] != "tree" and row[1] != "traffic_light" and not str(row[1]).begins_with("lamp_") and not (Hide.point(row[2] * U.STUD, row[3] * U.STUD) or Hide.on_road(row[2] * U.STUD, row[3] * U.STUD)):
 			_add({id = id, kind = row[1], at = Vector2(row[2], row[3]), y = NAN, yaw = row[4], trunk = float(row[5]), source = "", key = ""})
 	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
@@ -51,7 +56,9 @@ func load_index() -> void:
 			# все деревья green.json: trees.gd рисует и делает твёрдым каждое (чистит их tools/port/streets_clean.py),
 			# пропущенное тут стояло бы стеной
 			# куст машине не мешает: для props его как дерева нет
-			_add({id = int(t[0]), kind = "bush" if int(t[6]) == 2 else "tree", at = Vector2(t[1], t[3]) / U.STUD, y = float(t[2]), yaw = t[4], trunk = float(t[5]), source = "Trees", key = key})
+			var species := TreeModel.species(int(t[0]), int(t[6]), 0.0)
+			_add({id = int(t[0]), kind = "bush" if species == TreeModel.BUSH else "tree", at = Vector2(t[1], t[3]) / U.STUD, y = float(t[2]), yaw = t[4],
+				trunk = PropStrength.trunk_of(PackedFloat64Array(t), species), source = "Trees", key = key, species = species})
 		for l: Array in chunks[key].l:
 			if Hide.point(l[2], l[4]) or Hide.on_road(l[2], l[4]):
 				continue
@@ -73,7 +80,7 @@ func _add(r: Dictionary) -> void:
 		for x in range(from.x, to.x + 1):
 			for y in range(from.y, to.y + 1):
 				_map_props.get_or_add(Vector2i(x, y), []).append(Vector3(r.at.x, r.at.y, reach))
-	_grid[cell].append(PackedFloat64Array([r.id, _word(r.kind), r.at.x, r.at.y, r.y, r.yaw, r.trunk, _word(r.source), _word(r.key)]))
+	_grid[cell].append(PackedFloat64Array([r.id, _word(r.kind), r.at.x, r.at.y, r.y, r.yaw, r.trunk, _word(r.source), _word(r.key), r.get("species", -1)]))
 
 
 ## деталь карты (метры) принадлежит урне, скамейке, светофору...: city.gd ставит её на слой предметов
@@ -109,7 +116,7 @@ func _around(at: Vector2, radius: float) -> Array:
 func record(row: PackedFloat64Array) -> Dictionary:
 	var at := Vector2(row[2], row[3])
 	var y := row[4]
-	return {id = int(row[0]), kind = _words[int(row[1])], at = at, y = y, yaw = row[5], trunk = row[6], source = _words[int(row[7])], key = _words[int(row[8])],
+	return {id = int(row[0]), kind = _words[int(row[1])], at = at, y = y, yaw = row[5], trunk = row[6], source = _words[int(row[7])], key = _words[int(row[8])], species = int(row[9]),
 		pos = Vector3(at.x * U.STUD, 0.0 if is_nan(y) else y, at.y * U.STUD)}
 
 
@@ -160,7 +167,7 @@ func hit(car: RigidBody3D, velocity: Vector3, mass: float) -> float:
 				r = maxf(r, record.trunk / 2.0)
 			if not PropStrength.touches(record.at - at, right, look, v, half, r, AHEAD):
 				continue
-		var need: float = record.from if record.has("from") else PropStrength.from(record.kind, record.trunk, record.id)
+		var need: float = record.from if record.has("from") else PropStrength.from(record.kind, record.trunk, record.get("species", -1))
 		if _loose.get(record.id, 0.0) > _clock:
 			need *= PropStrength.LOOSE
 		var rest := PropStrength.after(speed, mass, need)
@@ -235,11 +242,11 @@ func _lift(record: Dictionary, car_y: float) -> Dictionary:
 		piece.position = -shift # начало в середине основания: вокруг него и падает
 		node.add_child(piece)
 	else:
-		var reach: float = PropStrength.KINDS[record.kind].reach
+		var reach := PropStrength.reach(record)
 		var others := _around(record.at, reach * 2.0).filter(func(o: Dictionary) -> bool: return o.source != "Posts")
 		var wide := reach * U.STUD ## м
 		var mine := func(p: Vector3) -> bool:
-			var best: Variant = PropStrength.owner(Vector2(p.x, p.z) / U.STUD, others)
+			var best: Variant = PropStrength.owner(Vector2(p.x, p.z) / U.STUD, others, p.y > base.y + ARM)
 			return best != null and best.id == record.id
 		taken = city.take(base, wide, mine)
 		var seen := taken.filter(func(d: Dictionary) -> bool: return not d.has("solid")) # остальное это столкновения

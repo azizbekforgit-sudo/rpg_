@@ -15,6 +15,8 @@ const KINDS := ["plastic", "wood", "fabric", "stone", "asphalt", "ground", "gras
 enum { SHARED = -1, LAKE = -2, WINDOW = -3 }
 const LAKES := [Color8(63, 139, 190), Color8(60, 119, 128)] ## цвета воды на карте
 const SHORE := "res://assets/map/shore" ## .png и .json: расстояние до берега (tools/port/cover.py)
+const POST_WIDE := 0.4 ## м: тоньше этого и прямо стоит: столб, а не стена (props.gd)
+const POST_TALL := 13.0 ## м
 const WINDOW_NIGHT := 2.2 ## яркость окон ночью
 const WINDOWS_ON := 0.8 ## доля горящих ночью из светлых окон карты
 const WINDOWS_ON_DARK := 0.22 ## и из тёмных
@@ -505,7 +507,8 @@ func take(at: Vector3, reach: float, mine: Callable, look_only := false) -> Arra
 			var p := origin + Vector3(s[o + 3], s[o + 7], s[o + 11])
 			if absf(p.x - at.x) > reach or absf(p.z - at.z) > reach or c.gone.has(o):
 				continue
-			if _loose_part(Basis.from_scale(Vector3(s[o + 12], s[o + 13], s[o + 14])), p, at.y, reach) and mine.call(p):
+			var b := Basis(Vector3(s[o], s[o + 4], s[o + 8]) * s[o + 12], Vector3(s[o + 1], s[o + 5], s[o + 9]) * s[o + 13], Vector3(s[o + 2], s[o + 6], s[o + 10]) * s[o + 14])
+			if _loose_part(b, p, at.y, reach) and mine.call(p):
 				removed.append(o)
 				_set_gone(c, o, true)
 		if not removed.is_empty():
@@ -532,11 +535,17 @@ func _set_gone(c: Dictionary, o: int, on: bool) -> void:
 	PhysicsServer3D.body_set_shape_disabled(c.bodies[o / 16 / BATCH][slot % 2], slot / 2, on)
 
 
+## стойка: тонкая и стоит прямо. Фонари новых районов выше 26 studs, но это не стена дома
+static func _is_post(b: Basis) -> bool:
+	var size := b.x.abs() + b.y.abs() + b.z.abs()
+	return maxf(size.x, size.z) <= POST_WIDE and size.y <= POST_TALL
+
+
 ## не земля, не стена дома и не плитка под колёсами
 func _loose_part(b: Basis, p: Vector3, ground: float, reach: float) -> bool:
 	var size := Vector3(b.x.length(), b.y.length(), b.z.length())
 	var height := absf(b.x.y) + absf(b.y.y) + absf(b.z.y)
-	return maxf(size.x, maxf(size.y, size.z)) <= 26.0 * U.STUD and minf(size.x, size.z) <= reach * 2 and not (height < 0.35 * U.STUD and p.y < ground)
+	return (maxf(size.x, maxf(size.y, size.z)) <= 26.0 * U.STUD or _is_post(b)) and minf(size.x, size.z) <= reach * 2 and not (height < 0.35 * U.STUD and p.y < ground)
 
 
 func give_back(taken: Array) -> void:
@@ -649,9 +658,9 @@ func _new_body(c: Dictionary, layer: int) -> RID:
 
 ## плоское (плитка, бордюр, пол) всегда город: по нему едут колёса
 func _is_prop(t: Transform3D, size: Vector3, origin: Vector3) -> bool:
-	if not is_prop.is_valid() or maxf(size.x, maxf(size.y, size.z)) > 26.0 * U.STUD:
-		return false
 	var b := t.basis
+	if not is_prop.is_valid() or (maxf(size.x, maxf(size.y, size.z)) > 26.0 * U.STUD and not _is_post(b * Basis.from_scale(size))):
+		return false
 	var box := Vector3(absf(b.x.x) * size.x + absf(b.y.x) * size.y + absf(b.z.x) * size.z,
 		absf(b.x.y) * size.x + absf(b.y.y) * size.y + absf(b.z.y) * size.z, absf(b.x.z) * size.x + absf(b.y.z) * size.y + absf(b.z.z) * size.z)
 	return box.y >= 0.5 * minf(box.x, box.z) and is_prop.call(origin + t.origin)

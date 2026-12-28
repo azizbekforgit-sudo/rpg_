@@ -5,11 +5,10 @@ class_name PropStrength
 const KMH := 0.28 * 3.6 ## studs/с -> км/ч
 # ===== что можно крутить =====
 const LIGHT_FROM := 10.0 ## км/ч: урна, скамейка, знак
-const POST_FROM := 25.0 ## столб, тонкое дерево
-const TREE_FROM := 40.0 ## обычное дерево, остановка, щит
-const THIN_TRUNK := 1.1 ## studs: дерево тоньше падает как столб
-const THICK_TRUNK := 1.1 ## из таких самые большие стоят как стена...
-const THICK_SIZE := 0.7 ## ...у кого размер (Trees.size_of, 0..1) больше этого. Сейчас это около 2 % деревьев: у посаженных стволы до 1,35
+const POST_FROM := 25.0 ## столб
+const TREE_FROM := 40.0 ## дерево с тонким стволом, остановка, щит
+const THICK_TRUNK := 0.25 ## м: ствол от этого стоит как стена на любой скорости...
+const THICK_KINDS := [TreeModel.CHINAR, TreeModel.KARAGACH] ## ...но только у этих пород. Тополь, шелковица, катальпа, ель падают
 const LOST_MOST := 0.4 ## доля скорости, которая уходит, если еле хватило
 const LOST_LEAST := 0.1 ## и если скорость больше порога в LOST_EASY раз
 const LOST_EASY := 2.5
@@ -68,14 +67,12 @@ static func weigh(name_: String, boxes: Array) -> Dictionary:
 	return {kg = kg, fall = fall, from = {fly = LIGHT_FROM, fall = POST_FROM}.get(fall, INF), box = box}
 
 
-## с какой скорости (км/ч) сбивается; INF: стоит как стена. id нужен дереву: по нему его размер
-static func from(kind: String, trunk: float, id := 0) -> float:
+## с какой скорости (км/ч) сбивается; INF: стоит как стена. У дерева trunk: толщина ствола (studs), species: порода TreeModel
+static func from(kind: String, trunk: float, species := -1) -> float:
 	if not KINDS.has(kind):
 		return INF
 	if kind == "tree":
-		if trunk >= THICK_TRUNK and Trees.size_of(id) > THICK_SIZE:
-			return INF
-		return POST_FROM if trunk < THIN_TRUNK else TREE_FROM
+		return INF if species in THICK_KINDS and trunk * U.STUD >= THICK_TRUNK else TREE_FROM
 	return KINDS[kind].from
 
 
@@ -99,13 +96,25 @@ static func touches(d: Vector2, right: Vector2, look: Vector2, v: Vector2, half:
 	return false
 
 
+## толщина ствола (studs) дерева из green.json: такая же, как у модели и столкновения в trees.gd
+static func trunk_of(row: PackedFloat64Array, species: int) -> float:
+	return 2.0 * TreeModel.TRUNK_R[species] * Trees._place(row, species, false).basis.x.length() / U.STUD
+
+
+## как далеко (studs) от записи её детали. У стойки карты наверху (high) досягаемость своя и лежит в trunk: рука фонаря длиннее обычной,
+## а внизу обычная: там стоят чужая скамейка и забор
+static func reach(record: Dictionary, high := true) -> float:
+	var usual: float = KINDS[record.kind].reach
+	return maxf(usual, record.trunk) if high and record.kind == "lamp_post" else usual
+
+
 ## деталь принадлежит ближайшей записи {kind, at: Vector2}, иначе скамейка заберёт соседнюю урну
-static func owner(at: Vector2, records: Array) -> Variant:
+static func owner(at: Vector2, records: Array, high := false) -> Variant:
 	var best: Variant = null
 	var best_d := INF
 	for p: Dictionary in records:
 		var d: float = at.distance_to(p.at)
-		if KINDS.has(p.kind) and d <= KINDS[p.kind].reach and d < best_d:
+		if KINDS.has(p.kind) and d <= reach(p, high) and d < best_d:
 			best = p
 			best_d = d
 	return best
