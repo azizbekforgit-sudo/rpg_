@@ -12,6 +12,9 @@ varying flat vec4 house;
 varying flat float level;  // высота экземпляра: этажи внутри подъезда разные
 varying flat float rnd;    // своё число у секции: балконы, рамы, решётки
 varying flat vec3 paint;   // цвет стен этого дома (sRGB)
+varying flat int number;   // номер подъезда (целая часть INSTANCE_CUSTOM.a), у домов с одним входом 1
+
+const int DIGITS[10] = int[10](63, 6, 91, 79, 102, 109, 125, 7, 127, 111); // семь отрезков
 
 const float SEC = 17.4;
 const float BOUNDS[7] = float[7](-8.7, -5.5, -2.3, 0.3, 2.9, 6.1, 8.7);
@@ -75,7 +78,8 @@ void vertex() {
 		mat -= 32.0;
 	}
 	slot = floor(UV2.y + 0.5);
-	house = INSTANCE_CUSTOM;
+	house = vec4(INSTANCE_CUSTOM.rgb, fract(INSTANCE_CUSTOM.a));
+	number = clamp(int(INSTANCE_CUSTOM.a), 1, 9);
 	rnd = fract(house.a + hash(floor(MODEL_MATRIX[3].xz)));
 	paint = tinted ? mix(house.rgb, TINTS[int(fract(house.a * 13.7 + 0.31) * 6.0)], 0.55) : house.rgb;
 	level = MODEL_MATRIX[3].y;
@@ -245,6 +249,25 @@ void fragment() {
 	} else if (mat == 26.0) {
 		glass = 1.0;
 		stairwell = true;
+	} else if (mat == 28.0) { // новостройки: гладкая светлая стена
+		base = mix(wall, vec3(0.8), 0.35) * COLOR.rgb;
+		rough = 0.75;
+	} else if (mat == 29.0) { // табличка подъезда: белая цифра на синем
+		vec2 p = (UV - vec2(0.5)) * vec2(0.44, 0.34); // метры от середины таблички
+		int bits = DIGITS[number];
+		float ink = 0.0;
+		vec2 at[7] = vec2[7](vec2(0.0, 0.11), vec2(0.055, 0.055), vec2(0.055, -0.055), vec2(0.0, -0.11),
+				vec2(-0.055, -0.055), vec2(-0.055, 0.055), vec2(0.0, 0.0));
+		for (int i = 0; i < 7; i++) {
+			if ((bits & (1 << i)) != 0) {
+				bool flat_bar = i == 0 || i == 3 || i == 6;
+				ink = max(ink, rect(p - at[i], flat_bar ? vec2(0.07, 0.018) : vec2(0.018, 0.07), fwidth(p)));
+			}
+		}
+		base = mix(base, lin(vec3(0.95)), ink);
+		glow = base * night * 0.6;
+	} else if (mat == 30.0) { // лампа над дверью горит всю ночь
+		glow = base * night * 4.0;
 	} else if (mat == 27.0) { // щели и решётки башни: светятся изнутри
 		glow = lin(vec3(1.0, 0.8, 0.55)) * night * stair_lamp(slot) * (0.15 + 0.5 * step(0.5, base.r));
 	}

@@ -325,7 +325,7 @@ func _occluder(h: Dictionary, on: bool) -> void:
 			h.occluder.queue_free()
 			h.occluder = null
 		return
-	if h.occluder != null or h.type != "P5": # у других типов проёмы и галереи свои
+	if h.occluder != null or h.type != "P5" and h.type != "N": # у других типов проёмы и галереи свои
 		return
 	var shape := ArrayOccluder3D.new()
 	var arrays := occluder_arrays(h)
@@ -401,14 +401,19 @@ func _build(cell: Vector2i) -> void:
 		var data := Color(h.color.r, h.color.g, h.color.b, fposmod(h.seed * 0.618034, 1.0))
 		if _kit_of(h.type) == null:
 			continue
+		var entrance := 0
 		for part: Array in _parts(h):
+			var custom := data
+			if h.type != "S" and (part[0] == "mid" or part[0] == "mirror"):
+				entrance += 1
+				custom.a += entrance # номер подъезда для таблички
 			var key := _key(h.type, h.floors, h.lod, part[0])
 			if _meshes.get(key) == null:
 				continue
 			if not groups.has(key):
 				groups[key] = [h.lod, [], []]
 			groups[key][1].append(h.xf * part[1])
-			groups[key][2].append(data)
+			groups[key][2].append(custom)
 	if groups.is_empty():
 		return
 	var node := Node3D.new()

@@ -447,6 +447,11 @@ static func _tower(b: HouseKit.Build, type: String, floors: int, lod: int) -> vo
 		b.reveal(1, d0, d1, 0.0, v1, 0.2, HouseKit.CONCRETE)
 		b.face(1, d0, d1, 0, v1, -0.12, HouseKit.DARK, HouseKit.FARDOOR)
 		b.box(Vector3(mid, v1 + 0.25, HALF + 0.45), Vector3(1.8, 0.12, 0.9), HouseKit.CONCRETE, HouseKit.FIXED)
+	if lod < 2:
+		if type == "K4":
+			HouseKit.entrance_mark(b, mid, 3.12, mid + 0.95, 2.4)
+		else:
+			HouseKit.entrance_mark(b, mid, v1 + 0.08, d1 + 0.4, 1.7)
 	match type:
 		"G7": # две щели 0,35 м
 			for f in floors:

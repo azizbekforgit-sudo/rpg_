@@ -20,7 +20,7 @@ const DOOR_W := 1.1
 const DOOR_H := 2.1
 
 # номера материалов (UV2.x), те же в shaders/house.gdshader
-enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER, FARDOOR, WFRAME, BARS, LOGGIA, TILE, SUNWOOD, STRIP, PEBBLE, SHEET, CORNICE, STAIRGLASS, SLIT }
+enum { WALL, FIXED, GLASS, FRAME, ITEM, GLAZE, AC, DISH, PAINT, ROOF, IWALL, PARA, INSIDE, IDOOR, BIKE, HEATER, FARDOOR, WFRAME, BARS, LOGGIA, TILE, SUNWOOD, STRIP, PEBBLE, SHEET, CORNICE, STAIRGLASS, SLIT, SMOOTH, PLATE, DOORLAMP }
 const TINTED := 32 ## прибавка к номеру стены P5: шейдер подмешивает один из 6 цветов (задача 9)
 
 const WHITE := Color8(232, 232, 228)
@@ -113,6 +113,12 @@ static func doors(type: String, length: float, width: float, sections := 0, towe
 static func walk_path(type: String, floors: int, length: float, width: float, _sections := 0, tower := 0) -> Array:
 	if type in GalleryKit.TYPES:
 		return GalleryKit.walk_path(type, floors, length, width, tower)
+	if type == "N": # первый подъезд: от земли у двери по лестнице до верха
+		var stair: Vector3 = stair_origins(type, length, width, _sections)[0]
+		var out := [stair + Vector3(DOOR_OFF, 0, HouseStairs.D / 2 + 1.2)]
+		for p: Vector3 in HouseStairs.path(floors):
+			out.append(stair + p)
+		return out
 	return []
 
 
@@ -159,6 +165,8 @@ static func solids(type: String, floors: int, length: float, width: float, secti
 static func section(type: String, floors: int, lod: int, part: String) -> ArrayMesh:
 	if type in GalleryKit.TYPES:
 		return GalleryKit.section(type, floors, lod, part)
+	if type == "N":
+		return TowerKit.section(floors, lod, part)
 	var b := Build.new()
 	b.tinted = type == "P5"
 	match part:
@@ -227,9 +235,23 @@ static func _section(b: Build, floors: int, lod: int) -> void:
 				_pipe(b, side, x0, x1, y)
 	# козырёк над входом
 	b.box(Vector3(dc, DOOR_H + 0.3, w + 0.5), Vector3(1.8, 0.12, 1.0), CONCRETE, FIXED)
+	entrance_mark(b, dc, DOOR_H + 0.11, dc + (-0.83 if b.mirrored else 0.83), 1.7)
 	_roof_things(b, roof, sc, lod)
 	if lod == 0:
 		YardKit.add(b, roof, sc, dc) # скамейка и провода (A4)
+
+
+## вход видно издалека (план 18, задача 2): лампа над дверью в (u, v) и табличка с номером подъезда в (pu, pv).
+## Номер рисует шейдер: blocks.gd кладёт его в целую часть INSTANCE_CUSTOM.a
+static func entrance_mark(b: Build, u: float, v: float, pu: float, pv: float) -> void:
+	var z := WIDTH / 2
+	b.box(Vector3(u, v, z + 0.08), Vector3(0.34, 0.13, 0.14), Color8(255, 226, 168), DOORLAMP)
+	var z1 := z + 0.035
+	var uv := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	if b.flip: # зеркальная башня: цифра не должна отразиться
+		uv = [Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]
+	b.quad(Vector3(pu - 0.22, pv - 0.17, z1), Vector3(pu + 0.22, pv - 0.17, z1), Vector3(pu + 0.22, pv + 0.17, z1),
+			Vector3(pu - 0.22, pv + 0.17, z1), Vector3(0, 0, 1), Color8(28, 62, 120), PLATE, 0, uv)
 
 
 static func _pipe(b: Build, side: int, u0: float, u1: float, y: float) -> void:
