@@ -15,6 +15,8 @@ PRICE = 0.6   # кредитов за знак с запасом: план 12 в
 PART = 0.9    # доля остатка, которую можно тратить
 SHORT = 12    # знаков: короче этого всё равно считаем столько
 
+HEAD = '# Расход кредитов ElevenLabs\n\n| Когда | Было | Фраз | Потрачено |\n| --- | --- | --- | --- |\n'
+
 def work_lines():
     """[(очередь, файл от assets/sounds без .ogg, голос, текст, кто)]; 0 наём, 1 задания, 2 спасибо, 3 остальное"""
     out = []
@@ -71,19 +73,25 @@ def run(dry):
     if not todo: print('Озвучено всё.'); return
     k = key(); have = balance(k); room = int(have * PART); spent = 0; done = []
     print(f'Осталось кредитов {have}, можно потратить {room}. Без записи {len(todo)} фраз.')
-    for _, name, voice, text, _ in todo: # строго по очереди
-        if spent + cost(text) > room: print('Кредиты кончились: остальное пока подписью.'); break
-        if dry: spent += cost(text); done.append(name); continue
-        audio, head = ask(f'/text-to-speech/{old.VOICES[voice]}?output_format=mp3_44100_128', k, {'text': text, 'model_id': MODEL})
-        spent += math.ceil(float(head.get('character-cost') or cost(text)))
-        with tempfile.TemporaryDirectory() as d:
-            mp3 = pathlib.Path(d) / 'a.mp3'; mp3.write_bytes(audio); x = load(mp3, old.SR); old.write(x, 0, len(x) / old.SR, name)
-        done.append(name); print(f'{len(done)}. {name}', flush=True)
+    try:
+        for _, name, voice, text, _ in todo: # строго по очереди
+            if spent + cost(text) > room: print('Кредиты кончились: остальное пока подписью.'); break
+            if dry: spent += cost(text); done.append(name); continue
+            audio, head = ask(f'/text-to-speech/{old.VOICES[voice]}?output_format=mp3_44100_128', k, {'text': text, 'model_id': MODEL})
+            spent += math.ceil(float(head.get('character-cost') or cost(text)))
+            with tempfile.TemporaryDirectory() as d:
+                mp3 = pathlib.Path(d) / 'a.mp3'; mp3.write_bytes(audio); x = load(mp3, old.SR); old.write(x, 0, len(x) / old.SR, name)
+            done.append(name); print(f'{len(done)}. {name}', flush=True)
+            if len(done) % 5 == 0: spent = max(spent, have - balance(k)) # в плане 20 счётчик вырос втрое больше ценника: верим счётчику
+    finally: # оборвалось посередине: расход всё равно записан
+        if done and not dry: note(have, len(done), spent)
     if dry: print(f'Проба: влезет {len(done)} фраз, около {spent} кредитов. Ничего не потрачено.'); return
+    print(f'Готово: {len(done)} фраз, потрачено около {spent}.')
+
+def note(have, count, spent):
     log = ROOT / 'docs/work/CREDITS.md'
-    old_text = log.read_text(encoding='utf-8') if log.exists() else '# Расход кредитов ElevenLabs\n\n| Когда | Было | Фраз | Потрачено |\n| --- | --- | --- | --- |\n'
-    log.write_text(old_text + f'| {datetime.datetime.now():%d.%m.%Y %H:%M} | {have} | {len(done)} | {spent} |\n', encoding='utf-8')
-    show(); print(f'Готово: {len(done)} фраз, потрачено {spent}.')
+    text = log.read_text(encoding='utf-8') if log.exists() else HEAD
+    log.write_text(text + f'| {datetime.datetime.now():%d.%m.%Y %H:%M} | {have} | {count} | {spent} |\n', encoding='utf-8'); show()
 
 def main():
     a = sys.argv[1:]
