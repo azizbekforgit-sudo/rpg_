@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Новые дома вместо старых: пишет assets/blocks/places.json и снимает детали старых домов из assets/map и assets/districts.
+Высокие дома (план 21, тип U) остаются как у Умара: здесь только их строка в places.json, окна и подъезды добавляет own_houses.py.
 Шаг build_streets.py сразу после houses.py. Всё считается по P.npy и own.npy (чистая карта), поэтому повторный запуск даёт то же самое.
   python tools/port/blocks.py [папка проекта] [--dry]      --dry: только посчитать и напечатать, assets не меняется"""
 import sys,json,math,struct,pathlib,collections,zlib,pickle,re
 for _s in(sys.stdout,sys.stderr):_s.reconfigure(encoding='utf-8',errors='replace')
 ROOT=pathlib.Path(__file__).resolve().parents[2]
-TYPES=('P5','N','G7','K4','D8','S')  # для каких типов уже есть модель
-SECTIONED=('P5','N')                 # подъезды по секциям; N (tower_kit) везде как P5
+TYPES=('P5','K4','D8','S')           # дома, которые заменяются моделью
+OWN=('G7','N')                       # план 21: дом Умара остаётся, в places.json тип U; окна и подъезды добавляет own_houses.py
+SECTIONED=('P5',)                    # подъезды по секциям
 BLDG=re.compile(r'/(DetailedBuildings|Buildings|Landmarks)/(Bldg_\d+|s\d+_b\d+)(/|$)')     # дома старой карты
 CELL,AROUND,GROUND,DEFAULT=192,2.2,.25,(226,219,203)
 SEC,SEC_MIN,SEC_MAX,WIDE=17.4,14.,21.,22.      # секция, её допустимая длина; шире WIDE это не дом-пластина (школ это не касается)
 TOWER_X,TOWER_Z,TOWER_FREE=5.2,5.7,6.   # башня вдоль и поперёк дома; сколько должно быть свободно за торцом
-TOWERED=('G7','K4','D8')
+TOWERED=('K4','D8')
 LONG,LONG_MID,JOIN=60.,80.,8.      # м: башни на обоих торцах; ещё вход посередине; зазор между корпусами одного дома
 STEPS=1.8                       # м: ступени на галерею выступают во двор
 CLEAR_W,CLEAR_OUT,TREE_FREE=1.8,6.,1.5      # перед дверью: полоса, из которой убираем заборы, ворота, столбы; дерево не ближе TREE_FREE от неё
@@ -63,7 +65,6 @@ def gallery_ways(h):
     if l:out.append((a-d,'door'))
     if r:out.append((b+d,'door'))
     if mid:out.append(((a+b)/2,'steps'))
-    if t>2 and h['type']=='G7':out+=[(a+.9,'steps')]*bool(l)+[(b-.9,'steps')]*bool(r)
     return out
 
 def tower_field(h,free,mid=True):
@@ -168,6 +169,10 @@ def replaced():
     """дома, которые строятся заново: houses.py их не трогает"""
     return [{**h,'sections':sections(h)} for h in houses() if h['type'] in TYPES and (h['type']=='S' or h['width']<=WIDE)]
 
+def owned():
+    """высокие дома, которые остаются как у Умара (или как после houses.py, если дом старой карты)"""
+    return [{**h,'type':'U','tower':0} for h in houses() if h['type'] in OWN]
+
 def main():
     import numpy as np,shapely
     from scipy.spatial import cKDTree
@@ -206,7 +211,8 @@ def main():
         for e in ends(h):out=np.minimum(out,np.maximum(np.abs(a-h['yard']*e*(h['length']/2+TOWER_X/2))-TOWER_X/2,np.abs(b-(h['width']-TOWER_Z)/2)-TOWER_Z/2))
         return out
     gone=np.zeros(len(P),bool);mine={};shops={}
-    for h in new:
+    def details(h):
+        """номера деталей P, из которых собран дом h (без скамеек у двора и чужих домов вплотную)"""
         L,W=h['length']/2,h['width']/2;r=math.hypot(L+AROUND,W+AROUND)
         if '/' in h['id']:
             # дом старой карты: кроме его папки снимается дом друга, построенный на том же месте (его файла может не быть в houses.json)
@@ -228,11 +234,17 @@ def main():
                            &(top[idx]-low[idx]<=s['h']+1.2)
                            &(size[idx].max(1)>=.7*s['w'])&(size[idx].max(1)<=1.6*s['w']+2))     # щит длинный, рамы окон за ним не щит
             idx=idx[~keep]
-        mine[h['id']]=idx
+        return idx
+    for h in new:mine[h['id']]=details(h)
+    keep=owned();own_parts=np.unique(np.concatenate([details(h) for h in keep]))      # детали домов U: не снимаются
     # что останется стоять: по этому выбирается место башни и сторона входа в школу
     assets.A=DST/'assets';now=assets.visible()[0]
     key=lambda a:[tuple(k) for k in np.round(a[:,[3,7,11]]*20).astype(int).tolist()]
     present=set(key(now));present=np.array([k in present for k in key(P)])
+    cut_by_streets=np.zeros(len(P),bool);f=ROOT/'tools/port/streets_lib/cache/drop.npy'
+    if f.exists():d=np.load(f);cut_by_streets[d[d<len(P)]]=True
+    back=own_parts[~present[own_parts]&~cut_by_streets[own_parts]]                     # прошлая сборка их сняла: на чистой карте таких 0
+    print('домов U',len(keep),'их деталей',len(own_parts),'из них нет в нынешней сборке, вернутся',len(back));present[back]=True
     poly,area=outline(P)
     base=np.zeros(len(P),bool)
     for i in mine.values():base[i]=True
@@ -331,6 +343,7 @@ def main():
             a,b=local(h,xz[idx]);shop=np.zeros(len(idx),bool)
             for c,w in zones:shop|=(np.abs(a-c)<w)&(b<-(W-.3))&(top[idx]<4.6)
             idx=idx[~shop]
+        idx=np.setdiff1d(idx,own_parts)            # дом U рядом не трогаем
         gone[idx]=True;mine[h['id']]=idx;shops[h['id']]=zones
     # земля у входа: по оставшемуся полу в 1,5 м перед дворовой стеной
     # земля без домов, без снятого выше и без старых тротуаров, которые уже убрали улицы: иначе дом встаёт на то, чего нет
@@ -352,10 +365,16 @@ def main():
         if not len(idx):empty.append(h['id'])
         cells['%d_%d'%(math.floor(h['x']/CELL),math.floor(h['z']/CELL))].append(
             [h['id'],h['type'],h['x'],round(y,3),h['z'],h['yaw'],h['length'],h['width'],h['floors'],h['sections'],h['yard'],*rgb,zlib.crc32(h['id'].encode())%65536,h['tower'],*front_field(h)])
+    for h in keep:                       # высота земли у длинной стороны двора; точнее по дверям её поставит own_houses.py
+        u=np.array([math.cos(h['yaw']),-math.sin(h['yaw'])]);v=np.array([math.sin(h['yaw']),math.cos(h['yaw'])])*h['yard'];n=max(2,int(h['length']/6))
+        q=np.array([h['x'],h['z']])+u*np.linspace(-h['length']/2+2,h['length']/2-2,n)[:,None]+v*(h['width']/2+1.)
+        y=float(np.median(np.maximum(ct.at(q[:,0],q[:,1])[3],0.)))+.08
+        cells['%d_%d'%(math.floor(h['x']/CELL),math.floor(h['z']/CELL))].append(
+            [h['id'],'U',h['x'],round(y,3),h['z'],h['yaw'],h['length'],h['width'],h['floors'],1,h['yard'],*DEFAULT,zlib.crc32(h['id'].encode())%65536,0])
     print('домов',len(new),'снято деталей',int(gone.sum()),'с магазинами',sum(bool(z) for z in shops.values()),'без старых деталей',len(empty),empty[:5])
     bad=[(h['id'],round(h['length']/h['sections'],1)) for h in new if h['type'] in SECTIONED and not SEC_MIN<=h['length']/h['sections']<=SEC_MAX]
     print('секций вне %d-%d м:'%(SEC_MIN,SEC_MAX),len(bad),bad[:5])
-    print('по типам',dict(collections.Counter(h['type'] for h in new)))
+    print('по типам',dict(collections.Counter(h['type'] for h in new+keep)))
     print('школы без дворовой двери',[(h['id'],front_field(h)[0]) for h in new if h.get('noyard')])
     print('школы с дверью под вывеской',[(h['id'],h['front']) for h in new if 'front' in h])
     print('ряды корпусов',[(h['ids'],h['length'],h['tower']) for h in new if len(h.get('ids',[]))>1])
@@ -365,7 +384,7 @@ def main():
     # вырезать из кусков карты по середине детали
     T=cKDTree(P[gone][:,[3,7,11]]) if gone.any() else None
     kept=cKDTree(P[~gone][:,[3,7,11]])
-    Y={r[0]:r[3] for c in cells.values() for r in c};B=[(h,Y[h['id']]) for h in new]
+    Y={r[0]:r[3] for c in cells.values() for r in c};B=[(h,Y[h['id']]) for h in new]      # только заменённые дома
     centers=np.array([[h['x'],h['z']] for h,_ in B]).reshape(-1,2);TH=cKDTree(centers) if len(B) else None
     reach=max((math.hypot(h['length'],h['width'])/2+1 for h,_ in B),default=0)
     cut=[0,0]
