@@ -645,7 +645,7 @@ func _school_floor(f: int, h: Dictionary) -> Node3D:
 	if _furniture != null:
 		var up := Vector3(0, _school.floor_y(f), 0) # у SchoolKit ноль кабинета и холла на полу своего этажа
 		var rooms: Array = []
-		for room: Transform3D in _school.rooms(h.type, h.length, h.width, h.sections):
+		for room: Transform3D in _school.rooms(h.type, h.length, h.width, h.sections, h.front, f):
 			rooms.append(room.translated(up))
 		var lobby: Array = []
 		if f == 0:

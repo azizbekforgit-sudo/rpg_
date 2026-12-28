@@ -521,7 +521,7 @@
 2
 ],
 "road": 74.8,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -542,7 +542,7 @@
 2
 ],
 "road": 40.6,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -563,7 +563,7 @@
 2
 ],
 "road": 20.8,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -584,7 +584,7 @@
 2
 ],
 "road": 22.0,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -899,7 +899,7 @@
 2
 ],
 "road": 54.7,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -920,7 +920,7 @@
 4
 ],
 "road": 19.0,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -941,7 +941,7 @@
 5
 ],
 "road": 26.0,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -962,7 +962,7 @@
 13
 ],
 "road": 45.2,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -983,7 +983,7 @@
 8
 ],
 "road": 8.9,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -1004,7 +1004,7 @@
 3
 ],
 "road": 0.4,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -1025,7 +1025,7 @@
 3
 ],
 "road": 33.0,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -1046,7 +1046,7 @@
 5
 ],
 "road": 59.1,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -1067,7 +1067,7 @@
 5
 ],
 "road": 55.9,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -1088,7 +1088,7 @@
 4
 ],
 "road": 12.4,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -1109,7 +1109,7 @@
 7
 ],
 "road": 26.8,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -6044,7 +6044,7 @@
 0
 ],
 "road": 143.5,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -6065,7 +6065,7 @@
 0
 ],
 "road": 149.5,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -12743,7 +12743,7 @@
 7
 ],
 "road": 3.9,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -12764,7 +12764,7 @@
 48
 ],
 "road": 2.9,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
@@ -14969,7 +14969,7 @@
 0
 ],
 "road": 14.9,
-"type": "G7",
+"type": "N",
 "sections": 1
 },
 {
