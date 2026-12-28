@@ -111,7 +111,8 @@ func busy() -> bool:
 	var jobs := game.sys("jobs")
 	var taxi := game.sys("taxi")
 	var player := game.sys("player")
-	return story != null and story.busy() or wanted != null and wanted.stars > 0 or jobs != null and not jobs.job.is_empty() \
+	var work := game.sys("work")
+	return work != null and work.busy() or story != null and story.busy() or wanted != null and wanted.stars > 0 or jobs != null and not jobs.job.is_empty() \
 		or taxi != null and taxi.state not in ["off", "line"] or player == null or player.hp <= 0
 
 
