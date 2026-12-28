@@ -1,0 +1,120 @@
+extends Node
+## Панель смены слева сверху: значок, цель, счётчик, время, «Отказаться». Рисует hud.gd своими кистями: зовёт paint.
+## Отказ: палец по кнопке; на ПК та же клавиша, что отказ от заказа такси (taxi_no), держать 1 с.
+
+const Words := preload("res://scripts/game/words.gd")
+const HOLD := 1.0 ## с
+const COLORS := {build = Color("ffb02e"), police = Color("5b9bff"), fire = Color("ff6a3d")}
+
+var work: Work
+var game: Game
+
+var _button := Rect2() ## в единицах экрана hud
+var _held := 0.0
+
+
+func _process(dt: float) -> void:
+	if game == null or work == null or not work.busy():
+		_held = 0.0
+		return
+	var state := game.sys("state")
+	var on: bool = Input.is_action_pressed("taxi_no") and (state == null or state.playing())
+	if on and _held >= 0.0:
+		_held += dt
+		if _held >= HOLD:
+			_held = -1.0 # до отпускания второй раз не сработает
+			work.refuse()
+	elif not on:
+		_held = 0.0
+
+
+func _input(event: InputEvent) -> void:
+	if not _button.has_area() or not event is InputEventScreenTouch or not event.pressed or game == null:
+		return
+	var hud := game.sys("hud")
+	var state := game.sys("state")
+	if hud and hud.visible and (state == null or state.playing()) and _button.grow(6.0).has_point(event.position / hud.scale.x):
+		get_viewport().set_input_as_handled()
+		work.refuse()
+
+
+## строка задачи со счётчиком
+func text() -> String:
+	var g: Array = work.line_goal
+	var out := str(g[0])
+	if out == "" and not work.busy():
+		out = Words.t("Жди вызова по рации") if work._next >= 0.0 else Words.t("На смене: работу даёт начальник")
+	if g[1] >= 0:
+		out += ": " + (Words.f("%d из %d", [g[1], g[2]]) if g[2] >= 0 else str(g[1]))
+	return out
+
+
+static func time_text(sec: float) -> String:
+	var s := int(ceilf(sec))
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+## top: где кончилась плашка цели сюжета. Возвращает свой низ
+func paint(hud: CanvasLayer, v: Vector2, phone: bool, top: float) -> float:
+	_button = Rect2()
+	if work.job == "":
+		return top
+	var ui: Control = hud._ui
+	var fs := 13 if phone else 17
+	var line := text()
+	var room: float = hud.goal_width(v, phone) - 26.0
+	var h: float = hud._font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, room, fs).y
+	var wide: float = minf(room, hud._font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var x: float = hud.GOAL_LEFT
+	var y := maxf(16.0, top + 6.0)
+	if phone and y + h + 14.0 > hud.PAUSE_AREA.position.y and y < hud.PAUSE_AREA.end.y: # не под кнопкой паузы
+		x = hud.PAUSE_AREA.end.x
+	var color: Color = COLORS.get(work.job, hud.ACCENT)
+	hud._box(Rect2(x, y, wide + 54.0, h + 14.0))
+	_icon(ui, Vector2(x + 20.0, y + 7.0 + h / 2.0), 9.0, work.job, color)
+	ui.draw_multiline_string(hud._font, Vector2(x + 40.0, y + 7.0 + hud._font.get_ascent(fs)), line, HORIZONTAL_ALIGNMENT_LEFT, room, fs)
+	y += h + 18.0
+	if work.clock_left > 0.0:
+		var t := time_text(work.clock_left)
+		hud._box(Rect2(x, y, 78, fs + 12))
+		hud._text(Vector2(x + 39, y + fs + 3), t, fs + 2, hud.RED if work.clock_left < 15.0 else Color.WHITE, 0)
+	if work.busy():
+		var no := Words.t("Отказаться") if phone else Words.f("%s держать: отказаться", [Keys.label("taxi_no")])
+		var small := fs - 3
+		var nx := x + (86.0 if work.clock_left > 0.0 else 0.0)
+		var w: float = hud._font.get_string_size(no, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + 20.0
+		_button = Rect2(nx, y, w, fs + 12)
+		hud._box(_button, hud.BG)
+		if _held > 0.0:
+			hud._box(Rect2(_button.position, Vector2(w * clampf(_held / HOLD, 0.05, 1.0), _button.size.y)), Color(hud.RED, 0.6))
+		hud._text(Vector2(nx + 10, y + fs + 1), no, small, hud.DIM)
+	elif work.clock_left <= 0.0:
+		return y - 4.0
+	return y + fs + 14.0
+
+
+## каска, звезда, пламя: рисуем сами, в шрифте их нет
+static func _icon(on: Control, c: Vector2, r: float, job: String, color: Color) -> void:
+	match job:
+		"build":
+			var pts := PackedVector2Array()
+			for i in 11:
+				pts.append(c + Vector2(0, r * 0.35) + Vector2.from_angle(PI + PI * i / 10.0) * r)
+			on.draw_colored_polygon(pts, color)
+			on.draw_line(c + Vector2(-r * 1.3, r * 0.45), c + Vector2(r * 1.3, r * 0.45), color, r * 0.32)
+		"police":
+			var pts := PackedVector2Array()
+			for i in 10:
+				pts.append(c + Vector2.from_angle(-PI / 2 + i * PI / 5) * (r * 1.15 if i % 2 == 0 else r * 0.5))
+			on.draw_colored_polygon(pts, color)
+		_:
+			on.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -1.3) * r, c + Vector2(0.55, -0.4) * r, c + Vector2(0.85, 0.3) * r,
+				c + Vector2(0.5, 1.0) * r, c + Vector2(-0.5, 1.0) * r, c + Vector2(-0.85, 0.3) * r, c + Vector2(-0.45, -0.3) * r]), color)
+			on.draw_circle(c + Vector2(0, 0.45) * r, r * 0.35, Color(1, 0.9, 0.5, color.a))
+
+
+## для карты M и мини-карты
+static func icon(on: Control, c: Vector2, r: float, job: String) -> void:
+	on.draw_circle(c, r, Color(0.055, 0.067, 0.086, 0.95))
+	on.draw_arc(c, r, 0, TAU, 28, COLORS[job], 2.0, true)
+	_icon(on, c, r * 0.6, job, COLORS[job])

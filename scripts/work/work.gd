@@ -40,9 +40,10 @@ var refused := 0
 var boss: Node
 var dress: Node
 var ui: Node
-var worlds := {} ## id -> узел здания из json, поле world
+var worlds := {} ## id -> узел здания: scripts/work/<работа>/site.gd
 
 var _places := {}
+var _solids := {}
 var _state := {count = {}, bags = {}, last = {}, memo = {}, hired = {}}
 var _next := -1.0 ## с до задачи по рации; -1 не ждём
 var _skip := "" ## от неё только что отказались
@@ -138,8 +139,8 @@ func _ready() -> void:
 func start() -> void:
 	_load()
 	for id: String in jobs: # здание и двор ведёт хозяин работы
-		var path := str(jobs[id].get("world", ""))
-		var s := load(path) as GDScript if path != "" and ResourceLoader.exists(path) else null
+		var path := "res://scripts/work/%s/site.gd" % id
+		var s := load(path) as GDScript if ResourceLoader.exists(path) else null
 		if s != null and s.can_instantiate():
 			var node: Node = s.new()
 			if "work" in node:
@@ -148,6 +149,8 @@ func start() -> void:
 				node.set("game", game)
 			worlds[id] = node
 			add_child(node)
+			if node.has_method("start"):
+				node.call("start")
 	var wanted := game.sys("wanted")
 	if wanted:
 		wanted.busted.connect(func(_stars: int) -> void:
@@ -452,7 +455,8 @@ func _walled(v: Dictionary) -> bool:
 	for id: String in _places:
 		var local: Vector3 = place(id).affine_inverse() * Vector3(x, 0, z)
 		for s: Array in _solid(id):
-			if absf(local.x - s[0]) < s[3] / 2.0 + 0.5 and absf(local.z - s[2]) < s[5] / 2.0 + 0.5 and s[1] + s[4] / 2.0 > 0.5:
+			var d := Vector2(local.x - s[0], local.z - s[2]).rotated(deg_to_rad(float(s[6]) if s.size() > 6 else 0.0))
+			if absf(d.x) < s[3] / 2.0 + 0.5 and absf(d.y) < s[5] / 2.0 + 0.5 and s[1] + s[4] / 2.0 > 0.5:
 				return true
 	return false
 
@@ -661,7 +665,13 @@ func _sweep() -> void:
 ## E пешком: задача важнее начальника
 func ask(pos: Vector3) -> Dictionary:
 	var a := task.ask(pos) if task else {}
-	return a if not a.is_empty() or boss == null else boss.ask(pos)
+	if a.is_empty() and boss:
+		a = boss.ask(pos)
+	for site: Node in worlds.values():
+		var b: Dictionary = site.ask(pos) if a.is_empty() and site.has_method("ask") else {}
+		if not b.is_empty():
+			a = b
+	return a
 
 
 func buttons() -> Dictionary:
@@ -732,6 +742,11 @@ func _raw(line: String, lang: String, fallback: String) -> String:
 	return str(jobs.get(job, {}).get("lines", {}).get(line, {}).get(lang, fallback))
 
 
+func boss_name(job_id: String) -> String:
+	var entry: Variant = jobs[job_id].get("boss", {}).get("name", "")
+	return str(entry.get("uz" if Words.uz else "ru", "")) if entry is Dictionary else str(entry)
+
+
 func _name(who: String) -> String:
 	if who == "player":
 		return who
@@ -769,15 +784,13 @@ func _place_file(id: String) -> Dictionary:
 	return got if got is Dictionary else {}
 
 
-## {"place": {x, z, y, yaw в градусах}, "solid": [[x, y, z, ширина, высота, глубина], ...]}, как shop.json
+## {x, z, y, yaw в градусах, solid: [[x, y, z, ширина, высота, глубина, yaw], ...]}
 func _read_place(id: String) -> Transform3D:
-	var p: Dictionary = _place_file(id).get("place", {})
-	if p.is_empty():
+	var p: Dictionary = _place_file(id)
+	if not p.has("x"):
 		p = {build = {x = 271.0, z = 1069.0}, police = {x = -514.0, z = 970.0}, fire = {x = -453.0, z = 1180.0}}[id]
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(p.get("yaw", 0.0)))), Vector3(p.x, float(p.get("y", 0.0)), p.z))
 
-
-var _solids := {}
 
 func _solid(id: String) -> Array:
 	if not _solids.has(id):
