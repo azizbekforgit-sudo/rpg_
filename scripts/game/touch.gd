@@ -11,7 +11,7 @@ const STICK := 60.0
 const ITEMS := {
 	left = [0, 1, 62, -70, 84, "move_left", "◄", "car"], right = [0, 1, 160, -70, 84, "move_right", "►", "car"],
 	gas = [1, 1, -62, -74, 92, "move_forward", "ГАЗ", "car"], brake = [1, 1, -160, -60, 80, "move_back", "ТОРМ", "car"],
-	hand = [1, 1, -62, -168, 68, "handbrake", "РУЧНИК", "car"], camera = [1, 1, -140, -150, 64, "camera", "КАМЕРА", "car"],
+	hand = [1, 1, -62, -168, 68, "handbrake", "СТОП", "car"], camera = [1, 1, -140, -150, 64, "camera", "КАМЕРА", "car"],
 	exit = [1, 1, -140, -222, 64, "interact", "ВЫЙТИ", "car"], nitro = [1, 1, -212, -136, 68, "boost", "НИТРО", "car"],
 	drift = [0, 1, 111, -164, 68, "drift", "ЗАНОС", "car"], hop = [1, 1, -212, -214, 64, "hop", "ПРЫЖОК", "car"],
 	lights = [0, 1, 96, -232, 56, "lights", "ФАРЫ", "car"], roof = [0, 1, 156, -232, 56, "roof", "КРЫША", "car"],

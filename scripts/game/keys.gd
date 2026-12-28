@@ -52,7 +52,7 @@ const TABLE := {
 ## метка в тексте задания -> [действия, между ними, кнопка телефона]
 const TAGS := {
 	gas = [["move_forward"], "", "ГАЗ"], brake = [["move_back"], "", "ТОРМ"], turn = [["move_left", "move_right"], " и ", "◄ ►"],
-	hand = [["handbrake"], "", "РУЧНИК"], move = [["move_forward", "move_left", "move_back", "move_right"], " ", "джойстик"],
+	hand = [["handbrake"], "", "СТОП"], move = [["move_forward", "move_left", "move_back", "move_right"], " ", "джойстик"],
 	act = [["interact"], "", "E"], exit = [["interact"], "", "ВЫЙТИ"], hit = [["attack"], "", "УДАР"], block = [["block"], "", "БЛОК"],
 	take = [["interact"], "", "ЗАБРАТЬ"], water = [["attack"], "", "ВОДА"], run = [["sprint"], "", "БЕГ"],
 }

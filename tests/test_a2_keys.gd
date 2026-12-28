@@ -63,3 +63,15 @@ func _scripts(dir: String) -> Array:
 	for d in DirAccess.get_directories_at(dir):
 		out.append_array(_scripts(dir + "/" + d))
 	return out
+
+
+## пробел: меню, подсказка за рулём и кнопка телефона говорят одно и переведены
+func test_stop_words(t: Object) -> void:
+	var touch := preload("res://scripts/game/touch.gd")
+	t.ok(touch.ITEMS.hand[6] == Keys.TAGS.hand[2] and Keys.TAGS.hand[2] == "СТОП", "кнопка телефона зовётся так же, как в задании")
+	var words := preload("res://scripts/game/words.gd")
+	var was: bool = words.uz
+	words.uz = true
+	for text: String in ["стоп, с поворотом занос", "стоп", "СТОП", "занос", "ЗАНОС", "сильный тормоз"]:
+		t.ok(words.t(text) != text, "нет перевода: " + text)
+	words.uz = was

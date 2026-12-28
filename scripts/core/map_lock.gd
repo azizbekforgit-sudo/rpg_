@@ -6,18 +6,19 @@ extends CanvasLayer
 const FILE := "res://assets/BUILDING"
 const EVERY := 2.0 ## с
 
+var file := FILE ## тесты подставляют свой, настоящий замок сборки не трогают
 var _since := 0.0
 var _text: Label
 
 
-static func busy() -> bool:
-	return FileAccess.file_exists(FILE)
+static func busy(path := FILE) -> bool:
+	return FileAccess.file_exists(path)
 
 
 func _ready() -> void:
 	layer = 128
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if busy():
+	if busy(file):
 		_show()
 
 
@@ -26,9 +27,9 @@ func _process(dt: float) -> void:
 	if _since < EVERY:
 		return
 	_since = 0.0
-	if _text == null and busy():
+	if _text == null and busy(file):
 		_show()
-	elif _text and not busy():
+	elif _text and not busy(file):
 		_text.text = "Карта готова.\nЗакрой игру и открой снова."
 
 

@@ -1061,8 +1061,11 @@ func _car_hints(car: Node3D) -> Array:
 	if car is Bike:
 		return Keys.TABLE[(car as Bike).kind]
 	var kind: String = car.kind if car else "gentra"
-	return Keys.TABLE.car.filter(func(row: Array) -> bool:
+	var rows: Array = Keys.TABLE.car.filter(func(row: Array) -> bool:
 		return row[2] == "" or (kind in ["police", "fire"] if row[2] == "siren" else Car.INFO[kind].get(row[2], false)))
+	if not Car.INFO[kind].get("drift", false): # грузовик и пожарная не заносят: пробел с поворотом тоже стоп
+		return rows.map(func(row: Array) -> Array: return [row[0], "стоп", ""] if row[0][0] == "handbrake" else row)
+	return rows
 
 
 ## HINTS_SHORT самых нужных строк в порядке таблицы и строка про остальные
