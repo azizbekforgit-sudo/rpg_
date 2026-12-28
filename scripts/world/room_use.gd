@@ -23,6 +23,7 @@ var _busy_wash := {} ## барабан -> сколько секунд ещё с�
 var _held: Node3D
 var _chair: Node3D
 var _wait := 0.0
+var _uz := false ## на каком языке сейчас вывески
 
 
 ## подсказки начинки: мировые точки из PROMPTS (пожар и фейерверк это не заведения)
@@ -236,7 +237,23 @@ func say(at: Vector3, text: String, sec := 3.0) -> void:
 	get_tree().create_timer(sec).timeout.connect(label.queue_free)
 
 
+## вывески коробок строятся раньше, чем меню читает язык из сохранения: переписываем при смене.
+## Они первые Label3D у комнаты, по порядку SIGNS
+func _relabel() -> void:
+	for room: Dictionary in rooms.live:
+		var signs: Array = (room.node as Node3D).get_children().filter(func(n: Node) -> bool: return n is Label3D)
+		var rows: Array = room.data.SIGNS
+		for i in mini(signs.size(), rows.size()):
+			var fresh := RoomBuild._sign(room.data, room.place, rows[i])
+			signs[i].text = fresh.text
+			signs[i].pixel_size = fresh.pixel_size # длина строки другая
+			fresh.free()
+
+
 func _process(dt: float) -> void:
+	if _uz != Words.uz:
+		_uz = Words.uz
+		_relabel()
 	for drum: Variant in _busy_wash.keys():
 		var w: Dictionary = _busy_wash[drum]
 		w.left -= dt

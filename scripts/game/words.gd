@@ -135,6 +135,7 @@ const UZ := {
 	"%s, %s сум. Пожалуйста!": "%s, %s so'm. Marhamat!", "В корзине: %d": "Savatda: %d", "Корзина пустая. Сначала возьмите товар.": "Savat bo'sh. Avval mahsulot oling.", "С вас %s сум. Спасибо, заходите ещё!": "Hisob: %s so'm. Rahmat, yana keling!",
 	"Не хватает денег: нужно %s сум.": "Pul yetmaydi: %s so'm kerak.", "Ещё стирает. Подождите.": "Hali yuvyapti. Kuting.", "Запустил. 12 секунд.": "Ishga tushdi. 12 soniya.", "Готово: тёплое и чистое.": "Tayyor: issiq va toza.",
 	"Ремонт %s сум. Не нужно: выезжайте назад.": "Ta'mir %s so'm. Kerak bo'lmasa, orqaga chiqing.", "Машина чистая!": "Mashina toza!", "Чисто и починено. %s сум.": "Tozalandi va tuzatildi. %s so'm.", "Помыли бесплатно. Ремонт: %s сум.": "Bepul yuvildi. Ta'mir: %s so'm.",
+	"все кнопки": "barcha tugmalar", "В мирных не стреляем": "Tinch aholiga o'q uzmaymiz",
 }
 ## причина провала -> [что попробовать, по-узбекски]
 const TIPS := {
