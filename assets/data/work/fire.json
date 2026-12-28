@@ -1,0 +1,1421 @@
+{
+ "id": "fire",
+ "title": {
+  "uz": "O't o'chiruvchi",
+  "ru": "Пожарный"
+ },
+ "icon": "flame",
+ "boss": {
+  "name": "Rustam aka",
+  "look": "man_50",
+  "voice": "m3",
+  "at": [
+   -1.5,
+   0.1,
+   2.7
+  ]
+ },
+ "car": {
+  "kind": "fire",
+  "spots": [
+   [
+    2.25,
+    0.1,
+    -6.2,
+    180
+   ],
+   [
+    4,
+    0.1,
+    9.5,
+    180
+   ]
+  ]
+ },
+ "dress": {
+  "hat": "hat_fire",
+  "top": "#b5522a",
+  "legs": "#3a3f4a"
+ },
+ "ranks": [
+  {
+   "need": 0,
+   "uz": "O't o'chiruvchi",
+   "ru": "Пожарный"
+  },
+  {
+   "need": 6,
+   "uz": "Katta o't o'chiruvchi",
+   "ru": "Старший пожарный"
+  },
+  {
+   "need": 18,
+   "uz": "Bo'linma komandiri",
+   "ru": "Командир отделения"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "cat",
+   "script": "res://scripts/work/fire/cat.gd",
+   "first": 1,
+   "rank": 1,
+   "pay": [
+    70000,
+    90000
+   ],
+   "car": true,
+   "variants": [
+    {
+     "id": "balcony_1",
+     "at": [
+      -446.12,
+      1244.2
+     ],
+     "cat": [
+      -444.65,
+      7.64,
+      1247.98
+     ]
+    },
+    {
+     "id": "tree_1",
+     "at": [
+      -400.74,
+      1105.08
+     ],
+     "cat": [
+      -404.27,
+      4.08,
+      1101.55
+     ],
+     "trunk": [
+      -407.03,
+      0.28,
+      1098.79
+     ],
+     "prop": "branch"
+    },
+    {
+     "id": "garage",
+     "at": [
+      -434.5,
+      1082.5
+     ],
+     "cat": [
+      -439.5,
+      2.75,
+      1082.5
+     ],
+     "prop": "garage",
+     "yaw": -68.4,
+     "girl": true
+    },
+    {
+     "id": "tree_2",
+     "at": [
+      -297.6,
+      1433.09
+     ],
+     "cat": [
+      -296.44,
+      4.28,
+      1437.44
+     ],
+     "trunk": [
+      -296.44,
+      0.28,
+      1441.64
+     ],
+     "prop": "branch"
+    },
+    {
+     "id": "balcony_2",
+     "at": [
+      -352.16,
+      1469.47
+     ],
+     "cat": [
+      -351.86,
+      7.64,
+      1465.42
+     ],
+     "girl": true
+    }
+   ]
+  },
+  {
+   "id": "school",
+   "script": "res://scripts/work/fire/school.gd",
+   "first": 2,
+   "rank": 1,
+   "pay": [
+    100000,
+    160000
+   ],
+   "car": true,
+   "variants": [
+    {
+     "id": "maktab_13",
+     "at": [
+      -96.64,
+      930.03
+     ],
+     "yard": [
+      -128.12,
+      889.56
+     ],
+     "windows": [
+      [
+       -99.52,
+       2.55,
+       916.46
+      ],
+      [
+       -103.82,
+       2.55,
+       918.12
+      ]
+     ],
+     "inside": [
+      [
+       -104.9,
+       1.35,
+       903.07
+      ],
+      [
+       -109.54,
+       1.35,
+       903.57
+      ]
+     ],
+     "smoke": [
+      -107.42,
+      1.05,
+      902.11
+     ],
+     "door": [
+      -104.55,
+      1.05,
+      898.7
+     ],
+     "people": [
+      [
+       -114.41,
+       1.05,
+       903.04
+      ],
+      [
+       -114.97,
+       1.05,
+       903.25
+      ],
+      [
+       -115.35,
+       1.05,
+       903.93
+      ],
+      [
+       -116.09,
+       1.05,
+       903.68
+      ],
+      [
+       -116.47,
+       1.05,
+       904.37
+      ]
+     ]
+    },
+    {
+     "id": "maktab_13_katta",
+     "at": [
+      -55.87,
+      948.19
+     ],
+     "yard": [
+      -99.12,
+      923.13
+     ],
+     "windows": [
+      [
+       -59.06,
+       2.55,
+       934.74
+      ],
+      [
+       -62.71,
+       2.55,
+       936.14
+      ]
+     ],
+     "inside": [
+      [
+       -60.68,
+       1.35,
+       931.02
+      ],
+      [
+       -64.68,
+       1.35,
+       931.27
+      ]
+     ],
+     "smoke": [
+      -62.91,
+      1.05,
+      929.95
+     ],
+     "door": [
+      -60.75,
+      1.05,
+      926.81
+     ],
+     "people": [
+      [
+       -69.19,
+       1.05,
+       930.61
+      ],
+      [
+       -69.75,
+       1.05,
+       930.82
+      ],
+      [
+       -70.13,
+       1.05,
+       931.5
+      ],
+      [
+       -70.87,
+       1.05,
+       931.25
+      ],
+      [
+       -71.25,
+       1.05,
+       931.94
+      ]
+     ]
+    },
+    {
+     "id": "maktab_15",
+     "at": [
+      -1165.56,
+      1819.1
+     ],
+     "yard": [
+      -1164.52,
+      1861.36
+     ],
+     "windows": [
+      [
+       -1167.97,
+       2.55,
+       1831.61
+      ],
+      [
+       -1166.16,
+       2.55,
+       1831.83
+      ]
+     ],
+     "inside": [
+      [
+       -1168.85,
+       1.35,
+       1839.46
+      ],
+      [
+       -1167.23,
+       1.35,
+       1840.87
+      ]
+     ],
+     "smoke": [
+      -1168.29,
+      1.05,
+      1841.35
+     ],
+     "door": [
+      -1169.43,
+      1.05,
+      1843.37
+     ],
+     "people": [
+      [
+       -1164.68,
+       1.05,
+       1843.45
+      ],
+      [
+       -1164.08,
+       1.05,
+       1843.53
+      ],
+      [
+       -1163.6,
+       1.05,
+       1843.08
+      ],
+      [
+       -1163.25,
+       1.05,
+       1843.63
+      ],
+      [
+       -1162.76,
+       1.05,
+       1843.18
+      ]
+     ]
+    },
+    {
+     "id": "maktab_15_kichik",
+     "at": [
+      -1154.83,
+      1791.06
+     ],
+     "yard": [
+      -1157.97,
+      1830.48
+     ],
+     "windows": [
+      [
+       -1157.52,
+       2.55,
+       1804.54
+      ],
+      [
+       -1155.4,
+       2.55,
+       1804.8
+      ]
+     ],
+     "inside": [
+      [
+       -1158.07,
+       1.35,
+       1809.82
+      ],
+      [
+       -1156.15,
+       1.35,
+       1811.26
+      ]
+     ],
+     "smoke": [
+      -1157.37,
+      1.05,
+      1811.72
+     ],
+     "door": [
+      -1158.84,
+      1.05,
+      1813.7
+     ],
+     "people": [
+      [
+       -1153.43,
+       1.05,
+       1813.86
+      ],
+      [
+       -1152.84,
+       1.05,
+       1813.94
+      ],
+      [
+       -1152.18,
+       1.05,
+       1813.51
+      ],
+      [
+       -1151.65,
+       1.05,
+       1814.08
+      ],
+      [
+       -1150.99,
+       1.05,
+       1813.66
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fire",
+   "script": "res://scripts/work/fire/city_fire.gd",
+   "first": 3,
+   "rank": 1,
+   "pay": [
+    80000,
+    140000
+   ],
+   "car": true,
+   "variants": [
+    {
+     "id": "balcony",
+     "kind": "balcony",
+     "at": [
+      -541.07,
+      1279.66
+     ],
+     "fires": [
+      [
+       -536.6,
+       7.58,
+       1272.99,
+       false
+      ],
+      [
+       -537.83,
+       7.68,
+       1272.31,
+       false
+      ]
+     ],
+     "spread": [
+      [
+       -537.22,
+       9.48,
+       1272.65,
+       false
+      ],
+      [
+       -537.57,
+       10.78,
+       1272.46,
+       false
+      ]
+     ],
+     "owner": "woman_40",
+     "owner_at": [
+      -539.62,
+      1277.03
+     ]
+    },
+    {
+     "id": "stall",
+     "kind": "stall",
+     "at": [
+      500.5,
+      -300.5
+     ],
+     "yaw": 111.5,
+     "fires": [
+      [
+       500.83,
+       1.4,
+       -299.66,
+       true
+      ],
+      [
+       500.39,
+       1.4,
+       -301.32,
+       true
+      ]
+     ],
+     "spread": [
+      [
+       500.5,
+       2.7,
+       -300.5,
+       true
+      ],
+      [
+       500.29,
+       0.5,
+       -302.14,
+       true
+      ]
+     ],
+     "owner_at": [
+      494.96,
+      -298.2
+     ],
+     "owner": "woman_40"
+    },
+    {
+     "id": "bins",
+     "kind": "bins",
+     "at": [
+      -330.0,
+      1100.0
+     ],
+     "yaw": 43.5,
+     "fires": [
+      [
+       -331.09,
+       1.3,
+       1101.03,
+       true
+      ],
+      [
+       -330.0,
+       1.3,
+       1100.0,
+       true
+      ]
+     ],
+     "spread": [
+      [
+       -328.91,
+       1.3,
+       1098.97,
+       true
+      ],
+      [
+       -331.47,
+       0.4,
+       1101.94,
+       true
+      ]
+     ],
+     "owner_at": [
+      -333.96,
+      1094.84
+     ],
+     "owner": "man_60"
+    },
+    {
+     "id": "car",
+     "kind": "car",
+     "at": [
+      -235.5,
+      1246.0
+     ],
+     "yaw": 110.4,
+     "fires": [
+      [
+       -237.0,
+       1.0,
+       1246.56,
+       true
+      ],
+      [
+       -235.42,
+       1.3,
+       1245.65,
+       true
+      ]
+     ],
+     "spread": [
+      [
+       -233.9,
+       0.9,
+       1245.72,
+       true
+      ],
+      [
+       -235.99,
+       0.3,
+       1244.69,
+       true
+      ]
+     ],
+     "owner_at": [
+      -241.97,
+      1248.68
+     ],
+     "owner": "man_40"
+    },
+    {
+     "id": "cafe",
+     "kind": "cafe",
+     "at": [
+      151.41,
+      164.21
+     ],
+     "fires": [
+      [
+       165.39,
+       1.37,
+       155.54,
+       false
+      ],
+      [
+       166.35,
+       1.37,
+       158.17,
+       false
+      ],
+      [
+       158.22,
+       2.74,
+       164.41,
+       true
+      ]
+     ],
+     "spread": [
+      [
+       166.13,
+       2.18,
+       156.76,
+       false
+      ],
+      [
+       156.21,
+       2.74,
+       158.88,
+       true
+      ]
+     ],
+     "owner": "man_50",
+     "owner_at": [
+      152.03,
+      161.0
+     ]
+    },
+    {
+     "id": "booth",
+     "kind": "booth",
+     "at": [
+      -607.5,
+      1352.5
+     ],
+     "yaw": 173.4,
+     "fires": [
+      [
+       -607.06,
+       1.6,
+       1353.91,
+       false
+      ],
+      [
+       -608.35,
+       0.6,
+       1353.76,
+       false
+      ]
+     ],
+     "spread": [
+      [
+       -607.57,
+       2.9,
+       1353.1,
+       false
+      ],
+      [
+       -608.96,
+       0.8,
+       1352.03,
+       false
+      ]
+     ],
+     "owner_at": [
+      -608.41,
+      1359.44
+     ],
+     "owner": "man_50"
+    }
+   ]
+  },
+  {
+   "id": "crash",
+   "script": "res://scripts/work/fire/crash.gd",
+   "first": 0,
+   "rank": 2,
+   "pay": [
+    80000,
+    110000
+   ],
+   "car": true,
+   "variants": [
+    {
+     "id": "a",
+     "at": [
+      -536.1,
+      1255.23
+     ],
+     "yaw": 240.0,
+     "kind": "sedan"
+    },
+    {
+     "id": "b",
+     "at": [
+      -336.26,
+      1094.49
+     ],
+     "yaw": 294.6,
+     "kind": "pickup"
+    },
+    {
+     "id": "c",
+     "at": [
+      -647.56,
+      1350.49
+     ],
+     "yaw": 243.8,
+     "kind": "sedan"
+    },
+    {
+     "id": "d",
+     "at": [
+      -244.2,
+      1249.24
+     ],
+     "yaw": 20.4,
+     "kind": "sedan"
+    }
+   ]
+  },
+  {
+   "id": "grass",
+   "script": "res://scripts/work/fire/grass.gd",
+   "first": 0,
+   "rank": 2,
+   "pay": [
+    70000,
+    100000
+   ],
+   "car": true,
+   "variants": [
+    {
+     "id": "a",
+     "at": [
+      -653.0,
+      1161.0
+     ]
+    },
+    {
+     "id": "b",
+     "at": [
+      -499.5,
+      1438.0
+     ]
+    },
+    {
+     "id": "c",
+     "at": [
+      -342.0,
+      1357.0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "drill",
+   "script": "res://scripts/work/fire/drill.gd",
+   "first": 0,
+   "rank": 1,
+   "pay": [
+    30000,
+    50000
+   ],
+   "car": false,
+   "variants": [
+    {
+     "id": "yard"
+    }
+   ]
+  },
+  {
+   "id": "wheel",
+   "script": "res://scripts/work/fire/wheel.gd",
+   "first": 0,
+   "rank": 3,
+   "pay": [
+    120000,
+    160000
+   ],
+   "car": true,
+   "variants": [
+    {
+     "id": "park",
+     "at": [
+      -722.8,
+      -53.0
+     ],
+     "cabin": [
+      -727.8,
+      6.8,
+      -53.0
+     ]
+    }
+   ]
+  }
+ ],
+ "cast": {
+  "teacher": {
+   "uz": "Ustoz Nilufar",
+   "ru": "Учительница Нилуфар"
+  },
+  "kid": {
+   "uz": "Bola",
+   "ru": "Ребёнок"
+  },
+  "guard": {
+   "uz": "Qorovul",
+   "ru": "Сторож"
+  },
+  "owner": {
+   "uz": "Guvoh",
+   "ru": "Очевидец"
+  },
+  "driver": {
+   "uz": "Haydovchi",
+   "ru": "Водитель"
+  },
+  "granny": {
+   "uz": "Buvi",
+   "ru": "Бабушка"
+  },
+  "father": {
+   "uz": "Ota",
+   "ru": "Отец"
+  }
+ },
+ "lines": {
+  "hire_1": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Assalomu alaykum, uka! Kechagina bitta o'g'lon keldi, sirenani eshitib qochib ketdi.",
+   "ru": "Ассаламу алейкум, ука! Вчера один парень пришёл, сирену услышал и убежал."
+  },
+  "hire_2": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qoida bitta: avval odam, keyin mol-mulk. Bir ming marta aytaman, zerikma.",
+   "ru": "Правило одно: сначала люди, потом вещи. Повторю тысячу раз, не скучай."
+  },
+  "hire_3": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Kaska senda, mashina ikkinchi darvozada. Yuvilgan, tirnab kelma!",
+   "ru": "Каска на тебе, машина у вторых ворот. Мытая, не поцарапай!"
+  },
+  "again": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Keldingmi, uka? Choy damlandi, lekin ichishga ulgurmaymiz shekilli.",
+   "ru": "Пришёл, ука? Чай заварен, но выпить, похоже, не успеем."
+  },
+  "bye": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Bugun shahar butun. Bor, dam ol, uka, rahmat senga.",
+   "ru": "Сегодня город цел. Иди отдыхай, ука, спасибо тебе."
+  },
+  "ban": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uka, orqangda militsiya yuribdi. Avval ular bilan gaplash, keyin kel.",
+   "ru": "Ука, за тобой милиция ходит. Сначала с ними разберись, потом приходи."
+  },
+  "busy": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Boshqa ishing borku. Ikki qovunni bir qo'lda ko'tarib bo'lmaydi.",
+   "ru": "У тебя же другое дело. Две дыни в одной руке не унесёшь."
+  },
+  "refuse": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mayli, boshqa ekipaj boradi. Lekin yong'in kutib turmaydi, uka.",
+   "ru": "Ладно, поедет другой расчёт. Но пожар ждать не умеет, ука."
+  },
+  "hint": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uka, adashdingmi? Xaritadagi belgiga qara.",
+   "ru": "Ука, заблудился? Смотри метку на карте."
+  },
+  "new_car": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashinani nima qilding, a? Hovlida yangisi turibdi. Buni eson-omon qaytar.",
+   "ru": "Что ты с машиной сделал, а? Во дворе стоит новая. Эту верни целой."
+  },
+  "thanks_1": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Barakalla! Onangga aytaman, o'g'ling yigit bo'pti deb.",
+   "ru": "Молодец! Маме твоей скажу: сын у вас мужчиной стал."
+  },
+  "thanks_2": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Zo'r ish, uka! Osh sendan emas, bizdan.",
+   "ru": "Отличная работа, ука! Плов сегодня не с тебя, а с нас."
+  },
+  "thanks_3": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Toza ish. O'zim ham bunaqa qilolmasdim, lekin hech kimga aytma.",
+   "ru": "Чисто сработал. Я бы сам так не смог, только никому не говори."
+  },
+  "rank_2": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Endi sen katta o't o'chiruvchisan. Avariya va dala yong'inlari ham seniki.",
+   "ru": "Теперь ты старший пожарный. Аварии и пожары в поле тоже твои."
+  },
+  "rank_3": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Bo'linma komandiri! Endi choyni senga boshqalar damlaydi.",
+   "ru": "Командир отделения! Теперь чай тебе заваривают другие."
+  },
+  "brief_cat": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mushuk tepada qolib ketibdi, bola yig'layapti. Kulma, bu ham chaqiruv!",
+   "ru": "Кот застрял наверху, ребёнок плачет. Не смейся, это тоже вызов!"
+  },
+  "brief_school": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Maktabda bitta sinf yonyapti! Avval derazalar, keyin ichkari. Tez!",
+   "ru": "В школе горит класс! Сначала окна, потом внутрь. Быстро!"
+  },
+  "brief_fire": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Shaharda yong'in! Kutsang tarqaladi, gazni bos, uka.",
+   "ru": "Пожар в городе! Будешь ждать, разойдётся. Жми, ука."
+  },
+  "brief_crash": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Avariya. Haydovchi ichkarida qolgan, eshik ochilmayapti. Motor tutayapti.",
+   "ru": "Авария. Водитель внутри, дверь не открывается. Мотор дымит."
+  },
+  "brief_grass": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yo'l bo'yida quruq o't yonyapti, shamol ham bor. O'tdan tezroq bo'l.",
+   "ru": "У дороги горит сухая трава, ещё и ветер. Будь быстрее огня."
+  },
+  "brief_drill": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "O'quv mashqi! Rekord taxtada turibdi. Mening rekordim ham bor edi, o'chib ketgan.",
+   "ru": "Учения! Рекорд висит на щите. Мой тоже там был, стёрся."
+  },
+  "brief_wheel": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Parkda charxpalak to'xtab qolibdi, kabinada uch kishi. Pastga qaramasinlar.",
+   "ru": "В парке встало колесо, в кабине трое. Скажи, пусть вниз не смотрят."
+  },
+  "down": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uka, tirikmisan? Shifokorlar olib ketdi. Tuzalib kel, ish qochmaydi.",
+   "ru": "Ука, живой? Врачи тебя забрали. Поправляйся, работа не убежит."
+  },
+  "busted": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "O't o'chiruvchini militsiyadan olib chiqaman, bu qanaqasi? Uyat, uka.",
+   "ru": "Пожарного из милиции забирать, это как? Стыдно, ука."
+  },
+  "far": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qayerga ketding? Yong'in u yoqda edi! Boshqasini yubordim.",
+   "ru": "Ты куда уехал? Пожар в другой стороне был! Я послал другого."
+  },
+  "car_lost": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashina yo'q, ish ham yo'q. Hovliga qayt, uka.",
+   "ru": "Машины нет, и работы нет. Возвращайся во двор, ука."
+  },
+  "timeout": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Vaqt tugadi. Qolganini biz tugatamiz, qilgan ishing uchun haq olasan.",
+   "ru": "Время вышло. Остальное доделаем мы, за сделанное заплатим."
+  },
+  "cat_kid": {
+   "who": "kid",
+   "voice": "f3",
+   "uz": "Amaki! Mosh tepada, tushishni bilmaydi! Men o'rgatmaganman!",
+   "ru": "Дядя! Мош наверху, слезать не умеет! Я его не научил!"
+  },
+  "cat_calm": {
+   "who": "player",
+   "voice": "m1",
+   "uz": "Kel, Mosh, tirnama. Men ham balandlikni yoqtirmayman.",
+   "ru": "Иди сюда, Мош, не царапайся. Я тоже высоту не люблю."
+  },
+  "cat_thanks": {
+   "who": "kid",
+   "voice": "f3",
+   "uz": "Rahmat, amaki! Mosh, endi faqat divanga chiqasan!",
+   "ru": "Спасибо, дядя! Мош, теперь лазишь только на диван!"
+  },
+  "school_window": {
+   "who": "teacher",
+   "voice": "f2",
+   "uz": "Bolalar qo'shni sinfda! Koridor tutunga to'ldi, chiqolmayapmiz!",
+   "ru": "Дети в соседнем классе! В коридоре дым, выйти не можем!"
+  },
+  "school_in": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Derazalar o'chdi. Endi o't o'chirgichni ol, egilib yur, tutunni yutma.",
+   "ru": "Окна потушил. Теперь бери огнетушитель, иди пригнувшись, дым не глотай."
+  },
+  "school_go": {
+   "who": "teacher",
+   "voice": "f2",
+   "uz": "Bolalar, qo'l ushlashamiz! Karim, daftaringni qoldir, uyga vazifa bekor!",
+   "ru": "Дети, беремся за руки! Карим, оставь тетрадь, домашку отменяю!"
+  },
+  "school_thanks": {
+   "who": "teacher",
+   "voice": "f2",
+   "uz": "Hammasi shu yerda, beshovimiz ham butun. Rahmat sizga, uka!",
+   "ru": "Все здесь, все пятеро целы. Спасибо вам, ука!"
+  },
+  "school_guard": {
+   "who": "guard",
+   "voice": "m4",
+   "uz": "Men qorovulman, maktabni tashlab ketolmayman... Mayli, ketdik, tez!",
+   "ru": "Я сторож, школу бросить не могу... Ладно, пошли, быстрее!"
+  },
+  "school_guard_thanks": {
+   "who": "guard",
+   "voice": "m4",
+   "uz": "Rahmat, bolam. Choynagim ichkarida qoldi, mayli, jonim butun.",
+   "ru": "Спасибо, сынок. Чайник внутри остался, ну и ладно, сам зато цел."
+  },
+  "fire_balcony": {
+   "who": "owner",
+   "voice": "f2",
+   "uz": "Uchinchi qavat! Dazmolni o'chirmabman shekilli, voy sho'rim!",
+   "ru": "Третий этаж! Кажется, утюг не выключила, ой, беда!"
+  },
+  "fire_stall": {
+   "who": "owner",
+   "voice": "f2",
+   "uz": "Pomidorlarim! Hali qovurma qilmoqchi emasdim!",
+   "ru": "Мои помидоры! Я их ещё жарить не собиралась!"
+  },
+  "fire_bins": {
+   "who": "owner",
+   "voice": "m4",
+   "uz": "Kimdir sigaret tashlabdi. Axlat qutisi kul idish emas-ku, axir!",
+   "ru": "Кто-то окурок бросил. Бак это же не пепельница!"
+  },
+  "fire_car": {
+   "who": "owner",
+   "voice": "m1",
+   "uz": "Ichida hech kim yo'q! Faqat magnitofonim... yangi edi!",
+   "ru": "Внутри никого! Только магнитола... новая была!"
+  },
+  "fire_cafe": {
+   "who": "owner",
+   "voice": "m3",
+   "uz": "Oshxona yonyapti! Oshpazga aytgandim, yog'ni ko'p quyma deb!",
+   "ru": "Кухня горит! Говорил же повару: не лей столько масла!"
+  },
+  "fire_booth": {
+   "who": "owner",
+   "voice": "m3",
+   "uz": "Suv sepmang, tok uradi! O't o'chirgichni oling!",
+   "ru": "Водой нельзя, ударит током! Берите огнетушитель!"
+  },
+  "fire_spread": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uka, olov yoniga o'tdi! Tezroq!",
+   "ru": "Ука, огонь перекинулся! Быстрее!"
+  },
+  "fire_thanks": {
+   "who": "owner",
+   "uz": "O'chdi! Baraka toping, uka, bo'lmasa hammasi kul bo'lardi.",
+   "ru": "Потушили! Дай бог вам здоровья, ука, а то всё бы сгорело."
+  },
+  "crash_help": {
+   "who": "driver",
+   "voice": "m1",
+   "uz": "Aka, eshik qisilib qoldi! Motor tutayapti, tezroq!",
+   "ru": "Ака, дверь зажало! Мотор дымит, быстрее!"
+  },
+  "crash_hold": {
+   "who": "player",
+   "voice": "m1",
+   "uz": "Ushladim, qo'yvormayman. Nafas oling, aka.",
+   "ru": "Держу, не отпущу. Дышите, ака."
+  },
+  "crash_burn": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Motor yonib ketdi! Odamni ol, keyin o'chirasan!",
+   "ru": "Мотор загорелся! Сначала человек, потом туши!"
+  },
+  "crash_thanks": {
+   "who": "driver",
+   "voice": "m1",
+   "uz": "Rahmat, aka. Endi xotinimga aytmang, tez haydaganimni.",
+   "ru": "Спасибо, ака. Только жене не говорите, что я гнал."
+  },
+  "grass_wind": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Shamol kuchli, har o'n ikki soniyada olov sakraydi. Mashinadan o'chir!",
+   "ru": "Ветер сильный, огонь прыгает каждые двенадцать секунд. Туши из машины!"
+  },
+  "grass_jump": {
+   "who": "player",
+   "voice": "m1",
+   "uz": "Yana sakradi! Bu o't emas, chigirtka ekan.",
+   "ru": "Опять прыгнул! Это не огонь, а кузнечик какой-то."
+  },
+  "grass_done": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Dala tinch. Kelasi yil u yerga pomidor ekamiz.",
+   "ru": "Поле спокойно. На следующий год помидоры там посадим."
+  },
+  "drill_go": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Vaqt ketdi! Yengni ol va yugur, yugur!",
+   "ru": "Время пошло! Хватай рукав и беги, беги!"
+  },
+  "drill_climb": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Zinadan derazaga! Qo'g'irchoqni ehtiyot qil, u bizda yolg'iz.",
+   "ru": "По лестнице в окно! Куклу береги, она у нас одна."
+  },
+  "drill_record": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yangi rekord! Taxtaga yozdim. Endi uni kim uradi?",
+   "ru": "Новый рекорд! Записал на щит. Кто теперь его побьёт?"
+  },
+  "drill_done": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yaxshi, lekin rekord joyida. Qo'g'irchoq ham hansirab qoldi.",
+   "ru": "Хорошо, но рекорд на месте. Даже кукла запыхалась."
+  },
+  "wheel_kid": {
+   "who": "kid",
+   "voice": "f3",
+   "uz": "Amaki, biz yana bir aylanamizmi yoki tushamizmi?",
+   "ru": "Дядя, мы ещё кружок или уже слезаем?"
+  },
+  "wheel_1": {
+   "who": "granny",
+   "voice": "f1",
+   "uz": "Voy, bolam, o'ttiz yildan beri zinaga chiqmaganman!",
+   "ru": "Ой, сынок, я тридцать лет на лестницу не лазила!"
+  },
+  "wheel_2": {
+   "who": "kid",
+   "voice": "f3",
+   "uz": "Men qo'rqmayapman! Faqat ko'zimni yumib oldim.",
+   "ru": "Я не боюсь! Я просто глаза закрыл."
+  },
+  "wheel_3": {
+   "who": "father",
+   "voice": "m1",
+   "uz": "Aka, men oxirgisi. Telefonim tepada qoldi, mayli, qolsin.",
+   "ru": "Ака, я последний. Телефон наверху остался, ну и пусть."
+  },
+  "wheel_thanks": {
+   "who": "granny",
+   "voice": "f1",
+   "uz": "Rahmat, bolam! Endi faqat skameykada o'tiraman.",
+   "ru": "Спасибо, сынок! Теперь я только на скамейке сижу."
+  },
+  "ask_pole": {
+   "uz": "Ustundan sirpanib tushish",
+   "ru": "Съехать по шесту"
+  },
+  "ask_drill": {
+   "uz": "Vaqtga mashq",
+   "ru": "Учения на время"
+  },
+  "ask_ladder": {
+   "uz": "Zinani ko'tarish",
+   "ru": "Поднять лестницу"
+  },
+  "ask_closer": {
+   "uz": "Mashinani yaqinroq qo'ying (12 m)",
+   "ru": "Поставь машину ближе (12 м)"
+  },
+  "ask_climb": {
+   "uz": "Zinaga chiqish",
+   "ru": "Подняться по лестнице"
+  },
+  "ask_down": {
+   "uz": "Zinadan tushish",
+   "ru": "Спуститься по лестнице"
+  },
+  "ask_cat": {
+   "uz": "Mushukni olish",
+   "ru": "Взять кота"
+  },
+  "ask_give": {
+   "uz": "Mushukni berish",
+   "ru": "Отдать кота"
+  },
+  "ask_lead": {
+   "uz": "Hovliga olib chiqish",
+   "ru": "Вывести во двор"
+  },
+  "ask_fire_first": {
+   "uz": "Avval yonidagi olovni o'chiring",
+   "ru": "Сначала потуши огонь рядом"
+  },
+  "ask_door": {
+   "uz": "Eshikni ochish: bosib turing",
+   "ru": "Вскрыть дверь: держи"
+  },
+  "ask_start": {
+   "uz": "Mashqni boshlash",
+   "ru": "Начать учения"
+  },
+  "ask_hose": {
+   "uz": "Yengni olish",
+   "ru": "Взять рукав"
+  },
+  "ask_doll": {
+   "uz": "Qo'g'irchoqni olish",
+   "ru": "Взять куклу"
+  },
+  "ask_person": {
+   "uz": "Pastga olib tushish",
+   "ru": "Спустить вниз"
+  },
+  "hold": {
+   "uz": "Bosib turing",
+   "ru": "Держи"
+  },
+  "cat_drive": {
+   "uz": "Mashinani mushukka yaqin qo'ying",
+   "ru": "Поставь машину ближе к коту"
+  },
+  "cat_near": {
+   "uz": "Mashinani yaqinroq qo'ying",
+   "ru": "Подгони машину ближе"
+  },
+  "cat_raise": {
+   "uz": "Orqadagi pultdan zinani ko'taring",
+   "ru": "Подними лестницу у пульта сзади"
+  },
+  "cat_climb": {
+   "uz": "Zinadan mushukka chiqing",
+   "ru": "Поднимись по лестнице к коту"
+  },
+  "cat_down": {
+   "uz": "Mushukni bolaga bering",
+   "ru": "Отнеси кота ребёнку"
+  },
+  "school_drive": {
+   "uz": "Maktabga boring",
+   "ru": "Езжай к школе"
+  },
+  "school_cannon": {
+   "uz": "Derazalarni mashinadan o'chiring",
+   "ru": "Туши окна из пушки машины"
+  },
+  "school_inside": {
+   "uz": "Sinfdagi olovni o'chiring",
+   "ru": "Потуши огонь в классе"
+  },
+  "school_people": {
+   "uz": "Qo'shni sinfga kiring",
+   "ru": "Зайди в соседний класс"
+  },
+  "school_yard": {
+   "uz": "Hammani hovliga olib chiqing",
+   "ru": "Выведи всех во двор"
+  },
+  "fire_drive": {
+   "uz": "Yong'inga boring",
+   "ru": "Езжай на пожар"
+  },
+  "fire_cannon": {
+   "uz": "Mashinadan suv seping",
+   "ru": "Туши из пушки машины"
+  },
+  "fire_foot": {
+   "uz": "Mashinadan tushib, o't o'chirgich bilan o'chiring",
+   "ru": "Выйди и туши огнетушителем"
+  },
+  "fire_ladder": {
+   "uz": "Mashinani balkon tagiga qo'ying",
+   "ru": "Поставь машину под балкон"
+  },
+  "fire_raise": {
+   "uz": "Orqadagi pultdan zinani ko'taring",
+   "ru": "Подними лестницу у пульта сзади"
+  },
+  "fire_climb": {
+   "uz": "Zinadan suv seping",
+   "ru": "Поднимись и туши с лестницы"
+  },
+  "crash_drive": {
+   "uz": "Avariya joyiga boring",
+   "ru": "Езжай к месту аварии"
+  },
+  "crash_door": {
+   "uz": "Haydovchi eshigini oching",
+   "ru": "Вскрой дверь водителя"
+  },
+  "crash_carry": {
+   "uz": "Haydovchini 8 metr nariga olib boring",
+   "ru": "Отнеси водителя на 8 метров"
+  },
+  "crash_engine": {
+   "uz": "Motorni o'chiring",
+   "ru": "Потуши мотор"
+  },
+  "grass_drive": {
+   "uz": "Yonayotgan dalaga boring",
+   "ru": "Езжай к горящей траве"
+  },
+  "grass_fight": {
+   "uz": "O'tni o'chiring",
+   "ru": "Потуши траву"
+  },
+  "drill_start": {
+   "uz": "Hovlidagi chiziqqa turing",
+   "ru": "Встань на старт во дворе"
+  },
+  "drill_reel": {
+   "uz": "Yengni oling",
+   "ru": "Возьми рукав"
+  },
+  "drill_hose": {
+   "uz": "Yengni minoraga torting",
+   "ru": "Протяни рукав к башне"
+  },
+  "drill_up": {
+   "uz": "Zinadan uchinchi qavatga chiqing",
+   "ru": "Поднимись на третий этаж"
+  },
+  "drill_down": {
+   "uz": "Qo'g'irchoqni marraga olib tushing",
+   "ru": "Вынеси куклу к финишу"
+  },
+  "wheel_drive": {
+   "uz": "Parkdagi charxpalakka boring",
+   "ru": "Езжай к колесу в парке"
+  },
+  "wheel_raise": {
+   "uz": "Orqadagi pultdan zinani ko'taring",
+   "ru": "Подними лестницу у пульта сзади"
+  },
+  "wheel_climb": {
+   "uz": "Kabinaga chiqing",
+   "ru": "Поднимись к кабине"
+  },
+  "wheel_down": {
+   "uz": "Odamni pastga olib tushing",
+   "ru": "Спусти человека вниз"
+  }
+ }
+}
