@@ -5,6 +5,7 @@ extends Node
 const Words := preload("res://scripts/game/words.gd")
 const Sounds := preload("res://scripts/game/sounds.gd")
 const MyRide := preload("res://scripts/game/my_ride.gd")
+const Hud := preload("res://scripts/game/hud.gd")
 const STATIONS := {navoiy_fm = "Navoiy FM", estrada = "Estrada", yangi = "Yangi", rock = "Rock"}
 const MIX := "mix" ## все подряд, жанры чередуются
 const OFF := "off"
@@ -295,6 +296,24 @@ func _now(st: String) -> Array:
 	return []
 
 
+## слова ведущей о поступке игрока: сразу после того, что играет сейчас. Есть голос: звучит, нет: только подпись.
+## done зовётся, когда игрок это услышал. Звать можно сколько угодно: второй раз в эфир не встанет
+func mention(text: String, voice: AudioStream, done: Callable) -> void:
+	var air: Dictionary = _air.get("navoiy_fm", {})
+	if not _inside or station != "navoiy_fm" or air.is_empty() or air.queue.is_empty() or air.queue.any(func(i: Dictionary) -> bool: return i.has("text")):
+		return
+	air.queue.insert(1, {path = "", len = (voice.get_length() if voice else Hud.say_time(text)) + 0.6, title = "", host = true, text = text, voice = voice, done = done})
+
+
+func _tell(item: Dictionary) -> void:
+	if not _inside:
+		return
+	var hud := game.sys("hud")
+	if hud:
+		hud.say(title("navoiy_fm"), item.text, item.len)
+	item.done.call()
+
+
 # ---------- ход ----------
 
 func turn(step: int) -> void:
@@ -378,8 +397,11 @@ func _process(dt: float) -> void:
 	var item: Dictionary = now[0]
 	var key := "%s|%s|%f" % [station, item.path, _air[station].start]
 	if key != _key:
-		var stream: AudioStream = news() if item.host else null
-		if stream == null:
+		var stream: AudioStream = item.get("voice") if item.has("text") else (news() if item.host else null)
+		if item.has("text"):
+			_player.stop()
+			_tell(item)
+		elif stream == null:
 			var got := _fetch(item.path)
 			if got.is_empty():
 				_player.stop()

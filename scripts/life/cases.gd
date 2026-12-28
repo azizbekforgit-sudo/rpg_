@@ -4,6 +4,7 @@ extends Node3D
 
 const Run := preload("res://scripts/life/case_run.gd")
 const Chronicle := preload("res://scripts/life/chronicle.gd")
+const After := preload("res://scripts/life/after.gd")
 const G := preload("res://scripts/cars/road_graph.gd")
 const Sounds := preload("res://scripts/game/sounds.gd")
 const DIR := "res://assets/data/life/cases"
@@ -44,6 +45,7 @@ var game: Game
 var books := {} ## id -> случай
 var runs: Array = [] ## идут
 var chronicle: Chronicle
+var after: After ## последствия
 var _ending: Array = [] ## кончились, убирают своих
 var _scripts: Array = [] ## файлы кирпичиков
 var _wait := 30.0
@@ -55,6 +57,7 @@ var _only := "" ## --life: только этот
 
 func start() -> void:
 	chronicle = Chronicle.new(game.sys("save"))
+	remind()
 	for path: String in BRICKS:
 		if ResourceLoader.exists(path):
 			var s := load(path) as GDScript
@@ -71,6 +74,11 @@ func start() -> void:
 	if at >= 0 and at + 1 < args.size():
 		_only = args[at + 1]
 		_wait = 3.0
+
+
+func remind() -> void:
+	after = After.new(self)
+	add_child(after)
 
 
 static func read_books() -> Dictionary:
@@ -158,6 +166,7 @@ func _physics_process(dt: float) -> void:
 	if state and state.mode() in ["SHOW", "MENU"]:
 		return
 	chronicle.clock += dt
+	after.step(dt)
 	var stop := busy()
 	for r: Run in runs.duplicate():
 		if stop:
@@ -202,7 +211,16 @@ func begin(book: Dictionary, pos: Vector3, yaw: float) -> Run:
 
 
 func remember(run: Run, fact: String, good: bool, who: Dictionary) -> void:
+	after.plan(run.book, fact, good, who, run.spot)
 	chronicle.add(run.id, fact, Chronicle.district(run.spot), who, good)
+
+
+## модель человека who в идущем случае
+func model_in(id: String, who: String) -> int:
+	for r: Run in runs + _ending:
+		if r.id == id:
+			return r.model(who)
+	return 0
 
 
 # ---------- где ----------
@@ -372,8 +390,8 @@ func make_prop(model: String) -> Node3D:
 	return (load(path) as PackedScene).instantiate() if ResourceLoader.exists(path) else null
 
 
-func price(sum: int, _case := "") -> int:
-	return sum
+func price(sum: int, case_ := "") -> int:
+	return after.price(sum, case_)
 
 
 # ---------- для экрана ----------

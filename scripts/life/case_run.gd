@@ -137,6 +137,10 @@ func release(who: String) -> void:
 	_flat.erase(who)
 
 
+func model(who: String) -> int:
+	return int(_models.get(who, 0))
+
+
 ## сколько участников сейчас: люди и машины
 func size() -> int:
 	return _people.size() + _cars.size()
@@ -528,6 +532,9 @@ func _put_person(who: String, s: Dictionary) -> void:
 		return
 	var at := point(str(s.get("at", "spot")), s.get("offset", []))
 	var look: Dictionary = life.look_of(str(c.get("look", "")), _models.values())
+	var friend: int = life.after.friend(id, who)
+	if friend != 0:
+		look.model = friend
 	var opts := {keep = true, story = true, safe = true, scale = float(c.get("scale", look.scale))}
 	if look.child:
 		opts.role = "child"
@@ -641,7 +648,14 @@ func _remove(who: String, s: Dictionary) -> void:
 ## заплатить; знакомый мастер и продавец берут дешевле. false: денег нет
 func pay(sum: int) -> bool:
 	var economy := game.sys("economy")
-	return sum <= 0 or economy != null and economy.spend(price(sum), "life")
+	if sum <= 0:
+		return true
+	if economy == null or not economy.spend(price(sum), "life"):
+		return false
+	var hud := game.sys("hud")
+	if hud and price(sum) < sum:
+		hud.toast(Words.t("Знакомому дешевле"), 3.0)
+	return true
 
 
 func price(sum: int) -> int:

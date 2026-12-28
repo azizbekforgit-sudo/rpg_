@@ -36,6 +36,7 @@ func _world() -> Game:
 		root.add_child(game._systems[n])
 	game._systems.brain.setup(game._systems.people)
 	game._systems.life.chronicle = Chronicle.new(game._systems.save)
+	game._systems.life.remind()
 	return game
 
 
@@ -187,3 +188,79 @@ func test_window(t: Object) -> void:
 	t.ok(not hud.picking() and life.chronicle.has("demo", "passed_by"), "цифра 2: второй ответ")
 	run.wipe()
 	_close(game)
+
+
+func _memory(game: Game) -> Node:
+	var life: Node = game._systems.life
+	var book: Dictionary = BOOK.duplicate(true)
+	book.later = [{"if": "helped", "after_min": 20, "do": "greet_on_road", "who": "driver", "line": "ask_1"}, {"if": "helped", "do": "yard_knows"},
+		{"if": "helped", "do": "discount"}, {"if": "helped", "do": "radio_mention", "line": "ask_1"}, {"if": "passed_by", "do": "discount"}]
+	life.books = {demo = book}
+	life.after.plan(book, "helped", true, {key = "driver", model = 42, name = ""}, Vector3.ZERO)
+	return life.after
+
+
+func test_later(t: Object) -> void:
+	var game: Game = await _world()
+	var after := _memory(game)
+	var life: Node = game._systems.life
+	t.ok(life.chronicle.due.size() == 4, "четыре последствия, чужое не завелось")
+	t.ok(after.ripe("greet_on_road").is_empty() and after.ripe("discount").size() == 1, "встреча ждёт 20 минут")
+	life.chronicle.clock += 1201.0
+	t.ok(after.ripe("greet_on_road").size() == 1, "время встречи")
+	t.ok(life.price(20000, "demo") == 16000 and life.price(20000, "other") == 20000, "знакомому дешевле")
+	t.ok(after.friend("demo", "driver") == 42, "тот же продавец")
+	var back := Chronicle.new()
+	back.read(JSON.parse_string(JSON.stringify({clock = life.chronicle.clock, rows = [], due = life.chronicle.due})))
+	t.ok(back.due.size() == 4 and after._spot(back.due[0]) == Vector3.ZERO, "последствия пережили сохранение")
+	_memory(game)
+	t.ok(life.chronicle.due.size() == 4, "повтор случая не удваивает")
+	_close(game)
+
+
+func test_yard_and_cold(t: Object) -> void:
+	var game: Game = await _world()
+	var after := _memory(game)
+	var people: Node = game._systems.people
+	var heard := []
+	people.spoke.connect(func(_id: int, l: Dictionary) -> void: heard.append(l.uz))
+	people.spawn(42, Vector3(2, 0, 2), {})
+	game._focus.position = Vector3(0, 0, 0)
+	after._yard()
+	t.ok(heard.size() == 1 and "Aziz" in heard[0] or heard == ["Aka, yordam bering"], "поздоровался первым: %s" % [heard])
+	after._yard()
+	t.ok(heard.size() == 1, "один раз")
+	for i in 3:
+		game._systems.life.chronicle.add("demo", "passed_by", Chronicle.district(Vector3.ZERO), {key = "x"}, false)
+	t.ok(after.cold_at(Vector3(1, 0, 1)) and not after.cold_at(Vector3(900, 0, 0)), "холодно только здесь")
+	game._systems.life.chronicle.add("demo", "helped", Chronicle.district(Vector3.ZERO), {key = "x"}, true)
+	t.ok(not after.cold_at(Vector3(1, 0, 1)), "помог: снова тепло")
+	_close(game)
+
+
+func test_radio(t: Object) -> void:
+	var radio: Node = preload("res://scripts/game/radio.gd").new()
+	radio._inside = true
+	radio._air.navoiy_fm = {queue = [{path = "a", len = 10.0, title = "a", host = false}, {path = "b", len = 10.0, title = "b", host = false}], start = 0.0, songs = 0, last = "", hosts = []}
+	for i in 2:
+		radio.mention("Rahmat", null, func() -> void: pass)
+	t.ok(radio._air.navoiy_fm.queue.size() == 3, "в эфир встало один раз")
+	radio._clock = 10.5
+	t.ok(radio._now("navoiy_fm")[0].get("text") == "Rahmat", "сразу после песни")
+	radio._clock = 60.0
+	radio._air.navoiy_fm.queue[1].len = 100.0
+	t.ok(radio._now("navoiy_fm")[0].path == "b", "дальше музыка")
+	radio.free()
+
+
+func test_meets(t: Object) -> void:
+	var life: Node = Cases.new()
+	life.chronicle = Chronicle.new()
+	life.remind()
+	var e := {real = false, driver = "7", kind = "gentra", pos = Vector3(0, 0, -20)}
+	t.ok(life.after.meets(Vector3.ZERO, Vector3.FORWARD, e), "машина впереди")
+	t.ok(not life.after.meets(Vector3.ZERO, Vector3.BACK, e), "сзади не видно")
+	t.ok(not life.after.meets(Vector3.ZERO, Vector3.FORWARD, e.merged({driver = "traffic"}, true)), "без водителя")
+	t.ok(not life.after.meets(Vector3.ZERO, Vector3.FORWARD, e.merged({kind = "politsiya"}, true)), "не служебная")
+	t.ok(CarPoses.get_pose("car_wave_1") != CarPoses.get_pose("car_wave_2"), "машет")
+	life.free()

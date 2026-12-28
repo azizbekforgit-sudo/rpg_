@@ -33,6 +33,11 @@ static func get_pose(pose: String, car := "", steer := 0.0) -> Dictionary:
 			return _v({Waist = [-10, 0], LeftHip = [85, 0], LeftKnee = [-90, 0], LeftShoulder = [110, 0], RightShoulder = [70, 0], LeftElbow = [20, 0]})
 		"car_jack":
 			return _v({Waist = [8, 0], LeftShoulder = [80, 0], RightShoulder = [80, 0], LeftElbow = [25, 0], RightElbow = [25, 0]})
+		"car_wave_1", "car_wave_2": # водитель машет левой рукой у окна
+			var f := get_pose("car_drive", car, steer)
+			f.LeftShoulder = Vector3(95, 0, 8 if pose == "car_wave_1" else 34)
+			f.LeftElbow = Vector3(70, 0, 0)
+			return f
 		"car_drive":
 			var drive := {Waist = [12, 0], Neck = [-8, 0], LeftHip = [78, 0], RightHip = [78, 0], LeftKnee = [-50, 0], RightKnee = [-50, 0],
 				LeftAnkle = [-10, 0], RightAnkle = [-10, 0], LeftShoulder = [55, 15], RightShoulder = [55, -15], LeftElbow = [0, 0], RightElbow = [0, 0]}
