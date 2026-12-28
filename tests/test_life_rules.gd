@@ -2,6 +2,7 @@ extends RefCounted
 ## Режиссёр живого города: когда случаю не место, как далеко он появляется, и память через сохранение.
 
 const Cases := preload("res://scripts/life/cases.gd")
+const After := preload("res://scripts/life/after.gd")
 const Chronicle := preload("res://scripts/life/chronicle.gd")
 const Save := preload("res://scripts/game/save.gd")
 const FILE := "user://test_life_save.json"
@@ -38,6 +39,7 @@ func _game() -> Game:
 
 
 func _free(g: Game, life: Node) -> void:
+	life.after.free()
 	life.free()
 	for n: Node in g._systems.values():
 		n.free()
@@ -49,6 +51,8 @@ func test_not_now(t: Object) -> void:
 	var life := Cases.new()
 	life.game = g
 	life.chronicle = Chronicle.new()
+	life.after = After.new(life)
+	life.after._next = 1e9 # последствиям нужен город, здесь они молчат
 	life._wait = 30.0
 	t.ok(not life.busy(), "свободный игрок: случаям можно")
 	life._physics_process(1.0)
