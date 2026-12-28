@@ -5,7 +5,7 @@
 Имена только с вывесок и из паспортов Умара (inbox/buildings) и из данных игры, выдуманных нет. Повторный запуск даёт то же самое.
 Запускать после blocks.py, own_houses.py и streets_foot.py: берёт готовые дома и тротуары.
 Строка: id, kind, uz, ru, x, y, z (узел тротуара), hours, door; ещё tag (что это: food, bread, med...) и at [x, z]: сама дверь, если известна."""
-import collections, json, math, pathlib, re, sys
+import collections, heapq, json, math, pathlib, re, sys
 import numpy as np
 from scipy import spatial, sparse
 from scipy.sparse import csgraph
@@ -22,6 +22,7 @@ LINKS = DATA / 'npc_links.json'
 JOIN, OVER = 26.0, 34.0      # м: длиннее связку по тротуару и через дорогу не делаем
 BODY = 0.35                  # м от стены до середины человека
 CLOSE, STEP, FAR = 1.5, 9.0, 520.0      # клетка прокладки дорожек, шаг их узлов, дальше FAR не тянем
+DETOUR = 4.0                 # обход длиннее прямой во столько раз: связываем напрямую
 PIECE, SCHOOL = 20, 12.6     # узлов в куске, ради которого стоит вести дорожку; м от середины школы до крыльца
 REACH = 25.0      # м: дальше от здания до тротуара цель не берём
 FREE = 0.9        # м перед вывеской: тут стоит дверь
@@ -207,6 +208,19 @@ class Foot:
             if b not in self.adj[a]: self.adj[a][b] = self.adj[b][a] = bool(l[2])
         self.group()
 
+    def join(self, links):
+        """связки из npc_links.json, как FootGraph._add_joins"""
+        tree = spatial.cKDTree([(self.pos[i][0], self.pos[i][2]) for i in self.live]); new = {}
+        def at(x, z):
+            d, j = tree.query((x, z)); k = (x, z)
+            if d < .3: return self.live[j]
+            if k not in new: new[k] = self.add(x, z)
+            return new[k]
+        for x, z, u, v, over in links:
+            a, b = at(x, z), at(u, v)
+            if a != b and b not in self.adj[a]: self.adj[a][b] = self.adj[b][a] = bool(over)
+        self.group()
+
     def add(self, x, z): self.pos.append((float(x), WALK_Y, float(z))); self.adj.append({}); return len(self.pos) - 1
 
     def walks(self, runs, root):
@@ -287,6 +301,8 @@ class Solid:
 
     def on(self, tree, p, d=0.):
         out = np.zeros(len(p), bool); q = shapely.points(p); out[(tree.query(q, 'dwithin', distance=d) if d else tree.query(q, 'intersects'))[0]] = True; return out
+
+    def free(self, two): return not len(self.tree.query(shapely.LineString(two), 'dwithin', distance=BODY))
 
     def way(self, start, goals, wide):
         """дорожка [(x, z, по дороге ли)] от точки до самого дешёвого узла goals; [] если не пройти. Окно wide м вокруг старта"""
@@ -378,26 +394,50 @@ def turned(p, q): a = math.radians(p['yaw']); return p['x'] + q[0] * math.cos(a)
 def stitch(foot):
     """связки между кусками тротуаров [x, z, x, z, через дорогу ли]: сначала вдоль, потом поперёк дорог, самые короткие и не сквозь стены.
     Через дорогу лучше у зебры и у тихих улиц: такая связка для людей обычный переход, машин они ждут"""
-    solid = Solid(foot); r = read(DATA / 'road_graph.json'); N = np.array([n[:2] for n in r['nodes']], float) * S
-    roads = shapely.linestrings([[N[l[0] - 1], N[l[1] - 1]] for l in r['links']]); axis = shapely.STRtree(roads)
-    zebra = spatial.cKDTree([z[:2] for z in read(DATA / 'signals.json')['zebras']]); P = np.array([(foot.pos[i][0], foot.pos[i][2]) for i in foot.live])
-    par = list(range(len(foot.sizes) + 1))
+    solid = Solid(foot); par = list(range(len(foot.sizes) + 1)); out = []; was = len(foot.sizes)
     def root(a):
         while par[a] != a: par[a] = par[par[a]]; a = par[a]
         return a
-    q = spatial.cKDTree(P).query_pairs(OVER, output_type='ndarray'); part = np.array([foot.part[i] for i in foot.live]); q = q[part[q[:, 0]] != part[q[:, 1]]]
-    line = shapely.linestrings(P[q]); far = shapely.length(line)
-    i, j = axis.query(line, 'intersects'); over = np.zeros(len(q), int); np.add.at(over, i, 1); big = np.zeros(len(q), bool); big[i[np.array([r['links'][k][6] for k in j], int) >= 1]] = True
-    close = zebra.query(shapely.get_coordinates(shapely.centroid(line)))[0] < 14
-    cost = far + np.where(over > 0, 40, 0) + np.where(big & ~close, 60, 0); ok = np.where(over > 0, far < OVER, far < JOIN); out = []
+    P, q, over, cost = nearby(foot, solid)
     for k in np.argsort(cost, kind='stable'):
-        a, b = root(part[q[k, 0]]), root(part[q[k, 1]])
-        if a == b or not ok[k]: continue
-        if len(solid.tree.query(line[k], 'dwithin', distance=BODY)): continue
-        par[a] = b; a, b = q[k]; out.append([*P[a].round(2).tolist(), *P[b].round(2).tolist(), int(over[k] > 0)])
-        foot.adj[foot.live[a]][foot.live[b]] = foot.adj[foot.live[b]][foot.live[a]] = bool(over[k])
-    was = len(foot.sizes); foot.group(); print('связок', len(out), 'из них через дорогу', sum(l[4] for l in out), 'кусков было', was, 'стало', len(foot.sizes), foot.sizes[:10], 'узлов вне главного', sum(foot.sizes[1:]))
+        i, j = foot.live[q[k, 0]], foot.live[q[k, 1]]; a, b = root(foot.part[i]), root(foot.part[j])
+        if a == b or not solid.free(P[q[k]]): continue
+        par[a] = b; foot.adj[i][j] = foot.adj[j][i] = bool(over[k]); out.append([*P[q[k, 0]].round(2).tolist(), *P[q[k, 1]].round(2).tolist(), int(over[k])])
+    foot.group(); print('связок', len(out), 'из них через дорогу', sum(l[4] for l in out), 'кусков было', was, 'стало', len(foot.sizes), foot.sizes[:10], 'узлов вне главного', sum(foot.sizes[1:]))
     return out, solid
+
+
+def nearby(foot, solid):
+    """пары узлов, которые можно связать прямо: (места, пары, через дорогу ли, цена). Через большую дорогу не у зебры дорого"""
+    P = np.array([(foot.pos[i][0], foot.pos[i][2]) for i in foot.live]); q = spatial.cKDTree(P).query_pairs(OVER, output_type='ndarray'); r = read(DATA / 'road_graph.json')
+    N = np.array([n[:2] for n in r['nodes']], float) * S; axis = shapely.STRtree(shapely.linestrings([[N[l[0] - 1], N[l[1] - 1]] for l in r['links']])); quiet = np.array([l[6] < 1 for l in r['links']])
+    part = np.array([foot.part[i] for i in foot.live]); end = np.array([len(foot.adj[i]) < 2 for i in foot.live]); q = q[(part[q[:, 0]] != part[q[:, 1]]) | end[q[:, 0]] | end[q[:, 1]]]
+    line = shapely.linestrings(P[q]); far = shapely.length(line); i, j = axis.query(line, 'intersects'); over = np.zeros(len(q), bool); over[i] = True; big = np.zeros(len(q), bool); big[i[~quiet[j]]] = True
+    close = spatial.cKDTree([z[:2] for z in read(DATA / 'signals.json')['zebras']]).query(shapely.get_coordinates(shapely.centroid(line)))[0] < 14
+    cost = far + np.where(over, 40, 0) + np.where(big & ~close, 60, 0); ok = far < np.where(over, OVER, JOIN); return P, q[ok], over[ok], cost[ok]
+
+
+def shorten(foot, solid):
+    """тупики: если сосед рядом, а обходить до него далеко, связать напрямую. Иначе люди идут к цели петлями"""
+    P, q, over, cost = nearby(foot, solid); out = []; todo = collections.defaultdict(list)
+    for k in np.argsort(cost, kind='stable'): todo[cost[k] // 2].append(k)
+    def around(a, b, most):
+        """обход по тротуарам короче most"""
+        seen = {a: 0.}; heap = [(0., a)]
+        while heap:
+            d, i = heapq.heappop(heap)
+            if i == b: return True
+            if d > seen[i]: continue
+            for j in foot.adj[i]:
+                e = d + math.dist(foot.pos[i], foot.pos[j])
+                if e < most and e < seen.get(j, 1e9): seen[j] = e; heapq.heappush(heap, (e, j))
+        return False
+    for c in sorted(todo):
+        for k in todo[c]:
+            i, j = foot.live[q[k, 0]], foot.live[q[k, 1]]
+            if foot.part[i] != foot.part[j] or j in foot.adj[i] or around(i, j, max(DETOUR * math.dist(P[q[k, 0]], P[q[k, 1]]), 200. if over[k] else 45.)) or not solid.free(P[q[k]]): continue
+            foot.adj[i][j] = foot.adj[j][i] = bool(over[k]); out.append([*P[q[k, 0]].round(2).tolist(), *P[q[k, 1]].round(2).tolist(), int(over[k])])
+    print('спрямлений', len(out), 'из них через дорогу', sum(l[4] for l in out)); return out
 
 
 class Town:
@@ -556,7 +596,7 @@ def empty(rows):
 
 
 def main():
-    foot = Foot(); links, solid = stitch(foot); town = Town(); links += pave(foot, solid, town); goals = Goals(foot)
+    foot = Foot(); links, solid = stitch(foot); town = Town(); links += pave(foot, solid, town); links += shorten(foot, solid); goals = Goals(foot)
     rest(goals); buildings(goals, town); houses(goals); gates(goals, town)
     n = collections.Counter()
     for g in goals.rows: n[g['kind']] += 1; g['id'] = f"g_{g['kind']}_{n[g['kind']]}"
