@@ -107,8 +107,12 @@ static func _put(out: Dictionary, kind: String, room: Transform3D, at: Vector3, 
 
 ## узел с мебелью одного этажа (rooms с y этого этажа): по MultiMesh на вид вещи, без теней
 static func node(rooms: Array, lobby: Array = []) -> Node3D:
+	return node_of(layout(rooms, lobby))
+
+
+## то же по готовому списку вещей: вид -> [Transform3D] (SchoolStd.things)
+static func node_of(things: Dictionary) -> Node3D:
 	var root := Node3D.new()
-	var things := layout(rooms, lobby)
 	for kind: String in things:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -126,9 +130,13 @@ static func node(rooms: Array, lobby: Array = []) -> Node3D:
 
 ## коробки [середина, размер, 0] в осях дома: парты, столы, шкафы, вешалки, раздача. Стулья и лавки без столкновения, чтобы не застревать
 static func solids(rooms: Array, lobby: Array = []) -> Array:
-	var sizes := {desk = Vector3(0.5, 0.76, 1.2), cupboard = Vector3(0.45, 1.9, 1.6), rack = Vector3(2.4, 1.7, 0.5),
-		table = Vector3(0.8, 0.77, 1.8), counter = Vector3(0.6, 1.0, 3.0)}
-	var things := layout(rooms, lobby)
+	return solids_of(layout(rooms, lobby))
+
+
+static func solids_of(things: Dictionary) -> Array:
+	var sizes := {desk = Vector3(0.5, 0.76, 1.2), table_t = Vector3(0.5, 0.76, 1.2), cupboard = Vector3(0.45, 1.9, 1.6), rack = Vector3(2.4, 1.7, 0.5),
+		table = Vector3(0.8, 0.77, 1.8), counter = Vector3(0.6, 1.0, 3.0), shelf = Vector3(0.4, 2.0, 1.6), bed = Vector3(0.85, 0.55, 2.0),
+		stall = Vector3(1.2, 2.0, 0.92), stage = Vector3(1.5, 0.3, 5.8)}
 	var out := []
 	for kind: String in sizes:
 		for xf: Transform3D in things.get(kind, []):
@@ -137,12 +145,12 @@ static func solids(rooms: Array, lobby: Array = []) -> Array:
 	return out
 
 
-## desk, chair, board, cupboard, stand, rack, table, bench, counter: ноль на полу под серединой вещи (stand и board на стене)
+## desk (table_t: он же, стол учителя), chair, board, cupboard, stand, rack, table, bench, counter, shelf, bed, stall, stage: ноль на полу под серединой вещи (stand и board на стене)
 static func mesh(kind: String) -> ArrayMesh:
 	if not _meshes.has(kind):
 		var b := HouseKit.Build.new()
 		match kind:
-			"desk":
+			"desk", "table_t":
 				_box(b, Vector3(0, 0.74, 0), Vector3(0.5, 0.04, 1.2), TOP)
 				for z: float in [-0.55, 0.55]:
 					_box(b, Vector3(0, 0.36, z), Vector3(0.42, 0.72, 0.04), METAL)
@@ -182,6 +190,28 @@ static func mesh(kind: String) -> ArrayMesh:
 				for x: float in [-0.33, 0.33]:
 					for z: float in [-0.82, 0.82]:
 						_box(b, Vector3(x, 0.36, z), Vector3(0.05, 0.72, 0.05), METAL)
+			"shelf": # книжный шкаф лицом в -X
+				_box(b, Vector3(0.16, 1.0, 0), Vector3(0.08, 2.0, 1.6), WOOD)
+				for z: float in [-0.78, 0.0, 0.78]:
+					_box(b, Vector3(0, 1.0, z), Vector3(0.4, 2.0, 0.04), WOOD)
+				var books := [Color8(150, 46, 42), Color8(44, 82, 130), Color8(58, 110, 70), Color8(206, 170, 80), Color8(110, 70, 120)]
+				for i in 5:
+					_box(b, Vector3(0, 0.08 + i * 0.4, 0), Vector3(0.38, 0.04, 1.56), WOOD)
+					for k in 6 if i < 4 else 0:
+						_box(b, Vector3(0.02, 0.24 + i * 0.4, -0.64 + k * 0.255), Vector3(0.24, 0.28, 0.2), books[(i * 2 + k) % 5])
+			"bed": # медпункт, вдоль Z
+				_box(b, Vector3(0, 0.42, 0), Vector3(0.85, 0.16, 2.0), PAPER)
+				_box(b, Vector3(0, 0.54, -0.75), Vector3(0.6, 0.1, 0.35), Color8(196, 214, 230))
+				for x: float in [-0.36, 0.36]:
+					for z: float in [-0.9, 0.9]:
+						_box(b, Vector3(x, 0.17, z), Vector3(0.05, 0.34, 0.05), METAL)
+			"stall": # кабинка туалета, дверца в +X
+				_box(b, Vector3(0, 1.05, 0), Vector3(1.2, 1.9, 0.92), Color8(120, 168, 190))
+				_box(b, Vector3(0.61, 1.0, 0), Vector3(0.02, 1.7, 0.7), PAPER)
+				_box(b, Vector3(0.63, 1.0, 0.26), Vector3(0.03, 0.12, 0.03), METAL)
+			"stage": # сцена актового зала: помост и занавес у стены -X
+				_box(b, Vector3(0, 0.15, 0), Vector3(1.5, 0.3, 5.8), SEAT)
+				_box(b, Vector3(-0.68, 1.6, 0), Vector3(0.08, 2.6, 5.6), Color8(140, 34, 40))
 			"bench":
 				_box(b, Vector3(0, 0.45, 0), Vector3(0.3, 0.05, 1.7), SEAT)
 				for z: float in [-0.75, 0.75]:
