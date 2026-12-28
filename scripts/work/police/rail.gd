@@ -16,6 +16,9 @@ const SLOWEST := 7.0 ## м/с в самом крутом
 const LOOK := 34.0 ## м: насколько вперёд видит помеху
 const LANE := 3.1 ## м: на столько объезжает
 const SHIFT := 5.0 ## м/с вбок
+const PULL_BACK := 2.6 ## 1/с: как быстро возвращается на линию
+const SOON := 0.22 ## с: поворачивает заранее, иначе выносит наружу
+const SWING := 1.2 ## м вбок от линии: пока не вернулся, газ не прибавляет
 const LAG := 9.0 ## м: машина отстала от своей точки, точка ждёт
 # ==============================
 
@@ -34,6 +37,7 @@ var friends: Array = [] ## машины, которые не помеха
 var _want_side := 0.0
 var _room := INF
 var _look := 0.0
+var _swing := 0.0
 
 
 ## точки линии, м. false: линии нет
@@ -142,6 +146,8 @@ func step(dt: float, want: float) -> void:
 		_choose_side()
 	if _room < INF:
 		want = minf(want, sqrt(2.0 * BRAKE * 0.6 * maxf(0.0, _room - 5.0)))
+	if want > speed and not ghost and not was and absf(_swing) > SWING:
+		want = speed
 	speed = move_toward(speed, want, dt * (GAIN if want > speed else BRAKE))
 	side = move_toward(side, _want_side, dt * minf(SHIFT, speed * 0.4))
 	if ghost:
@@ -157,12 +163,14 @@ func step(dt: float, want: float) -> void:
 	var right: Vector3 = (p[1] as Vector3).cross(Vector3.UP)
 	var off: Vector3 = p[0] + right * side - car.global_position
 	off.y = 0.0
+	_swing = off.dot(right)
 	if off.dot(p[1]) < LAG:
 		at = minf(at + speed * dt, sums[-1])
 	if speed < 0.1 and off.length() < 1.5:
 		car.control(0.0, 0.0, true)
 		return
-	Convoy.pull(car, p[1] * speed + (off * 1.4).limit_length(5.0), p[1], power)
+	var soon: Vector3 = Convoy.point(path, sums, minf(at + speed * SOON, sums[-1]))[1]
+	Convoy.pull(car, soon * speed + (off * PULL_BACK).limit_length(7.0), soon, power)
 
 
 ## точка линии снова там, где машина: после толчков и заднего хода
