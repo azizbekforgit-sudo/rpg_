@@ -6,6 +6,7 @@ const Words := preload("res://scripts/game/words.gd")
 const Guide := preload("res://scripts/game/guide.gd")
 const Meter := preload("res://scripts/game/meter.gd")
 const MyRide := preload("res://scripts/game/my_ride.gd")
+const Weapons := preload("res://scripts/weapons/weapons.gd")
 const CARD_TIME := 5.0 ## с: сколько висит подсказка в начале этапа
 const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг вырос
 const RATING_TIME := 4.0 ## с: столько виден рейтинг после изменения
@@ -773,9 +774,12 @@ func _paint_status(v: Vector2, phone: bool) -> void:
 	var hp: float = _value("player", "hp", 100.0)
 	var max_hp: float = _value("player", "max_hp", 100.0)
 	var w := 110.0 if phone else 190.0
-	for row: Array in [[hp / maxf(max_hp, 1.0), RED], [_value("player", "stamina", -1.0) / 100.0, Color(0.35, 0.7, 1.0)]]:
+	var vest: float = _value("player", "vest", 0.0)
+	# полоски: здоровье, под ним жилет (пока есть, видны обе), силы
+	for row: Array in [[hp / maxf(max_hp, 1.0), RED, vest > 0.0], [vest / Weapons.VEST.extra if vest > 0.0 else -1.0, Color(0.6, 0.95, 1.0), vest > 0.0],
+			[_value("player", "stamina", -1.0) / 100.0, Color(0.35, 0.7, 1.0), false]]:
 		var k: float = row[0]
-		if k < 0.0 or k >= 0.999:
+		if k < 0.0 or k >= 0.999 and not row[2]:
 			continue
 		_box(Rect2(right - w, y, w, 9), BG, 4)
 		if k > 0.02:
