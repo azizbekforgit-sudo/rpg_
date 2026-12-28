@@ -53,6 +53,8 @@ func _ready() -> void:
 		up = up.get_parent()
 	if not by_physics:
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if has_meta("row"): # только что из ряда: стоит там, пока её не повели
+		global_transform = get_meta("row")
 	_box = Node3D.new()
 	add_child(_box)
 	if FLOOR.has(kind):
@@ -224,6 +226,9 @@ func follow(sk: Skeleton3D) -> void:
 			_yaw = yaw
 		_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-LAG * dt))
 		drive(sk.global_position, _yaw, dt)
+		var clips: Variant = shop.get("clips") if shop else null
+		if clips and clips.playing(sk) == "push_cart": # ладони точно на ручке
+			clips.grip(sk, self)
 
 
 ## человек отпустил: стоит, где стояла; корзинка опускается на пол
