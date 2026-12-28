@@ -34,6 +34,7 @@ static func ensure() -> void:
 	if blocks is Dictionary:
 		_close(data.links, blocks.get("foot", []))
 		_add_walks(blocks.get("walks", []))
+	_close(data.links, SchoolStd.closed_links()) # тропинки сквозь новые школы
 	var signals: Variant = JSON.parse_string(FileAccess.get_file_as_string(SIGNALS)) if FileAccess.file_exists(SIGNALS) else null
 	var zebras: Array = signals.get("zebras", []) if signals is Dictionary else []
 	var added: Array = _add_crossings(data.links, signals.get("foot", {})) if signals is Dictionary else []
