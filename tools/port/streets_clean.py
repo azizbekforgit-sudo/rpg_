@@ -114,6 +114,8 @@ for j in SG['junctions']:
 for g_ in SG.get('signs',[]):
     q=[g_[1],g_[2]];snap(q,CURB_W+.4);g_[1],g_[2]=q
 json.dump(SG,open(fs,'w'),ensure_ascii=False,separators=(',',':'));say('столбов светофоров и знаков сдвинуто',shifted,'осталось на полотне',sum(bool(inroad(*q)) for q in polepts))
+left=[(round(float(q[0]),1),round(float(q[1]),1)) for q in polepts if inroad(*q)]
+if left:raise SystemExit(f'СТОП: столбы на полотне: {len(left)}, места (x, z): {left[:10]}')      # build_streets.py на этом встаёт
 # деревья: единый список green.json. породы 10 чинара 11 карагач 12 тополь 13 шелковица 14 катальпа 1 ель 2 куст
 G=json.load(open(ROOT/'assets/map/green.json'));hid=LD.hide();rb=cKDTree(json.load(open(ROOT/'assets/data/road_blocks.json'))['posts']);lampxy=[];keep=[];rng=np.random.default_rng(7);cnt=collections.Counter()
 STREETBAND=unary_union([lawn,med,walk]);shapely.prepare(STREETBAND)

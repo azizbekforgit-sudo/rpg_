@@ -214,6 +214,10 @@ def main():
         if xs:h['front']=min(xs,key=lambda x:abs(x-h.get('front',0.)));print('дверь в другом пролёте',h['id'],h['front'])
         else:lost.append(h['id'])
     print('ШКОЛЫ БЕЗ ВХОДА',lost)
+    # корпус без входа не ошибка, если рядом открыт другой корпус этой же школы (как в tools/check_doors.gd)
+    shut=[(h['id'],round(h['x']),round(h['z'])) for h in new if h['id'] in lost and not any(o['type']=='S' and o['id'] not in lost
+          and o['id'].split(':')[0]==h['id'].split(':')[0] and math.hypot(o['x']-h['x'],o['z']-h['z'])<80 for o in new)]
+    if shut:raise SystemExit(f'СТОП: в школу не войти (корпус, x, z): {shut}')
     paths=[]
     for h in new:
         L,W=h['length']/2,h['width']/2;r=math.hypot(L+AROUND,W+AROUND);idx=mine[h['id']]
