@@ -3,7 +3,6 @@ extends Node3D
 ## Модели пишет tools/work/fire/build.py. Узел создаёт work.gd, без work и game строится для снимка (show_all).
 
 const Night := preload("res://scripts/world/night.gd")
-const Words := preload("res://scripts/game/words.gd")
 const DIR := "res://assets/work/fire/"
 # ===== что можно крутить =====
 const NEAR := 170.0 ## м: дальше виден только far.glb
@@ -323,14 +322,14 @@ func show_record() -> void:
 # ===== подсказки: шест и учения =====
 
 func ask(pos: Vector3) -> Dictionary:
-	if data.is_empty() or _slide:
+	if data.is_empty() or work == null or _slide:
 		return {}
 	var pole: Vector3 = xf * Vector3(data.points.pole[0], 3.6, data.points.pole[1])
 	if absf(pos.y - pole.y) < 0.8 and Vector2(pos.x - pole.x, pos.z - pole.z).length() < REACH:
-		return {dist = 0.5, at = pole, text = Words.t("Съехать по шесту"), call = func() -> void: _slide = true}
+		return {dist = 0.5, at = pole, text = work.text_of("ask_pole", "fire"), call = func() -> void: _slide = true}
 	var shield := at(data.points.record)
 	if work and work.job == "fire" and not work.busy() and pos.distance_to(Vector3(shield.x, pos.y, shield.z)) < 2.5:
-		return {dist = 1.0, at = shield, text = Words.t("Учения на время"), call = func() -> void: work.give("drill")}
+		return {dist = 1.0, at = shield, text = work.text_of("ask_drill", "fire"), call = func() -> void: work.give("drill")}
 	return {}
 
 
