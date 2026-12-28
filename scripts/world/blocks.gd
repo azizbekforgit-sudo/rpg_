@@ -333,7 +333,7 @@ func _doors(h: Dictionary) -> Array:
 
 func _solids(h: Dictionary) -> Array:
 	if h.type == "T":
-		return SchoolStd.solids(h.std.kind, h.std.gym, h.std.front)
+		return SchoolStd.solids(h.std.kind, h.std.gym, h.std.front) + SchoolStd.rails_solid(h.std)
 	if h.type == "S":
 		return _school.solids(h.type, h.floors, h.length, h.width, h.sections, h.front)
 	return HouseKit.solids(h.type, h.floors, h.length, h.width, h.sections, h.tower)
