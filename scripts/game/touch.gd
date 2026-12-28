@@ -106,7 +106,7 @@ func _current() -> Dictionary:
 	var wanted_: Dictionary = story.buttons() if story and story.has_method("buttons") else {}
 	var work := game.sys("work")
 	if work: # вода пожарному
-		wanted_.merge(work.buttons())
+		wanted_ = wanted_.merged(work.buttons())
 	var fight_ := game.sys("combat")
 	var armed: bool = car == null and fight_ != null and fight_.weapons != null and fight_.weapons.armed
 	var talk := game.sys("ride_talk")
