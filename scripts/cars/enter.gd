@@ -764,6 +764,7 @@ func _to_road() -> void:
 			continue
 		_car.halt()
 		_car.place(Transform3D(turn, at + Vector3(0, _car.height, 0)))
+		_car.wake() # halt заморозил: водитель внутри, ехать надо сразу
 		_jam = 0.0
 		return
 	if hud:
