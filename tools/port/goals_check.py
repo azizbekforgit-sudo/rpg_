@@ -5,6 +5,7 @@
 import collections, json, math, random, re, sys
 import goals as G
 
+STUB = 60       # PIECE в foot_graph.gd: на меньших кусках тротуара люди не появляются
 WHY = re.compile(r'^\t(\w+) = \{kind = "(\w+)", tags = \[([^\]]*)\], hours = \[(\d+), (\d+)\]', re.M)
 
 
@@ -40,7 +41,7 @@ def main():
     for g in rows: by[g['kind']].add(foot.part[home[g['id']]] if home[g['id']] else 0); tags[g['kind'], g['tag']] += 1
     rng = random.Random(21); lost = collections.Counter(); far = 0
     for i in rng.sample(foot.live, 200):
-        if foot.part[i] != 1 and foot.sizes[foot.part[i] - 1] < G.PIECE: far += 1; continue      # огрызок тропинки: люди там не появляются (people.gd)
+        if foot.part[i] != 1 and foot.sizes[foot.part[i] - 1] < STUB: far += 1; continue      # огрызок тропинки: люди там не появляются (people.gd)
         for k in G.KINDS:
             if foot.part[i] not in by[k]: lost[k] += 1
     bad += [f'нет пути до вида {k} из {n} узлов из 200' for k, n in lost.items()]
