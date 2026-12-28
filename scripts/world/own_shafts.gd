@@ -11,8 +11,7 @@ static var file := "res://assets/blocks/own.json"
 const NEAR := 25.0 ## м: лестница, столкновения и створка
 const MOST := 2 ## столько подъездов сразу
 const KEEP := 2.0 ## м: открытый подъезд держим дольше, чтобы два соседних не менялись местами
-const FAR := 180.0 ## м: закрытые двери, лампы и таблички
-const FAR_WEAK := 80.0 ## то же на телефоне и «низкой»
+const FAR := 180.0 ## м: закрытые двери, лампы и таблички. На телефоне столько же: без створки в доме видна дыра
 const STEP := 1.5 ## м пути, после которых решаем заново
 # ==============================
 const BUDGET := 2000 ## мкс за кадр на столкновения
@@ -176,11 +175,10 @@ func _process(dt: float) -> void:
 
 ## какие подъезды открыты и в каких клетках видны двери
 func _plan(p: Vector3) -> void:
-	var far := FAR_WEAK if Quality.weak() else FAR
 	var flat := Vector2(p.x, p.z)
 	for cell: Vector2i in _cells:
 		var corner := Vector2(cell) * _size
-		var on := flat.distance_to(flat.clamp(corner, corner + Vector2.ONE * _size)) < far + (KEEP * 4.0 if _nodes.has(cell) else 0.0)
+		var on := flat.distance_to(flat.clamp(corner, corner + Vector2.ONE * _size)) < FAR + (KEEP * 4.0 if _nodes.has(cell) else 0.0)
 		if on and not _nodes.has(cell):
 			_doors(cell)
 		elif not on and _nodes.has(cell):
