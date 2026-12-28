@@ -1,7 +1,8 @@
 extends SceneTree
 ## Робот в настоящей игре без окна подходит к дверям домов и школ и заходит внутрь.
 ##   python tools/godot.py doors          по 12 пятиэтажек и семиэтажек, все школы, общежития и дома у кинотеатра, минут 5
-##   python tools/godot.py doors S        только один тип: P5, G7, K4, D8, S
+##   python tools/godot.py doors S        только один тип: P5, G7, K4, D8, S (S это и единые школы SchoolStd: робот обходит их целиком)
+##   python tools/godot.py doors kino_maktab_13 buny_maktab_15    только эти единые школы
 ##   python tools/godot.py doors mikro8_maktab:669    один дом
 ##   python tools/godot.py doors G7 places=C:/x.json    другой список домов вместо assets/blocks/places.json
 ##   python tools/godot.py doors all      все дома, около часа
@@ -9,6 +10,7 @@ extends SceneTree
 
 const SOME := 12 ## столько домов частых типов
 const MOVES := ["move_forward", "move_back", "move_left", "move_right", "sprint", "jump"]
+const FAST := 6 ## школы обходим быстрее часов: шаг физики для героя остаётся 1/60 с
 const NEAR := 0.45 ## м: дошёл
 const WAIT := 5.0 ## с на один отрезок пути
 
@@ -17,6 +19,7 @@ var player: Node3D
 var _still := 0
 var _side := 0.0
 var _clock := 0.0
+var _early := 0 ## единых школ, которые не пройдены
 
 
 func _initialize() -> void:
@@ -40,7 +43,16 @@ func _initialize() -> void:
 	var by := {}
 	for h: Dictionary in blocks.houses:
 		by.get_or_add(h.type, []).append(h)
-	var bad := 0
+	var tours := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not SchoolStd.find(a).is_empty())
+	if not tours.is_empty() or "S" in OS.get_cmdline_user_args() or OS.get_cmdline_user_args().is_empty():
+		var wrong := await _tours(blocks, by.get("T", []).filter(func(h: Dictionary) -> bool: return tours.is_empty() or h.id in tours))
+		if not tours.is_empty():
+			print("DOORS_OK" if wrong == 0 else "DOORS_BAD %d" % wrong)
+			quit()
+			return
+		_early = wrong
+	by.erase("T")
+	var bad := _early
 	var schools := [] ## [корпус школы, вошёл ли хоть в одну дверь]
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return by.has(a))
 	var ids := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return (":" in a or "/" in a) and not a.begins_with("places="))
@@ -92,6 +104,112 @@ func _initialize() -> void:
 		print("ДВЕРИ ", type, ": проверено ", list.size(), ", не войти ", fails)
 	print("DOORS_OK" if bad == 0 else "DOORS_BAD %d" % bad)
 	quit()
+
+
+## единые школы: с улицы через главный вход в каждый класс на всех этажах, вверх правой лестницей, вниз левой,
+## в спортзал, левым запасным выходом наружу и обратно, через столовую во двор. Всё ногами, без переносов
+func _tours(blocks: Node, list: Array) -> int:
+	var ticks := Engine.physics_ticks_per_second
+	Engine.time_scale = FAST
+	Engine.physics_ticks_per_second = ticks * FAST
+	Engine.max_physics_steps_per_frame = 8 * FAST
+	var bad := 0
+	for h: Dictionary in list:
+		var began := _clock
+		var why := await _tour(blocks, h.std)
+		if why != "":
+			bad += 1
+			print("НЕ ВОШЁЛ T ", h.id, " у (%d, %d): " % [h.pos.x, h.pos.z], why)
+		else:
+			print("ДВЕРИ T ", h.id, ": пройдена вся, ", _seen_rooms, " классов, %d с игры" % (_clock - began))
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = ticks
+	print("ДВЕРИ единые школы: проверено ", list.size(), ", не пройти ", bad)
+	return bad
+
+
+var _seen_rooms := 0
+
+
+func _tour(blocks: Node, school: Dictionary) -> String:
+	var kind: String = school.kind
+	var half := SchoolStd.length(kind) / 2.0
+	var cell := half - 1.95
+	var low := SchoolStd.LOW
+	var way := [] # [что это, точка в осях школы]
+	way.append(["крыльцо", Vector3(0, low, SchoolStd.ZF + 1.2)])
+	way.append(["вестибюль", Vector3(0, low, 5.0)])
+	way.append(["коридор", Vector3(0, low, 0)])
+	_seen_rooms = 0
+	for f in SchoolStd.FLOORS:
+		var y := SchoolStd.floor_y(f)
+		var rooms: Array = SchoolStd.rooms(kind, f).filter(func(r: Dictionary) -> bool: return r.type == "class")
+		rooms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.door < b.door)
+		if f % 2: # пришли справа
+			rooms.reverse()
+		for r: Dictionary in rooms:
+			_seen_rooms += 1
+			var name := "этаж %d %s" % [f + 1, r.name]
+			way.append([name + ", коридор", Vector3(r.door, y, 0)])
+			way.append([name + ", дверь", Vector3(r.door, y, r.side * (SchoolStd.ZR + 0.7))])
+			way.append([name + ", у доски", Vector3(r.x - r.w / 2.0 + 1.6, y, r.side * (SchoolStd.MID + 0.3))])
+			way.append([name + ", дверь обратно", Vector3(r.door, y, r.side * (SchoolStd.ZR + 0.7))])
+			way.append([name + ", снова коридор", Vector3(r.door, y, 0)])
+		if f < SchoolStd.FLOORS - 1: # вверх: с первого справа, со второго слева
+			_climb(way, half, 1.0 if f % 2 == 0 else -1.0, f, true)
+	for f: int in [1, 0]: # вниз другой лестницей
+		_climb(way, half, -1.0 if f else 1.0, f, false)
+	if school.gym:
+		way.append(["правая лестница", Vector3(cell, low, -5.0)])
+		way.append(["переход", Vector3(cell, low, -SchoolStd.ZF - 1.5)])
+		way.append(["спортзал", Vector3(cell, low, -SchoolStd.ZF - SchoolStd.PASSAGE - 3.0)])
+		way.append(["переход обратно", Vector3(cell, low, -SchoolStd.ZF - 1.5)])
+		way.append(["правая лестница обратно", Vector3(cell, low, -5.0)])
+	way.append(["правый торец", Vector3(cell, low, 0)])
+	way.append(["левый торец", Vector3(-cell, low, 0)])
+	way.append(["левый запасный выход", Vector3(-cell, low, -6.0)])
+	way.append(["левый запасный выход снаружи", Vector3(-cell, low, -SchoolStd.ZF - 0.8)])
+	way.append(["левый запасный выход, назад", Vector3(-cell, low, -6.0)])
+	way.append(["левый торец обратно", Vector3(-cell, low, 0)])
+	way.append(["коридор у столовой", Vector3(0, low, 0)])
+	way.append(["столовая", Vector3(0, low, -5.0)])
+	way.append(["дворовая дверь", Vector3(0, low, -SchoolStd.ZF - 0.8)])
+	way.append(["двор", Vector3(0, 0, -SchoolStd.ZF - 4.0)])
+
+	var xf: Transform3D = school.xf
+	var from := xf * Vector3(0, 0, SchoolStd.ZF + SchoolStd.PORCH.y + SchoolStd.PORCH_RUN + 2.0)
+	player.teleport(from + Vector3.UP * 0.5, 0.0)
+	game.sys("city").jump()
+	var t := 0.0
+	while t < 40.0 and (t < 4.0 or not blocks.idle()):
+		t += await _frame()
+	var last := from
+	for step: Array in way:
+		var to: Vector3 = xf * (step[1] as Vector3)
+		var limit := 4.0 + last.distance_to(to) / 1.2
+		t = 0.0
+		while t < limit and not (_walk(to) and absf(player.global_position.y - to.y) < 1.4):
+			t += await _frame()
+		_release()
+		if t >= limit:
+			var at := xf.affine_inverse() * player.global_position
+			return "%s: робот встал у (%.1f, %.1f, %.1f) в осях школы, мешает %s, на прямой %s" % [step[0], at.x, at.y, at.z, _touching(), _on_way(last, to)]
+		last = to
+	return ""
+
+
+## маршрут по лестнице s (1 правая) между этажами f и f + 1
+func _climb(way: Array, half: float, s: float, f: int, up: bool) -> void:
+	var y := SchoolStd.floor_y(f)
+	var p := SchoolStd._flights(s, half)
+	var far := SchoolStd.STEP_Z + SchoolStd.RUN + 0.9
+	var mid := y + SchoolStd.H / 2.0
+	var name := "лестница %s %d-%d" % ["правая" if s > 0 else "левая", f + 1, f + 2]
+	var line := [Vector3(p[0], y, 0.6), Vector3(p[0], mid, far), Vector3(p[1], mid, far), Vector3(p[1], y + SchoolStd.H, 0.6), Vector3(s * (half - SchoolStd.CELL - 1.0), y + SchoolStd.H, 0)]
+	if not up:
+		line = [Vector3(p[1], y + SchoolStd.H, 0.6), Vector3(p[1], mid, far), Vector3(p[0], mid, far), Vector3(p[0], y, 0.6), Vector3(s * (half - SchoolStd.CELL - 1.0), y, 0)]
+	for i in line.size():
+		way.append(["%s, точка %d" % [name, i + 1], line[i]])
 
 
 ## "" вошёл, иначе где застрял
