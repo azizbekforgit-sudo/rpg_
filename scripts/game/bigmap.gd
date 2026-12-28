@@ -181,6 +181,11 @@ func _collect(hud: Node) -> Array:
 	if economy:
 		for at: Vector3 in economy._shops:
 			out.append(["М", Vector2(at.x, at.z), SHOP, 6.0])
+	var market := game.sys("shop") # супермаркет: значок у ступеней, туда и ведёт путь
+	if market and not market.data.is_empty():
+		var door: Array = market.data.nodes.street
+		var at: Vector3 = market.at([door[0], 0.0, door[1]])
+		out.append(["М", Vector2(at.x, at.z), SHOP, 11.0])
 	var story := game.sys("story")
 	var busy: bool = story != null and story.busy()
 	var taxi := game.sys("taxi")

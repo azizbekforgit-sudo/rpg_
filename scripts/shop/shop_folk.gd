@@ -445,6 +445,7 @@ func _staff_step(dt: float) -> void:
 			continue
 		if not here and buyers.is_empty() and w.npc() != null and not seen(w.npc().pos):
 			w.remove()
+			w.set_meta("next", clock)
 			continue
 		w.tick(dt)
 		if w.id == 0:
@@ -523,8 +524,6 @@ func welcome(id: int) -> bool:
 		return false
 	var kind := ShopBuyer.kind_of(n.model, n.role)
 	_start(id, kind)
-	if kind in ["mom", "dad"] and randf() < FAMILY:
-		_add_kid(n)
 	return true
 
 
@@ -554,6 +553,8 @@ func _invite() -> void:
 		if id:
 			people.get_npc(id).objective = errand()
 			_invited[id] = clock
+			if kind in ["mom", "dad"] and randf() < FAMILY: # ребёнок появляется там же, за углом
+				_add_kid(people.get_npc(id))
 		return
 
 

@@ -22,6 +22,10 @@ const REACH_OF := {alarm = 60.0, chime = 25.0, door = 20.0}
 const MUSIC_DB := -26.0
 const FRIDGE := 0.35
 const FRIDGES := 2 ## столько ближних холодильников гудит
+const DEAR := 45000 ## сум: «ничего себе цена»
+const CHEAP := 8000
+const MUCH := 400000 ## сум в тележке: «многовато набрал»
+const BREAD_NEAR := 4.5 ## м до пекаря
 const SHOTS := {pc = 8, phone = 4}
 # ==============================
 ## работники говорят всегда, покупатели уступают друг другу
@@ -47,6 +51,8 @@ var _voice: AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _fridges: Array = [] ## места холодильников в мире
 var _slow := 0.0
+var _seen := {} ## что герой уже заметил: {items, stage, bread, much, poor, guard}
+var _shift := {} ## касса -> где была лента
 
 
 static func data() -> Dictionary:
@@ -285,6 +291,72 @@ func _play_music(on: bool) -> void:
 		_music.play()
 
 
+## что сказать герою: номер фразы h_hero или 0. now и was: {cart, items, last, total, stage, bread, poor, guard, taxi}
+static func hero_line(now: Dictionary, was: Dictionary) -> int:
+	if now.guard and not was.get("guard", false):
+		return 13
+	if now.poor and not was.get("poor", false):
+		return 12
+	if now.stage != was.get("stage", ""):
+		match now.stage:
+			"unload": return 9
+			"card": return 10
+			"pack": return 11
+	if now.stage != "":
+		return 0
+	if now.items > was.get("items", 0):
+		if now.last >= DEAR:
+			return 7
+		if now.total >= MUCH and was.get("total", 0) < MUCH:
+			return 8
+		if now.last <= CHEAP:
+			return 6
+		return [3, 4, 5].pick_random() if randf() < 0.35 else 0
+	if now.bread and not was.get("bread", false):
+		return 2
+	if now.cart and not was.get("cart", false):
+		return 14 if now.taxi else 1
+	return 0
+
+
+func _look_at_hero(pos: Vector3) -> void:
+	var hero: Node = shop.hero
+	var till: Node = shop.till
+	var cart: Variant = hero.get("cart") if hero else null
+	var now := {cart = is_instance_valid(cart), items = 0, last = 0, total = 0, stage = "", poor = false, guard = false, taxi = false, bread = false}
+	if now.cart:
+		now.items = cart.items.size()
+		now.total = cart.total()
+		if now.items > 0:
+			now.last = int(shop.data.goods[cart.items[-1].id].price)
+	if till:
+		now.stage = till.hero_bill().get("stage", "")
+		if now.stage == "pay" and till.pay and till.pay._how == "card":
+			now.stage = "card"
+		now.poor = till.pay != null and till.pay._poor > 0.0
+		now.guard = till.get_children().any(func(k: Node) -> bool: return k is ShopGuard and k._on)
+	var taxi: Node = game.sys("taxi")
+	now.taxi = taxi != null and taxi.working()
+	for w: Dictionary in shop.data.staff:
+		if w.role == "baker":
+			now.bread = shop.at(w.at).distance_to(pos) < BREAD_NEAR
+	var n := hero_line(now, _seen)
+	_seen = now
+	if n > 0:
+		say(HERO, "h_hero", "player", n)
+
+
+## лента слышна, пока едет
+func _belts() -> void:
+	if shop.till == null:
+		return
+	for id: int in shop.till.lanes:
+		var lane: Dictionary = shop.till.lanes[id]
+		var rides: bool = not is_equal_approx(lane.shift, _shift.get(id, lane.shift))
+		_shift[id] = lane.shift
+		loop("belt%d" % id, "belt", shop.at(lane.d.at) + Vector3.UP * 0.8, 0.4 if rides else 0.0)
+
+
 ## раз в полсекунды: вошёл или вышел, гул, музыка, объявления
 func _tick() -> void:
 	var focus: Node3D = game.focus()
@@ -295,6 +367,11 @@ func _tick() -> void:
 		sound("chime", focus.global_position + Vector3.UP * 2.0, 0.7)
 	_was_in = here
 	_hum(here)
+	_belts()
+	if here:
+		_look_at_hero(focus.global_position)
+	else:
+		_seen = {}
 	var open: bool = shop.folk == null or shop.folk.open()
 	_play_music(here and open)
 	if here and open and _clock >= _radio_at:

@@ -10,7 +10,6 @@ const CHOOSE := 0.22 ## доля полок, где говорит
 const TOSS := 0.12 ## доля: взял и положил обратно
 const POOR := 1.0 / 12.0
 const TILL_WAIT := 150.0 ## с без движения у кассы: уходит
-const FULL := 30 ## вещей в тележке
 
 ## что берут. list: из чего выбирает, must: что обязательно, count: сколько названий, money: тысяч сум
 const KINDS := {
@@ -28,6 +27,7 @@ var who := {} ## запись для кассы
 var run := -1
 var lane := Vector3.ZERO ## точка прохода напротив полки, здесь ждёт тележка
 var scared := false
+var bought := false ## несёт пакет
 var stage := "" ## последнее слово кассы
 var _t := 0.0
 var _done := false ## событие клипа уже сделано
@@ -88,6 +88,7 @@ func _begin(next: String) -> void:
 				pushing = false
 				pose("")
 				hands(null)
+				cart.release()
 			go([folk.stand(run)])
 		"back":
 			go([lane])
@@ -169,7 +170,8 @@ func drop_all() -> void:
 			folk.till().leave(who)
 		who = {}
 	_let_go()
-	if cart:
+	if is_instance_valid(cart):
+		cart.release()
 		folk.litter(cart)
 		cart = null
 	pushing = false
@@ -211,7 +213,7 @@ func _cart(dt: float) -> void:
 # ---------- полки ----------
 
 func _next(n: Variant) -> void:
-	if list.is_empty() or cart == null or cart.total() >= FULL or not folk.open():
+	if list.is_empty() or cart == null or cart.room() <= 0 or not folk.open():
 		_to_till()
 		return
 	var got: Dictionary = folk.find_run(list, n.base, id)
@@ -295,7 +297,7 @@ func _put() -> void:
 	if _t < time[1]:
 		return
 	_left -= 1
-	if _left > 0 and folk.shop.left(run) > 0:
+	if _left > 0 and cart.room() > 0 and folk.shop.left(run) > 0:
 		_shelf()
 		_toss = false
 		_grab()
@@ -314,7 +316,7 @@ func _leave_shelf() -> void:
 # ---------- касса ----------
 
 func _to_till() -> void:
-	if cart == null or cart.total() == 0:
+	if cart == null or cart.items.is_empty():
 		_begin("home")
 		return
 	if _poor:
@@ -372,6 +374,10 @@ func heard(what: String) -> void:
 	if stage == "": # руки с тележки: дальше ими двигает касса
 		pose("")
 		hands(null)
+		if cart and cart.kind == "cart":
+			cart.release()
+	if what == "pack":
+		bought = true
 	stage = what
 	_t = 0.0
 
@@ -392,6 +398,6 @@ func _home(dt: float) -> void:
 		cart = null
 		pushing = false
 		still()
-		if stage == "done":
+		if bought:
 			pose("carry_bag")
 	_begin("out")
