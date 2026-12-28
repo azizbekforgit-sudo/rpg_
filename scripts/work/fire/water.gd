@@ -4,7 +4,7 @@ extends Node3D
 
 const Props := preload("res://scripts/game/mission_props.gd")
 # ===== что можно крутить =====
-const CANNON := 34.0 ## м
+const CANNON := 38.0 ## м: у школы машина стоит за забором
 const HAND := 5.0
 const HOSE := 9.0 ## м: рукав с лестницы
 const BY_CANNON := 24.0 ## огня в секунду из 100

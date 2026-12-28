@@ -95,7 +95,7 @@ func use(pos: Vector3) -> Dictionary:
 			return e_at(pos, _p.hose, "ask_hose", func() -> void:
 				_lay(_p.hose)
 				go("hose", 3, "drill_hose", 120.0)
-				walk_zone(_p.foot))
+				walk_zone(_p.foot), false, 1.3)
 		"doll":
 			return e_at(pos, _p.doll, "ask_doll", _take)
 	return {}

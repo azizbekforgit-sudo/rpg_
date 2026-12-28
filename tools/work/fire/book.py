@@ -39,13 +39,14 @@ def cat_tree(name, x, z, ground, reach, high):
 def cat_balcony(name, id_):
     p, o, y = balcony(id_, 3); return dict(id=name, at=stand(G, p[0] + o[0] * 4, p[2] + o[2] * 4, 0, 6, .9, 3.8), cat=r2(p[0] + o[0] * -.06, y + 1.06, p[2] + o[2] * -.06))
 
+SCHOOLS = {q['id']: q for q in json.load(open(ROOT / 'assets/blocks/schools.json', encoding='utf-8'))['schools']}
 def school(id_, name):
-    h = next(h for h in S['school'] if h['id'] == id_); X, Z, O = (np.array(v) for v in h['xf']); W = h['width']; low = h['low']; zc = h['zc']
-    P = lambda x, y, z: O + X * x + Z * z + np.array([0, y, 0]); a, b = h['rooms'][0][:2]; c, d = h['rooms'][1][:2]; w = b - a; back = zc - .15 - h['deep']
-    f = P((a + b) / 2, 0, -W / 2 - 14); g = P(0, 0, W / 2 + 13); step = min(.6, (d - c - 2.7) / 3)
-    return dict(id=name, at=stand(G, f[0], f[2], 0, 12, 2.4), yard=stand(G, g[0], g[2], 0, 10, 1.6), windows=[r2(*P(a + w * k, low + 1.5, -W / 2 - .3)) for k in (.28, .74)],
-        inside=[r2(*P(a + w * .3, low + .3, back + 1.2)), r2(*P(a + w * .75, low + .3, back + 2.4))], smoke=r2(*P((a + b) / 2, low, back + h['deep'] / 2)), door=r2(*P(a + 1.1, low, zc - 1.0)),
-        people=[r2(*P(c + 1.7, low, zc - 1.5))] + [r2(*P(c + 2.3 + i * step, low, zc - 1.5 - .5 * (i % 2))) for i in range(4)])
+    """точки внутри берёт school.gd из SchoolStd; здесь только место машины: на улице, за забором, напротив class5 (по нему и наводится пушка)"""
+    q = SCHOOLS[id_]; c, s = math.cos(q['yaw']), math.sin(q['yaw']); W = lambda a, b: (q['x'] + a * c + b * s, q['z'] - a * s + b * c)
+    row = lambda px, pz: (px - q['x']) * s + (pz - q['z']) * c # м от середины школы к улице
+    g = Grid(q['x'] - 90, q['x'] + 90, q['z'] - 90, q['z'] + 90); f = W(27 if q['kind'] == 'M' else 18, 7.8)
+    p = park.find(g, 'school:' + name, *f, near=9, far=29, out=(s, c), allow=lambda px, pz: row(px, pz) > (22.8 if q['front'] == 2 else 13), easy=True)
+    return dict(id=name, school=id_) | (dict(park=p) if p else {})
 
 def lot(name, kind, x, z, fires, spread, g=G, **more):
     """вещь стоит лицом (-Z) к дороге; точки огня в осях вещи"""
@@ -75,7 +76,7 @@ tasks = [
     T('cat', 'cat', 1, 1, [70000, 90000], [cat_balcony('balcony_1', 'kino_uylar_f15_1:569'), cat_tree('tree_1', -407.03, 1098.79, .28, 3.9, 3.8),
         (lambda x, z: dict(id='garage', at=stand(G, x, z, 5, 9, .8, 4.2), cat=r2(x, 2.75, z), prop='garage', yaw=round(math.degrees(math.atan2(x + 429.4, z - 1078.5)), 1), girl=True))(-439.5, 1082.5),
         cat_tree('tree_2', -296.44, 1441.64, .28, 4.2, 4.0), cat_balcony('balcony_2', 'buny_uylar_f1_1:179') | dict(girl=True)]),
-    T('school', 'school', 2, 1, [100000, 160000], [school('kino_maktab_13:0', 'maktab_13'), school('kino_maktab_13:103', 'maktab_13_katta'), school('buny_maktab_15:178', 'maktab_15'), school('buny_maktab_15:0', 'maktab_15_kichik')]),
+    T('school', 'school', 2, 1, [100000, 160000], [school('kino_maktab_13', 'maktab_13'), school('buny_maktab_15', 'maktab_15'), school('vosxod_maktab', 'maktab_6'), school('mikro5_maktab', 'maktab_1')]),
     T('fire', 'city_fire', 3, 1, [80000, 140000], [fire_balcony('dacha_uylar5:678'),
         lot('stall', 'stall', 500.5, -300.5, [(-.9, 1.4, 0, True), (.8, 1.4, .2, True)], [(0, 2.7, 0, True), (1.6, .5, .4, True)], GB, owner='woman_40'),
         lot('bins', 'bins', -330, 1100, [(-1.5, 1.3, 0, True), (0, 1.3, 0, True)], [(1.5, 1.3, 0, True), (-2.4, .4, .4, True)], owner='man_60'),
@@ -92,8 +93,8 @@ for t in tasks: # синий прямоугольник для машины
         elif t['id'] == 'wheel': c = v['cabin']; p = park.find(g, n, c[0], c[2], c[1] + .4)
         elif t['id'] == 'fire':
             f = v['fires'][0]; high = v['kind'] == 'balcony'
-            p = park.find(g, n, f[0], f[2], f[1], out=(a[0] - f[0], a[1] - f[2])) if high else park.find(g, n, a[0], a[1], near=7, far=24)
-        elif t['id'] in ('crash', 'grass'): p = park.find(g, n, *a, near=10 if t['id'] == 'crash' else 14, far=26 if t['id'] == 'crash' else 20)
+            p = park.find(g, n, f[0], f[2], f[1], out=(a[0] - f[0], a[1] - f[2])) if high else park.find(g, n, a[0], a[1], near=7, far=30 if v['id'] == 'bins' else 24, easy=True)
+        elif t['id'] in ('crash', 'grass'): p = park.find(g, n, *a, near=10 if t['id'] == 'crash' else 14, far=26 if t['id'] == 'crash' else 20, easy=True)
         if p: v['park'] = p
 # ключ | кто | голос | узбекский | русский. Без голоса: цели и подсказки, их только читают
 L = '''hire_1|boss|m3|Assalomu alaykum, uka! Kechagina bitta o'g'lon keldi, sirenani eshitib qochib ketdi.|Ассаламу алейкум, ука! Вчера один парень пришёл, сирену услышал и убежал.

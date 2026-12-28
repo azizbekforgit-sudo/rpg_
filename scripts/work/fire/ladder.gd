@@ -122,11 +122,12 @@ func reaches() -> bool:
 	return Vector2(target.x - car.global_position.x, target.z - car.global_position.z).length() <= NEAR and p.distance_to(target) - SHORT <= LONG
 
 
-func ask(pos: Vector3) -> Dictionary:
+## out: герой наверху в окне и ему пора вниз
+func ask(pos: Vector3, out := false) -> Dictionary:
 	if phase != "" or idle or target == Vector3.INF and not fixed:
 		return {}
-	if fixed and exit_to != Vector3.INF and pos.distance_to(exit_to) < CIRCLE:
-		return {dist = pos.distance_to(exit_to), at = exit_to, task = true, text = work.text_of("ask_down"), call = down}
+	if out:
+		return {} if pos.distance_to(exit_to) > CIRCLE else {dist = pos.distance_to(exit_to), at = exit_to, task = true, text = work.text_of("ask_down"), call = down}
 	var at_ := foot()
 	if at_ == Vector3.INF or Vector2(pos.x - at_.x, pos.z - at_.z).length() > CIRCLE or absf(pos.y - at_.y) > 1.5:
 		return {}

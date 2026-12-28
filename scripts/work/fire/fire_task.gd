@@ -122,13 +122,13 @@ func ask(pos: Vector3) -> Dictionary:
 		return {}
 	var a := use(pos)
 	if a.is_empty() and ladder and act in ["climb", "leave"]:
-		a = ladder.ask(pos)
+		a = ladder.ask(pos, act == "leave")
 	return a
 
 
-func e_at(pos: Vector3, at: Vector3, line: String, call: Callable, wait := false) -> Dictionary:
+func e_at(pos: Vector3, at: Vector3, line: String, call: Callable, wait := false, r := TAKE) -> Dictionary:
 	var d := pos.distance_to(at)
-	return {} if d > TAKE else {dist = d, at = at, text = work.text_of(line), call = (func() -> void: pass) if wait else call, wait = wait}
+	return {} if d > r else {dist = d, at = at, text = work.text_of(line), call = (func() -> void: pass) if wait else call, wait = wait}
 
 
 ## шаг i: act для кода, key для экрана

@@ -12,7 +12,7 @@ const TRUCK := Vector3(2.7, 2.2, 8.9)
 const TAIL := 5.35 ## м от середины машины до круга
 const ROOF := 3.05
 const PIVOT := 2.45
-const SKIP := ["school", "drill"] ## школа в test_fire_school.gd, двор части без машины
+const SKIP := ["drill"] ## двор части без машины
 
 var _space: PhysicsDirectSpaceState3D
 var _q := PhysicsShapeQueryParameters3D.new()
