@@ -43,9 +43,9 @@ func _initialize() -> void:
 	var bad := 0
 	var schools := [] ## [корпус школы, вошёл ли хоть в одну дверь]
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return by.has(a))
-	var ids := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return ":" in a and not a.begins_with("places="))
+	var ids := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return (":" in a or "/" in a) and not a.begins_with("places="))
 	for a in OS.get_cmdline_user_args(): # тип, которого на карте нет, не «всё открыто»
-		if a != "all" and not by.has(a) and not ":" in a and not a.begins_with("places="):
+		if a != "all" and not by.has(a) and not a in ids and not a.begins_with("places="):
 			print("НЕ ВОШЁЛ ", a, ": таких домов в places.json нет")
 			print("DOORS_BAD 1")
 			quit()
@@ -74,6 +74,9 @@ func _initialize() -> void:
 				continue
 			var doors := [randi() % maxi(1, h.sections)] if type == "P5" else range(blocks._doors(h).size()) # пятиэтажек много: один подъезд, у остальных каждый вход
 			for s: int in doors:
+				if (type == "P5" or type == "N") and not blocks.house_at(blocks.door_pos(h, s) + h.xf.basis.z * 0.5) in [-1, blocks.houses.find(h)]:
+					print("  дверь ", s + 1, " дома ", h.id, " целиком за стеной соседнего дома, её не видно: пропускаю")
+					continue
 				var why := await _enter(blocks, h, s)
 				if why != "":
 					fails += 1
@@ -110,6 +113,13 @@ func _enter(blocks: Node, h: Dictionary, s: int) -> String:
 	while t < 6.0 and (t < 0.7 or not blocks.idle()):
 		t += await _frame()
 	await create_timer(0.8).timeout
+	if not _on_way(way[0], way[1]).is_empty(): # напротив двери сосед или калитка: игрок подойдёт сбоку
+		var round_way := _around(way[1], h.xf.basis)
+		if round_way.is_empty():
+			return "прохода к двери нет, напротив: %s" % [_on_way(way[0], way[1])]
+		way = round_way + way.slice(2)
+		player.teleport(way[0] + Vector3.UP * 0.5, 0.0)
+		await create_timer(0.8).timeout
 	for k in range(1, way.size()):
 		t = 0.0
 		while t < WAIT and not _walk(way[k]):
@@ -117,8 +127,8 @@ func _enter(blocks: Node, h: Dictionary, s: int) -> String:
 		_release()
 		if t >= WAIT:
 			var left: Vector3 = way[k] - player.global_position
-			return "шаг %d из %d, осталось %.1f м, робот у (%.1f, %.1f, %.1f), мешает %s" % [k, way.size() - 1, Vector2(left.x, left.z).length(),
-				player.global_position.x, player.global_position.y, player.global_position.z, _touching()]
+			return "шаг %d из %d, осталось %.1f м, робот у (%.1f, %.1f, %.1f), мешает %s, на прямой %s" % [k, way.size() - 1, Vector2(left.x, left.z).length(),
+				player.global_position.x, player.global_position.y, player.global_position.z, _touching(), _on_way(way[k - 1], way[k])]
 	return ""
 
 
@@ -181,3 +191,61 @@ func _walk(to: Vector3) -> bool:
 	_press("move_forward", dir.dot(f))
 	_press("move_back", -dir.dot(f))
 	return false
+
+
+func _capsule() -> PhysicsShapeQueryParameters3D:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var body := CapsuleShape3D.new()
+	body.radius = 0.31 # как у игрока, снизу 0,36 м не считаем: на такую ступеньку он зайдёт
+	body.height = 1.24
+	q.shape = body
+	q.exclude = [player.get_rid()]
+	return q
+
+
+## твёрдое на прямой от a до b выше ступеньки: ["на 2.6 м City (650.4, 0.9, 1128.6) размер (6.0, 1.6, 0.1)", ...]
+func _on_way(a: Vector3, b: Vector3) -> Array:
+	var q := _capsule()
+	var space := player.get_world_3d().direct_space_state
+	var known := {}
+	for i in 21:
+		q.transform = Transform3D(Basis(), a.lerp(b, i / 20.0) + Vector3.UP * 0.98)
+		for r: Dictionary in space.intersect_shape(q, 8):
+			var key := "%s:%d" % [r.rid, r.shape]
+			if known.has(key):
+				continue
+			var body: Transform3D = PhysicsServer3D.body_get_state(r.rid, PhysicsServer3D.BODY_STATE_TRANSFORM)
+			var at := body * PhysicsServer3D.body_get_shape_transform(r.rid, r.shape)
+			var size: Variant = PhysicsServer3D.shape_get_data(PhysicsServer3D.body_get_shape(r.rid, r.shape))
+			known[key] = "на %.1f м %s (%.1f, %.1f, %.1f)" % [a.distance_to(b) * i / 20.0, r.collider.name if r.collider else "?", at.origin.x, at.origin.y, at.origin.z]
+			if size is Vector3:
+				known[key] += " размер (%.1f, %.1f, %.1f)" % [size.x * 2, size.y * 2, size.z * 2]
+	return known.values()
+
+
+## путь к точке to в обход соседей: сетка 0,4 м, начало не ближе 4 м. Пусто: прохода нет
+func _around(to: Vector3, turn: Basis) -> Array:
+	const CELL := 0.4
+	var q := _capsule()
+	var space := player.get_world_3d().direct_space_state
+	var from := {Vector2i.ZERO: Vector2i.ZERO}
+	var list: Array[Vector2i] = [Vector2i.ZERO]
+	var n := 0
+	while n < list.size():
+		var c := list[n]
+		n += 1
+		if Vector2(c).length() * CELL >= 4.0:
+			var out := []
+			while c != Vector2i.ZERO:
+				out.append(to + turn * Vector3(c.x * CELL, 0, c.y * CELL))
+				c = from[c]
+			return out + [to]
+		for s: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+			var next := c + s
+			if from.has(next):
+				continue
+			q.transform = Transform3D(Basis(), to + turn * Vector3(next.x * CELL, 0.98, next.y * CELL))
+			if space.intersect_shape(q, 1).is_empty():
+				from[next] = c
+				list.append(next)
+	return []
