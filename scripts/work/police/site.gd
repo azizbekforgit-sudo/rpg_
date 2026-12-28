@@ -14,6 +14,10 @@ const DOOR_TIME := 0.45 ## с
 const GATE_NEAR := 13.0 ## м: шлагбаум видит машину
 const GATE_TIME := 1.1
 const GATE_UP := 82.0 ## градусов
+const BAND := [[0.045, 0.135, Color(0.05, 0.22, 0.62)], [-0.055, 0.035, Color(0.05, 0.5, 0.28)]] ## м от середины кузова: синяя и зелёная полосы
+const AWAY := 11.0 ## м/с: фургон уезжает
+const AWAY_FAR := 90.0 ## м от героя: исчез
+const AWAY_MOST := 60.0 ## с
 # ==============================
 
 var work: Node
@@ -34,6 +38,9 @@ var _gate_want := false
 var _lamps: Array[OmniLight3D] = []
 var _wait := 0.0
 var _dark := -1.0
+var _leaving: Array = [] ## [{car, path, sums, at, speed, time}]
+
+static var _stripes := {} ## вид машины + часть -> Mesh
 
 
 func _init() -> void:
@@ -113,6 +120,123 @@ func part(id: String) -> MeshInstance3D:
 	out.name = id
 	out.mesh = mesh
 	return out
+
+
+# ===== служебные машины =====
+
+const Convoy := preload("res://scripts/life/convoy.gd")
+
+
+## work.gd зовёт для машины смены
+func dress_car(car: Car) -> void:
+	stripe(car)
+
+
+## белый кузов и сине-зелёная полоса по бортам: полоса вырезана из самого кузова, поэтому лежит точно на нём
+static func stripe(car: Car) -> void:
+	car.paint(Color(0.95, 0.96, 0.97))
+	for part_: Node in car.model.get_children():
+		var mi := part_ as MeshInstance3D
+		if mi == null or not (mi.name == "Body" or String(mi.name).begins_with("Door")) or mi.has_node("Stripe"):
+			continue
+		var key := car.kind + String(mi.name)
+		if not _stripes.has(key):
+			_stripes[key] = _band_mesh(mi.mesh, mi.position)
+		if _stripes[key] != null:
+			var out := MeshInstance3D.new()
+			out.name = "Stripe"
+			out.mesh = _stripes[key]
+			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.add_child(out)
+
+
+static func _band_mesh(mesh: Mesh, at: Vector3) -> Mesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	for s in mesh.get_surface_count():
+		var old := mesh.surface_get_material(s)
+		if old and old.resource_name in ["Glass", "Headlight", "Taillight"]:
+			continue
+		var a := mesh.surface_get_arrays(s)
+		var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var list: Variant = a[Mesh.ARRAY_INDEX]
+		var count: int = list.size() if list != null and not list.is_empty() else points.size()
+		for i in range(0, count - 2, 3):
+			var tri: Array = [0, 1, 2].map(func(k: int) -> Vector3: return points[list[i + k]] if count != points.size() or (list != null and not list.is_empty()) else points[i + k])
+			var n: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
+			if absf(n.x) < 0.75 or signf(n.x) != signf(tri[0].x + at.x):
+				continue
+			for b: Array in BAND:
+				var cut := _between(tri, b[0] - at.y, b[1] - at.y)
+				for k in range(1, cut.size() - 1):
+					for v: Vector3 in [cut[0], cut[k], cut[k + 1]]:
+						tool.set_color(b[2])
+						tool.set_normal(n)
+						tool.add_vertex(v + n * 0.02)
+					any = true
+	if not any:
+		return null
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.roughness = 0.35
+	tool.set_material(paint)
+	return tool.commit()
+
+
+## часть треугольника между двумя высотами
+static func _between(tri: Array, low: float, high: float) -> Array:
+	for side: Array in [[low, 1.0], [high, -1.0]]:
+		var out := []
+		for i in tri.size():
+			var p: Vector3 = tri[i]
+			var q: Vector3 = tri[(i + 1) % tri.size()]
+			var dp: float = (p.y - side[0]) * side[1]
+			var dq: float = (q.y - side[0]) * side[1]
+			if dp >= 0.0:
+				out.append(p)
+			if dp * dq < 0.0:
+				out.append(p.lerp(q, dp / (dp - dq)))
+		tri = out
+	return tri
+
+
+## фургон с задержанными уезжает сам: задача уже кончилась
+func send_off(car: Car) -> void:
+	car.wake()
+	var look := -car.global_basis.z
+	for far: float in [320.0, 200.0, 120.0]:
+		var links: Array = Convoy.plan(car.global_position / U.STUD, look, (car.global_position + look * far) / U.STUD)
+		if links.is_empty():
+			continue
+		var path := Convoy.line(links, car.global_position / U.STUD, (car.global_position + look * far) / U.STUD)
+		if path.size() > 3:
+			_leaving.append({car = car, path = path, sums = Convoy.lengths(path), at = 0.0, speed = 0.0, time = 0.0})
+			return
+	work.leave_car(car)
+
+
+func _physics_process(dt: float) -> void:
+	for l: Dictionary in _leaving.duplicate():
+		if not is_instance_valid(l.car):
+			_leaving.erase(l)
+			continue
+		var car: Car = l.car
+		l.time += dt
+		var end: bool = l.at >= l.sums[-1] - 1.0
+		if end or l.time > AWAY_MOST or game.focus().global_position.distance_to(car.global_position) > AWAY_FAR:
+			_leaving.erase(l)
+			car.halt()
+			work.leave_car(car)
+			continue
+		l.speed = move_toward(l.speed, AWAY, dt * 3.0)
+		var p := Convoy.point(l.path, l.sums, l.at)
+		var off: Vector3 = p[0] - car.global_position
+		off.y = 0.0
+		if off.length() < 8.0:
+			l.at += l.speed * dt
+		Convoy.pull(car, p[1] * l.speed + (off * 1.2).limit_length(4.0), p[1])
 
 
 # ===== модели =====

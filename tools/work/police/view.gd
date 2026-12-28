@@ -4,7 +4,7 @@ extends SceneTree
 const SHOTS := {
 	police_1 = [Vector3(-30, 9.5, 47), Vector3(-6, 3.5, 6), 0.0],
 	police_2 = [Vector3(-24.5, 2.75, 5.4), Vector3(-15.5, 1.9, -1.2), 0.0],
-	police_3 = [Vector3(31, 7, 36), Vector3(2, 3.6, 8), 1.0],
+	police_3 = [Vector3(25.5, 2.6, 17.5), Vector3(17.5, 1.0, 10), 0.35],
 }
 
 
@@ -31,10 +31,10 @@ func _initialize() -> void:
 	ground.mesh = plane
 	ground.position = site.xf.origin
 	root.add_child(ground)
-	var car: Node3D = load("res://assets/cars/police.glb").instantiate()
-	car.scale = Vector3.ONE * 0.28
+	var car: Car = load("res://scripts/cars/car.gd").create("police")
 	site._root.add_child(car)
-	car.position = Vector3(19, 0.1, 10.6)
+	site.dress_car(car)
+	car.position = Vector3(19, 0.1 + car.height, 10.6)
 	car.rotation.y = PI
 	var cam := Camera3D.new()
 	cam.fov = 62
