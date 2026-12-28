@@ -33,6 +33,7 @@ const VAN_STOP := 9.0 ## м до задержанных: встал
 const LOAD_TIME := 10.0 ## с: столько грузят всех
 const HANDS_BACK := {LeftShoulder = Vector3(-34, 0, 15), RightShoulder = Vector3(-34, 0, -15), LeftElbow = Vector3(30, 0, 12), RightElbow = Vector3(30, 0, -12)}
 const HANDS_UP := {LeftShoulder = Vector3(160, 0, -8), RightShoulder = Vector3(160, 0, 8), LeftElbow = Vector3(18, 0, 0), RightElbow = Vector3(18, 0, 0)}
+const KID_HAND := {RightShoulder = Vector3(70, 0, 22), RightElbow = Vector3(20, 0, 0)}
 const HERO_LEADS := {LeftShoulder = Vector3(26, 0, -20), LeftElbow = Vector3(46, 0, 0)}
 const HERO_CUFFS := {LeftShoulder = Vector3(48, 0, 8), RightShoulder = Vector3(48, 0, -8), LeftElbow = Vector3(34, 0, 0), RightElbow = Vector3(34, 0, 0)}
 # ==============================
@@ -43,7 +44,7 @@ var game: Game
 var held := {} ## житель -> {state, time, car, seat, side, way}
 var hurt := {} ## кого герой уложил ударом
 var led := 0 ## кого ведёт герой
-var van := {} ## {car, path, sums, at, speed, state, time, cops}
+var van := {} ## {car, rail, state, time, cops, spot}
 var _cuffs := {} ## житель -> BoneAttachment3D
 
 
@@ -71,6 +72,12 @@ func yields(npc: int, on := true, quiet := false) -> void:
 		held[npc].quiet = quiet
 
 
+## ведём за руку без наручников: ребёнок
+func take_hand(npc: int) -> void:
+	held[npc] = {state = "stand", yields = false, time = 0.0, soft = true}
+	lead(npc)
+
+
 func state(npc: int) -> String:
 	return held.get(npc, {}).get("state", "")
 
@@ -93,7 +100,7 @@ func ask(pos: Vector3) -> Dictionary:
 	if held.values().any(func(h: Dictionary) -> bool: return h.state == "cuffing"):
 		return best
 	if led != 0:
-		if _at_desk(pos):
+		if _at_desk(pos) and not held[led].has("soft"):
 			return _row(pos, _npc(led).pos, "e_give", _give.bind(led))
 		var door: Variant = _door(pos)
 		return {} if door == null else _row(pos, door.at, "e_seat", _seat.bind(led, door))
@@ -106,7 +113,7 @@ func ask(pos: Vector3) -> Dictionary:
 		if can_cuff(npc) and far < REACH:
 			a = _row(pos, n.pos, "e_cuff", _cuff.bind(npc))
 		elif state(npc) == "stand" and far < REACH and van.is_empty():
-			a = _row(pos, n.pos, "e_lead", lead.bind(npc))
+			a = _row(pos, n.pos, "e_hand" if held[npc].has("soft") else "e_lead", lead.bind(npc))
 		elif state(npc) == "seated" and _can_unload(npc, pos):
 			a = _row(pos, n.pos, "e_out", _unload.bind(npc))
 			a.dist = minf(a.dist, 1.5)
@@ -375,7 +382,7 @@ func call_van() -> void:
 		return
 	let_stand()
 	var at := _middle()
-	van = {car = null, state = "wait", time = 0.0, at = 0.0, speed = VAN_SPEED * 0.6, cops = [], spot = at}
+	van = {car = null, state = "wait", time = 0.0, cops = [], spot = at, rail = null}
 	var cars := game.sys("cars")
 	if cars == null:
 		return
@@ -390,8 +397,8 @@ func call_van() -> void:
 		var p: Vector3 = way.path[0]
 		var u: Vector3 = way.path[1] - p
 		car = cars.spawn(VAN, p, _yaw(u), {color = Color.WHITE})
-		van.path = way.path
-		van.sums = way.sums
+		van.rail = PoliceRail.new()
+		van.rail.setup(game, car, way.path, VAN_SPEED)
 	car.set_meta("story_locked", true)
 	PoliceSite.stripe(car)
 	if car.extras and car.extras.has_siren(VAN):
@@ -464,21 +471,10 @@ func _step_van(dt: float) -> void:
 
 func _drive_van(car: Car, dt: float) -> void:
 	var there := _flat(car.global_position, van.spot) < VAN_STOP
-	if van.has("path"):
-		var left: float = van.sums[-1] - van.at
-		there = there or left < 2.0
-		var want := minf(VAN_SPEED, sqrt(maxf(0.0, left) * 5.0))
-		var p := Convoy.point(van.path, van.sums, van.at + 5.0)
-		if (Convoy.point(van.path, van.sums, van.at)[1] as Vector3).dot(p[1]) < 0.9:
-			want = minf(want, 5.0)
-		van.speed = move_toward(van.speed, want, dt * 5.0)
-		van.at = minf(van.at + van.speed * dt, van.sums[-1])
-		var q := Convoy.point(van.path, van.sums, van.at)
-		var off: Vector3 = q[0] - car.global_position
-		off.y = 0.0
-		if off.length() > 12.0: # затор: ждём его, а не едем дальше без машины
-			van.at = maxf(0.0, van.at - van.speed * dt)
-		Convoy.pull(car, q[1] * van.speed + (off * 1.2).limit_length(4.0), q[1])
+	var rail: PoliceRail = van.get("rail")
+	if rail:
+		rail.step(dt, minf(VAN_SPEED, sqrt(maxf(0.0, rail.left()) * 6.0)))
+		there = there or rail.left() < 1.5
 	else:
 		there = true
 	if van.time > VAN_MOST and not there:
@@ -613,12 +609,18 @@ func _process(_dt: float) -> void:
 		var s: Variant = people.view.shown(npc)
 		if s == null or not s.root.visible:
 			continue
-		var pose: Dictionary = HANDS_UP if up else HANDS_BACK
-		for joint: String in pose:
-			var b: int = s.skeleton.find_bone(joint)
-			s.skeleton.set_bone_pose_rotation(b, Quaternion(Basis.from_euler(pose[joint] * PI / 180.0, EULER_ORDER_XYZ)))
+		if held[npc].has("soft"):
+			if state(npc) == "led":
+				_bones(s.skeleton, KID_HAND)
+			continue
+		_bones(s.skeleton, HANDS_UP if up else HANDS_BACK)
 		if not up:
 			_put_cuffs(npc, s.skeleton)
+
+
+static func _bones(sk: Skeleton3D, pose: Dictionary) -> void:
+	for joint: String in pose:
+		sk.set_bone_pose_rotation(sk.find_bone(joint), Quaternion(Basis.from_euler(pose[joint] * PI / 180.0, EULER_ORDER_XYZ)))
 
 
 func _put_cuffs(npc: int, sk: Skeleton3D) -> void:

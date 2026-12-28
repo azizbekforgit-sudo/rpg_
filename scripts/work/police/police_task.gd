@@ -16,6 +16,7 @@ const DRIVE_LIMIT := 420.0 ## с на дорогу до участка
 
 var arrest: PoliceArrest
 var phase := "" ## до задержания у каждого своё, потом: cuffs, car, drive, unload, desk, van
+var gentle := true ## за побои платят половину; в драке с грабителями нет
 var price := 1.0 ## доля платы: побои, наезды
 var runner := {} ## {id, left, node, rest, time}
 var done_line := ""
@@ -243,7 +244,7 @@ func caught(_id: int, _beaten: bool) -> void:
 # ---------- в машину, на участок, дежурному ----------
 
 func _on_cuffed(id_: int) -> void:
-	if arrest.hurt.get(id_, false):
+	if gentle and arrest.hurt.get(id_, false):
 		price = minf(price, 0.5) # избил: половина
 	if arrest.held.size() > 1:
 		if arrest.all_cuffed():

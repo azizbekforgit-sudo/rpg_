@@ -1,0 +1,1510 @@
+{
+ "id": "police",
+ "title": {
+  "uz": "Politsiyachi",
+  "ru": "Полицейский"
+ },
+ "icon": "star",
+ "boss": {
+  "name": {
+   "uz": "Botir aka",
+   "ru": "Ботир-ака"
+  },
+  "look": "man_50",
+  "voice": "m3",
+  "at": [
+   -18.0,
+   0.9,
+   -1.25
+  ],
+  "yaw": 180
+ },
+ "cast": {
+  "debtor": {
+   "uz": "Qarzdor",
+   "ru": "Должник"
+  },
+  "robber": {
+   "uz": "Bosqinchi",
+   "ru": "Грабитель"
+  },
+  "seller": {
+   "uz": "Sotuvchi",
+   "ru": "Продавец"
+  },
+  "driver": {
+   "uz": "Haydovchi",
+   "ru": "Водитель"
+  },
+  "granny": {
+   "uz": "Buvi",
+   "ru": "Бабушка"
+  },
+  "thief": {
+   "uz": "O'g'ri",
+   "ru": "Вор"
+  },
+  "mum": {
+   "uz": "Ona",
+   "ru": "Мама"
+  },
+  "kid": {
+   "uz": "Bola",
+   "ru": "Ребёнок"
+  }
+ },
+ "car": {
+  "kind": "police",
+  "spots": [
+   [
+    16,
+    0.12,
+    10.6,
+    180
+   ],
+   [
+    19,
+    0.12,
+    10.6,
+    180
+   ],
+   [
+    22,
+    0.12,
+    10.6,
+    180
+   ],
+   [
+    25,
+    0.12,
+    10.6,
+    180
+   ],
+   [
+    28,
+    0.12,
+    10.6,
+    180
+   ],
+   [
+    31,
+    0.12,
+    10.6,
+    180
+   ]
+  ]
+ },
+ "dress": {
+  "hat": "cap_police",
+  "top": "#2b3f6b",
+  "legs": "#1c2333"
+ },
+ "ranks": [
+  {
+   "need": 0,
+   "uz": "Leytenant",
+   "ru": "Лейтенант"
+  },
+  {
+   "need": 6,
+   "uz": "Katta leytenant",
+   "ru": "Старший лейтенант"
+  },
+  {
+   "need": 18,
+   "uz": "Kapitan",
+   "ru": "Капитан"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "debtor",
+   "script": "res://scripts/work/police/debtor.gd",
+   "first": 1,
+   "rank": 1,
+   "pay": [
+    60000,
+    90000
+   ],
+   "variants": [
+    {
+     "id": "v1",
+     "at": [
+      -374.6,
+      1122.2
+     ],
+     "yaw": -1.95,
+     "look": "man_40",
+     "mode": "goes"
+    },
+    {
+     "id": "v2",
+     "at": [
+      -360.2,
+      830.3
+     ],
+     "yaw": -1.95,
+     "look": "man_60",
+     "mode": "argues"
+    },
+    {
+     "id": "v3",
+     "at": [
+      -569.7,
+      1200.6
+     ],
+     "yaw": 0.5,
+     "look": "man_20",
+     "mode": "runs"
+    },
+    {
+     "id": "v4",
+     "at": [
+      -212.5,
+      947.3
+     ],
+     "yaw": 1.2,
+     "look": "man_40",
+     "mode": "argues"
+    },
+    {
+     "id": "v5",
+     "at": [
+      -230.0,
+      1271.8
+     ],
+     "yaw": -0.37,
+     "look": "man_20",
+     "mode": "runs"
+    }
+   ],
+   "car": true,
+   "siren": false
+  },
+  {
+   "id": "shop_fight",
+   "script": "res://scripts/work/police/shop_fight.gd",
+   "first": 2,
+   "rank": 1,
+   "pay": [
+    80000,
+    120000
+   ],
+   "variants": [
+    {
+     "id": "v1",
+     "at": [
+      312.0,
+      124.1
+     ],
+     "out": [
+      -0.36,
+      -0.93
+     ],
+     "gang": 3,
+     "seller": "man_40"
+    },
+    {
+     "id": "v2",
+     "at": [
+      262.0,
+      423.9
+     ],
+     "out": [
+      -0.96,
+      0.3
+     ],
+     "gang": 3,
+     "seller": "man_60"
+    },
+    {
+     "id": "v3",
+     "at": [
+      1254.3,
+      -56.4
+     ],
+     "out": [
+      -0.3,
+      0.96
+     ],
+     "gang": 4,
+     "seller": "man_40"
+    },
+    {
+     "id": "v4",
+     "at": [
+      686.4,
+      1354.6
+     ],
+     "out": [
+      0.38,
+      0.92
+     ],
+     "gang": 4,
+     "seller": "man_60"
+    }
+   ],
+   "car": true
+  },
+  {
+   "id": "pursuit",
+   "script": "res://scripts/work/police/pursuit.gd",
+   "first": 3,
+   "rank": 1,
+   "pay": [
+    90000,
+    150000
+   ],
+   "variants": [
+    {
+     "id": "v1",
+     "kind": "coupe",
+     "color": "#8c1c1f",
+     "look": "man_20",
+     "loop": [
+      [
+       11.5,
+       689.9
+      ],
+      [
+       83.9,
+       876.9
+      ],
+      [
+       95.9,
+       1038.1
+      ],
+      [
+       18.9,
+       1144.4
+      ],
+      [
+       37.4,
+       1324.1
+      ],
+      [
+       155.0,
+       1285.0
+      ],
+      [
+       288.8,
+       1164.1
+      ],
+      [
+       462.8,
+       1097.9
+      ],
+      [
+       429.9,
+       926.9
+      ],
+      [
+       352.4,
+       728.8
+      ],
+      [
+       277.3,
+       531.1
+      ],
+      [
+       132.5,
+       530.9
+      ],
+      [
+       -17.9,
+       612.7
+      ]
+     ]
+    },
+    {
+     "id": "v2",
+     "kind": "sport_sedan",
+     "color": "#22262b",
+     "look": "man_40",
+     "loop": [
+      [
+       -671.2,
+       433.9
+      ],
+      [
+       -725.5,
+       260.0
+      ],
+      [
+       -571.8,
+       170.1
+      ],
+      [
+       -387.3,
+       99.8
+      ],
+      [
+       -215.4,
+       33.2
+      ],
+      [
+       -42.5,
+       -34.4
+      ],
+      [
+       69.0,
+       27.6
+      ],
+      [
+       140.1,
+       211.5
+      ],
+      [
+       211.2,
+       395.4
+      ],
+      [
+       165.1,
+       518.5
+      ],
+      [
+       -7.1,
+       586.1
+      ],
+      [
+       -192.0,
+       655.6
+      ],
+      [
+       -394.0,
+       732.6
+      ],
+      [
+       -546.8,
+       757.1
+      ],
+      [
+       -622.4,
+       561.8
+      ]
+     ]
+    },
+    {
+     "id": "v3",
+     "kind": "gentra",
+     "color": "#d9dcdf",
+     "look": "man_20",
+     "loop": [
+      [
+       -254.9,
+       41.3
+      ],
+      [
+       -424.0,
+       105.6
+      ],
+      [
+       -612.3,
+       178.0
+      ],
+      [
+       -740.4,
+       273.6
+      ],
+      [
+       -672.6,
+       452.8
+      ],
+      [
+       -594.7,
+       653.2
+      ],
+      [
+       -488.3,
+       768.7
+      ],
+      [
+       -299.5,
+       696.5
+      ],
+      [
+       -114.7,
+       626.8
+      ],
+      [
+       65.4,
+       556.9
+      ],
+      [
+       252.9,
+       484.9
+      ],
+      [
+       195.8,
+       317.5
+      ],
+      [
+       123.1,
+       131.7
+      ],
+      [
+       52.4,
+       -51.2
+      ],
+      [
+       -113.3,
+       -15.4
+      ]
+     ]
+    },
+    {
+     "id": "v4",
+     "kind": "krossover",
+     "color": "#1f3557",
+     "look": "man_40",
+     "loop": [
+      [
+       811.0,
+       964.3
+      ],
+      [
+       621.7,
+       1038.4
+      ],
+      [
+       498.8,
+       1140.9
+      ],
+      [
+       583.2,
+       1329.8
+      ],
+      [
+       739.2,
+       1445.2
+      ],
+      [
+       918.5,
+       1546.4
+      ],
+      [
+       1087.6,
+       1636.1
+      ],
+      [
+       1241.4,
+       1522.3
+      ],
+      [
+       1413.8,
+       1452.7
+      ],
+      [
+       1581.2,
+       1387.2
+      ],
+      [
+       1697.7,
+       1247.7
+      ],
+      [
+       1604.9,
+       1123.3
+      ],
+      [
+       1450.7,
+       1015.3
+      ],
+      [
+       1291.6,
+       905.7
+      ],
+      [
+       1117.2,
+       844.5
+      ],
+      [
+       947.1,
+       910.1
+      ]
+     ]
+    }
+   ],
+   "car": true
+  },
+  {
+   "id": "radar",
+   "script": "res://scripts/work/police/radar.gd",
+   "first": 0,
+   "rank": 2,
+   "pay": [
+    60000,
+    90000
+   ],
+   "variants": [
+    {
+     "id": "v1",
+     "at": [
+      -297.7,
+      701.3
+     ],
+     "from": [
+      -542.9,
+      789.9
+     ],
+     "to": [
+      -95.4,
+      619.6
+     ]
+    },
+    {
+     "id": "v2",
+     "at": [
+      123.7,
+      992.2
+     ],
+     "from": [
+      44.2,
+      775.8
+     ],
+     "to": [
+      206.7,
+      1195.8
+     ]
+    },
+    {
+     "id": "v3",
+     "at": [
+      -39.2,
+      604.1
+     ],
+     "from": [
+      -280.0,
+      689.1
+     ],
+     "to": [
+      181.4,
+      512.2
+     ]
+    }
+   ],
+   "car": true,
+   "siren": false
+  },
+  {
+   "id": "pickpocket",
+   "script": "res://scripts/work/police/pickpocket.gd",
+   "first": 0,
+   "rank": 2,
+   "pay": [
+    70000,
+    100000
+   ],
+   "variants": [
+    {
+     "id": "v1",
+     "at": [
+      535.0,
+      -311.0
+     ],
+     "walk": [
+      [
+       504.0,
+       -311.0
+      ],
+      [
+       543.0,
+       -331.0
+      ],
+      [
+       537.0,
+       -321.0
+      ]
+     ]
+    },
+    {
+     "id": "v2",
+     "at": [
+      702.0,
+      1358.0
+     ],
+     "walk": [
+      [
+       704.0,
+       1360.0
+      ],
+      [
+       664.0,
+       1281.0
+      ],
+      [
+       690.0,
+       1360.0
+      ]
+     ]
+    },
+    {
+     "id": "v3",
+     "at": [
+      48.0,
+      -152.0
+     ],
+     "walk": [
+      [
+       50.0,
+       -136.0
+      ],
+      [
+       46.0,
+       -148.0
+      ],
+      [
+       48.0,
+       -156.0
+      ]
+     ]
+    }
+   ],
+   "car": true,
+   "siren": false
+  },
+  {
+   "id": "lost_kid",
+   "script": "res://scripts/work/police/lost_kid.gd",
+   "first": 0,
+   "rank": 2,
+   "pay": [
+    50000,
+    70000
+   ],
+   "variants": [
+    {
+     "id": "v1",
+     "right": 1,
+     "kids": [
+      {
+       "look": "Jaden",
+       "at": [
+        -35,
+        -103
+       ]
+      },
+      {
+       "look": "Luka",
+       "at": [
+        -43,
+        -105
+       ]
+      },
+      {
+       "look": "Nico",
+       "at": [
+        -25,
+        -97
+       ]
+      }
+     ]
+    },
+    {
+     "id": "v2",
+     "right": 0,
+     "kids": [
+      {
+       "look": "Marisol",
+       "at": [
+        844,
+        406
+       ]
+      },
+      {
+       "look": "Chloe",
+       "at": [
+        856,
+        402
+       ]
+      },
+      {
+       "look": "Mei",
+       "at": [
+        842,
+        412
+       ]
+      }
+     ]
+    },
+    {
+     "id": "v3",
+     "right": 2,
+     "kids": [
+      {
+       "look": "Luka",
+       "at": [
+        140,
+        484
+       ]
+      },
+      {
+       "look": "Champ Charlie",
+       "at": [
+        148,
+        464
+       ]
+      },
+      {
+       "look": "Nico",
+       "at": [
+        140,
+        472
+       ]
+      }
+     ]
+    }
+   ],
+   "siren": false
+  },
+  {
+   "id": "escort",
+   "script": "res://scripts/work/police/escort.gd",
+   "first": 0,
+   "rank": 3,
+   "pay": [
+    90000,
+    130000
+   ],
+   "variants": [
+    {
+     "id": "v1",
+     "kind": "ambulance",
+     "road": [
+      [
+       -473.5,
+       966.2
+      ],
+      [
+       357.3,
+       1814.0
+      ]
+     ]
+    },
+    {
+     "id": "v2",
+     "kind": "wedding",
+     "road": [
+      [
+       259.1,
+       482.4
+      ],
+      [
+       947.5,
+       306.3
+      ]
+     ]
+    },
+    {
+     "id": "v3",
+     "kind": "ambulance",
+     "road": [
+      [
+       -267.9,
+       1317.0
+      ],
+      [
+       -5.5,
+       2160.6
+      ]
+     ]
+    },
+    {
+     "id": "v4",
+     "kind": "wedding",
+     "road": [
+      [
+       -95.4,
+       619.6
+      ],
+      [
+       947.5,
+       306.3
+      ]
+     ]
+    }
+   ],
+   "car": true
+  }
+ ],
+ "lines": {
+  "hire_1": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Assalomu alaykum, o'rtoq leytenant! Men Botir aka, uchastka boshlig'iman.",
+   "ru": "Ассалому алайкум, товарищ лейтенант! Я Ботир-ака, начальник участка."
+  },
+  "hire_2": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Tuman katta, odam kam. Qarzdorlar, o'g'rilar, poygachilar... hammasi bizda.",
+   "ru": "Район большой, людей мало. Должники, воры, гонщики... всё наше."
+  },
+  "hire_3": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Forma javonda, mashina hovlida. Odamlarga muloyim bo'l, uka. Omad!",
+   "ru": "Форма в шкафу, машина во дворе. С людьми помягче, ука. Удачи!"
+  },
+  "again": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Keldingmi, leytenant? Choy qaynadi, ish ham tayyor.",
+   "ru": "Пришёл, лейтенант? Чай вскипел, и работа готова."
+  },
+  "bye": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Rahmat, uka, tuman tinch. Uyga bor, dam ol!",
+   "ru": "Спасибо, ука, в районе тихо. Иди домой, отдыхай!"
+  },
+  "ban": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Uka, seni o'zingni qidirishyapti-ku! Formani yech, avval o'sha ishni hal qil.",
+   "ru": "Ука, да тебя самого ищут! Снимай форму, сначала это уладь."
+  },
+  "busy": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Avval boshlagan ishingni tugat, leytenant.",
+   "ru": "Сначала закончи начатое, лейтенант."
+  },
+  "refuse": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mayli, bu ishga boshqasini yuboraman.",
+   "ru": "Ладно, на это дело отправлю другого."
+  },
+  "hint": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Leytenant, qayerdasan? Xaritaga qara, joyni belgilab qo'yganman.",
+   "ru": "Лейтенант, ты где? Посмотри на карту, я место отметил."
+  },
+  "new_car": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Xizmat mashinasini nima qilding? Eh, uka... Hovlida boshqasi bor, pulini ushlayman.",
+   "ru": "Что ты сделал со служебной? Эх, ука... Во дворе есть другая, деньги удержу."
+  },
+  "free": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yaxshi, dam ol. Kerak bo'lsam, shu yerdaman.",
+   "ru": "Хорошо, отдыхай. Понадоблюсь, я здесь."
+  },
+  "thanks_1": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Barakalla, leytenant! Toza ish.",
+   "ru": "Молодец, лейтенант! Чистая работа."
+  },
+  "thanks_2": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qoyil, uka! Ota-onangga rahmat.",
+   "ru": "Здорово, ука! Спасибо твоим родителям."
+  },
+  "thanks_3": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mana shunaqa ishlash kerak! Pulingni ol.",
+   "ru": "Вот так и надо работать! Держи деньги."
+  },
+  "rank_2": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Tabriklayman, endi katta leytenantsan! Radar ham, bozor ham senga.",
+   "ru": "Поздравляю, теперь ты старший лейтенант! И радар, и базар твои."
+  },
+  "rank_3": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "O'rtoq kapitan! Endi kortejlarni ham o'zing boshlab yurasan.",
+   "ru": "Товарищ капитан! Теперь и колонны водишь сам."
+  },
+  "brief_debtor": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Bir qarzdor olti oydan beri yashirinib yuribdi. Telefonini GPS bo'yicha topdik, bor, olib kel.",
+   "ru": "Один должник полгода прячется. Телефон нашли по GPS, съезди и привези."
+  },
+  "brief_shop_fight": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Do'konda niqobli bolalar to'polon qilyapti! Tez yetib bor, ehtiyot bo'l.",
+   "ru": "В магазине ребята в масках буянят! Езжай скорее, осторожней там."
+  },
+  "brief_pursuit": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qochoqning mashinasini topdik. Sekin yaqinlash, sezsa qochadi!",
+   "ru": "Нашли машину беглеца. Подъезжай тихо, заметит и рванёт!"
+  },
+  "brief_radar": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Yo'lda uchib yurishibdi. Tayoqchani ol, beshta qoidabuzarni to'xtat.",
+   "ru": "На дороге летают. Возьми жезл и останови пятерых нарушителей."
+  },
+  "brief_pickpocket": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Bozorda karmonchi paydo bo'libdi. Piyoda aylanib chiq, qulog'ing ding bo'lsin.",
+   "ru": "На базаре завёлся карманник. Обойди пешком и держи ухо востро."
+  },
+  "brief_lost_kid": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Bir ona yig'lab turibdi, bolasi yo'qolibdi. Chiq, gaplash.",
+   "ru": "Там мама плачет, ребёнок потерялся. Выйди, поговори с ней."
+  },
+  "brief_escort": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Kolonnani kuzatib borasan. Sirenani yoq, oldinda yur, uzoqlashib ketma.",
+   "ru": "Проводишь колонну. Включи сирену, держись впереди и не отрывайся."
+  },
+  "down": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Leytenant, tirikmisan? Dam ol, qolganini biz qilamiz.",
+   "ru": "Лейтенант, живой? Отдыхай, остальное мы сами."
+  },
+  "busted": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "O'zimiznikilar seni ushlabdi-ya! Uyat bo'ldi, uka.",
+   "ru": "Свои же тебя и взяли! Стыдно вышло, ука."
+  },
+  "far": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qayoqqa ketding, leytenant? Bo'ldi, boshqa ekipaj boradi.",
+   "ru": "Ты куда уехал, лейтенант? Всё, поедет другой экипаж."
+  },
+  "car_lost": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Mashina yo'q, ish ham yo'q. Qaytib kel.",
+   "ru": "Нет машины, нет и дела. Возвращайся."
+  },
+  "timeout": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Vaqt ketdi, uka. Qilganingga yozib qo'yaman.",
+   "ru": "Время вышло, ука. Запишу за то, что успел."
+  },
+  "escaped": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qochib ketdi-ya! Eh, leytenant... Moshinani o'rganish kerak.",
+   "ru": "Ушёл ведь! Эх, лейтенант... Водить учиться надо."
+  },
+  "radar_none": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Bittasini ham to'xtatmabsan-ku! Yo'lga qarab turdingmi o'zi?",
+   "ru": "Ты же ни одного не остановил! Ты на дорогу-то смотрел?"
+  },
+  "escort_lost": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Kolonna orqada qolib ketdi. Bunday kuzatish bo'lmaydi, uka.",
+   "ru": "Колонна отстала. Так не сопровождают, ука."
+  },
+  "to_station": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qabul qildim. Orqaga o'tqaz, uchastkaga olib kel.",
+   "ru": "Принял. Сажай назад и вези на участок."
+  },
+  "backup": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Furgon yo'lda, hozir yetib boradi. Joyingdan qimirlama!",
+   "ru": "Фургон уже едет, сейчас будет. Стой на месте!"
+  },
+  "debt_ask": {
+   "who": "player",
+   "voice": "player",
+   "uz": "Assalomu alaykum. Politsiya. Hujjatingizni ko'rsam maylimi?",
+   "ru": "Ассалому алайкум. Полиция. Можно ваши документы?"
+  },
+  "debt_law": {
+   "who": "player",
+   "voice": "player",
+   "uz": "Qarz bor, sud qarori bor. Uchastkaga boramiz, aka.",
+   "ru": "Долг есть, решение суда есть. Поедем на участок, ака."
+  },
+  "debt_insist": {
+   "who": "player",
+   "voice": "player",
+   "uz": "Aka, tortishmaylik. Bolalar qarab turibdi.",
+   "ru": "Ака, не будем спорить. Дети смотрят."
+  },
+  "debt_v1_1": {
+   "who": "debtor",
+   "voice": "m2",
+   "uz": "Voy, uka... Bilardim kelishingizni. Oyligim kechikdi-da.",
+   "ru": "Ох, ука... Знал, что придёте. Зарплату задержали."
+  },
+  "debt_v1_2": {
+   "who": "debtor",
+   "voice": "m2",
+   "uz": "Mayli, boraman. Faqat xotinimga aytmang, xo'pmi?",
+   "ru": "Ладно, поеду. Только жене не говорите, хорошо?"
+  },
+  "debt_v2_1": {
+   "who": "debtor",
+   "voice": "m5",
+   "uz": "Qanaqa qarz, bolam? Men hech kimdan bir so'm ham olmaganman!",
+   "ru": "Какой долг, сынок? Я ни у кого ни сума не брал!"
+  },
+  "debt_v2_2": {
+   "who": "debtor",
+   "voice": "m5",
+   "uz": "Yo'q, hech qayoqqa bormayman! Choyim sovib qoladi.",
+   "ru": "Нет, никуда не поеду! У меня чай стынет."
+  },
+  "debt_v2_3": {
+   "who": "debtor",
+   "voice": "m5",
+   "uz": "Xo'p, xo'p, bolam. Lekin choy sizdan!",
+   "ru": "Ладно, ладно, сынок. Но чай с вас!"
+  },
+  "debt_v3_1": {
+   "who": "debtor",
+   "voice": "m1",
+   "uz": "Men... men emasman, aka! Bu akamning telefoni!",
+   "ru": "Я... это не я, ака! Это телефон брата!"
+  },
+  "debt_v3_2": {
+   "who": "debtor",
+   "voice": "m1",
+   "uz": "Kechirasiz, shoshib turibman!",
+   "ru": "Извините, я спешу!"
+  },
+  "debt_v3_3": {
+   "who": "debtor",
+   "voice": "m1",
+   "uz": "Bo'ldi, bo'ldi, taslimman! Nafasim qolmadi...",
+   "ru": "Всё, всё, сдаюсь! Дышать нечем..."
+  },
+  "debt_v4_1": {
+   "who": "debtor",
+   "voice": "m4",
+   "uz": "Ha, qarzim bor. Kimda yo'q hozir, leytenant?",
+   "ru": "Да, есть долг. У кого его сейчас нет, лейтенант?"
+  },
+  "debt_v4_2": {
+   "who": "debtor",
+   "voice": "m4",
+   "uz": "Ertaga o'zim boraman, rost! Bugun futbol bor.",
+   "ru": "Завтра сам приду, правда! Сегодня футбол."
+  },
+  "debt_v4_3": {
+   "who": "debtor",
+   "voice": "m4",
+   "uz": "Eh, mayli. Hisobini radiodan eshitarman.",
+   "ru": "Эх, ладно. Счёт по радио послушаю."
+  },
+  "debt_v5_1": {
+   "who": "debtor",
+   "voice": "m2",
+   "uz": "GPS? Telefonni o'chirib qo'yishim kerak ekan-da...",
+   "ru": "GPS? Надо было телефон выключить..."
+  },
+  "debt_v5_2": {
+   "who": "debtor",
+   "voice": "m2",
+   "uz": "Avval yetib oling, o'rtoq leytenant!",
+   "ru": "Сначала догоните, товарищ лейтенант!"
+  },
+  "debt_v5_3": {
+   "who": "debtor",
+   "voice": "m2",
+   "uz": "Voy, belim... Zo'r chopar ekansiz, uka.",
+   "ru": "Ой, спина... Хорошо бегаете, ука."
+  },
+  "rob_1": {
+   "who": "robber",
+   "voice": "m4",
+   "uz": "Bir o'zingmisan, ment? Qani, kel-chi!",
+   "ru": "Ты один, мент? А ну, иди сюда!"
+  },
+  "rob_2": {
+   "who": "robber",
+   "voice": "m4",
+   "uz": "Yigitlar, o'rab oling uni!",
+   "ru": "Ребята, окружай его!"
+  },
+  "rob_3": {
+   "who": "robber",
+   "voice": "m4",
+   "uz": "Aralashma, bo'lmasa pushaymon qilasan!",
+   "ru": "Не лезь, а то пожалеешь!"
+  },
+  "seller_thanks": {
+   "who": "seller",
+   "voice": "m5",
+   "uz": "Umringizdan baraka toping, uka! Do'konga kiring, choy damlab qo'yaman.",
+   "ru": "Дай вам бог здоровья, ука! Заходите в магазин, чай заварю."
+  },
+  "chase_go": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qochdi! Orqasidan, leytenant! Odamlarga ehtiyot bo'l!",
+   "ru": "Рванул! За ним, лейтенант! Людей береги!"
+  },
+  "chase_got": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Qisib qo'yding, zo'r! Kishanla uni.",
+   "ru": "Прижал, отлично! Надевай наручники."
+  },
+  "chase_stall": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Motori o'chib qoldi, omading bor ekan! Ushla!",
+   "ru": "У него мотор заглох, повезло тебе! Бери его!"
+  },
+  "radar_start": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Oltmishdan oshganini to'xtat. Halol haydovchini bezovta qilma!",
+   "ru": "Останавливай тех, кто быстрее шестидесяти. Честных не трогай!"
+  },
+  "radar_stop": {
+   "who": "player",
+   "voice": "player",
+   "uz": "Assalomu alaykum. Tezlikni oshirdingiz, aka.",
+   "ru": "Ассалому алайкум. Скорость превысили, ака."
+  },
+  "radar_bad_1": {
+   "who": "driver",
+   "voice": "m1",
+   "uz": "Aka, to'yga kech qolyapman, tushuning!",
+   "ru": "Ака, на свадьбу опаздываю, поймите!"
+  },
+  "radar_bad_2": {
+   "who": "driver",
+   "voice": "m2",
+   "uz": "Rostdanmi? Spidometrim buzuq edi...",
+   "ru": "Правда? У меня спидометр сломан..."
+  },
+  "radar_bad_3": {
+   "who": "driver",
+   "voice": "m4",
+   "uz": "Uka, osh sovib qoladi-da!",
+   "ru": "Ука, плов же стынет!"
+  },
+  "radar_bad_4": {
+   "who": "driver",
+   "voice": "m5",
+   "uz": "Kechir, bolam, radioda yaxshi qo'shiq edi.",
+   "ru": "Прости, сынок, песня по радио хорошая была."
+  },
+  "radar_ok_1": {
+   "who": "driver",
+   "voice": "m2",
+   "uz": "Leytenant, men ellikda ketyapman-ku!",
+   "ru": "Лейтенант, я же пятьдесят еду!"
+  },
+  "radar_ok_2": {
+   "who": "driver",
+   "voice": "m5",
+   "uz": "Bolam, qirq yildan beri haydayman, bitta ham jarimam yo'q!",
+   "ru": "Сынок, я сорок лет за рулём, ни одного штрафа!"
+  },
+  "radar_sorry": {
+   "who": "player",
+   "voice": "player",
+   "uz": "Uzr, aka, xato bo'libdi. Oq yo'l!",
+   "ru": "Извините, ака, ошибка вышла. Счастливого пути!"
+  },
+  "radar_fine": {
+   "who": "player",
+   "voice": "player",
+   "uz": "Mana jarima qog'ozi. Shoshmang, uyda kutishyapti.",
+   "ru": "Вот квитанция. Не спешите, вас дома ждут."
+  },
+  "thief_cry": {
+   "who": "granny",
+   "voice": "f3",
+   "uz": "O'g'ri! Ushlang uni! Hamyonimni olib qochdi!",
+   "ru": "Вор! Держите его! Кошелёк мой унёс!"
+  },
+  "thief_got": {
+   "who": "thief",
+   "voice": "m1",
+   "uz": "Bo'ldi, aka, urmang! Mana hamyon, mana!",
+   "ru": "Всё, ака, не бейте! Вот кошелёк, вот!"
+  },
+  "thief_thanks": {
+   "who": "granny",
+   "voice": "f3",
+   "uz": "Voy, bolam, pensiyam edi-ya! Baraka top, mana senga olma.",
+   "ru": "Ой, сынок, там же пенсия! Дай бог здоровья, вот тебе яблоко."
+  },
+  "kid_mum_1": {
+   "who": "mum",
+   "voice": "f1",
+   "uz": "O'rtoq leytenant, yordam bering! Bolam parkda yo'qolib qoldi!",
+   "ru": "Товарищ лейтенант, помогите! Ребёнок в парке потерялся!"
+  },
+  "kid_v1": {
+   "who": "mum",
+   "voice": "f1",
+   "uz": "O'g'lim boshdan oyoq to'q sariq kiyingan, apelsinga o'xshaydi.",
+   "ru": "Сын с головы до ног в оранжевом, как апельсин."
+  },
+  "kid_v2": {
+   "who": "mum",
+   "voice": "f1",
+   "uz": "Qizim sariq ko'ylakda, shimi esa qora.",
+   "ru": "Дочка в жёлтой кофте, а штаны тёмные."
+  },
+  "kid_v3": {
+   "who": "mum",
+   "voice": "f1",
+   "uz": "O'g'limning ko'ylagi havorang, shimi esa to'q sariq.",
+   "ru": "У сына кофта бирюзовая, а штаны оранжевые."
+  },
+  "kid_promise": {
+   "who": "player",
+   "voice": "player",
+   "uz": "Xavotir olmang, opa. Hozir topib kelaman.",
+   "ru": "Не волнуйтесь, опа. Сейчас найду."
+  },
+  "kid_wrong_1": {
+   "who": "kid",
+   "voice": "f1",
+   "uz": "Yo'q, amaki, onam hov ana o'tiribdi!",
+   "ru": "Нет, дядя, моя мама вон там сидит!"
+  },
+  "kid_wrong_2": {
+   "who": "kid",
+   "voice": "f1",
+   "uz": "Men yo'qolmaganman, bekinmachoq o'ynayapman!",
+   "ru": "Я не потерялся, я в прятки играю!"
+  },
+  "kid_ask": {
+   "who": "player",
+   "voice": "player",
+   "uz": "Salom, polvon! Onang seni qidiryapti. Ketdikmi?",
+   "ru": "Привет, богатырь! Тебя мама ищет. Пойдём?"
+  },
+  "kid_yes": {
+   "who": "kid",
+   "voice": "f1",
+   "uz": "Rostdanmi? Politsiya mashinasida-ya? Ketdik!",
+   "ru": "Правда? На полицейской машине? Пошли!"
+  },
+  "kid_mama": {
+   "who": "kid",
+   "voice": "f1",
+   "uz": "Oyijon! Men politsiya mashinasida keldim!",
+   "ru": "Мамочка! Я на полицейской машине приехал!"
+  },
+  "kid_thanks": {
+   "who": "mum",
+   "voice": "f1",
+   "uz": "Jonim bolam! Rahmat sizga, uka, umringizdan baraka toping!",
+   "ru": "Родной мой! Спасибо вам, ука, дай вам бог здоровья!"
+  },
+  "escort_go": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Oldinga o't, sirenani yoq. Kolonna orqangdan boradi.",
+   "ru": "Выходи вперёд, включай сирену. Колонна пойдёт за тобой."
+  },
+  "escort_slow": {
+   "who": "boss",
+   "voice": "m3",
+   "uz": "Sekinroq, leytenant! Kolonna orqada qolyapti.",
+   "ru": "Потише, лейтенант! Колонна отстаёт."
+  },
+  "escort_thanks_ambulance": {
+   "who": "driver",
+   "voice": "m2",
+   "uz": "Ulgurdik! Rahmat, uka, bir odamning joniga ora kirdingiz.",
+   "ru": "Успели! Спасибо, ука, вы человеку жизнь спасли."
+  },
+  "escort_thanks_wedding": {
+   "who": "driver",
+   "voice": "m4",
+   "uz": "Rahmat, o'rtoq kapitan! To'yga kiring, osh tayyor!",
+   "ru": "Спасибо, товарищ капитан! Заходите на свадьбу, плов готов!"
+  },
+  "e_cuff": {
+   "uz": "Kishan taqish",
+   "ru": "Надеть наручники"
+  },
+  "e_lead": {
+   "uz": "Olib ketish",
+   "ru": "Повести"
+  },
+  "e_seat": {
+   "uz": "Orqaga o'tqazish",
+   "ru": "Посадить назад"
+  },
+  "e_out": {
+   "uz": "Mashinadan tushirish",
+   "ru": "Вывести из машины"
+  },
+  "e_give": {
+   "uz": "Navbatchiga topshirish",
+   "ru": "Сдать дежурному"
+  },
+  "e_grab": {
+   "uz": "Ushlash",
+   "ru": "Схватить"
+  },
+  "e_talk": {
+   "uz": "Gaplashish",
+   "ru": "Поговорить"
+  },
+  "e_insist": {
+   "uz": "Qattiq turish",
+   "ru": "Настоять"
+  },
+  "e_wave": {
+   "uz": "To'xtatish",
+   "ru": "Остановить жезлом"
+  },
+  "e_fine": {
+   "uz": "Jarima yozish",
+   "ru": "Выписать штраф"
+  },
+  "e_wallet": {
+   "uz": "Hamyonni berish",
+   "ru": "Отдать кошелёк"
+  },
+  "e_kid": {
+   "uz": "Boladan so'rash",
+   "ru": "Спросить ребёнка"
+  },
+  "e_hand": {
+   "uz": "Qo'lidan ushlash",
+   "ru": "Взять за руку"
+  },
+  "g_go": {
+   "uz": "GPS nuqtasiga bor",
+   "ru": "Езжай к точке GPS"
+  },
+  "g_meet": {
+   "uz": "Qarzdorni top va gaplash",
+   "ru": "Найди должника и поговори"
+  },
+  "g_talk": {
+   "uz": "Gaplashyapsan",
+   "ru": "Идёт разговор"
+  },
+  "g_insist": {
+   "uz": "Yana bir bor ayt",
+   "ru": "Скажи ещё раз"
+  },
+  "g_run": {
+   "uz": "Qochdi! Yetib ol",
+   "ru": "Убегает! Догони"
+  },
+  "g_cuff": {
+   "uz": "Kishan taq",
+   "ru": "Надень наручники"
+  },
+  "g_take": {
+   "uz": "Uni yoningga ol",
+   "ru": "Возьми его под руку"
+  },
+  "g_to_car": {
+   "uz": "Xizmat mashinasiga olib bor",
+   "ru": "Веди к служебной машине"
+  },
+  "g_station": {
+   "uz": "Uchastkaga olib bor",
+   "ru": "Вези на участок"
+  },
+  "g_desk": {
+   "uz": "Navbatchining oldiga olib kir",
+   "ru": "Веди к стойке дежурного"
+  },
+  "g_shop": {
+   "uz": "Do'konga yetib bor",
+   "ru": "Езжай к магазину"
+  },
+  "g_gang": {
+   "uz": "Mashinadan tush, ular eshik oldida",
+   "ru": "Выйди из машины, они у крыльца"
+  },
+  "g_fight": {
+   "uz": "Bosqinchilarni yotqiz",
+   "ru": "Уложи грабителей"
+  },
+  "g_cuff_all": {
+   "uz": "Hammasiga kishan taq",
+   "ru": "Надень наручники на всех"
+  },
+  "g_pursuit": {
+   "uz": "Qochoqning mashinasiga yaqinlash",
+   "ru": "Подъезжай к машине беглеца"
+  },
+  "g_chase": {
+   "uz": "Quvib yet va qisib qo'y",
+   "ru": "Догони и прижми"
+  },
+  "g_radar_go": {
+   "uz": "Yo'l bo'yidagi postga bor",
+   "ru": "Езжай на пост у дороги"
+  },
+  "g_radar": {
+   "uz": "60 dan oshganlarni to'xtat",
+   "ru": "Останови тех, кто быстрее 60"
+  },
+  "g_bazaar": {
+   "uz": "Bozorga bor",
+   "ru": "Езжай на базар"
+  },
+  "g_patrol": {
+   "uz": "Bozorni piyoda aylan",
+   "ru": "Обойди базар пешком"
+  },
+  "g_thief": {
+   "uz": "O'g'rini ushla",
+   "ru": "Догони вора"
+  },
+  "g_wallet": {
+   "uz": "Hamyonni buviga ber",
+   "ru": "Верни кошелёк бабушке"
+  },
+  "g_mum": {
+   "uz": "Onasi bilan gaplash",
+   "ru": "Поговори с мамой"
+  },
+  "g_kid_go": {
+   "uz": "Parkka bor",
+   "ru": "Езжай в парк"
+  },
+  "g_kid_look": {
+   "uz": "Kiyimiga qarab bolani top",
+   "ru": "Найди ребёнка по одежде"
+  },
+  "g_kid_take": {
+   "uz": "Bolaning qo'lidan ushla",
+   "ru": "Возьми ребёнка за руку"
+  },
+  "g_kid_home": {
+   "uz": "Bolani onasiga olib bor",
+   "ru": "Отведи ребёнка к маме"
+  },
+  "g_escort_go": {
+   "uz": "Kolonnaga yaqinlash",
+   "ru": "Подъезжай к колонне"
+  },
+  "g_escort": {
+   "uz": "Oldinda bor, 80 metrdan uzoqlashma",
+   "ru": "Веди колонну, не дальше 80 м"
+  }
+ }
+}

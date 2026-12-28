@@ -38,7 +38,7 @@ var _gate_want := false
 var _lamps: Array[OmniLight3D] = []
 var _wait := 0.0
 var _dark := -1.0
-var _leaving: Array = [] ## [{car, path, sums, at, speed, time}]
+var _leaving: Array = [] ## [{rail, time}]
 
 static var _stripes := {} ## вид машины + часть -> Mesh
 
@@ -204,39 +204,32 @@ static func _between(tri: Array, low: float, high: float) -> Array:
 
 ## фургон с задержанными уезжает сам: задача уже кончилась
 func send_off(car: Car) -> void:
-	car.wake()
 	var look := -car.global_basis.z
 	for far: float in [320.0, 200.0, 120.0]:
 		var links: Array = Convoy.plan(car.global_position / U.STUD, look, (car.global_position + look * far) / U.STUD)
 		if links.is_empty():
 			continue
 		var path := Convoy.line(links, car.global_position / U.STUD, (car.global_position + look * far) / U.STUD)
-		if path.size() > 3:
-			_leaving.append({car = car, path = path, sums = Convoy.lengths(path), at = 0.0, speed = 0.0, time = 0.0})
+		var rail := PoliceRail.new()
+		if path.size() > 3 and rail.setup(game, car, path, AWAY):
+			_leaving.append({rail = rail, time = 0.0})
 			return
 	work.leave_car(car)
 
 
 func _physics_process(dt: float) -> void:
 	for l: Dictionary in _leaving.duplicate():
-		if not is_instance_valid(l.car):
+		var rail: PoliceRail = l.rail
+		if not is_instance_valid(rail.car):
 			_leaving.erase(l)
 			continue
-		var car: Car = l.car
 		l.time += dt
-		var end: bool = l.at >= l.sums[-1] - 1.0
-		if end or l.time > AWAY_MOST or game.focus().global_position.distance_to(car.global_position) > AWAY_FAR:
+		if rail.left() < 1.0 or l.time > AWAY_MOST or game.focus().global_position.distance_to(rail.car.global_position) > AWAY_FAR:
 			_leaving.erase(l)
-			car.halt()
-			work.leave_car(car)
+			rail.car.halt()
+			work.leave_car(rail.car)
 			continue
-		l.speed = move_toward(l.speed, AWAY, dt * 3.0)
-		var p := Convoy.point(l.path, l.sums, l.at)
-		var off: Vector3 = p[0] - car.global_position
-		off.y = 0.0
-		if off.length() < 8.0:
-			l.at += l.speed * dt
-		Convoy.pull(car, p[1] * l.speed + (off * 1.2).limit_length(4.0), p[1])
+		rail.step(dt, AWAY)
 
 
 # ===== модели =====
