@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Проверка новых домов по числам, по всем домам из assets/blocks/places.json.
-  python tools/port/blocks_check.py [другой places.json] [папка с копией assets]
+  python tools/port/blocks_check.py [другой places.json] [папка с копией assets] [--own | --new]
+  --own: только высокие дома Умара (тип U, own_houses.py), --new: только новые модели; без ключа всё
 Нужна чистая карта в tools/port/streets_lib/cache (её делает build_streets.py). Печатает BLOCKS_OK или список и код 1."""
 import json, math, pathlib, pickle, re, struct, sys, collections
 for _s in (sys.stdout, sys.stderr): _s.reconfigure(encoding='utf-8', errors='replace')
@@ -90,11 +91,119 @@ def body_box(h):
     return shapely.union_all([body] + [rect(h, s * half, s * (half + TOWER_W), w - TOWER_D, w) for s in ends(h)])
 
 
+def plan(a, form):
+    """детали сверху; круглые в плане кругом"""
+    p = shapely.polygons(outline(a)[0]); up = np.hypot(a[:, 5], a[:, 6]) < .02 * np.abs(a[:, 4])      # ось цилиндра это местная X
+    for k in np.flatnonzero((form == 1) & up):
+        p[k] = shapely.Point(a[k, 3], a[k, 11]).buffer(math.hypot(a[k, 1], a[k, 9]) / 2)
+    return p
+
+
+def report(bad, near_by):
+    for k, v in near_by.items():
+        print(f'сосед вплотную, не ошибка: {k}: {len(v)}')
+        for line in v[:20]:
+            print('  ' + line)
+    if not bad:
+        print('BLOCKS_OK'); return
+    for k, v in bad.items():
+        print(f'\n{k}: {len(v)}')
+        for line in v[:20]:
+            print('  ' + line)
+    print(f'\nBLOCKS_BAD {sum(map(len, bad.values()))}')
+    raise SystemExit(1)
+
+
+def own_check(folder, H, bad, near_by):
+    """дома Умара (U): подъезды и окна по готовым кускам карты и own.json"""
+    from own_houses import World, LOW, H as FLOOR, SW, SD, FRONT, WINDOW, FAR, FINE
+    from scipy.spatial import cKDTree
+    U = {h['id']: h for h in H if h['type'] == 'U'}
+    for h in H:
+        if h['type'] in ('G7', 'N'):
+            bad['дом Умара заменён моделью'].append(h['id'])
+        elif h['type'] != 'U':
+            for o in U.values():
+                if math.dist((o['x'], o['z']), (h['x'], h['z'])) < 90 and rect(h, -h['length'] / 2 + .5, h['length'] / 2 - .5, -h['width'] / 2 + .5, h['width'] / 2 - .5).intersection(
+                        rect(o, -o['length'] / 2 + .5, o['length'] / 2 - .5, -o['width'] / 2 + .5, o['width'] / 2 - .5)).area > 4:
+                    a = rect(h, -h['length'] / 2, h['length'] / 2, -h['width'] / 2, h['width'] / 2).intersection(rect(o, -o['length'] / 2, o['length'] / 2, -o['width'] / 2, o['width'] / 2)).area
+                    (bad if a > .3 * o['length'] * o['width'] else near_by)['модель стоит на доме Умара'].append(f'{o["id"]}: {h["type"]} {h["id"]}, общих {a:.0f} м²')      # дома стояли внахлёст и у Умара
+    f = folder / 'blocks/own.json'
+    if not f.exists():
+        if U:
+            bad['нет own.json, его пишет own_houses.py'].append(str(f))
+        return
+    own = [r for c in json.load(open(f, encoding='utf-8'))['cells'].values() for r in c]
+    for i in set(U) ^ {r['id'] for r in own}:
+        bad['дом есть только в одном файле (places.json, own.json)'].append(i)
+    W = World(folder); live = np.flatnonzero(~W.dead); R, lod = W.R[live], W.lod[live]
+    glass = W.c[live] == W.cl.index('glass'); solid = W.S[~W.sdead]; forms = (W.sh[live][lod != FAR], W.ssh[~W.sdead])
+    street = pickle.load(open(CACHE / 'street.pkl', 'rb')); road = street['road']; shapely.prepare(road)
+    sets = [(R[lod != FAR], 'деталь'), (solid, 'столкновение')]
+    trees = []
+    for a, _ in sets:
+        w = np.maximum(np.abs(a[:, 0:3]).sum(1), np.abs(a[:, 8:11]).sum(1)); trees.append((cKDTree(a[:, [3, 11]]), np.flatnonzero(w > 9)))
+    count = 0
+    for r in own:
+        half, w = r['length'] / 2, r['width'] / 2; near = []
+        for (a, _), form, (t, long) in zip(sets, forms, trees):
+            i = np.union1d(np.array(t.query_ball_point((r['x'], r['z']), math.hypot(half, w) + 11), int), long[np.hypot(a[long, 3] - r['x'], a[long, 11] - r['z']) < half + 110])
+            a = a[i]; tall = np.abs(a[:, 4:7]).sum(1) / 2; poly = plan(a, form[i]); near.append((a, a[:, 7] - tall, a[:, 7] + tall, poly, shapely.STRtree(poly)))
+        if not r['shafts']:
+            bad['дом Умара без подъезда'].append(r['id'])
+        for q in r['shafts']:
+            count += 1; tag = f'{r["id"]} подъезд {q["no"]}'; g = {**r, 'yard': q['side']}; x = q['x'] * q['side']      # rect: местная X смотрит вдоль двора
+            door = (q['x'] + q['side'] * (.61 if q['mirror'] else -.61)) * q['side']; y = r['y']; top = y + LOW + FLOOR * q['floors']
+            if abs(q['x']) + SW / 2 > half + .01 or SD > r['width']:
+                bad['шахта выходит из дома'].append(tag)
+            a, low, high, poly, tree = near[0]
+            spot = rect(g, door - .05, door + .05, w + 1.6, w + 1.7).centroid
+            under = [high[j] for j in tree.query(spot, 'intersects') if high[j] < y + .35]
+            if shapely.contains(street['street'], spot) and not road.contains(spot):
+                under.append(STREET_Y)
+            if not -.12 <= y - max(under, default=0) <= .2 + 1e-3:
+                bad['дверь не на уровне земли'].append(f'{tag}: дверь {y:.2f}, земля {max(under, default=0):.2f}')
+            if road.contains(spot):
+                bad['дверь на дорогу'].append(tag)
+            mid = rect(g, x - .05, x + .05, w - SD / 2 - .05, w - SD / 2 + .05).centroid
+            roof = max([high[j] for j in tree.query(mid, 'intersects')], default=0)
+            if roof < top:
+                bad['лестница выше крыши'].append(f'{tag}: лестница {top:.1f}, крыша {roof:.1f}')
+            e = .05                              # меньше толщины стенок самой лестницы
+            boxes = (('в шахте', rect(g, x - SW / 2 + e, x + SW / 2 - e, w - SD + .07, w - FRONT - e), y + .02, top),
+                     ('в проёме двери', rect(g, door - .53, door + .53, w - FRONT - .03, w + .25), y + .02, y + 2.08),
+                     ('перед дверью', rect(g, door - .7, door + .7, w + .06, w + 1.5), y + .35, y + 2.))
+            for name, box, y0, y1 in boxes:
+                for (a, low, high, poly, tree), (_, kind) in zip(near, sets):
+                    hit = [j for j in tree.query(box, 'intersects') if low[j] < y1 - .01 and high[j] > y0 + .01 and poly[j].intersection(box).area > .004]
+                    if hit:
+                        bad[f'{name}: {kind}'].append(f'{tag}: {len(hit)}, первая в {np.round(a[hit[0], [3, 7, 11]], 1).tolist()} высотой {high[hit[0]] - low[hit[0]]:.1f}')
+    # окна: перед серединой стекла ничего нет
+    k = np.flatnonzero(glass & (lod == WINDOW)); n = R[k][:, [2, 6, 10]]; n = n / np.linalg.norm(n, axis=1)[:, None]; c = R[k][:, [3, 7, 11]]
+    body = np.flatnonzero(~np.isin(lod, (WINDOW, FAR, FINE)) & (R[:, 15] > .3)); body = body[cKDTree(c[:, [0, 2]]).query(R[body][:, [3, 11]], distance_upper_bound=70)[0] < 70]
+    B = R[body]; tall = np.abs(B[:, 4:7]).sum(1) / 2; tree = shapely.STRtree(plan(B, W.sh[live][body]))
+    line = shapely.linestrings(np.stack([c[:, [0, 2]] + n[:, [0, 2]] * .03, c[:, [0, 2]] + n[:, [0, 2]] * .3], 1))
+    i, j = tree.query(line, 'intersects'); up = c[:, 1] + .2                       # балкон Умара это сплошная коробка: низ балконной двери за ней
+    cover = (B[j, 7] - tall[j] < up[i] - .02) & (B[j, 7] + tall[j] > up[i] + .02)
+    for m in np.unique(i[cover]):
+        q = body[j[cover][i[cover] == m][0]]; bad['окно закрыто'].append(f'в {np.round(c[m], 1).tolist()}, деталь {np.round(np.linalg.norm(R[q][:11].reshape(-1)[[0, 4, 8, 1, 5, 9, 2, 6, 10]].reshape(3, 3), axis=1), 1).tolist()} в {np.round(R[q][[3, 7, 11]], 1).tolist()} вид {lod[q]}')
+    if own and not len(k):
+        bad['в домах Умара нет окон'].append('ни одного')
+    print(f'домов Умара: {len(own)}, подъездов {count}, окон {len(k)}')
+
+
 def main():
+    only = [a for a in sys.argv if a.startswith('--')]; sys.argv = [a for a in sys.argv if not a.startswith('--')]
     path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'assets/blocks/places.json'
     if not path.exists():
         print(f'СТОП: нет {path}. Его пишет tools/port/blocks.py'); raise SystemExit(1)
-    H = places(path)
+    H = places(path); bad = collections.defaultdict(list); near_by = collections.defaultdict(list)      # near_by: соседнее здание стоит вплотную, дома не двигаем, это не ошибка
+    if '--new' not in only:
+        folder = pathlib.Path(sys.argv[2]) / 'assets' if len(sys.argv) > 2 else ROOT / 'assets'
+        load.A = folder; own_check(folder, H, bad, near_by)
+        if '--own' in only:
+            report(bad, near_by); return
+    H = [h for h in H if h['type'] != 'U']                                                  # у них нет нашей модели: дальше только новые дома
     rows = {h['id']: h['ids'] for h in joined(rebuilt()) if len(h.get('ids', [])) > 1}      # ряд корпусов это один дом
     for h in H:
         if h['id'] in rows:
@@ -124,8 +233,7 @@ def main():
     boxes = [body_box(h) for h in H]; box_tree = shapely.STRtree(boxes)
 
     now_names = {tuple(k): n for k, n in zip(np.round(P0[:, [3, 7, 11]] * 20).astype(int).tolist(), names)}
-    bad = collections.defaultdict(list); shops = 0
-    near_by = collections.defaultdict(list)      # соседнее здание стоит вплотную: дома не двигаем, это не ошибка
+    shops = 0
     solid_mid = now[solid][:, [3, 11]]
     mid = P0[:, [3, 11]]
     size = np.sqrt(np.stack([(P0[:, [k, k + 4, k + 8]] ** 2).sum(1) for k in range(3)], 1))
@@ -177,7 +285,7 @@ def main():
         keep = {i for i, m in zip(same, out) if m > .9 and clean.top[i] < 1.2 and small[i]}          # скамейки и урны во дворе
         for o in all_houses:                                                                         # чужой дом вплотную
             if o['id'] not in replaced and same and math.dist((o['x'], o['z']), (h['x'], h['z'])) < (math.hypot(o['length'], o['width']) + math.hypot(h['length'], h['width'])) / 2 + NEAR:
-                keep |= {i for i, m, q in zip(same, out, outside(o, mid[same])) if m > 0 and q <= 0}
+                keep |= {i for i, m, q in zip(same, out, outside(o, mid[same])) if m > 0 and q <= 0 or o['type'] in ('G7', 'N') and abs(q) < abs(m)}      # на стыке с домом Умара деталь того, к кому ближе
         if h['type'] == 'S' and same:
             keep |= school_keeps(h, same)
         left = 0
@@ -250,18 +358,8 @@ def main():
     print(f'домов проверено: {len(H)}; витрин и вывесок оставлено деталей: {shops}')
     if not H:
         print('СТОП: в places.json нет домов'); raise SystemExit(1)
-    for k, v in near_by.items():
-        print(f'сосед вплотную, не ошибка: {k}: {len(v)}')
-        for line in v[:20]:
-            print('  ' + line)
-    if not bad:
-        print('BLOCKS_OK'); return
-    for k, v in bad.items():
-        print(f'\n{k}: {len(v)}')
-        for line in v[:20]:
-            print('  ' + line)
-    print(f'\nBLOCKS_BAD {sum(map(len, bad.values()))}')
-    raise SystemExit(1)
+    report(bad, near_by)
 
 
-main()
+if __name__ == '__main__':
+    main()

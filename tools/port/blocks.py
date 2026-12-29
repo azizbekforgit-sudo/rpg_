@@ -236,7 +236,15 @@ def main():
             idx=idx[~keep]
         return idx
     for h in new:mine[h['id']]=details(h)
-    keep=owned();own_parts=np.unique(np.concatenate([details(h) for h in keep]))      # детали домов U: не снимаются
+    # детали домов U: не снимаются. На стыке с новым домом деталь у того, к чьей стене она ближе: обрезок старого торца снимается вместе со своим домом
+    keep=owned();own_parts=[];taken=np.zeros(len(P),bool)
+    for i in mine.values():taken[i]=True
+    for h in keep:
+        i=details(h) if '/' not in h['id'] else np.array(bldg.get(h['id'],[]),int);c=i[taken[i]]
+        if len(c):
+            u=np.abs(outside(h,xz[c]));n=np.min([np.where(np.isin(c,mine[o['id']]),np.abs(outside(o,xz[c])),99.) for o in new if math.hypot(o['x']-h['x'],o['z']-h['z'])<200],0);i=np.setdiff1d(i,c[n<u])
+        own_parts.append(i)
+    own_parts=np.unique(np.concatenate(own_parts))
     # что останется стоять: по этому выбирается место башни и сторона входа в школу
     assets.A=DST/'assets';now=assets.visible()[0]
     key=lambda a:[tuple(k) for k in np.round(a[:,[3,7,11]]*20).astype(int).tolist()]
