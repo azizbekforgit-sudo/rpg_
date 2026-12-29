@@ -28,6 +28,11 @@ const SHAKE_TIME := 0.25 ## с
 const PHONE_BACK := 0.4 ## с: за рулём с телефоном вид встаёт за машину
 const PHONE_MUTE := 0.1 ## с после телефона: накопленное движение мыши пропускаем
 const FIR_WAIT := 2.0 ## с: поиск ёлки обходит всю игру, чаще не ищем
+const HELI_DIST := 11.0 ## м: за хвостом
+const HELI_FAR := 14.0 ## м: на полном ходу
+const HELI_UP := 2.8 ## м: цель чуть выше кабины
+const HELI_TILT := -17.5 ## градусы: на 11 м это 3,5 м выше цели
+const HELI_LOOK := [-70.0, 40.0] ## градусы: вниз видно землю под собой
 const GENTRA_EYE := Vector3(-1.43, 2.36, 0.31) ## studs, CarConfig.EyePoint
 
 var game: Game
@@ -58,6 +63,7 @@ var _high := INF ## сглаженная высота машины
 var _fast := 0.0 ## сглаженная speed_t
 var _clock := 0.0
 var _car: Car
+var _heli: Heli
 var _taker: Node
 var _look := Vector3.ZERO
 var _look_left := 0.0
@@ -114,7 +120,7 @@ func snap() -> void:
 
 
 func toggle() -> void:
-	if _car == null:
+	if _car == null and _heli == null:
 		return
 	first_person = not first_person
 	_yaw = 0.0
@@ -163,7 +169,7 @@ func _phone_drive() -> bool:
 	if phone == null or not phone.opened():
 		return false
 	var enter := game.sys("enter")
-	return _car != null or enter != null and enter.bike_of_player() != null
+	return _car != null or _heli != null or enter != null and enter.bike_of_player() != null
 
 
 func _rotate(delta: Vector2) -> void:
@@ -171,6 +177,11 @@ func _rotate(delta: Vector2) -> void:
 		return
 	if _car:
 		var r := turn(_yaw, _pitch, delta, _sensitivity())
+		_yaw = r[0]
+		_pitch = r[1]
+	elif _heli:
+		var base := 0.0 if first_person else HELI_TILT
+		var r := turn(_yaw, _pitch, delta, _sensitivity(), deg_to_rad(HELI_LOOK[0] - base), deg_to_rad(HELI_LOOK[1] - base))
 		_yaw = r[0]
 		_pitch = r[1]
 	else:
@@ -204,6 +215,8 @@ func _start_blend(time: float) -> void:
 func _anchor() -> Transform3D:
 	if is_instance_valid(_car):
 		return _car.get_global_transform_interpolated()
+	if is_instance_valid(_heli):
+		return _heli.get_global_transform_interpolated()
 	var player := game.sys("player") as Node3D
 	return Transform3D(Basis(), player.get_global_transform_interpolated().origin) if player else Transform3D()
 
@@ -221,9 +234,11 @@ func _process(dt: float) -> void:
 		return
 	var enter := game.sys("enter")
 	var car: Car = enter.car_of_player() if enter else null
-	if car != _car:
+	var heli: Heli = enter.heli_of_player() if enter else null
+	if car != _car or heli != _heli:
 		_fade(null) # прячем только пешком, в машине этим занят enter
 		_car = car
+		_heli = heli
 		_phone_t = -1.0
 		_high = INF
 		_back = 0.0
@@ -235,6 +250,13 @@ func _process(dt: float) -> void:
 			_dist = car.half.z * 2.0
 			_yaw = 0.0
 			_pitch = 0.0
+		elif heli:
+			_show_head()
+			_fast = 0.0
+			_heading = Vector3.ZERO
+			_dist = HELI_DIST
+			_yaw = 0.0
+			_pitch = 0.0
 		else:
 			_show_head()
 			_foot_yaw = atan2(camera.global_basis.z.x, camera.global_basis.z.z)
@@ -242,7 +264,7 @@ func _process(dt: float) -> void:
 	if _phone_drive():
 		if _phone_t < 0.0:
 			_phone_t = 0.0
-			_phone_from = Vector2(wrapf(_yaw, -PI, PI), _pitch) if _car else Vector2(_foot_yaw, _foot_pitch)
+			_phone_from = Vector2(wrapf(_yaw, -PI, PI), _pitch) if _car or _heli else Vector2(_foot_yaw, _foot_pitch)
 		_phone_t = minf(1.0, _phone_t + dt / PHONE_BACK)
 	elif _phone_t >= 0.0:
 		_phone_t = -1.0
@@ -253,6 +275,8 @@ func _process(dt: float) -> void:
 	_idle += dt
 	if _car:
 		_in_car(player, dt)
+	elif _heli:
+		_in_heli(player, dt)
 	else:
 		_on_foot(player, dt)
 	_after(dt)
@@ -440,6 +464,44 @@ func _in_car(player: Node3D, dt: float) -> void:
 	_dist = ease_dist(_dist, _free(target, away, want, player, car), dt)
 	camera.look_at_from_position(target + away * maxf(_dist, 0.05), target)
 	_fov(FOV + 12.0 * t, dt)
+
+
+## вертолёт: снаружи за хвостом или глазами пилота
+func _in_heli(player: Node3D, dt: float) -> void:
+	var xf := _heli.get_global_transform_interpolated()
+	if _idle > IDLE: # без мыши взгляд сам возвращается вперёд
+		var k := exp(-3.0 * dt)
+		_yaw = wrapf(_yaw, -PI, PI) * k
+		_pitch *= k
+	if _phone_t >= 0.0:
+		var left := 1.0 - smoothstep(0.0, 1.0, _phone_t)
+		_yaw = _phone_from.x * left
+		_pitch = _phone_from.y * left
+	_back = lerpf(_back, 1.0 if Input.is_action_pressed("look_back") else 0.0, 1.0 - exp(-BACK_SPEED * dt))
+	_heli.cabin = first_person
+	var flat := -xf.basis.z # тело вертолёта всегда стоит ровно
+	if first_person:
+		mode = "first"
+		_yaw = clampf(_yaw, deg_to_rad(-130), deg_to_rad(130))
+		var eye := _heli.eye.get_global_transform_interpolated()
+		var level := xf.basis.orthonormalized()
+		var rot := level.slerp((_heli.eye.get_parent_node_3d() as Node3D).get_global_transform_interpolated().basis.orthonormalized(), 0.6)
+		camera.global_transform = Transform3D(rot * Basis(Vector3.UP, _yaw + PI * _back) * Basis(Vector3.RIGHT, _pitch), eye.origin)
+		_fov(FOV_FIRST, dt)
+		_fade(player.get("person"))
+		return
+	mode = "car"
+	_fade(null)
+	if _heading == Vector3.ZERO or _snap_left > 0.0:
+		_heading = flat
+	var next := _heading.lerp(flat, 1.0 - exp(-4.0 * dt))
+	_heading = next.normalized() if next.length() > 0.01 else flat
+	_fast = lerpf(_fast, clampf(_heli.speed / Heli.TOP, 0.0, 1.0), 1.0 - exp(-3.0 * dt))
+	var target := xf.origin + Vector3.UP * HELI_UP
+	var look := Basis(Vector3.UP, _yaw + PI * _back) * Basis.looking_at(_heading) * Basis(Vector3.RIGHT, _pitch + deg_to_rad(HELI_TILT))
+	_dist = ease_dist(_dist, _free(target, look.z, lerpf(HELI_DIST, HELI_FAR, _fast), player, _heli), dt)
+	camera.look_at_from_position(target + look.z * maxf(_dist, 0.05), target)
+	_fov(FOV + 12.0 * _fast, dt)
 
 
 func _after(dt: float) -> void:
