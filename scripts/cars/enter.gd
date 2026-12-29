@@ -1181,6 +1181,7 @@ func _heli_end() -> void:
 	var heli := _heli
 	var p := _player()
 	var inside := _heli_step in ["fly", "out"]
+	var halfway := _heli_step == "climb" # уже внутри корпуса
 	var whole := is_instance_valid(heli)
 	var at := Vector3.INF
 	var flying: bool = whole and inside and not heli.grounded
@@ -1214,6 +1215,8 @@ func _heli_end() -> void:
 			p.stand(at if at != Vector3.INF else p.global_position)
 		else:
 			p.stop_pose()
+			if halfway:
+				p.teleport(_spot + Vector3.UP * 0.1, p.yaw)
 		game.set_focus(p)
 	if whole:
 		var id := heli.get_instance_id()
