@@ -66,6 +66,7 @@ var _gas := 0.0
 var _steer := 0.0
 var _lift := 0.0
 var _turn := 0.0 ## рад/с, вправо плюс
+var _solid := false ## под вертолётом есть земля
 var _touch := false ## в прошлом шаге коснулся опоры снизу
 var _hit_at := -INF
 var _clock := 0.0
@@ -344,6 +345,7 @@ func _measure() -> void:
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
 			best = minf(best, from.y - 0.5 - hit.position.y)
+	_solid = best < INF or _touch
 	height_above = maxf(0.0, best if best < INF else global_position.y)
 	if _touch: # лыжа на заборе или краю крыши: лучи прошли мимо
 		height_above = 0.0
@@ -399,7 +401,7 @@ func _fly(dt: float) -> void:
 	# вверх и вниз
 	var climb := velocity.y
 	if grounded and lift <= 0.0:
-		climb = -0.5 # держит лыжи на опоре
+		climb = -0.5 if _solid else 0.0 # держит лыжи на опоре; земли ещё нет: не проваливается
 	else:
 		var want := lift * (UP if lift > 0.0 else DOWN)
 		if not can:
