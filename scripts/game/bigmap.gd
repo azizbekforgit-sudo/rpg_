@@ -442,7 +442,7 @@ func _paint_card(u: float, hud: Node) -> void:
 		return
 	var metres: float = hud._guide.left if hud.own_goal() else _me().distance_to(Vector2(hud.way.x, hud.way.z))
 	var enter := game.sys("enter")
-	var speed := 10.0 if enter and enter.car_of_player() else 3.0 # м/с: в машине и бегом
+	var speed := 40.0 if enter and enter.heli_of_player() else (10.0 if enter and enter.car_of_player() else 3.0) # м/с: по воздуху, в машине и бегом
 	var text := Words.f("%s, около %d мин", [hud._far(metres), maxi(1, int(ceil(metres / speed / 60.0)))])
 	var name_: String = NAMES[hud.way_name][1 if Words.uz else 0] if NAMES.has(hud.way_name) else ""
 	_remove.text = Words.t("Убрать точку")

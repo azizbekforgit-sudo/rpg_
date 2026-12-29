@@ -750,6 +750,9 @@ func actor_pos(a: Dictionary) -> Variant:
 		var n: Variant = people.get_npc(a.id)
 		return n.pos if n != null else null
 	if a.get("kind") == "player" and player:
+		var enter: Node = game.sys("enter") if game else null
+		if enter and enter.has_method("high") and enter.high(): # высоко в вертолёте: с земли не достать
+			return null
 		return player.global_position
 	return null
 
@@ -785,6 +788,12 @@ func car_of(a: Dictionary, n: Variant) -> Dictionary:
 	if a.get("kind") != "player" or not enter or not enter.has_method("car_of_player"):
 		return {}
 	var car: Node3D = enter.car_of_player()
+	if not car and enter.has_method("heli_of_player") and enter.heli_of_player():
+		var heli: Heli = enter.heli_of_player()
+		var a_side := heli.to_global(Vector3(1.75, 0, -0.9))
+		var b_side := heli.to_global(Vector3(-1.75, 0, -0.9))
+		var near_side := a_side if a_side.distance_to(n.pos) < b_side.distance_to(n.pos) else b_side
+		return {car = heli, door = Vector3(near_side.x, n.pos.y, near_side.z), speed = heli.speed if heli.grounded else INF}
 	if not car:
 		return {}
 	var half: float = car.half.x + 1.5 * S # ближняя из двух дверей
@@ -796,7 +805,7 @@ func car_of(a: Dictionary, n: Variant) -> Dictionary:
 
 func eject(car: Object) -> void:
 	var enter: Node = game.sys("enter") if game else null
-	if enter and enter.car_of_player() == car:
+	if enter and (enter.car_of_player() == car or enter.has_method("heli_of_player") and enter.heli_of_player() == car):
 		enter.eject()
 
 

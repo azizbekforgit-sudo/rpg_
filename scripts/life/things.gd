@@ -276,7 +276,7 @@ func _welcome() -> void:
 	if _group.is_empty() or _group.said or _group.ids.is_empty() or player == null or player.global_position.distance_to(_group.at) > HELLO:
 		return
 	var enter := game.sys("enter")
-	if enter and enter.car_of_player():
+	if enter and (enter.car_of_player() or enter.heli_of_player()):
 		return
 	_group.said = true
 	var line: Dictionary = _data.welcome.pick_random()

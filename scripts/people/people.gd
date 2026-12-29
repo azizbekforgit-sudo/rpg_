@@ -75,6 +75,7 @@ const BODY := 2.5 * S ## ближе этого расходимся
 const STUCK := 3.0
 const CAR_HALF := Vector3(4.2 * S, 1.0, 7.0 * S) ## м: полкузова, если размер машины неизвестен
 const BODY_HALF := 0.3 * S ## м: на столько человек шире точки
+const SKY := 60.0 ## м: с вертолёта выше людей не ставим
 const CARS_NEAR := 130.0 ## м: дальше этого от игрока жителей нет, машины не смотрим
 const RUSH_TIME := 1.2 ## предупреждаем за 1,2 с, если машина быстрее RUSH_SPEED
 const RUSH_SPEED := 8.0 * S
@@ -1262,6 +1263,8 @@ func _viewers() -> Array:
 	if not focus:
 		return []
 	var v := {pos = focus.global_position}
+	if focus is Heli and (focus as Heli).height_above < SKY: # невысоко: люди вокруг места под вертолётом
+		v.pos = (focus as Heli).under()
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		v.look = -cam.global_basis.z

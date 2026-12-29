@@ -107,6 +107,7 @@ var _since := 0.0 ## с прошлого шага ядра
 var _people_at := 0.0
 var _people: Array = []
 var _viewer := {}
+const HELI_OVER := 3.5 ## м: ниже вертолёт мешает машинам
 var _last_focus := Vector3.INF
 var _night := false
 var _road := [] ## сколько машин держать на этой улице
@@ -926,6 +927,8 @@ func _look_around(dt: float) -> bool:
 	if focus == null:
 		return false
 	var at := focus.global_position / S
+	if focus is Heli: # улица под вертолётом, а не воздух
+		at = (focus as Heli).under() / S
 	var camera := get_viewport().get_camera_3d()
 	var vel := (at - _last_focus) / dt if _last_focus != Vector3.INF and dt > 0 else Vector3.ZERO
 	_last_focus = at
@@ -951,7 +954,7 @@ func _collect_obstacles() -> Array:
 	var out := []
 	var enter := game.sys("enter")
 	var registry := game.sys("registry")
-	if enter == null or enter.car_of_player() == null and enter.bike_of_player() == null:
+	if enter == null or enter.car_of_player() == null and enter.bike_of_player() == null and enter.heli_of_player() == null:
 		out.append({pos = _viewer.pos, r = 1.5})
 	if registry:
 		for e: Dictionary in registry.all():
@@ -966,6 +969,10 @@ func _collect_obstacles() -> Array:
 			if n.ride == null:
 				_people.append({pos = n.pos / S, r = 1.2})
 	out.append_array(_people)
+	for h: Heli in get_tree().get_nodes_in_group(Heli.GROUP): # сел на дорогу: стоят и объезжают; пролетает: не замечают
+		if h.height_above < HELI_OVER and h.under().y < 1.5:
+			for z: float in [-1.5, 1.5, 5.5]:
+				out.append({pos = h.to_global(Vector3(0, 0, z)) / S, r = 1.6 / S, vel = h.velocity / S})
 	# велик и скутер с ездоком: объезжаем с запасом в метр. Скутеры потока тоже здесь
 	for b: Bike in get_tree().get_nodes_in_group(Bike.GROUP):
 		if b.has_meta("child"): # перед ребёнком ждут, как перед пешеходом

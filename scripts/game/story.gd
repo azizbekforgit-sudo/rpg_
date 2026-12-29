@@ -202,12 +202,13 @@ func next_goal() -> Dictionary:
 			var at: Vector3 = s.spot()
 			var me := game.focus().global_position
 			var enter := game.sys("enter")
-			var on_foot: bool = enter != null and enter.car_of_player() == null
+			var flying: bool = enter != null and enter.heli_of_player() != null
+			var on_foot: bool = enter != null and enter.car_of_player() == null and not flying
 			if not next.has("after") and own_car() == null:
 				return {pos = at, text = Words.f("Сядь в жёлтое такси: подойди и нажми %s", [Keys.label("interact")])}
 			if on_foot and own_car() and at.distance_to(me) > 60.0 and own.global_position.distance_to(me) < at.distance_to(me):
 				return {pos = own.global_position, text = Words.t("Садись в своё такси")}
-			if at.distance_to(me) < 25.0 and not on_foot:
+			if at.distance_to(me) < 25.0 and not on_foot and not flying:
 				return {pos = at, text = Words.t("Въезжай в жёлтый кружок и остановись")}
 			return {pos = at, text = Words.f("Следующая миссия: %s", [title_of(next)])}
 	return {}
@@ -303,7 +304,8 @@ func _look_invite() -> void:
 	if _starting:
 		return
 	var work := game.sys("work")
-	if work and work.busy(): # идёт рабочая задача: миссию предложим потом
+	var enter := game.sys("enter")
+	if work and work.busy() or enter and enter.heli_of_player(): # идёт рабочая задача или летит: миссию предложим потом
 		_invite = {}
 		return
 	var next := next_chapter()
@@ -504,6 +506,8 @@ func _open(chapter: Dictionary, first: String) -> void:
 		_run.cars.adopt("taxi", own)
 	_run.fresh = true # первый этап поставит машину на место и посадит игрока
 	var enter := game.sys("enter") if game else null
+	if enter and enter.heli_of_player():
+		enter.eject()
 	if enter and enter.car_of_player() and enter.car_of_player() != own: # приехал на чужой: миссия на своей
 		enter.eject()
 	stage_id = first

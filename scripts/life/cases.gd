@@ -112,6 +112,9 @@ func busy() -> bool:
 	var taxi := game.sys("taxi")
 	var player := game.sys("player")
 	var work := game.sys("work")
+	var enter := game.sys("enter")
+	if enter != null and enter.has_method("heli_of_player") and enter.heli_of_player() != null: # с воздуха случаев нет
+		return true
 	return work != null and work.busy() or story != null and story.busy() or wanted != null and wanted.stars > 0 or jobs != null and not jobs.job.is_empty() \
 		or taxi != null and taxi.state not in ["off", "line"] or player == null or player.hp <= 0
 

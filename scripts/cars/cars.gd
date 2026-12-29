@@ -231,7 +231,7 @@ func _rescue() -> void:
 			car.place(Transform3D(Basis(Vector3.UP, road.yaw), road.pos + Vector3(0, car.height, 0)))
 	var player := game.sys("player") as Node3D
 	var enter := game.sys("enter")
-	if player == null or player.global_position.y >= SUNK or (enter and enter.car_of_player() != null):
+	if player == null or player.global_position.y >= SUNK or (enter and (enter.car_of_player() != null or enter.heli_of_player() != null)):
 		return
 	var spot := road_under(player.global_position)
 	player.teleport(spot.pos + Vector3.UP if not spot.is_empty() else game.spawn_point(), spot.get("yaw", 0.0))

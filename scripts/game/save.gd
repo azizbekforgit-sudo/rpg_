@@ -8,6 +8,7 @@ const VERSION := 2
 const START_CASH := 100000 ## = EconomyConfig.Start
 const MAX_MONEY := 1e12
 const EVERY := 60.0 ## с между автосохранениями
+const ROOF := 2.0 ## м: выше это уже крыша, а не улица
 const SUNK := preload("res://scripts/cars/cars.gd").SUNK ## м: такое место не сохраняем
 
 var game: Game
@@ -131,6 +132,10 @@ func _remember_player() -> void:
 	var player := game.sys("player")
 	if focus and focus.is_inside_tree() and focus.global_position.y >= SUNK:
 		var p := focus.global_position
+		if focus is Heli: # после запуска вертолёт дома, а игрок стоит на земле под ним
+			p = (focus as Heli).under()
+			if p.y > ROOF or player and player.has_method("_in_water") and player._in_water():
+				p = Game.SPAWN
 		data.pos = [p.x, p.y, p.z]
 	if player and player.get("hp") != null:
 		data.hp = player.hp

@@ -62,6 +62,8 @@ func _process(_dt: float) -> void:
 	if rows.is_empty() or game.focus() == null:
 		return
 	var at := game.focus().global_position
+	if game.focus() is Heli: # меряем по земле: с высоты предметы на улицах остаются
+		at = (game.focus() as Heli).under()
 	var phone := game.quality == "phone"
 	var far := (NEAR if phone else NEAR_CAR) + KEEP # одинаково пешком и за рулём: вышел из машины, и ничего не исчезло
 	for i: int in _shown.keys():
@@ -71,7 +73,7 @@ func _process(_dt: float) -> void:
 			r.node = null
 			_shown.erase(i)
 	var best := -1
-	var near := NEAR_CAR if game.focus() is Car and not phone else NEAR
+	var near := NEAR_CAR if (game.focus() is Car or game.focus() is Heli) and not phone else NEAR
 	for i: int in _around(at, near):
 		var r: Dictionary = rows[i]
 		if r.node == null and not r.down and at.distance_to(r.xform.origin) < near:

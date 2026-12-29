@@ -440,6 +440,9 @@ func _dispatch_car(pos: Vector3) -> void:
 ## экипаж в машине видит: не дальше far и прямой луч
 func _sees(from: Vector3, far := SIGHT) -> bool:
 	var focus: Node3D = game.focus()
+	var enter := game.sys("enter")
+	if enter and enter.high(): # высоко в вертолёте
+		return false
 	var to := focus.global_position + Vector3.UP
 	if to.distance_to(from) > far:
 		return false
@@ -507,6 +510,9 @@ func _patrol() -> void:
 ## игрок пеший или почти остановился: полиции есть смысл выходить из машины
 func _catchable() -> bool:
 	var enter := game.sys("enter")
+	var heli: Heli = enter.heli_of_player() if enter else null
+	if heli:
+		return heli.grounded
 	var mine: Node3D = enter.car_of_player() if enter else null
 	return mine == null or absf(mine.speed) < CREW_OUT_SPEED
 

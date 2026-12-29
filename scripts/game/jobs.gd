@@ -161,6 +161,8 @@ func step(dt: float) -> void:
 		var bike := MyRide.of(game)
 		if bike:
 			top = Bike.CFG[bike.kind].sprint / 3.6 / U.STUD
+		if enter and enter.has_method("heli_of_player") and enter.heli_of_player():
+			top = Heli.TOP / U.STUD
 		job.speed = maxf(job.speed, top) # для срока всей поездки
 	var at := _at()
 	if jumped(flat(at, job.last), dt, top):
