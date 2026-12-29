@@ -583,6 +583,11 @@ func _car() -> Node3D:
 	return enter.car_of_player() as Node3D if enter and enter.has_method("car_of_player") else null
 
 
+func _heli() -> Heli:
+	var enter := game.sys("enter") if game else null
+	return enter.heli_of_player() if enter and enter.has_method("heli_of_player") else null
+
+
 func _value(system: String, key: String, fallback: Variant) -> Variant:
 	var node := game.sys(system) if game else null
 	var v: Variant = node.get(key) if node else null
@@ -634,6 +639,8 @@ func _process(dt: float) -> void:
 	var car := _car()
 	if car == null:
 		car = MyRide.of(game)
+	if car == null:
+		car = _heli()
 	var speed := 0.0
 	if car:
 		speed = absf(float(car.get("speed"))) if car.get("speed") != null else 0.0
@@ -747,6 +754,8 @@ func _paint() -> void:
 	var car := _car()
 	if car == null:
 		car = MyRide.of(game)
+	if car == null:
+		car = _heli()
 	var driving := car != null or _demo == "car"
 	_paint_signs()
 	_paint_talks()
@@ -764,7 +773,7 @@ func _paint() -> void:
 		_paint_speed(v, phone, car)
 		if not phone and _hints_on and _hint_time < HINTS_FOR:
 			var rows := _car_hints(car)
-			_paint_hints(v, rows if _hints_all else short_hints(rows))
+			_paint_hints(v, rows if _hints_all or car is Heli else short_hints(rows))
 	elif not phone and _hints_on and _fighting():
 		_paint_hints(v, Keys.TABLE.fight)
 	_paint_bottom(v, phone)
@@ -1075,6 +1084,10 @@ func _map_marks() -> Array: ## [текст, позиция в метрах (x, z
 	var work := game.sys("work")
 	if work: # места работы, служебная и своя машина
 		out.append_array(work.marks())
+	var helis := game.sys("helis")
+	var parked: Variant = helis.mark() if helis else null
+	if parked != null: # пустой вертолёт
+		out.append(["Вт", Vector2(parked.x, parked.z), Color(1.0, 0.45, 0.35), 9.0])
 	var to: Variant = _where()
 	var at := Vector2(to.x, to.z) if to != null else Vector2.INF
 	if to != null and not own_goal() and not out.any(func(m: Array) -> bool: return m[1].distance_to(at) < 2.0):
@@ -1152,6 +1165,8 @@ func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 	var top := 180.0
 	if car is Bike:
 		top = speed_top(Bike.CFG[(car as Bike).kind].sprint)
+	elif car is Heli:
+		top = speed_top(Heli.TOP * 3.6)
 	elif car is Car:
 		top = speed_top((car as Car).max_speed * 3.6 * (NITRO if Car.INFO[car.kind].get("boost", false) else 1.0))
 	var lit := int(roundf(clampf(_kmh / top, 0.0, 1.0) * 36))
@@ -1162,6 +1177,15 @@ func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 	_text(c + Vector2(0, size * 0.34), str(int(roundf(_kmh))), size, Color.WHITE, 0)
 	_text(c + Vector2(0, r * 0.62), Words.t("км/ч"), 11 if phone else 15, DIM, 0)
 	if car == null:
+		return
+	if car is Heli: # высота, а пока винт не раскрутился, его обороты; внизу целость
+		var heli := car as Heli
+		var ready_: bool = heli.power >= Heli.FLY_POWER or not heli.grounded
+		_text(c + Vector2(0, -r * 0.4), Words.f("высота %d м", [int(heli.height_above)]) if ready_ else Words.f("винт %d%%", [int(heli.power * 100.0)]), 10 if phone else 14, Color.WHITE, 0)
+		var bar := Rect2(c + Vector2(-r * 0.4, r * 0.74), Vector2(r * 0.8, 5.0 if phone else 8.0))
+		_box(bar, Color(0.27, 0.29, 0.33), 3)
+		if heli.hp > 0.0:
+			_box(Rect2(bar.position, Vector2(maxf(4.0, bar.size.x * heli.hp / 100.0), bar.size.y)), ACCENT if heli.hp >= Heli.SMOKE_HP else RED, 3)
 		return
 	if car is Bike: # коробки передач нет, только отдых после спринта
 		if (car as Bike).tired > 0.0:
@@ -1179,7 +1203,7 @@ func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
 
 
 func _driving() -> bool:
-	return _car() != null or MyRide.of(game) != null
+	return _car() != null or MyRide.of(game) != null or _heli() != null
 
 
 ## на экране выбор ответа пассажиру (ride_talk.gd)
@@ -1195,6 +1219,8 @@ func _fighting() -> bool:
 
 ## кнопки этой машины: нитро, занос и сирену показываем только там, где они есть
 func _car_hints(car: Node3D) -> Array:
+	if car is Heli:
+		return Keys.TABLE.heli
 	if car is Bike:
 		return Keys.TABLE[(car as Bike).kind]
 	var kind: String = car.kind if car else "gentra"

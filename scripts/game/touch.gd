@@ -26,6 +26,7 @@ const ITEMS := {
 	taxi_no = [0, 1, 172, -296, 60, "taxi_no", "ОТМЕНА", "car"],
 	radio = [1, 1, -140, -292, 56, "radio_next", "РАДИО", "car"],
 	pedal = [0, 1, 188, -164, 64, "sprint", "СПРИНТ", "car"], bell = [0, 1, 44, -164, 64, "horn", "ЗВОНОК", "car"], # только велик и скутер
+	up = [1, 1, -62, -168, 68, "handbrake", "ВВЕРХ", "heli"], down = [1, 1, -212, -136, 68, "sprint", "ВНИЗ", "heli"], # только вертолёт
 	pause = [0, 0, 36, 108, 48, "pause", "II", "any"], # под целью слева: на телефоне нет клавиши Esc
 	phone = [0, 0, 36, 164, 48, "phone", "ТЕЛ", "any"],
 }
@@ -91,12 +92,21 @@ const BIKE := {
 }
 
 
+const HELI := ["left", "right", "gas", "brake", "up", "down", "camera", "exit", "pause", "phone", "lights"]
+
+
 ## какие кнопки сейчас на экране
 func _current() -> Dictionary:
 	var out := {}
 	var player := game.sys("player")
 	var enter := game.sys("enter")
 	var car: Object = enter.car_of_player() if enter else null
+	var heli: Heli = enter.heli_of_player() if enter else null
+	if heli:
+		for name_: String in HELI:
+			if name_ != "exit" or heli.parked(): # в воздухе не выйти
+				out[name_] = "СВЕТ" if name_ == "lights" else ITEMS[name_][6]
+		return out
 	var bike: Bike = MyRide.of(game) if car == null else null
 	var hud := game.sys("hud")
 	var prompt: String = hud.get("_prompt") if hud else ""

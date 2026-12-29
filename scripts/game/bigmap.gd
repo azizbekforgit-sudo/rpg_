@@ -29,7 +29,7 @@ const NAMES := {
 	"П": ["Полиция", "Politsiya"], "Д": ["Двор: спрятаться", "Hovli: yashirinish"], "С": ["Сад: сюда людей", "Bog': odamlar shu yerga"],
 	"w:build": ["Работа: стройка", "Ish: qurilish"], "w:police": ["Работа: полиция", "Ish: politsiya"], "w:fire": ["Работа: пожарные", "Ish: o't o'chirish"],
 	"w:car": ["Служебная машина", "Xizmat mashinasi"], "w:mine": ["Моя машина", "Mening mashinam"],
-	"В": ["Вокзал", "Vokzal"], "Х": ["Хокимият", "Hokimiyat"],
+	"В": ["Вокзал", "Vokzal"], "Вт": ["Вертолёт", "Vertolyot"], "Х": ["Хокимият", "Hokimiyat"],
 }
 
 var game: Game
