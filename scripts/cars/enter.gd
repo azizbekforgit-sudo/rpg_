@@ -32,6 +32,11 @@ const SEAT_DIST := 10.0 ## studs: F пассажиром
 const BIKE_FIND := 2.5 ## м: E у велика
 const BIKE_TIME := 0.4 ## с: садится без двери
 const BIKE_STEP_OFF := 12.0 ## км/ч: медленнее сходит, быстрее падает
+const HELI_FIND := 3.5 ## м от кабины: E у вертолёта
+const HELI_TIME := {walk = 2.0, open = 0.35, climb = 0.5, out = 0.35} ## с
+const HELI_CABIN := Vector3(0, 0, -0.9) ## середина кабины в осях вертолёта
+const HELI_WRECK := 30.0 ## урон пилоту, когда разбитый вертолёт сел
+const HELI_HIGH := 25.0 ## м: выше с земли пилота не видно
 
 const Night := preload("res://scripts/world/night.gd")
 
@@ -69,6 +74,9 @@ var _scale := Vector3.ZERO ## рост фигуры до посадки
 var _bike: Bike
 var _bike_left := 0.0 ## >0: садится на велик
 var _bike_from := Vector3.ZERO
+var _heli: Heli
+var _heli_step := "" ## walk, open, climb, fly, out; "": не в вертолёте
+var _heli_left := 0.0 ## с: до конца шага
 
 
 func start() -> void:
@@ -204,9 +212,20 @@ func bike_of_player() -> Bike:
 	return _bike if is_instance_valid(_bike) and _bike_left <= 0.0 else null
 
 
+## вертолёт, в котором игрок сидит; null: ни в каком. Во время посадки ещё null
+func heli_of_player() -> Heli:
+	return _heli if _heli_step in ["fly", "out"] and is_instance_valid(_heli) else null
+
+
+## летит так высоко, что с земли его не видно
+func high() -> bool:
+	var heli := heli_of_player()
+	return heli != null and heli.height_above > HELI_HIGH
+
+
 ## идёт посадка или выход
 func busy() -> bool:
-	return _car != null and (not _seated or _exit_left > 0.0) or _bike_left > 0.0
+	return _car != null and (not _seated or _exit_left > 0.0) or _bike_left > 0.0 or _heli_step not in ["", "fly"]
 
 
 func title(car: Car) -> String:
@@ -283,7 +302,7 @@ func seat_top(car: Car, seat: int) -> Vector3:
 
 func enter(car: Car, seat := -1) -> void:
 	var p := _player()
-	if _car != null or _bike != null or p == null or car == null or p.hp <= 0 or _fighting() or car.has_meta("story_locked"):
+	if _car != null or _bike != null or _heli_step != "" or p == null or car == null or p.hp <= 0 or _fighting() or car.has_meta("story_locked"):
 		return
 	if seat < 0:
 		seat = car.driver_seat()
@@ -330,6 +349,8 @@ func put(car: Car) -> bool:
 		return true
 	if _bike != null:
 		_bike_end()
+	if _heli_step != "":
+		_heli_end()
 	if _car:
 		_leave()
 	_car = car
@@ -506,6 +527,9 @@ func exit() -> void:
 	if _bike != null and not locked and _bike_left <= 0.0:
 		_get_off()
 		return
+	if _heli_step == "fly" and not locked:
+		_heli_out()
+		return
 	if not _seated or _exit_left > 0.0 or locked or _speed(_car) > CAN_START:
 		return
 	if _car.global_basis.y.y < 0.5: # на боку или на крыше: вылезает сразу, без двери
@@ -544,6 +568,8 @@ func bail() -> void:
 func eject() -> void:
 	if _bike != null:
 		_bike_end()
+	elif _heli_step != "":
+		_heli_end()
 	elif _car and _seated:
 		_leave()
 	elif _car:
@@ -579,6 +605,9 @@ func _physics_process(dt: float) -> void:
 		_step_out(p, dt)
 	if _bike != null or _bike_left > 0.0:
 		_step_bike(p, dt)
+		return
+	if _heli_step != "":
+		_step_heli(p, dt)
 		return
 	if _car == null:
 		return
@@ -817,7 +846,7 @@ func ask_bike(pos: Vector3) -> Dictionary:
 
 func ride(bike: Bike) -> void:
 	var p := _player()
-	if _car != null or _bike != null or p == null or bike == null or p.hp <= 0 or _fighting():
+	if _car != null or _bike != null or _heli_step != "" or p == null or bike == null or p.hp <= 0 or _fighting():
 		return
 	if bike.rider != null:
 		_drag_off(bike)
@@ -961,6 +990,242 @@ func _bike_spot(bike: Bike, p: Node) -> Vector3:
 	return bike.global_position + Vector3.UP * 0.3
 
 
+# ===== вертолёт (heli.gd, стоянка в helis.gd) =====
+
+func ask_heli(pos: Vector3) -> Dictionary:
+	var helis := game.sys("helis")
+	var heli: Heli = helis.parked() if helis else null
+	if heli == null or not heli.can_board() or absf(heli.global_position.y - pos.y) > 2.0:
+		return {}
+	var d := heli.to_global(HELI_CABIN) - pos
+	var far := Vector2(d.x, d.z).length()
+	if far > HELI_FIND:
+		return {}
+	var story := game.sys("story")
+	var work := game.sys("work")
+	if story and story.busy() or work and work.busy(): # дальше прочих подсказок: миссия важнее
+		var why: String = Words.t("Сначала закончи миссию")
+		return {dist = far + HELI_FIND, at = pos + d, wait = true, text = why, call = _say.bind(why)}
+	return {dist = far, at = pos + d, call = fly.bind(heli), text = "%s · %s" % [Words.t("Сесть"), Words.t("Вертолёт")]}
+
+
+func _say(text: String) -> void:
+	var hud := game.sys("hud")
+	if hud:
+		hud.toast(text)
+
+
+func fly(heli: Heli) -> void:
+	var p := _player()
+	if _car != null or _bike != null or _heli_step != "" or p == null or heli == null or not heli.can_board() or p.hp <= 0 or _fighting():
+		return
+	_heli = heli
+	_let_go = false
+	game.sys("state").hold("enter", "PLAY")
+	p.add_collision_exception_with(heli)
+	heli.add_collision_exception_with(p)
+	var spot: Variant = _heli_spot(Vector3(1.75, 0, -0.9))
+	if spot == null: # у двери стена: сразу на место
+		_heli_sit(p)
+		return
+	_spot = spot
+	# в обход носа: винт выше головы, а хвост длинный
+	var a := heli.to_local(p.global_position) / S
+	var b := heli.to_local(_spot) / S
+	_route = path(Vector2(a.x, a.z), Vector2(b.x, b.z), 1.15 / S, 3.2 / S, -1).map(func(q: Vector2) -> Vector3: return heli.to_global(Vector3(q.x * S, 0, q.y * S)))
+	_heli_go("walk")
+
+
+func _heli_go(step: String) -> void:
+	_heli_step = step
+	_heli_left = HELI_TIME.get(step, 0.0)
+
+
+## место рядом (в осях вертолёта), где можно стоять; null: стена или нет земли
+func _heli_spot(at: Vector3) -> Variant:
+	var space := _heli.get_world_3d().direct_space_state
+	var to := _heli.to_global(at + Vector3.UP)
+	var skip: Array[RID] = [_heli.get_rid(), (_player() as CollisionObject3D).get_rid()]
+	var wall := PhysicsRayQueryParameters3D.create(_heli.to_global(HELI_CABIN + Vector3.UP), to, Layers.SOLID_MASK)
+	wall.exclude = skip
+	if not space.intersect_ray(wall).is_empty():
+		return null
+	var down := PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * 2.5, Layers.SOLID_MASK)
+	down.exclude = skip
+	var ground := space.intersect_ray(down)
+	return ground.position if not ground.is_empty() else null
+
+
+## ступни пилота в осях вертолёта (как player._ride)
+func _heli_feet() -> Vector3:
+	return _heli.to_local(_heli.seat.global_position) - Vector3.UP * 1.5 * PersonMesh.TALL / PersonMesh.BASE_HEIGHT * S
+
+
+func _heli_sit(p: Node) -> void:
+	_heli_go("fly")
+	game.sys("state").release("enter")
+	p.sit(_heli, _heli.seat)
+	p.show_pose("car_drive")
+	if _scale == Vector3.ZERO:
+		_scale = p.person.scale
+	if _grow:
+		_grow.kill()
+	p.person.scale = _scale * Heli.SIT
+	_heli.door("R", false)
+	_heli.board(p)
+	game.set_focus(_heli)
+
+
+func _step_heli(p: Node, dt: float) -> void:
+	if not is_instance_valid(_heli) or p.hp <= 0:
+		_heli_end()
+		return
+	_heli_left -= dt
+	match _heli_step:
+		"walk":
+			_heli_walk(p)
+		"open":
+			p.velocity = Vector3.ZERO
+			if _heli_left <= 0.0:
+				p.show_pose("car_half")
+				var inv := _heli.global_transform.affine_inverse()
+				_from = inv * p.global_transform
+				_goal = Transform3D(Basis(), _heli_feet())
+				if _scale == Vector3.ZERO:
+					_scale = p.person.scale
+				_scale_to(_scale * Heli.SIT, HELI_TIME.climb)
+				_heli_go("climb")
+		"climb":
+			var k := smoothstep(0.0, 1.0, 1.0 - maxf(_heli_left, 0.0) / HELI_TIME.climb)
+			var t := _heli.global_transform * _from.interpolate_with(_goal, k)
+			p.global_position = t.origin + Vector3.UP * sin(k * PI) * 0.15
+			p.yaw = t.basis.get_euler().y
+			p.rotation = Vector3(0, p.yaw, 0)
+			p.velocity = Vector3.ZERO
+			if _heli_left <= 0.0:
+				_heli_sit(p)
+		"fly":
+			p.velocity = _heli.velocity # камере и свидетелям: игрок движется
+			_drive_heli(p)
+			if _heli.hp <= 0.0 and _heli.parked(): # дотянул до земли, но разбит
+				var wreck := _heli
+				_heli_end()
+				p.hurt(HELI_WRECK, wreck)
+			elif not locked and Keys.take("interact"):
+				_heli_out()
+		"out":
+			p.velocity = Vector3.ZERO
+			_heli.control(0.0, 0.0, 0.0)
+			if _heli_left <= 0.0:
+				var from: Vector3 = p.global_position
+				var small: Vector3 = p.person.scale
+				_close = [_heli, _side]
+				_close_left = 0.6
+				_heli_end()
+				_start_out(p, from, small)
+
+
+func _heli_walk(p: Node) -> void:
+	if Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() <= 0.3:
+		_let_go = true
+	elif _let_go: # передумал и пошёл
+		_heli_end()
+		return
+	while not _route.is_empty() and Vector2(p.global_position.x - _route[0].x, p.global_position.z - _route[0].z).length() < 1.5 * S:
+		_route.pop_front()
+	if _route.is_empty():
+		var to: Vector3 = _heli.global_position - p.global_position
+		p.yaw = atan2(-to.x, -to.z)
+		p.velocity = Vector3.ZERO
+		p.show_pose("car_reach")
+		_heli.door("R", true)
+		_heli_go("open")
+		return
+	if _heli_left <= 0.0: # не дошёл: сразу на сиденье
+		_heli_sit(p)
+		return
+	var way: Vector3 = _route[0] - p.global_position
+	way.y = 0.0
+	way = way.normalized()
+	p.velocity.x = way.x * (PACE + 2.0)
+	p.velocity.z = way.z * (PACE + 2.0)
+	p.yaw = atan2(-way.x, -way.z)
+
+
+func _drive_heli(p: Node) -> void:
+	if not p.active or locked: # висит сам
+		_heli.control(0.0, 0.0, 0.0)
+		return
+	var gas := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+	var turn := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+	var lift := Input.get_action_strength("handbrake") - Input.get_action_strength("sprint")
+	lift += maxf(0.0, Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT)) - maxf(0.0, Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT))
+	_heli.control(gas, turn, lift)
+	if Input.is_action_just_pressed("lights"):
+		_heli.set_lights(not _heli.lights)
+
+
+## E: на земле выходит, в воздухе только подсказка
+func _heli_out() -> void:
+	if not _heli.parked():
+		var touch := game.sys("touch")
+		_say(Words.f("Сначала приземлись: держи %s", [Words.t("ВНИЗ") if touch and touch.on else Keys.label("sprint")]))
+		return
+	_side = "R" if _heli_spot(Vector3(1.75, 0, -0.9)) != null else "L"
+	_heli.door(_side, true)
+	_heli_go("out")
+
+
+## вышел, прервал посадку, умер или высадили. В воздухе: игрок на земле под вертолётом, вертолёт дома
+func _heli_end() -> void:
+	var heli := _heli
+	var p := _player()
+	var inside := _heli_step in ["fly", "out"]
+	var whole := is_instance_valid(heli)
+	var at := Vector3.INF
+	var flying: bool = whole and inside and not heli.grounded
+	if whole and inside:
+		if flying:
+			at = heli.under() + Vector3.UP * 0.1
+		else: # своя дверь, другая, сзади, перед носом
+			for side: Vector3 in [Vector3(1.75, 0, -0.9), Vector3(-1.75, 0, -0.9), Vector3(1.75, 0, 1.6), Vector3(-1.75, 0, 1.6), Vector3(0, 0, -4.2)]:
+				var spot: Variant = _heli_spot(side)
+				if spot != null:
+					at = spot
+					break
+			if at == Vector3.INF:
+				at = heli.to_global(Vector3(1.75, 0.1, -0.9))
+	_heli = null
+	_heli_step = ""
+	_route = []
+	game.sys("state").release("enter")
+	if whole:
+		if inside:
+			heli.leave()
+		else:
+			heli.door("R", false)
+	if p:
+		if _grow:
+			_grow.kill()
+		if _scale != Vector3.ZERO:
+			p.person.scale = _scale
+		p.person.visible = true
+		if p.seated():
+			p.stand(at if at != Vector3.INF else p.global_position)
+		else:
+			p.stop_pose()
+		game.set_focus(p)
+	if whole:
+		var id := heli.get_instance_id()
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			var body := instance_from_id(id) as Heli
+			if body and is_instance_valid(p) and _heli != body:
+				p.remove_collision_exception_with(body)
+				body.remove_collision_exception_with(p))
+	if flying and game.sys("helis"):
+		game.sys("helis").go_home()
+
+
 # ===== подсказка «нажми E», одна на всех =====
 
 ## {dist, text, call} ближайшей машины из общего списка: поток, стоящие, полиция
@@ -1030,7 +1295,7 @@ static func first(best: Dictionary, job: Dictionary) -> Dictionary:
 
 func _prompts(p: Node) -> void:
 	_best = {}
-	var free: bool = _car == null and _bike == null and p.active and p.hp > 0 and not _fighting()
+	var free: bool = _car == null and _bike == null and _heli_step == "" and p.active and p.hp > 0 and not _fighting()
 	var passenger := {}
 	if free:
 		var pos: Vector3 = p.global_position
@@ -1040,6 +1305,9 @@ func _prompts(p: Node) -> void:
 		var two := ask_bike(pos)
 		if not two.is_empty() and (_best.is_empty() or Keys.rank(two, pos, look) < Keys.rank(_best, pos, look)):
 			_best = two
+		var up := ask_heli(pos)
+		if not up.is_empty() and (_best.is_empty() or Keys.rank(up, pos, look) < Keys.rank(_best, pos, look)):
+			_best = up
 		for n: String in Game.SYSTEMS:
 			var system := game.sys(n)
 			if system == null or system == self or not system.has_method("ask"):
