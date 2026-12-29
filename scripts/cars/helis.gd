@@ -48,6 +48,13 @@ func parked() -> Heli:
 	return heli if heli and heli.driver == null else null
 
 
+## где он на карте; null: в нём летят. Ещё не поставлен: будет во дворе
+func mark() -> Variant:
+	if heli == null:
+		return PAD
+	return heli.global_position if heli.driver == null else null
+
+
 ## домой сейчас же: целый и заглушенный
 func go_home() -> void:
 	if heli == null or heli.driver != null:
