@@ -247,20 +247,23 @@ def main():
     print(f'записано, {time.time()-t0:.0f} с')
 
 def returned(W,HH,P,own,dry):
-    """прошлая сборка сняла детали этих домов: для --dry берём их из чистой карты. При настоящей сборке их снимать некому, поэтому это ошибка"""
+    """прошлая сборка сняла детали этих домов: для --dry берём их из чистой карты. При настоящей сборке их снимать некому, поэтому это ошибка.
+    Дома старой карты (id с «/») при сборке перестраивает houses.py: их старых деталей там и не должно быть, в ошибку они не идут"""
     fs={h['id'].split(':')[0] for h in HH if '/' not in h['id']};m=np.array([o.split(':')[0] in fs for o in own])
     tall=np.abs(P[:,4:7]).sum(1)/2
     bits=(own=='?')&(P[:,7]+tall>1.)                                               # деталь длиннее 60 м разрезана, имени файла у куска нет: берём по месту
+    was=np.zeros(len(P),bool)                                                      # детали домов старой карты
     for h in HH:
-        d=P[:,[3,11]]-(h['x'],h['z']);c,s=math.cos(h['yaw']),math.sin(h['yaw']);near=(np.abs(d@(c,-s))<h['length']/2+.5)&(np.abs(d@(s,c))<h['width']/2+.5);m|=near&bits
-        if '/' in h['id']:z,b=h['id'].split('/');k=np.flatnonzero(near);m[k]|=np.array([o.startswith(z+'/') and '/'+b+'/' in o+'/' for o in own[k]],bool)
+        d=P[:,[3,11]]-(h['x'],h['z']);c,s=math.cos(h['yaw']),math.sin(h['yaw']);near=(np.abs(d@(c,-s))<h['length']/2+.5)&(np.abs(d@(s,c))<h['width']/2+.5)
+        if '/' not in h['id']:m|=near&bits
+        else:z,b=h['id'].split('/');k=np.flatnonzero(near);was[k]|=np.array([o.startswith(z+'/') and '/'+b+'/' in o+'/' for o in own[k]],bool)
     f=CACHE/'drop.npy'
-    if f.exists():d=np.load(f);m[d[d<len(P)]]=False
-    i=np.flatnonzero(m);d=cKDTree(W.R[~W.dead][:,[3,7,11]]).query(P[i][:,[3,7,11]],distance_upper_bound=.05)[0];i=i[d>.05]
+    if f.exists():d=np.load(f);m[d[d<len(P)]]=was[d[d<len(P)]]=False
+    was&=~m;friend=int(m.sum());i=np.flatnonzero(m|was);d=cKDTree(W.R[~W.dead][:,[3,7,11]]).query(P[i][:,[3,7,11]],distance_upper_bound=.05)[0];i=i[d>.05]
     ok=np.zeros(len(i),bool)
     for h in HH:ok|=np.hypot(P[i,3]-h['x'],P[i,11]-h['z'])<math.hypot(h['length'],h['width'])/2+3
-    i=i[ok];print('деталей домов U, которых нет в этой карте:',len(i))
-    if len(i)>2000:
+    i=i[ok];lost=int(m[i].sum());print('деталей домов U, которых нет в этой карте:',lost,'из',friend,'| у домов старой карты',len(i)-lost)
+    if lost>.1*friend:                                                             # сняты целые дома, а не мелочь, убранная с улицы
         if not dry:raise SystemExit('СТОП: дома U сняты прошлой сборкой. Сначала blocks.py на чистой карте (build_streets.py)')
         print('  карта старая: для расчёта беру их из чистой карты')
         R=P[i,:16];W.add(R,P[i,16].astype(int),P[i,17].astype(int),np.zeros(len(i),int),P[i,19]>0);S=R.copy();S[:,12:]=0;W.add_solid(S,P[i,16].astype(int),P[i,19]>0);W.n0,W.m0=len(W.R),len(W.S);W.index();W.hid=np.r_[W.hid,np.zeros(len(i),bool)]
