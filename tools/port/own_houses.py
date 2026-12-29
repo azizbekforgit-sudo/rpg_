@@ -249,6 +249,11 @@ def main():
 def returned(W,HH,P,own,dry):
     """прошлая сборка сняла детали этих домов: для --dry берём их из чистой карты. При настоящей сборке их снимать некому, поэтому это ошибка"""
     fs={h['id'].split(':')[0] for h in HH if '/' not in h['id']};m=np.array([o.split(':')[0] in fs for o in own])
+    tall=np.abs(P[:,4:7]).sum(1)/2
+    bits=(own=='?')&(P[:,7]+tall>1.)                                               # деталь длиннее 60 м разрезана, имени файла у куска нет: берём по месту
+    for h in HH:
+        d=P[:,[3,11]]-(h['x'],h['z']);c,s=math.cos(h['yaw']),math.sin(h['yaw']);near=(np.abs(d@(c,-s))<h['length']/2+.5)&(np.abs(d@(s,c))<h['width']/2+.5);m|=near&bits
+        if '/' in h['id']:z,b=h['id'].split('/');k=np.flatnonzero(near);m[k]|=np.array([o.startswith(z+'/') and '/'+b+'/' in o+'/' for o in own[k]],bool)
     f=CACHE/'drop.npy'
     if f.exists():d=np.load(f);m[d[d<len(P)]]=False
     i=np.flatnonzero(m);d=cKDTree(W.R[~W.dead][:,[3,7,11]]).query(P[i][:,[3,7,11]],distance_upper_bound=.05)[0];i=i[d>.05]
@@ -299,9 +304,9 @@ class Builder:
         i=i[m];L.set(s.W.R[i],s.W.sh[i]);L.i=i;L.sh=s.W.sh[i];L.round=(L.sh==1)&(np.abs(L.L[:,1,0])>.9*np.sqrt((L.L[:,:,0]**2).sum(1)));L.col=s.W.R[i,12:15];L.name=s.names(i)
         out=np.maximum(np.abs(L.c[:,0])-h['length']/2,np.abs(L.c[:,2])-h['width']/2);f=h['id'].split(':')[0]
         if '/' in h['id']:
-            z,b=h['id'].split('/');L.mine=np.array([n=='+' or n.startswith(z+'/') and '/'+b+'/' in n+'/' for n in L.name])&(out<=NEAR)
+            z,b=h['id'].split('/');L.mine=np.array([n=='+' or n.startswith(z+'/') and '/'+b+'/' in n+'/' for n in L.name],bool)&(out<=NEAR)
         else:
-            L.mine=np.array([n==f or n=='+' or n=='?' and t for n,t in zip(L.name,L.flat&(L.hi[:,1]>1.))])&(out<=NEAR)      # '?': деталь длиннее 60 м, разрезанная при сборке&(L.hi[:,1]>.45)
+            L.mine=np.array([n==f or n=='+' or n=='?' and t for n,t in zip(L.name,L.flat&(L.hi[:,1]>1.))],bool)&(out<=NEAR)      # '?': деталь длиннее 60 м, разрезанная при сборке&(L.hi[:,1]>.45)
             L.mine&=~((out>.9)&(L.hi[:,1]<1.2)&(np.maximum(L.e[:,0],L.e[:,2])<1.25))      # скамейки и урны
         L.out=out;return L
     def house(s,h):
