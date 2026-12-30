@@ -9,93 +9,103 @@
    "who": "K1",
    "phase": 1,
    "text": "Магазин стоит на месте. Подробно: docs/korzinka/PLAN.md, задача 1",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 2,
    "who": "K1",
    "phase": 1,
    "text": "Зал и полки без рывков. Подробно: docs/korzinka/PLAN.md, задача 2",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 3,
    "who": "K1",
    "phase": 1,
    "text": "Подсказка у полки. Подробно: docs/korzinka/PLAN.md, задача 3",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 4,
    "who": "K2",
    "phase": 1,
    "text": "Движения. Подробно: docs/korzinka/PLAN.md, задача 4",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 5,
    "who": "K2",
    "phase": 1,
    "text": "Тележка и корзинка. Подробно: docs/korzinka/PLAN.md, задача 5",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 6,
    "who": "K2",
    "phase": 1,
    "text": "Взять с полки. Подробно: docs/korzinka/PLAN.md, задача 6",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 7,
    "who": "K3",
    "phase": 1,
    "text": "Касса работает. Подробно: docs/korzinka/PLAN.md, задача 7",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 8,
    "who": "K3",
    "phase": 1,
    "text": "Оплата и пакет. Подробно: docs/korzinka/PLAN.md, задача 8",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 9,
    "who": "K3",
    "phase": 1,
    "text": "Не заплатил. Подробно: docs/korzinka/PLAN.md, задача 9",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 10,
    "who": "K4",
    "phase": 1,
    "text": "Работники. Подробно: docs/korzinka/PLAN.md, задача 10",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 11,
    "who": "K4",
    "phase": 1,
    "text": "Покупатели думают. Подробно: docs/korzinka/PLAN.md, задача 11",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 12,
    "who": "K4",
    "phase": 1,
    "text": "Голоса и звук. Подробно: docs/korzinka/PLAN.md, задача 12",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 13,
    "who": "K4",
    "phase": 1,
    "text": "Карта и проверки. Подробно: docs/korzinka/PLAN.md, задача 13",
-   "status": "todo"
+   "status": "done"
   }
  ],
- "alive": {},
- "seen": {}
+ "alive": {
+  "K1": 1798471993.3466177,
+  "K2": 1798472158.925902,
+  "K3": 1798472243.584642,
+  "K4": 1798472393.343476
+ },
+ "seen": {
+  "K1": 9,
+  "K2": 12,
+  "K3": 15,
+  "K4": 19
+ }
 }

@@ -9,51 +9,55 @@
    "who": "H1",
    "phase": 1,
    "text": "Тело и полёт, heli.gd. Подробно: docs/heli/PLAN.md, задача 1",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 2,
    "who": "H1",
    "phase": 1,
    "text": "Где стоят вертолёт и суперкар, helis.gd. Подробно: docs/heli/PLAN.md, задача 2",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 3,
    "who": "H1",
    "phase": 1,
    "text": "Сесть и выйти, enter.gd. Подробно: docs/heli/PLAN.md, задача 3",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 4,
    "who": "H1",
    "phase": 1,
    "text": "Кто ещё должен знать про вертолёт. Подробно: docs/heli/PLAN.md, задача 4",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 5,
    "who": "H1",
    "phase": 1,
    "text": "Камера снаружи и из кабины. Подробно: docs/heli/PLAN.md, задача 5",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 6,
    "who": "H1",
    "phase": 1,
    "text": "Экран, кнопки телефона, звук, карта. Подробно: docs/heli/PLAN.md, задача 6",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 7,
    "who": "H1",
    "phase": 1,
    "text": "Перечитать весь путь глазами игрока. Подробно: docs/heli/PLAN.md, задача 7",
-   "status": "todo"
+   "status": "done"
   }
  ],
- "alive": {},
- "seen": {}
+ "alive": {
+  "H1": 1798535779.0424676
+ },
+ "seen": {
+  "H1": 0
+ }
 }

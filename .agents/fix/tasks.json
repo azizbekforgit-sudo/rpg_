@@ -51,96 +51,96 @@
    "who": "R2",
    "phase": 1,
    "text": "Лестница в одно нажатие. Подробно: docs/fix/PLAN.md, задача 7",
-   "status": "doing"
+   "status": "done"
   },
   {
    "id": 8,
    "who": "R2",
    "phase": 1,
    "text": "Кот по стандарту. Подробно: docs/fix/PLAN.md, задача 8",
-   "status": "doing"
+   "status": "done"
   },
   {
    "id": 9,
    "who": "R2",
    "phase": 1,
    "text": "Школа по стандарту, точки из новой школы. Подробно: docs/fix/PLAN.md, задача 9",
-   "status": "doing"
+   "status": "done"
   },
   {
    "id": 10,
    "who": "R2",
    "phase": 1,
    "text": "Остальные пять задач пожарных. Подробно: docs/fix/PLAN.md, задача 10",
-   "status": "doing"
+   "status": "done"
   },
   {
    "id": 11,
    "who": "R2",
    "phase": 1,
    "text": "Прогоны робота по пожарным. Подробно: docs/fix/PLAN.md, задача 11",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 12,
    "who": "R3",
    "phase": 1,
    "text": "Проект одной школы: классы 9 × 6, главный вход с улицы. Подробно: docs/fix/PLAN.md, задача 12",
-   "status": "doing"
+   "status": "done"
   },
   {
    "id": 13,
    "who": "R3",
    "phase": 1,
    "text": "Поставить на место всех 21 школ. Подробно: docs/fix/PLAN.md, задача 13",
-   "status": "doing"
+   "status": "done"
   },
   {
    "id": 14,
    "who": "R3",
    "phase": 1,
    "text": "Проверки школы и три снимка. Подробно: docs/fix/PLAN.md, задача 14",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 15,
    "who": "R4",
    "phase": 1,
    "text": "Найти цель за закрытой дверью на стройке. Подробно: docs/fix/PLAN.md, задача 15",
-   "status": "doing"
+   "status": "done"
   },
   {
    "id": 16,
    "who": "R4",
    "phase": 1,
    "text": "Стройка по стандарту. Подробно: docs/fix/PLAN.md, задача 16",
-   "status": "doing"
+   "status": "done"
   },
   {
    "id": 17,
    "who": "R4",
    "phase": 1,
    "text": "Полиция по стандарту. Подробно: docs/fix/PLAN.md, задача 17",
-   "status": "doing"
+   "status": "done"
   },
   {
    "id": 18,
    "who": "R4",
    "phase": 1,
    "text": "Прогоны робота по стройке и полиции. Подробно: docs/fix/PLAN.md, задача 18",
-   "status": "todo"
+   "status": "done"
   }
  ],
  "alive": {
-  "R1": 1798484189.2858095,
-  "R2": 1798484078.6233807,
-  "R3": 1798484107.3831248,
-  "R4": 1798484122.6470518
+  "R1": 1798484581.6024485,
+  "R2": 1798484238.1451805,
+  "R3": 1798484648.6828852,
+  "R4": 1798484657.9371288
  },
  "seen": {
-  "R1": 18,
-  "R2": 17,
-  "R3": 18,
-  "R4": 18
+  "R1": 32,
+  "R2": 27,
+  "R3": 35,
+  "R4": 35
  }
 }

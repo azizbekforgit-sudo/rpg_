@@ -9,86 +9,96 @@
    "who": "A1",
    "phase": 1,
    "text": "Двигатель случаев: режиссёр, кирпичики, летопись. Подробно: docs/plan20/PLAN.md, задача 1",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 2,
    "who": "A1",
    "phase": 1,
    "text": "Подсказки и выбор на экране, слова на двух языках. Подробно: docs/plan20/PLAN.md, задача 2",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 3,
    "who": "A1",
    "phase": 1,
    "text": "Город помнит: последствия случаев. Подробно: docs/plan20/PLAN.md, задача 3",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 4,
    "who": "A2",
    "phase": 1,
    "text": "Кирпичики для машин. Подробно: docs/plan20/PLAN.md, задача 4",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 5,
    "who": "A2",
    "phase": 1,
    "text": "Девять случаев на дороге. Подробно: docs/plan20/PLAN.md, задача 5",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 6,
    "who": "A2",
    "phase": 1,
    "text": "Свадебный кортеж целиком. Подробно: docs/plan20/PLAN.md, задача 6",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 7,
    "who": "A3",
    "phase": 1,
    "text": "Кирпичики для людей и вещей. Подробно: docs/plan20/PLAN.md, задача 7",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 8,
    "who": "A3",
    "phase": 1,
    "text": "Девять случаев во дворе, на базаре и в парке. Подробно: docs/plan20/PLAN.md, задача 8",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 9,
    "who": "A3",
    "phase": 1,
    "text": "Тапчан, чай и нарды работают всегда. Подробно: docs/plan20/PLAN.md, задача 9",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 10,
    "who": "A4",
    "phase": 1,
    "text": "Картинка как в роликах. Подробно: docs/plan20/PLAN.md, задача 10",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 11,
    "who": "A4",
    "phase": 1,
    "text": "Голоса случаев через ElevenLabs. Подробно: docs/plan20/PLAN.md, задача 11",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 12,
    "who": "A4",
    "phase": 1,
    "text": "Проверки без окна на все 18 случаев. Подробно: docs/plan20/PLAN.md, задача 12",
-   "status": "todo"
+   "status": "done"
   }
  ],
- "alive": {},
- "seen": {}
+ "alive": {
+  "A1": 1798471350.3016741,
+  "A2": 1798471329.5941758,
+  "A3": 1798471368.94566,
+  "A4": 1798471634.9942772
+ },
+ "seen": {
+  "A1": 22,
+  "A2": 22,
+  "A3": 22,
+  "A4": 25
+ }
 }

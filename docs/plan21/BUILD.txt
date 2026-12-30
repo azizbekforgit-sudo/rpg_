@@ -1,0 +1,90 @@
+=== tools/port/build_streets.py, код 0
+streets_foot.py
+    переходов отмечено 0 связей убрано 0 узлов на полотне осталось (без них граф распадётся) 81
+    узлов не на месте 274 переехало 0 осталось 274 на плитке 12701 
+    2 с
+houses.py
+    [('ext_s01/Bldg_81', -1332, 2435), ('ext_s13/Bldg_133', -1239, -1520), ('ext_s01/Bldg_92', -1192, 2447), ('ext_s13/Bldg_83', -1012, -1082), ('ext_s01/Bldg_96', -978, 2427), ('ext_s02/Bldg_70', -260, 2294), ('ext_s10/Bldg_17', -181, 56), ('ext_s10/Bldg_16', -149, 125), ('ext_s10/Bldg_18', -133, 178), ('ext_s10/Bldg_15', -103, 250), ('ext_s06/Bldg_27', -19, 655), ('ext_s06/Bldg_8', 97, 1454)]
+    {'сторона не ясна': 164, 'одноэтажных': 769, 'многоэтажных': 51, 'старая оболочка на доме друга': 45, 'обломки убраны': 13} новых деталей 304148 убрано 43658
+    деталей осталось 26596 16 с 
+    17 с
+blocks.py
+    вывеска снята: 4-MAKTAB
+    вывеска снята: 7-MAKTAB
+    вывеска снята: XUSH KELIBSIZ
+    школ 20 троп закрыто 6 деталей спрятано 1413 вывесок 30 не встали ['inst_prezident_maktabi'] 
+    91 с
+own_houses.py
+       подъезд не встал ext_s13/Bldg_18 x 10.0 сторона 1: {'земля на другой высоте': 34, 'чужое крыло': 34} []
+       подъезд не встал ext_s13/Bldg_18 x 29.9 сторона 1: {'земля на другой высоте': 34, 'чужое крыло': 34} []
+    деревьев от дверей убрано 5 предметов 4 кусков карты изменено 356
+    записано, 63 с 
+    64 с
+posts.py
+    тонких стоек у дорог: 5423 {'обычных': 3888, 'вплотную к дому, стоит': 107, 'с рукой дальше обычного': 1535, 'вторая деталь той же стойки': 59} 
+    11 с
+streets_cover.py
+    страниц с улицей 3275 
+    29 с
+streets_lib/audit.py
+    [('dacha_uy_b#_#:Room:Bm', 3), ('maktab#_dokonlar:Room:Cm', 3), ('mikro#_quyoshli_bolalik:Room:Bmn', 2), ('yosh_gul_minora:Room:Cm', 2), ('dacha_uy_b#_#:Room:Bmn', 1), ('dacha_uy_c#_#:Room:Bm', 1), ('dacha_uy_d#_#:Room:Bmn', 1), ('dacha_uy_d#_#:Room:Bm', 1), ('buny_uy_e#_#:Room:Bm', 1), ('shifo_janubiy_dokonlar:Room:Cm', 1), ('jshoh_klinika_lider:Room:Cm', 1), ('vyol_uy_n#_#:Room:Bpn', 1)]
+    крупнее 3 м 8
+    [(-1489, 1431, np.float64(2.4), np.float64(0.01)), (-1485, 1429, np.float64(2.4), np.float64(0.01)), (-1465, 1422, np.float64(2.4), np.float64(0.01)), (-1408, 1534, np.float64(3.1), np.float64(0.01)), (-1187, 1309, np.float64(2.4), np.float64(0.01)), (-979, 1548, np.float64(3.1), np.float64(0.01)), (-811, 1163, np.float64(2.4), np.float64(0.01)), (-506, 1720, np.float64(2.4), np.float64(0.0))]
+    зелёного на полотне: 0 плит, 0 м² 
+    24 с
+goals.py
+    с дверью 3601 мимо тротуара {'cafe': 86, 'park': 1, 'sport': 15, 'home': 712, 'work': 29, 'stop': 18, 'bank': 4, 'kinder': 31, 'mosque': 1, 'study': 17, 'clinic': 28, 'station': 1, 'hotel': 2, 'shop': 461}
+    виды {'shop/food': 178, 'cafe/cafe': 128, 'salon/salon': 6, 'park/show': 1, 'shop/mall': 20, 'stop/stop': 99, 'home/home': 1941, 'work/office': 18, 'sport/gym': 15, 'study/course': 59, 'shop/med': 121, 'shop/bread': 91, 'clinic/tooth': 65, 'sport/pool': 3, 'kinder/kinder': 33, 'study/uni': 13, 'work/site': 3, 'work/paper': 46, 'shop/market': 1, 'bazaar/car': 1, 'work/craft': 43, 'park/park': 79, '
+    клеток жилого города 233 из них пустых 0 []
+    записано npc_goals.json 646 КБ 
+    21 с
+УЛИЦЫ СОБРАНЫ за 759 с
+
+=== tools/port/blocks_check.py, код 0
+домов Умара: 231, подъездов 528, окон 68988
+домов проверено: 717; витрин и вывесок оставлено деталей: 1620
+сосед вплотную, не ошибка: модель стоит на доме Умара: 1
+  gul3_yangi_4:0: P5 minoralar_uylar_13:372, общих 42 м²
+сосед вплотную, не ошибка: проход от двери занят: 3
+  gul3_yangi_1:409 подъезд 1: деталей 1, стен 1, новые дома []
+  markaz_uylar_1:0 подъезд 1: деталей 0, стен 1, новые дома []
+  mikro5_uylar_6:0 подъезд 4: деталей 0, стен 2, новые дома []
+сосед вплотную, не ошибка: окна внутри стен: 24
+  minoralar_uylar_13:372: сторона «двор», закрыто 1.0 м² из 9
+  mikro5_maktab:0: сторона «двор», закрыто 3.3 м² из 18
+  mikro5_maktab:292: сторона «дорога», закрыто 3.3 м² из 17
+  kino_uylar_g13_1:199: сторона «дорога», закрыто 2.1 м² из 17
+  kino_uylar_g13_1:949: сторона «дорога», закрыто 1.7 м² из 17
+  mikro7_uylar_g6_1:855: сторона «дорога», закрыто 0.7 м² из 8
+  mikro7_uylar_g6_3:148: сторона «двор», закрыто 1.4 м² из 3
+  chinor_maktab_17:0: сторона «двор», закрыто 1.1 м² из 18
+  chinor_maktab_11:172: сторона «двор», закрыто 1.2 м² из 18
+  inst_prezident_maktabi:387: сторона «дорога», закрыто 7.2 м² из 9
+  mx18_uylar_janub_3:692: сторона «дорога», закрыто 0.5 м² из 3
+  vatan_uylar_orta_1:0: сторона «двор», закрыто 1.3 м² из 4
+  vatan_uylar_orta_1:98: сторона «дорога», закрыто 1.2 м² из 4
+  buny_maktab_15:118: сторона «дорога», закрыто 0.9 м² из 4
+  orzu_maktab:259: сторона «дорога», закрыто 0.6 м² из 17
+  chinor_maktab_11:84: сторона «двор», закрыто 1.1 м² из 8
+  chinor_maktab_12:0: сторона «двор», закрыто 0.9 м² из 18
+  chinor_maktab_12:148: сторона «двор», закрыто 1.1 м² из 8
+  chinor_maktab_12:232: сторона «двор», закрыто 1.1 м² из 9
+  chinor_maktab_17:148: сторона «двор», закрыто 1.3 м² из 8
+сосед вплотную, не ошибка: перед дверью занято: 1
+  chinor_maktab_7:149 подъезд 1: деталей 2
+BLOCKS_OK
+
+=== tools/port/goals.py, код 0
+связок 1475 из них через дорогу 563 кусков было 2001 стало 526 [32059, 652, 218, 217, 207, 161, 143, 142, 130, 109] узлов вне главного 4655
+новых дорожек 108 не вышло [] метров 9245 куски [36220, 29, 18, 18, 18, 17, 17, 17]
+спрямлений 1124 из них через дорогу 583
+далеко от тротуара navoiy_vokzali_ichi Navoiy vokzali
+ЦЕЛЕЙ 3906 {'shop': 1107, 'cafe': 229, 'salon': 6, 'park': 80, 'stop': 99, 'home': 1941, 'work': 113, 'sport': 24, 'study': 102, 'clinic': 96, 'kinder': 33, 'bazaar': 35, 'hotel': 9, 'bank': 29, 'mosque': 2, 'station': 1}
+с дверью 3601 мимо тротуара {'cafe': 86, 'park': 1, 'sport': 15, 'home': 712, 'work': 29, 'stop': 18, 'bank': 4, 'kinder': 31, 'mosque': 1, 'study': 17, 'clinic': 28, 'station': 1, 'hotel': 2, 'shop': 461}
+виды {'shop/food': 178, 'cafe/cafe': 128, 'salon/salon': 6, 'park/show': 1, 'shop/mall': 20, 'stop/stop': 99, 'home/home': 1941, 'work/office': 18, 'sport/gym': 15, 'study/course': 59, 'shop/med': 121, 'shop/bread': 91, 'clinic/tooth': 65, 'sport/pool': 3, 'kinder/kinder': 33, 'study/uni': 13, 'work/site': 3, 'work/paper': 46, 'shop/market': 1, 'bazaar/car': 1, 'work/craft': 43, 'park/park': 79, 'study/college': 10, 'hotel/hotel': 9, 'bank/bank': 29, 'clinic/doctor': 23, 'sport/stadium': 6, 'cafe/osh': 66, 'bazaar/food': 27, 'bazaar/flower': 3, 'bazaar/clothes': 4, 'shop/tech': 96, 'shop/build': 71, 'shop/post': 3, 'mosque/mosque': 2, 'station/station': 1, 'work/plant': 3, 'shop/hair': 144, 'shop/clothes': 178, 'shop/flower': 96, 'shop/book': 73, 'cafe/somsa': 35, 'shop/cake': 35, 'clinic/test': 8, 'study/school': 20}
+клеток жилого города 233 из них пустых 0 []
+записано npc_goals.json 646 КБ
+
+=== tools/port/goals_check.py, код 0
+целей 3906, причин 68, клеток 233, узлов на огрызках из 200: 17
+GOALS_OK

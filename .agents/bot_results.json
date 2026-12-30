@@ -1,0 +1,98 @@
+{
+ "fire:drill:yard": {
+  "good": 3,
+  "runs": 3,
+  "why": "",
+  "when": "28.12 23:13"
+ },
+ "fire:cat:balcony_1": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:14"
+ },
+ "fire:cat:tree_1": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:16"
+ },
+ "fire:cat:garage": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:17"
+ },
+ "fire:cat:tree_2": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:18"
+ },
+ "fire:cat:balcony_2": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:19"
+ },
+ "fire:fire:balcony": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:19"
+ },
+ "fire:fire:stall": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:23"
+ },
+ "fire:fire:bins": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:38"
+ },
+ "fire:fire:car": {
+  "good": 0,
+  "runs": 1,
+  "why": "шаг «2 из 3 · Поставь машину в синий прямоугольник» не сменился за 150 с",
+  "when": "28.12 23:47"
+ },
+ "fire:fire:cafe": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:30"
+ },
+ "fire:fire:booth": {
+  "good": 0,
+  "runs": 1,
+  "why": "шаг «2 из 3 · Поставь машину в синий прямоугольник» не сменился за 150 с",
+  "when": "28.12 23:41"
+ },
+ "fire:crash:a": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:37"
+ },
+ "build:carry:cement": {
+  "good": 1,
+  "runs": 1,
+  "why": "",
+  "when": "28.12 23:42"
+ },
+ "police:debtor:v1": {
+  "good": 0,
+  "runs": 1,
+  "why": "шаг «Садись в служебную машину» не сменился за 150 с",
+  "when": "28.12 23:43"
+ },
+ "fire:crash:b": {
+  "good": 0,
+  "runs": 1,
+  "why": "шаг «3 из 5 · Вскрой дверь водителя» не сменился за 150 с",
+  "when": "28.12 23:45"
+ }
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Запуск «баги.bat». Команда 19: 4 агента Opus 5.6, без босса. Работа идёт частями. В каждой части открывает 4 окна, ждёт, пока все сдадут,
-закрывает их и останавливается: Азиз играет, пишет ошибки в docs/plan19/ERRORS.md и нажимает Enter. Игру не запускает.
+"""Запуск «баги.bat». Команда 19: 4 агента Opus 5.6, без босса. Одна часть. Открывает окна тем, у кого есть задачи, ждёт, пока все сдадут,
+закрывает их, собирает карту и останавливается: Азиз играет, пишет ошибки в docs/plan19/ERRORS.md и нажимает Enter. Игру не запускает.
 Прервали или кончился лимит: запусти баги.bat ещё раз, продолжит с того же места."""
 import os, pathlib, shutil, subprocess, sys, time
 
@@ -12,7 +12,7 @@ import chat  # noqa: E402
 ROOT, TEAM, PLAN = chat.ROOT, chat.DIR, chat.ROOT / "docs" / "plan19"
 MODEL, EVERY = "claude-opus-5-6", "10m"
 HINT, LIMIT, TRIES, QUIET = 120, 300, 3, 45  # с до подсказки, с до перезапуска, попыток; мин молчания до предупреждения
-FOLDERS = [("tools/port", "A3"), ("tools/films", "A1"), ("scripts/game", "A1"), ("scripts/people/npc_brain", "A1"), ("scripts/people/npc_talk", "A1"), ("scripts/people", "A2"), ("scripts/world/tree", "A2"), ("scripts/world/meadow", "A2"), ("scripts/world/props", "A3"), ("scripts/world/prop_", "A3"), ("scripts/world/hide", "A3"), ("scripts/world/signal", "A3"), ("scripts/world/city", "A3"), ("scripts/world/lamp", "A3"), ("scripts/cars", "A3"), ("scripts/world", "A4"), ("tests/", "A4")]
+FOLDERS = [("scripts/work", None), ("scripts/shop", None), ("tests/test_work", None), ("tests/test_build", None), ("tests/test_police", None), ("tests/test_fire", None), ("tests/test_shop", None), ("tools/port", "A3"), ("tools/films", "A1"), ("scripts/game", "A1"), ("scripts/people/npc_brain", "A1"), ("scripts/people/npc_talk", "A1"), ("scripts/people", "A2"), ("scripts/world/tree", "A2"), ("scripts/world/meadow", "A2"), ("scripts/world/props", "A3"), ("scripts/world/prop_", "A3"), ("scripts/world/hide", "A3"), ("scripts/world/signal", "A3"), ("scripts/world/city", "A3"), ("scripts/world/lamp", "A3"), ("scripts/cars", "A3"), ("scripts/world", "A4"), ("tests/", "A4")]
 NEW, TAKEN = "## Новые", "## Уже отдано агентам"
 wins = {}  # имя -> окно
 
@@ -22,8 +22,13 @@ def stop(msg):
     raise SystemExit(1)
 
 
-def ps(*args):
-    return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", *args], cwd=ROOT).returncode
+def windows(pattern):
+    """номера открытых окон, в команде которых есть pattern"""
+    q = ("Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(cmd|claude|node)\\.exe$' -and $_.CommandLine -match '" + pattern + "' } | ForEach-Object { $_.ProcessId }")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", q], capture_output=True, text=True)
+    if r.returncode:
+        stop("не получилось посмотреть открытые окна: " + r.stderr[-300:])
+    return [int(x) for x in r.stdout.split() if x.isdigit()]
 
 
 def change(fn):
@@ -75,8 +80,8 @@ def prepare():
 
 def command(name, plain):
     todo = (f"You are agent {name} of team 19. Your first command, right now: python tools/team19/chat.py {name} read . "
-            "Then read .agents/team19/TEAM.md, the general rules and the current part of docs/plan19/PLAN.md, and do all your tasks of this part one after another without stopping. "
-            "Never run the game or screenshots, except what your own task in the plan explicitly allows. python tools/godot.py code is mandatory before done.")
+            "Then read .agents/team19/TEAM.md, the rules and your tasks in docs/plan19/PLAN.md, and do all your tasks one after another without stopping. "
+            "Never run the game, not even headless: no godot.py test, shot or doors, no screenshots. python tools/godot.py code is mandatory before done.")
     if not plain:
         todo = f"/loop {EVERY} " + todo
     return f'cmd.exe /k title {name} & claude --model {MODEL} --permission-mode auto -n {name} "{todo}"'
@@ -171,47 +176,50 @@ def errors():
     return True
 
 
+def keep(back):
+    """карта, которая сейчас в игре, в запас; back: вернуть её"""
+    safe = TEAM / "map_before"
+    for n in ("map", "districts", "streets", "blocks"):
+        a, b = ROOT / "assets" / n, safe / n
+        if back:
+            a, b = b, a
+        if a.exists():
+            shutil.rmtree(b, ignore_errors=True)
+            shutil.copytree(a, b)
+    if back:
+        (ROOT / "assets" / "BUILDING").unlink(missing_ok=True)
+
+
 def build(again):
-    """карта собирается заново уже с новыми домами, пока агенты закрыты. True: проверка нашла ошибки, их отдали агентам"""
-    if not (ROOT / "tools/port/blocks.py").exists():
-        return
-    print("Собираю карту с правками, 10-20 минут. НЕ ИГРАЙ, пока не увидишь ГОТОВО. Игру и Godot закрой, нужно около 5 ГБ памяти.", flush=True)
-    for args in (["tools/port/build_streets.py"], ["tools/godot.py", "import"]):
-        if subprocess.run([sys.executable, *args], cwd=ROOT).returncode:
-            stop("карта не собралась, скинь текст выше Claude. Вернуть карту: python tools/port/build_streets.py --undo")
-    if not (ROOT / "tools/port/blocks_check.py").exists():
-        return
-    print("Проверяю дома по числам...", flush=True)
-    r = subprocess.run([sys.executable, "tools/port/blocks_check.py"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    (PLAN / "BLOCKS.txt").write_text(r.stdout + r.stderr, encoding="utf-8")
-    bad = {}
-    if r.returncode:
-        print(r.stdout[-1200:])
-        bad["A3"] = "Проверка домов нашла ошибки: docs/plan19/BLOCKS.txt. Исправь те, чья причина в твоих файлах, чужие пропусти"
-    print("Робот проверяет двери, 5-10 минут...", flush=True)
-    d = subprocess.run([sys.executable, "tools/godot.py", "doors"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    (PLAN / "DOORS.txt").write_text(d.stdout + d.stderr, encoding="utf-8")
-    if d.returncode:
-        print(d.stdout[-1200:])
-        for w in ("A3", "A4"):
-            bad[w] = (bad.get(w, "") + " Робот не вошёл в двери: docs/plan19/DOORS.txt. Дома и школы: A4. Мешает вещь на карте: A3. Чужие пропусти").strip()
-    if not bad:
-        print("ГОТОВО: дома стоят правильно, двери открываются.")
-        return False
-    if again:
-        change(lambda b: [chat.add(b, w, text) for w, text in bad.items()])
-    return again
+    """карта заново, пока агенты закрыты; игра не открывается. True: ошибку отдали A3"""
+    print("Собираю карту с правками, 10-20 минут. НЕ ИГРАЙ, пока не увидишь ГОТОВО. Окно не закрывай.", flush=True)
+    keep(False)
+    for args in (["tools/port/build_streets.py"], ["tools/godot.py", "import"], ["tools/port/blocks_check.py"]):
+        r = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
+        (PLAN / "BUILD.txt").write_text(" ".join(args) + "\n" + "\n".join((r.stdout + r.stderr).splitlines()[-80:]), encoding="utf-8")
+        print(f"  {args[0]}: {'готово' if r.returncode == 0 else 'ОШИБКА'}", flush=True)
+        if r.returncode:
+            keep(True)
+            print("  В игре оставлена прежняя карта.", flush=True)
+            if again:
+                change(lambda b: chat.add(b, "A3", f"Сборка упала на {args[0]}: docs/plan19/BUILD.txt. Найди причину и исправь, если она в твоих файлах. Карту сам не собирай"))
+            else:
+                print("!!! КАРТА НЕ СОБРАЛАСЬ. Скинь Claude файл docs/plan19/BUILD.txt", flush=True)
+            return again
+    print("ГОТОВО: карта собрана.", flush=True)
+    return False
 
 
 def gate():
     """Азиз играет; Enter: дальше или чинить ошибки. True: чиним, часть та же"""
     b = board()
     print("\n" + "=" * 60)
-    print(f"ЧАСТЬ {b['phase']} НАПИСАНА: {b['names'][str(b['phase'])]}")
+    print(f"НАПИСАНО: {b['names'][str(b['phase'])]}")
     print("1. Открой ИГРАТЬ.bat и поиграй 10 минут. Что смотреть: docs/plan19/CHECK.md")
     print("2. Нашёл ошибки: запиши в открывшийся ERRORS.md под «Новые» и сохрани файл.")
     print("3. Закрой игру и нажми здесь Enter.")
-    print("   Ошибки записаны: агенты сначала исправят их. Ошибок нет: откроется следующая часть.")
+    print("   Ошибки записаны: агенты сначала исправят их. Ошибок нет: всё закончено.")
     print("=" * 60, flush=True)
     if hasattr(os, "startfile"):
         os.startfile(PLAN / "ERRORS.md")
@@ -224,10 +232,16 @@ def main():
     for tool in ("claude", "node", "git"):
         if not shutil.which(tool):
             stop(f"не нашёл программу {tool}")
-    if ps("tools/team1/stop.ps1", "-Keep", str(os.getpid())):
-        stop("старые окна не закрылись, закрой их руками и нажми снова")
+    if (ROOT / ".agents/team21/tasks.json").exists() and not (ROOT / ".agents/team21/STOP").exists():
+        stop("сначала дай закончить «старт 21.bat»: обе команды в конце собирают карту и сломают её друг другу")
+    for pid in windows(r"tools/team19/chat\.py"):  # только свои окна прошлого запуска
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
     if (TEAM / "STOP").exists():
         stop("план 19 уже закончен. Чтобы начать снова, удали файл .agents/team19/STOP")
+    ig = ROOT / ".gitignore"  # запас карты в git не кладём
+    text = ig.read_text(encoding="utf-8")
+    if ".agents/team19/map_before/" not in text:
+        ig.write_text(text.rstrip("\n") + "\n.agents/team19/map_before/\n", encoding="utf-8")
     prepare()
     subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", r".agents\team19\keep-awake.ps1"],
                      cwd=ROOT, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
@@ -238,7 +252,7 @@ def run():
     tries = {}  # часть -> сколько раз ошибки проверки уже возвращали агентам
     while True:
         b = board()
-        print(f"\nЧАСТЬ {b['phase']} ИЗ {len(b['names'])}: {b['names'][str(b['phase'])]}", flush=True)
+        print(f"\n{b['names'][str(b['phase'])]}", flush=True)
         for _ in range(3):  # опечатки чинят не больше трёх раз подряд
             if left():
                 work()
@@ -257,7 +271,7 @@ def run():
             break
         change(lambda b: b.update(phase=b["phase"] + 1))
     (TEAM / "STOP").write_text("done", encoding="utf-8")
-    print("\nВСЕ ЧАСТИ ЗАКОНЧЕНЫ. Чтобы игра попала на GitHub, запусти залить.bat")
+    print("\nГОТОВО. Чтобы игра попала на GitHub, запусти залить.bat")
 
 
 if __name__ == "__main__":
