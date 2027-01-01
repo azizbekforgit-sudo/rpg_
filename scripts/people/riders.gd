@@ -32,6 +32,8 @@ const SHIN := 0.73
 const SOLE := 0.32
 const STOP_NEAR := 4.0 ## м: ребёнок тормозит перед игроком
 const ASK_NEAR := 3.0
+const HOP_TIME := 1.3 ## с до машины: ребёнок отскакивает
+const HOP := 4.0 ## м/с вбок
 const WATCH := 60.0 ## с: отдал и ждёт
 const BACK_NEAR := 4.0 ## м: вернул самокат
 ## номера фраз ребёнка в kid_talk.json: от и до
@@ -169,6 +171,12 @@ func _step(r: Rider, dt: float, people: Node, focus: Node3D) -> void:
 		return
 	if r.bike.rider != r.root: # кто-то снял ездока не через сигналы
 		_to_resident(r, r.bike.global_position - r.bike.global_basis.x * 0.9, "Walk")
+		return
+	var hop: Vector3 = people.rushed(r.bike.global_position, HOP_TIME) if r.child else Vector3.ZERO
+	if hop != Vector3.ZERO: # на ребёнка едут: отскакивает вместе с самокатом заранее
+		if not r.bike.test_move(r.bike.global_transform, hop * HOP * dt):
+			r.bike.global_position += hop * HOP * dt
+		r.bike.control(0.0, 0.0)
 		return
 	if r.child:
 		r.bike.lying = false # машина отталкивает, но ребёнка не роняет

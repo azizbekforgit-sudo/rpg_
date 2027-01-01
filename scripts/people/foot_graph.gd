@@ -462,6 +462,35 @@ static func ahead(way: Array, from: Vector3) -> Array:
 	return out
 
 
+## ближайшая дорога: {middle: точка на оси, half: м до края, dist: м до оси}; {} если рядом нет
+static func _road(p: Vector3) -> Dictionary:
+	var got := Roads.nearest_link(p / U.STUD)
+	if got.is_empty():
+		return {}
+	var l: Dictionary = Roads.links[got.link]
+	var a: Vector3 = Roads.nodes[l.a].pos * U.STUD
+	var b: Vector3 = Roads.nodes[l.b].pos * U.STUD
+	return {middle = a.lerp(b, got.t), half = ((l.fwd + l.back) * l.w + l.median) * 0.5 * U.STUD, dist = got.dist * U.STUD}
+
+
+## место на проезжей части
+static func on_road(p: Vector3) -> bool:
+	var r := _road(p)
+	return not r.is_empty() and r.dist < r.half
+
+
+## ближний край дороги, на метр за проезжей частью; сама точка, если она не на дороге
+static func kerb(p: Vector3) -> Vector3:
+	var r := _road(p)
+	if r.is_empty() or r.dist >= r.half:
+		return p
+	var out := Vector3(p.x - r.middle.x, 0, p.z - r.middle.z)
+	out = out.normalized() if out.length() > 0.05 else Vector3.RIGHT
+	var at: Vector3 = Vector3(r.middle.x, p.y, r.middle.z) + out * (r.half + 1.0)
+	var node := nearest(at) # у перекрёстка край одной дороги бывает серединой другой: тогда к тротуару
+	return pos[node] if node and on_road(at) else at
+
+
 ## узел на обрывке тропинки, с которого никуда не дойти
 static func is_stub(id: int) -> bool:
 	return id < _main.size() and _main[id] == 0

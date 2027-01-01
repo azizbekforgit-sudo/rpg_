@@ -76,6 +76,7 @@ const APART := 30.0 ## м: дальше друг уже идёт сам
 const FAR_GOAL := [150.0, 550.0] ## м до цели остальных: проходят мимо и уходят
 const VIEW_COS := 0.5735764 ## половина обзора камеры с запасом, cos 55°
 const SIDE_MAX := 1.0 ## м: дальше от своей дороги не отходят
+const SIDE_SHOP := 0.25 ## м: то же в магазине
 const APART_SIDE := 0.75 ## м между серединами тел, когда расходятся
 const LOOK_AHEAD := 3.5 ## м: с такого расстояния начинают расходиться
 const NEAR_LOOK := 50.0 ## м от игрока: ближе смотрят и на столбы со стенами
@@ -617,6 +618,22 @@ func _traffic(dt: float, viewers: Array, cars: Array) -> void:
 			stimulus.emit("bump", v.pos, {source = {kind = "player", id = 1}, victim = {kind = "npc", id = n.id}, power = v.speed})
 
 
+## машина доедет до этой точки за sec: куда отскочить (вбок от её пути); ZERO: никто не едет
+func rushed(pos: Vector3, sec: float) -> Vector3:
+	for key: Variant in _car_vel:
+		var vel: Vector3 = _car_vel[key]
+		var d: Vector3 = pos - _car_last[key]
+		var speed := Vector2(vel.x, vel.z).length()
+		if speed < RUSH_SPEED or absf(d.y) > 2.0:
+			continue
+		var dir := Vector3(vel.x, 0, vel.z) / speed
+		var along := d.dot(dir)
+		var aside := Vector3(d.x, 0, d.z) - dir * along
+		if along > 0.0 and along < speed * sec + CAR_HALF.z and aside.length() < CAR_HALF.x + 0.6:
+			return aside.normalized() if aside.length() > 0.05 else Vector3(-dir.z, 0, dir.x)
+	return Vector3.ZERO
+
+
 ## в какую сторону от машины; ровно посередине: вправо
 static func _side_of(got: Dictionary) -> Vector3:
 	var aside: Vector3 = got.aside
@@ -937,7 +954,13 @@ func _dodge(n: Npc, fwd: Vector3, right: Vector3, far: float) -> float:
 		if is_nan(got) and is_inside_tree() and _clock >= n.wall_at:
 			n.wall_at = _clock + 0.4
 			got = _round_corner(n, fwd, right)
-	return got if is_nan(got) else clampf(got, -SIDE_MAX, SIDE_MAX)
+	if is_nan(got):
+		return got
+	var most := SIDE_MAX
+	var shop: Node = game.sys("shop") if game else null
+	if shop and shop.has_method("inside") and shop.inside(n.base): # между полками широко не отойти
+		most = SIDE_SHOP
+	return clampf(got, -most, most)
 
 
 ## столбы, деревья, лавки, лотки рядом: [Vector3(x, радиус, z)]. Из тех же списков, что у машин

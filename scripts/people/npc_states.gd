@@ -8,6 +8,7 @@ const CHAT_FAR := 6.0 ## м: игрок отошёл, разговор окон�
 const CHAT_QUIET := 8.0 ## с: игрок молчит, прощается и идёт дальше
 const GLANCE_ODDS := 0.03 ## раз в секунду с такой вероятностью гуляющий встаёт посмотреть в телефон
 const ARRIVED := 2.0 ## м: считается, что дошёл
+const TO_KERB := 6.0 ## с: столько уходит с дороги, потом делает своё дело
 const DOOR_WAIT := 4.0 ## с: игрок стоит в проёме, житель не входит и идёт дальше
 const DOOR_DEEP := 1.3 ## м за дверь: тут житель уже внутри
 const DOOR_SHUT := 0.7 ## с: дверь за ним закрылась
@@ -25,6 +26,28 @@ static func beyond(from: Vector3, at: Vector3) -> Vector3:
 	return at + Vector3(at.x - from.x, 0, at.z - from.z).normalized() * DOOR_DEEP
 
 
+## стоит на проезжей части: сначала на тротуар. Начавший переход доходит до его конца
+static func _off_road(b: Object, n: Variant, d: Dictionary, speed: float) -> void:
+	var to := FootGraph.kerb(n.pos)
+	if n.get("on_link") and n.at < n.path.size():
+		to = n.path[n.at]
+	if to.distance_to(n.pos) > 0.3:
+		d.kerb = to
+		d.kerb_at = b.now()
+		b.move(n, [to], speed)
+
+
+## ещё уходит с дороги
+static func _leaving(b: Object, n: Variant, d: Dictionary) -> bool:
+	if not d.has("kerb"):
+		return false
+	if b.moving(n) and b.now() - d.kerb_at < TO_KERB:
+		return true
+	d.erase("kerb")
+	b.stop(n)
+	return false
+
+
 static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 	match name:
 		"Walk":
@@ -32,12 +55,14 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 		"Argue": # ругается: повернулся, фраза, отошёл на 3 м
 			d.t = 0.0
 			b.stop(n)
-			b.say(n, "argue")
-			if d.get("pos") != null:
+			b.say(n, "bump" if d.get("crime") == "bump" else "argue")
+			_off_road(b, n, d, b.run_speed(n))
+			if d.get("pos") != null and not d.has("kerb"):
 				var away: Vector3 = n.pos - d.pos
 				away.y = 0.0 # d.pos бывает серединой машины: без этого уходит под асфальт
-				if away.length() > 0.1 * S:
-					b.move(n, [n.pos + away.normalized() * 3.0], b.walk_speed(n))
+				var to: Vector3 = n.pos + away.normalized() * (1.0 if d.get("crime") == "bump" else 3.0)
+				if away.length() > 0.1 * S and not FootGraph.on_road(to):
+					b.move(n, [to], b.walk_speed(n))
 		"Cower": # прячется, пока 6 с не будет тихо
 			b.stop(n)
 			b.play(n, "cower")
@@ -48,6 +73,10 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 			var from: Vector3 = d.get("pos", n.pos)
 			var away := Vector3(n.pos.x - from.x, 0, n.pos.z - from.z)
 			away = away.normalized() if away.length() > 0.1 * S else Vector3.RIGHT
+			var side: Vector3 = FootGraph.kerb(n.pos) - n.pos # на дороге прыгает к тротуару, если машина не с той стороны
+			side.y = 0.0
+			if side.length() > 0.3 and side.normalized().dot(away) > -0.1:
+				away = side.normalized()
 			b.play(n, "stepback" if old else "dive")
 			b.move(n, [n.pos + away * ((3.0 if old else 7.0) * S)], b.run_speed(n))
 		"Down": # лежит: медик поднимет или через 60 с без свидетелей исчезнет
@@ -89,8 +118,10 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 		"Job":
 			_job_enter(b, n, d)
 		"Report": # свидетель звонит 102/103
-			b.stop(n)
-			b.play(n, "phone")
+			_off_road(b, n, d, b.run_speed(n) * 0.7)
+			if not d.has("kerb"):
+				b.stop(n)
+				b.play(n, "phone")
 			d.t = 0.0
 			d.from = n.pos
 			if d.get("duration", 0.0) <= 0:
@@ -100,13 +131,17 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 			b.play(n, "stagger")
 			d.t = 0.0
 		"Talk":
-			b.stop(n)
+			_off_road(b, n, d, b.walk_speed(n) * 1.3)
+			if not d.has("kerb"):
+				b.stop(n)
 			d.t = 0.0
 			d.said = 0
 			d.lines = d.get("lines", 3)
 			d.turn = d.get("turn", 0)
 		"Watch":
-			b.stop(n)
+			_off_road(b, n, d, b.run_speed(n) * 0.7)
+			if not d.has("kerb"):
+				b.stop(n)
 			d.t = 0.0
 			if d.get("duration", 0.0) <= 0:
 				d.duration = 6.0
@@ -117,6 +152,8 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 		"Walk":
 			return _walk(b, n, d, dt)
 		"Argue":
+			if _leaving(b, n, d):
+				return ""
 			d.t += dt
 			if not b.moving(n) and d.get("pos") != null:
 				b.face(n, d.pos)
@@ -156,6 +193,11 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 		"Job":
 			return _job(b, n, d, dt)
 		"Report":
+			if d.has("kerb"):
+				if _leaving(b, n, d):
+					return ""
+				b.play(n, "phone")
+				d.from = n.pos
 			if n.pos.distance_to(d.from) > 10.0:
 				return "done"
 			d.t += dt
@@ -169,6 +211,8 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 			return "done" if d.t >= 0.6 else ""
 		"Talk": # лицом к собеседнику, реплики по очереди
 			var pos: Variant = b.actor_pos(d.get("partner", {}))
+			if _leaving(b, n, d):
+				return ""
 			if d.has("wait"): # ждёт, пока договорит тот, с кем идёт
 				if pos != null:
 					b.face(n, pos)
@@ -189,6 +233,8 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 				b.small_talk(n)
 			return "done" if d.t >= d.lines * TURN * 2 else ""
 		"Watch":
+			if _leaving(b, n, d):
+				return ""
 			if d.get("pos") != null:
 				b.face(n, d.pos)
 			d.t += dt
@@ -529,6 +575,9 @@ static func _flee(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 	d.t += dt
 	var far: bool = n.pos.distance_to(d.pos) >= 40.0
 	if far and b.now() - d.quiet_from >= 6:
+		var s: Dictionary = d.get("stimulus", {})
+		if s.get("is_victim", false) and d.get("crime") in ["hit", "carHit"] and d.get("enemy", {}).get("kind") == "player" and n.role != "child":
+			d.next = {state = "Report", data = {pos = s.pos, enemy = d.enemy, call = "102", crime = d.crime, crime_key = b.crime_key(s), stimulus = s}} # избитый отбежал и звонит сам
 		return "done"
 	if b.moving(n):
 		return ""
