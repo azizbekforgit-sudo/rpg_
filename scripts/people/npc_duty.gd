@@ -11,6 +11,10 @@ const WALK_SPEED := 5.0 ## м/с: пешего догнал и держит, д�
 const HOLD_DIST := 3.0 ## м: схватил и не отпускает, пока цель не дальше
 const SHOUT_EVERY := 6.0 ## с между выкриками в погоне
 const SHOUT_DIST := 25.0
+const WINDUP := 0.35 ## с: замах ответного удара
+const ANSWER_DIST := 2.6 ## м
+const HELD_TIME := 0.6 ## с: ударили дважды, задерживает сразу
+const LEAD_GAP := 1.6 ## м: ведёт задержанного, идёт за ним
 const CAR_AFTER := 5.0 ## с пешей погони за машиной, потом вызываем машину
 const SEARCH_POINTS := 3
 const NEW_PLACE := 15.0 ## м
@@ -71,7 +75,50 @@ static func _go(b: Object, n: Variant, pos: Vector3, speed: float) -> void:
 	b.move(n, path if not path.is_empty() else [pos], speed)
 
 
+## сколько раз игрок ударил этого милиционера
+static func _blows(b: Object, n: Variant) -> int:
+	var combat: Variant = b.get("combat")
+	return combat.rules.blows(n.id) if combat else 0
+
+
+## на каждый удар игрока один ответный: замах, потом касание. Счёт в наряде: d после встряски новый
+static func _answer(b: Object, n: Variant, task: Dictionary, target: Dictionary, blows: int) -> void:
+	if task.has("hit_at"):
+		if b.now() < task.hit_at:
+			return
+		if b.now() - task.hit_at < 0.5: # иначе его самого сбили с удара
+			b.damage(target, FightModel.npc_damage(false, b.stat(n).punch), n)
+		task.erase("hit_at")
+	elif blows > task.get("answered", 0) and b.combat.npc_ready(n.id):
+		task.answered = blows
+		task.hit_at = b.now() + WINDUP
+		b.combat.npc_swing(n.id, false, WINDUP)
+
+
+## ведёт задержанного туда, где его уже не видно
+static func _lead(b: Object, n: Variant, task: Dictionary) -> String:
+	var who: Variant = b.people.get_npc(task.npc)
+	if who != null and who.hp > 0 and not (b.unseen(who) and not b.people.watched(who.pos)):
+		if not b.moving(who):
+			if _flat(who.pos, task.pos) < 4.0:
+				task.pos = b.wanted.corner(who.pos)
+			if task.pos.is_finite():
+				_go(b, who, task.pos, b.walk_speed(who))
+		if _flat(n.pos, who.pos) > LEAD_GAP:
+			b.move(n, [who.pos], b.walk_speed(n) * 1.3)
+		else:
+			b.stop(n)
+			b.face(n, who.pos)
+		return ""
+	if who != null and who.hp > 0:
+		b.despawn(who)
+	b.finish_task(n)
+	return "done"
+
+
 static func _police(b: Object, n: Variant, d: Dictionary, dt: float, task: Dictionary) -> String:
+	if task.get("lead", false):
+		return _lead(b, n, task)
 	var after_player: bool = task.get("player", false)
 	var target := {}
 	if after_player:
@@ -126,6 +173,9 @@ static func _police(b: Object, n: Variant, d: Dictionary, dt: float, task: Dicti
 					b.wanted.car(pos)
 		else:
 			d.in_car = 0.0
+		var blows: int = _blows(b, n) if after_player and ride.is_empty() else 0
+		if blows > 0 and gap <= ANSWER_DIST:
+			_answer(b, n, task, target, blows)
 		if gap <= (ARREST_DIST if d.still <= 0.0 else HOLD_DIST):
 			var on_foot: bool = ride.is_empty()
 			var speed: float = d.get("speed", INF) if on_foot else ride.speed
@@ -141,7 +191,7 @@ static func _police(b: Object, n: Variant, d: Dictionary, dt: float, task: Dicti
 			else:
 				b.stop(n)
 			d.still = d.still + dt if speed < (WALK_SPEED if on_foot else ARREST_SPEED) else 0.0
-			if d.still >= ARREST_TIME:
+			if d.still >= (ARREST_TIME if blows < 2 else HELD_TIME):
 				if not ride.is_empty():
 					b.eject(ride.car)
 				b.arrest(n)

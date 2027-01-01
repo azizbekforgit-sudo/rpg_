@@ -34,6 +34,8 @@ const CAR_GAP := 15.0
 const STORY_GAP := 3.0
 const RETARGET := 3.0
 const FREE := ["Walk", "Job", "Duty", "Watch"]
+const QUIET := 60.0 ## с: столько милиционер не болтает после погони
+const CORNER_NEAR := 30.0 ## м от игрока: ближе новые не появляются, даже за спиной
 const PLAYER := 0 ## «кого искать» в вызове: игрок. Номера жителей с единицы, -1 неизвестно кто
 const DOOR_SIDE := 1.9 ## м от середины машины: выходят к тротуару, а не на дорогу
 
@@ -202,15 +204,20 @@ func witness(npc_id: int, stat: String, s: Dictionary) -> void:
 			if by_player:
 				crime(s.kind, str(s.get("victim_stat", "")), s.pos, id)
 		return
-	if not s.get("seen", false) or float(s.get("dist", 0.0)) > SIGHT:
+	var me: bool = int(s.get("victim", 0)) == npc_id and not s.get("victim_player", false) # ударили его самого: видеть не надо
+	if not me and (not s.get("seen", false) or float(s.get("dist", 0.0)) > SIGHT):
 		return
 	if by_player:
 		crime(s.kind, str(s.get("victim_stat", "")), s.pos, id)
 		if stars > 0:
 			seen(s.pos)
-			if not _tasks.has(npc_id) and _chasers() < 2:
+			if (not _tasks.has(npc_id) and _chasers() < 2) or (me and not _tasks.get(npc_id, {}).get("player", false)):
 				_assign(npc_id, {type = "police", player = true, npc = -1, pos = s.pos})
-	elif s.get("criminal", false) and crime_of(s.kind, "") != "" and not _tasks.has(npc_id):
+	elif _tasks.has(npc_id):
+		return
+	elif s.get("victim_player", false) and s.kind == "hit" and stars == 0 and str(s.get("source_stat", "")) != "cop": # героя бьют на глазах
+		_assign(npc_id, {type = "police", player = false, npc = int(s.get("source", -1)), pos = s.pos})
+	elif s.get("criminal", false) and crime_of(s.kind, "") != "":
 		_assign(npc_id, {type = "police", player = false, npc = int(s.get("source", -1)), pos = s.pos})
 
 
@@ -268,9 +275,7 @@ func arrest(npc_id: int) -> void:
 		return
 	var people := game.sys("people")
 	if not task.player:
-		if people:
-			people.despawn(task.npc)
-		_tasks.erase(npc_id)
+		_lead_away(npc_id, task.npc)
 		return
 	var n := stars
 	clear()
@@ -284,6 +289,20 @@ func arrest(npc_id: int) -> void:
 	if economy:
 		economy.busted(n)
 	busted.emit(n)
+
+
+## задержанный не исчезает: милиционер уводит его с глаз
+func _lead_away(cop: int, who: int) -> void:
+	_tasks.erase(cop)
+	var people := game.sys("people")
+	var brain := game.sys("brain")
+	var n: Variant = people.get_npc(who) if people else null
+	if n == null or brain == null:
+		return
+	brain.director._release(who)
+	brain.hold(who)
+	people.tell(cop, "Siz ushlandingiz. Yuring, bo'limga!", "Вы задержаны. Пройдёмте в отделение!")
+	_assign(cop, {type = "police", player = false, npc = who, pos = n.pos, lead = true})
 
 
 ## полицейский просит машину (долго бежит за машиной)
@@ -347,9 +366,13 @@ func _assign(npc_id: int, task: Dictionary) -> void:
 
 func _drop_tasks() -> void:
 	var brain := game.sys("brain")
+	var people := game.sys("people")
 	for id: int in _tasks.keys():
 		if _tasks[id].player:
 			_tasks.erase(id)
+			var n: Variant = people.get_npc(id) if people else null
+			if n != null:
+				n.afraid_until = people.now() + QUIET # минуту после погони не болтает
 			if brain:
 				brain.duty(id, {})
 
@@ -394,18 +417,14 @@ func _spawn_service(role: String, pos: Vector3) -> int:
 	return id if id > 0 else -1
 
 
-## тротуар в 45–70 м, которого игрок не видит; не нашли: любой тротуар там же
-func _corner(pos: Vector3) -> Vector3:
+## тротуар в 45–70 м, которого игрок не видит; INF: сейчас такого нет, попробуем через секунду
+func corner(pos: Vector3) -> Vector3:
 	var people := game.sys("people")
-	var out := pos + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 45.0
 	for i in 12:
 		var node := FootGraph.nearest(pos + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(45.0, 70.0))
-		if not node:
-			continue
-		out = FootGraph.pos[node]
-		if not people._viewers().any(func(v: Dictionary) -> bool: return people.sees(v, out)):
-			break
-	return out
+		if node and FootGraph.pos[node].distance_to(game.focus().global_position) > CORNER_NEAR and not people.watched(FootGraph.pos[node]):
+			return FootGraph.pos[node]
+	return Vector3.INF
 
 
 ## ближайшие свободные этой службы; не хватает — новые выходят из-за угла
@@ -414,9 +433,11 @@ func _units(stat: String, role: String, pos: Vector3, n: int) -> Array:
 	if people == null:
 		return []
 	var list := []
+	var all := 0
 	for npc: Variant in people.near(pos, COP_RANGE):
 		var id: int = npc if npc is int else npc.id
 		var d := _npc(id)
+		all += 1 if d.get("stat") == stat else 0
 		if d.get("stat") == stat and not _tasks.has(id) and d.get("state") in FREE:
 			list.append([d.pos.distance_to(pos), id])
 	list.sort()
@@ -424,10 +445,11 @@ func _units(stat: String, role: String, pos: Vector3, n: int) -> Array:
 	for item: Array in list.slice(0, n):
 		out.append(item[1])
 	if out.size() < n and _clock - _spawned.get(role, -INF) >= SPAWN_GAP:
-		_spawned[role] = _clock
-		for i in n - out.size():
-			var id := _spawn_service(role, _corner(pos))
+		for i in mini(n - out.size(), MAX_CHASERS - all):
+			var at := corner(pos)
+			var id := _spawn_service(role, at) if at.is_finite() else -1
 			if id >= 0:
+				_spawned[role] = _clock
 				out.append(id)
 	return out
 

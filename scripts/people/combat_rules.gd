@@ -19,7 +19,8 @@ const HIGH := 3.0 * S ## разница высот, при которой не �
 ## расстояние, на котором кулак достаёт (gap в Clips), studs
 const GAP := {jab = 3.1, cross = 2.8, hook = 2.8, heavy = 3.4, kick = 2.6, counter = 2.7}
 const CLIP := {jab = "Jab", cross = "Cross", hook = "Hook", heavy = "Heavy", kick = "Kick", counter = "Counter"}
-const GUARD_CHANCE := {tough = 0.4, cop = 0.4, guard = 0.4}
+const GUARD_CHANCE := {tough = 0.4, cop = 0.7, guard = 0.4}
+const BLOWS_TIME := 20.0 ## с: столько милиционер помнит, сколько раз его ударили
 const DODGE_CHANCE := {sport = 0.25}
 
 var world: Object
@@ -34,12 +35,18 @@ func _init(w: Object) -> void:
 func rec(key: String) -> Dictionary:
 	if not recs.has(key):
 		recs[key] = {f = FightModel.fighter(), swing = {}, target = "", target_until = 0.0, queued = "", queued_dir = "Back", hit_by = "", hit_by_until = 0.0,
-			busy_until = 0.0, taken = 0, taken_at = 0.0, guard_until = 0.0, heavy = false}
+			busy_until = 0.0, taken = 0, taken_at = 0.0, guard_until = 0.0, heavy = false, blows = 0, blows_at = -INF}
 	return recs[key]
 
 
 func reset(key: String) -> void:
 	recs.erase(key)
+
+
+## сколько раз игрок ударил этого жителя за последнее время
+func blows(npc_id: int) -> int:
+	var r: Dictionary = recs.get("n%d" % npc_id, {})
+	return r.blows if not r.is_empty() and world.now() - r.blows_at <= BLOWS_TIME else 0
 
 
 static func flat(v: Vector3) -> Vector3:
@@ -86,7 +93,7 @@ func _emit(fx: Dictionary) -> void:
 	world.emit(fx)
 
 
-## на нас замахнулись: крепкие после двух пропущенных ставят блок, спортсмен уходит
+## на нас замахнулись: крепкие после двух пропущенных ставят блок, милиционер после первого, спортсмен уходит
 func _defend(key: String, now: float) -> void:
 	var body: Dictionary = world.body(key)
 	if not key.begins_with("n") or body.is_empty() or body.get("stat", "") == "":
@@ -99,7 +106,7 @@ func _defend(key: String, now: float) -> void:
 	if dodge > 0 and random.call() < dodge:
 		if FightModel.dodge(r.f, now):
 			_emit({key = key, what = "dodge", at = now, dir = "Back"})
-	elif guard > 0 and r.taken >= 2 and now - r.taken_at <= FightModel.FLINCH_SPAN and random.call() < guard:
+	elif guard > 0 and r.taken >= (1 if body.stat == "cop" else 2) and now - r.taken_at <= FightModel.FLINCH_SPAN and random.call() < guard:
 		FightModel.block(r.f, true, now - FightModel.PERFECT - 0.01) # не точный: житель не ас
 		r.guard_until = now + 1
 		_emit({key = key, what = "block", on = true, at = now})
@@ -155,6 +162,9 @@ func _land(from_key: String, key: String, strike: Dictionary, damage: float, now
 	if result.kind == "hit":
 		r.taken = r.taken + 1 if now - r.taken_at <= FightModel.FLINCH_SPAN else 1
 		r.taken_at = now
+	if from_key == "p1" and result.kind not in ["safe", "dodged"]:
+		r.blows = r.blows + 1 if now - r.blows_at <= BLOWS_TIME else 1
+		r.blows_at = now
 	r.hit_by = from_key
 	r.hit_by_until = now + MEMORY
 	r.busy_until = now + BUSY
