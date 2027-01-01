@@ -23,7 +23,7 @@ const W := {
 	in_basket = ["Savatda", "В корзинке"],
 	in_hands = ["Qo'lda", "В руках"],
 	sum = ["%s so'm", "%s сум"],
-	hands_full = ["Qo'llar band. Arava yoki savat oling", "Руки заняты. Возьмите тележку или корзинку"],
+	hands_full = ["Qo'llar band. Arava yoki savat oling", "Руки заняты. Возьми тележку или корзинку"],
 	cart_full = ["Boshqa sig'maydi", "Больше не влезет"],
 	gun_away = ["Avval qurolni yashiring", "Сначала уберите оружие"],
 	cart_edge = ["Aravani ko'chaga olib chiqib bo'lmaydi", "На улицу тележку нельзя"],
@@ -59,7 +59,7 @@ const W := {
 	bag_kept = ["Paket mashinada", "Пакет в машине"],
 	ate = ["Yedingiz: %s", "Съедено: %s"],
 	not_hungry = ["Och emassiz", "Вы не голодны"],
-	theft = ["To'lang yoki tovarni qaytaring: %d", "Оплатите или верните товар: %d"],
+	theft = ["To'lang yoki tovarni qaytaring: %d", "Оплати или верни товар: осталось %d с"],
 	theft_give = ["Tovarni qaytarish", "Отдать неоплаченное"],
 	theft_free = ["Qo'riqchi kechirdi", "Охранник простил"],
 }

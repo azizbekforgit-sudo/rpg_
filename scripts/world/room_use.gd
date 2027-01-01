@@ -107,7 +107,7 @@ func use(room: Dictionary, p: Dictionary) -> void:
 				return
 			var result := RoomLogic.pay(baskets, "me", _spend)
 			if result[0] == "empty":
-				say(at, "Корзина пустая. Сначала возьмите товар.")
+				say(at, "Корзина пустая. Сначала возьми товар.")
 			elif result[0] == "paid":
 				_heal(RoomLogic.PRODUCT_HEAL)
 				say(at, Words.f("С вас %s сум. Спасибо, заходите ещё!", [_money(result[1])]), 4.0)
@@ -166,7 +166,7 @@ func _laundry(room: Dictionary, arg: String, at: Vector3) -> void:
 	if door == null or drum == null:
 		return
 	if _busy_wash.has(drum):
-		say(at, "Ещё стирает. Подождите.", 2.0)
+		say(at, "Ещё стирает. Подожди.", 2.0)
 		return
 	set_open(door, false)
 	drum.set_meta("On", true)
@@ -360,7 +360,7 @@ func _stations(room: Dictionary) -> void:
 		if near and car:
 			var seen: Dictionary = _washes.get_or_add(room.place.id, {})
 			if seen.is_empty() and car.health < 100.0:
-				say(car.global_position, Words.f("Ремонт %s сум. Не нужно: выезжайте назад.", [_money(_wash_price())]), 5.0)
+				say(car.global_position, Words.f("Ремонт %s сум. Не нужно: выезжай назад.", [_money(_wash_price())]), 5.0)
 			if RoomLogic.wash_step(seen, station.name):
 				_wash(car)
 	if car == null or car.global_position.distance_to(room.node.global_position) > 60.0 * U.STUD:

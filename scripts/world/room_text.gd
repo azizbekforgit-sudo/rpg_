@@ -5,7 +5,6 @@ class_name RoomText
 const Words := preload("res://scripts/game/words.gd")
 
 const RU := {
-	"O'tirish": "Сесть", "Kursi": "Стул", "Tribuna": "Трибуна",
 	"Order": "Заказать", "Take one": "Взять", "Pay": "Оплатить", "Sit": "Сесть", "Start": "Запустить",
 	"Read": "Читать", "Buy": "Купить", "Take": "Взять", "Make": "Сделать", "Look": "Посмотреть",
 	"Open or close": "Открыть или закрыть", "Stop or start": "Стоп или пуск", "Ring the bell": "Позвонить",
@@ -72,7 +71,16 @@ const PALETTES := [
 ]
 
 
+## подписи новых мест записаны по-узбекски: в узбекской игре как есть, в русской переводим
+const UZBEK := {"O'tirish": "Сесть", "Skameyka": "Скамейка", "O'rindiq": "Сиденье", "Kutish zali": "Зал ожидания",
+	"Charxpalak kabinasi": "Кабина колеса обозрения", "O'qish": "Читать", "Kursi": "Стул", "Tribuna": "Трибуна",
+	"Avliyo Sergiy Radonejskiy ibodatxonasi": "Храм преподобного Сергия Радонежского",
+	"Bu yer ibodat joyi. Iltimos, tinchlik saqlang.": "Это место молитвы. Соблюдайте тишину, пожалуйста."}
+
+
 static func say(text: String) -> String:
+	if UZBEK.has(text):
+		return text if Words.uz else str(UZBEK[text])
 	return Words.t(RU.get(text, text))
 
 
