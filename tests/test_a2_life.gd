@@ -111,7 +111,7 @@ func test_cases(t: Object) -> void:
 			t.ok(run.asked, "%s: просьбу не видно" % book.id)
 			game._focus.position = run.spot + Vector3(120, 0, 0)
 			a1._steps(game, run, 20.0)
-			t.ok("passed_by" in run.facts, "%s: %s" % [book.id, run.facts])
+			t.ok("passed_by" not in run.facts, "%s: молча ушёл, а записан отказ: %s" % [book.id, run.facts])
 		run.wipe()
 		life.runs.clear()
 		# ветки, которым не нужны руки игрока и физика, доходят до конца

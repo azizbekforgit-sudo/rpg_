@@ -69,7 +69,9 @@ func test_help(t: Object) -> void:
 	game._focus.position = Vector3(3, 0, 3)
 	_steps(game, run, 5.0)
 	t.ok(run.asked, "просьбу видно")
-	t.ok(run.options().size() == 2, "дорогой ответ спрятан")
+	t.ok(run.options().size() == 3 and run.options()[1].why != "" and run.options()[0].why == "", "на дорогой ответ не хватает денег")
+	run.pick(1)
+	t.ok(not run.answered, "серый ответ ничего не выбирает")
 	var a: Dictionary = life.ask(game._focus.position)
 	t.ok(not a.is_empty(), "подсказка E")
 	var money: int = game._systems.economy.money
@@ -92,7 +94,7 @@ func test_pass(t: Object) -> void:
 	game._focus.position = Vector3(0, 0, 200)
 	var run: Run = life.begin(BOOK, Vector3.ZERO, 0.0)
 	_steps(game, run, 1.0)
-	run.cancel(true)
+	run.cancel()
 	t.ok(life.chronicle.rows.is_empty(), "просьбу не видел: записи нет")
 	run.wipe()
 	run = life.begin(BOOK, Vector3.ZERO, 0.0)
@@ -100,8 +102,15 @@ func test_pass(t: Object) -> void:
 	_steps(game, run, 5.0)
 	game._focus.position = Vector3(0, 0, 60)
 	_steps(game, run, 9.0)
-	t.ok(run.over and life.chronicle.has("demo", "passed_by"), "уехал молча: проехал мимо")
-	t.ok(life.chronicle.rows.size() == 1, "одна запись")
+	run.cancel()
+	t.ok(run.over and life.chronicle.rows.is_empty(), "проехал молча: это не отказ, записи нет")
+	run.wipe()
+	run = life.begin(BOOK, Vector3.ZERO, 0.0)
+	game._focus.position = Vector3(0, 0, 20)
+	_steps(game, run, 5.0)
+	run.pick(2)
+	_steps(game, run, 1.0)
+	t.ok(life.chronicle.has("demo", "passed_by") and life.chronicle.rows.size() == 1, "отказал в окне: одна запись")
 	run.wipe()
 	_close(game)
 
@@ -178,14 +187,15 @@ func test_window(t: Object) -> void:
 	var run: Run = life.begin(BOOK, Vector3.ZERO, 0.0)
 	_steps(game, run, 5.0)
 	t.ok(life.signs().is_empty() or life.signs()[0].mood == "kind", "значок настроения")
+	game._systems.economy.money = 2000000000
 	life.ask(game._focus.position).call.call()
-	t.ok(hud.picking() and hud._pick.list.size() == 2, "окно открыто, дорогого ответа нет")
+	t.ok(hud.picking() and hud._pick.list.size() == 3, "два «да»: E открывает окно")
 	var key := InputEventKey.new()
-	key.physical_keycode = KEY_2
+	key.physical_keycode = KEY_3
 	key.pressed = true
 	hud._input(key)
 	_steps(game, run, 0.2)
-	t.ok(not hud.picking() and life.chronicle.has("demo", "passed_by"), "цифра 2: второй ответ")
+	t.ok(not hud.picking() and life.chronicle.has("demo", "passed_by"), "цифра 3: отказ")
 	run.wipe()
 	_close(game)
 
