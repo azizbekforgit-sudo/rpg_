@@ -20,12 +20,17 @@ func _task_world() -> Array:
 	return [e, game]
 
 
-func test_first(t: Object) -> void:
-	var car := {text = "Сесть за руль"}
-	t.ok(Enter.first(car, {}) == car, "без задачи остаётся машина")
-	t.ok(Enter.first(car, {text = "а"}).text == "а" and Enter.first({}, {text = "а"}).text == "а", "задача не главнее машины")
-	t.ok(Enter.first(car, {text = "а", wait = true}) == car, "«подвинь машину» не пускает сесть в неё")
-	t.ok(Enter.first({}, {text = "а", wait = true}).text == "а", "строка ожидания пропала")
+## ряды E: шаг дела, дверь рядом, своя машина, чужая, курьер, угон, строка ожидания
+func test_rows(t: Object) -> void:
+	var near := {dist = 0.1}
+	var far := {dist = 4.0}
+	var k := func(system: String, a: Dictionary) -> float: return Keys.order(Enter.row_of(system, a, false), a, Vector3.ZERO, Vector3.ZERO)
+	var own := Keys.order(2, near, Vector3.ZERO, Vector3.ZERO)
+	var other := Keys.order(3, near, Vector3.ZERO, Vector3.ZERO)
+	t.ok(k.call("work", {dist = 4.0, task = true}) < own and k.call("life", far) < own, "дело не главнее машины")
+	t.ok(k.call("rooms", {dist = 1.5}) < own and own < k.call("rooms", far), "дверь рядом главнее машины, дальняя нет")
+	t.ok(other < k.call("jobs", near) and k.call("jobs", near) < Keys.order(5, near, Vector3.ZERO, Vector3.ZERO), "заказ курьера между чужой машиной и угоном")
+	t.ok(k.call("work", {dist = 0.0, task = true, wait = true}) > other, "«подвинь машину» не пускает сесть в неё")
 
 
 func test_task_over_car(t: Object) -> void:
