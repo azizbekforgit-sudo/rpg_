@@ -15,7 +15,7 @@ const MUSIC_CREDITS := "res://assets/music/CREDITS.md"
 const DEFAULTS := {quality = 0, volume = 0.8, voice = 1.0, cars = 1.0, other = 1.0, radio = 0.8, sensitivity = 1.0, lang = "ru", fullscreen = false, fps = 0}
 const FPS: Array[int] = [30, 60, 0]
 ## раздел страницы «Управление» -> режимы Keys.TABLE
-const KEY_PAGES := [["Пешком", ["foot", "fight"]], ["В машине", ["car"]], ["Велосипед", ["bike"]], ["Скутер", ["moped"]],
+const KEY_PAGES := [["Пешком", ["foot", "fight"]], ["Оружие", ["gun"]], ["В машине", ["car"]], ["Вертолёт", ["heli"]], ["Велосипед", ["bike"]], ["Скутер", ["moped"]],
 	["Самокат", ["kick"]], ["Скейт", ["skate"]], ["Меню", ["menu"]]]
 
 var game: Game
@@ -27,11 +27,12 @@ var _angle := 0.6
 var _panel: PanelContainer
 var _box: VBoxContainer
 var _play: Button
-var _fresh: Button ## «На место старта», только при сохранении
-var _sure := false
+var _fresh: Button ## «Новая игра», только при сохранении
+var _sure: Button ## эта кнопка уже спросила «Точно?»
 var _bar: ProgressBar
 var _loading: Label
 var _was_pause := false
+var _was_show := false ## в прошлом кадре шёл ролик: этот Esc его
 var _in_settings := false
 var _in_credits := false
 var _in_keys := false
@@ -127,16 +128,46 @@ func close() -> void:
 
 
 func play() -> void:
+	_mark_played()
 	close()
 
 
-## есть сохранение: старт с начала сотрёт место выхода, поэтому первый раз кнопка только спрашивает
-func _fresh_start() -> void:
-	if _sure:
-		play()
+## до этого сохранение пустое: в следующий раз снова «Играть»
+func _mark_played() -> void:
+	var save := game.sys("save")
+	if save:
+		save.store("played", true)
+
+
+## первое нажатие только спрашивает, второе делает
+func _twice(b: Button, question: String, call: Callable) -> void:
+	if _sure == b:
+		call.call()
 		return
-	_sure = true
-	_fresh.text = Words.t("Точно? Место, где вы вышли, забудется")
+	_sure = b
+	b.text = Words.t(question)
+
+
+## прогресс отложен в отдельный файл, игра запускается заново
+func new_game() -> void:
+	var save := game.sys("save")
+	if save == null or not save.set_aside():
+		_fresh.text = Words.t("Не удалось начать заново")
+		_sure = null
+		return
+	if OS.has_feature("mobile") or EngineDebugger.is_active(): # тут процесс сам не перезапустится
+		game.sys("state").release("menu")
+		get_tree().reload_current_scene()
+		return
+	var args := PackedStringArray()
+	if OS.has_feature("editor"): # запуск из папки проекта, а не собранная игра
+		args = ["--path", ProjectSettings.globalize_path("res://")]
+	OS.set_restart_on_exit(true, args)
+	get_tree().quit()
+
+
+func _quit() -> void:
+	get_tree().quit()
 
 
 ## миссию можно бросить: всё убирается, начать её заново можно у метки
@@ -148,11 +179,15 @@ func leave_mission() -> void:
 func resume_saved() -> void:
 	var save := game.sys("save")
 	var player := game.sys("player")
+	_mark_played()
 	close()
 	if save == null or player == null:
 		return
 	var story := game.sys("story")
 	if story and story.resume(): # вышел посреди миссии: с начала того же этапа
+		var hud := game.sys("hud")
+		if hud:
+			hud.toast(Words.t("Продолжаем с начала этапа"))
 		return
 	var p: Variant = save.take("pos")
 	if p is Array and p.size() == 3:
@@ -170,7 +205,7 @@ func _clear() -> void:
 		_panel = null
 	_play = null
 	_fresh = null
-	_sure = false
+	_sure = null
 	_bar = null
 
 
@@ -235,13 +270,13 @@ func _build() -> void:
 		var save := game.sys("save")
 		if save and save.existed:
 			_play = _button("Продолжить", resume_saved, true)
-			_fresh = _button("На место старта", _fresh_start)
+			_fresh = _button("Новая игра", func() -> void: _twice(_fresh, "Точно? Прогресс отложится в отдельный файл", new_game))
 			_fresh.custom_minimum_size.y = 34
 			_fresh.add_theme_font_size_override("font_size", 14)
 		else:
 			_play = _button("Играть", play, true)
 		_button("Настройки", _show_settings.bind(true))
-		_button("Выход", func() -> void: get_tree().quit())
+		_button("Выход", _quit)
 		_loading = _label("Загружаю Навои", 15)
 		_bar = ProgressBar.new()
 		_bar.show_percentage = false
@@ -253,9 +288,12 @@ func _build() -> void:
 		_play = _button("Продолжить", close, true)
 		_button("Настройки", _show_settings.bind(true))
 		var story := game.sys("story")
-		if story and story.busy():
-			_button("Выйти из миссии", leave_mission)
-		_button("Выход из игры", func() -> void: get_tree().quit())
+		var busy: bool = story != null and story.busy()
+		if busy:
+			var leave := _button("Выйти из миссии", func() -> void: pass)
+			leave.pressed.connect(func() -> void: _twice(leave, "Точно? Миссию придётся начать заново", leave_mission))
+		var out := _button("Выход из игры", func() -> void: pass)
+		out.pressed.connect(func() -> void: _twice(out, "Точно? Этап миссии начнётся сначала" if busy else "Точно? Игра сохранится", _quit))
 	if _play and not _play.disabled:
 		_play.grab_focus.call_deferred()
 
@@ -414,7 +452,9 @@ func _orbit(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	var down := Input.is_action_pressed("pause")
-	if down and not _was_pause:
+	var state := game.sys("state")
+	var show: bool = mode == "" and state != null and state.mode() == "SHOW" # Esc пропускает ролик, паузы при нём нет
+	if down and not _was_pause and not show and not _was_show:
 		if _in_credits:
 			_show_credits(false)
 		elif _in_keys:
@@ -430,6 +470,7 @@ func _process(dt: float) -> void:
 		elif mode == "":
 			open_pause()
 	_was_pause = down
+	_was_show = show
 	if mode == "main":
 		if _cam:
 			_orbit(dt)
