@@ -1,6 +1,7 @@
 extends CanvasLayer
-## Экран игры: цель, метка, деньги, здоровье, звёзды, спидометр, мини-карта, реплики.
-## Всё рисуется в одном Control._draw. Старое: Hud.client, StoryScreen.client, StoryLayout.
+## Экран игры (план 23): постоянно видны только мини-карта с полосками и скорость, всё остальное само гаснет.
+## Слева над мини-картой поворот и лента карточек, внизу по центру цель, подсказка и реплики, справа сверху деньги и звёзды.
+## Цвет дела из ui_colors.gd. Всё рисуется в одном Control._draw; мини-карту рисует minimap.gd, метки в мире world_marks.gd.
 
 const Words := preload("res://scripts/game/words.gd")
 const Guide := preload("res://scripts/game/guide.gd")
@@ -8,21 +9,27 @@ const Meter := preload("res://scripts/game/meter.gd")
 const MyRide := preload("res://scripts/game/my_ride.gd")
 const Weapons := preload("res://scripts/weapons/weapons.gd")
 const Icons := preload("res://scripts/game/map_icons.gd")
-const CARD_TIME := 5.0 ## с: сколько висит подсказка в начале этапа
-const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг вырос
+const Touch := preload("res://scripts/game/touch.gd")
+const Marks := preload("res://scripts/game/world_marks.gd")
+const Mini := preload("res://scripts/game/minimap.gd")
+const GOAL_TIME := 6.0 ## с: новая цель
+const REMIND := 4.0 ## с: цель напомнили
+const STILL := 8.0 ## с: стоит дольше, значит забыл, куда ехать
+const FADE := 0.4
+const MONEY_TIME := 4.0 ## с: деньги после изменения
 const RATING_TIME := 4.0 ## с: столько виден рейтинг после изменения
+const CARD_TIME := 4.0 ## с: карточка ленты; race.gd: столько игрок читает, что делать
+const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг вырос
+const TITLE_TIME := 3.0
 const FAIL_TIME := 4.0 ## с: сколько видно, почему провал и что попробовать
 const READ := 12.0 ## знаков в секунду: быстрее сообщение не прочесть
-const FAST := 20.0 ## км/ч: быстрее крупная плашка закрывает дорогу, вместо неё строка сверху
-const HINTS_FOR := 15.0 ## с после посадки: столько виден список клавиш машины
-const HINTS_SHORT := 5 ## строк в коротком списке, остальное по H
-const HINTS_FIRST := ["move_forward", "move_left", "handbrake", "interact", "boost", "map", "horn"] ## что важнее, по первому действию строки
-const LINE := Color(0.72, 0.36, 1.0) ## линия маршрута на мини-карте
-const BG := Color(0.055, 0.063, 0.078, 0.74)
-const ACCENT := Color(1.0, 0.77, 0.18)
-const RED := Color(0.9, 0.31, 0.235)
-const GREEN := Color(0.47, 0.86, 0.51)
-const DIM := Color(0.63, 0.67, 0.73)
+const TIP_TIME := 5.0 ## с: подсказка клавиши
+const TIP_SHOWS := 3 ## столько раз за всю игру
+const BG := UiColors.PLATE
+const ACCENT := UiColors.GOAL
+const RED := UiColors.DANGER
+const DIM := Color(1, 1, 1, 0.72)
+const VEST := Color(0.6, 0.95, 1.0)
 const NAMES_COLOR := {
 	"player": "#7fd4ff", "aziz": "#ffc42e", "karim": "#8fe08a", "soya": "#ff6a5a",
 	"scarf_1": "#c9b6ff", "scarf_2": "#c9b6ff", "scarf_3": "#c9b6ff", "boss": "#d0d4dc", "radio": "#6fa8ff",
@@ -32,34 +39,34 @@ const FAIL_TEXT := {
 	"car_destroyed": "Машина разбита", "knocked_out": "Тебя вырубили", "hurt": "Ты сильно ушибся", "busted": "Тебя поймали",
 	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Тебя обогнали",
 }
+## источник карточки: цвет значка, рисунок, заголовок
+const SOURCES := {
+	taxi = [UiColors.GOAL, "checks", "Taksichi.uz"], money = [UiColors.FARE, "+", "Деньги"], police = [UiColors.POLICE, "star", "Милиция"],
+	radio = [UiColors.SERVICE, "note", "Радио"], how = [UiColors.GOAL, "?", "Как сделать"], info = [UiColors.SERVICE, "i", "Сообщение"],
+}
+## по этим словам видно, от кого сообщение: toast источник не называет
+const SOURCE_WORDS := {
+	police = ["розыск", "милиц", "полиц", "qidiruv", "militsiya", "politsiya"], taxi = ["заказ", "пассажир", "уровень", "buyurtma", "yo'lovchi", "daraja"],
+	money = [" сум", " so'm"],
+}
+const NOT_NOUN := ["ую", "юю", "ый", "ий", "ой", "ому", "ему", "ое", "ее", "ые", "ие", "ых", "их", "ым", "им", "ей", "ого", "его"] ## прилагательное: красим и слово после него
+const DOING := ["и", "й", "ь", "сь", "ся", "те", "ing", "ang"] ## так кончается «остановись», «зайди», «to'xtang»
 const MARKS := {station = Vector2(1905, 4879), hokim = Vector2(-17, 8)} ## studs
-const CASE_SEE := 150.0 ## м: ближе значок случая виден и на краю мини-карты
-const NITRO := 1.25 ## во столько раз быстрее на нитро (car_physics.gd)
-const PAUSE_AREA := Rect2(12, 84, 52, 48) ## px: кнопка паузы на телефоне (touch.gd, pause)
 const SAY_SIDES := 250.0 ## px: по бокам от реплик на телефоне кнопки «БЕГ» и «ОРУЖИЕ» (touch.gd)
-const GOAL_LEFT := 16.0 ## px: плашка цели от края
-const VIEW_MIN := 90.0 ## м: радиус карты пешком
-const VIEW_MAX := 150.0
+const LEFT := 28.0 ## px: мини-карта и всё над ней
+const SIDE := 206.0 ## px: на телефоне столбик справа от мини-карты
+const GOAL_UP := 44.0 ## px: низ строки цели над краем экрана
+const CARD_WIDE := 262.0
 const CELL := 200.0 ## м: ячейка поиска дорог
 const PAIR_GAP := 10.0 ## м: щель между двумя сторонами одной улицы на карте не шире этого
 const ARRIVE := 15.0 ## м: у своей точки
 const GO_NEAR := 5.0 ## м: у первого такси уже видна подсказка «сесть» (go_to.gd NEAR)
-const OWN := Color("4c9bff") ## цвет стрелки и линии: своя точка
-const TAXI := Color("ffc42e")
-const MISSION := Color("ff8c33")
-const CASE := Color("ff9a2e") ## уличный случай
-const PLATE := Color(0.055, 0.067, 0.086, 0.88) ## #0E1116, плашка стрелки
-const PLATE_LIT := Color(0.2, 0.25, 0.33, 0.94)
-const FLASH := 0.8 ## с: плашка светлеет перед поворотом
-const RADIO_TIME := 3.0 ## с: станция и песня слева снизу
-const RADIO_LOW := 72.0 ## px: на телефоне ниже этого слева кнопки (touch.gd, taxi_yes)
 const TALK_FAR := 40.0 ## м: дальше подписи реплик не видно
 const TALKS := 3 ## подписей сразу
 # окно ответов случая (scripts/life)
 const PICK_ROW := [40.0, 36.0] ## px: высота ответа на ПК и на телефоне, влезают две строки
 const PICK_WIDE := 420.0
 const PICK_UP := [70.0, 40.0] ## px: низ окна ответов над краем экрана, пока внизу только строка подсказки
-const FOOT_FIRST := 10.0 ## с: в новой игре столько виден короткий список клавиш пешком
 const NEAR_FOOT := 3.0 ## м: пешком «на месте» отсюда
 const OWN_FOOT := 6.0 ## м: пешком у своей точки
 
@@ -77,46 +84,42 @@ var _case := ["", null] ## цель и место уличного случая:
 var way: Variant = null ## своя точка на карте, м; ставит bigmap.gd
 var way_name := "" ## метка места из bigmap.NAMES, если точка на нём
 var my_ride: Node ## свой велик или скейт; читает bigmap.gd
-var _angle := 0.0 ## стрелка сверху, рад: плавно идёт к нужному
-var _flash := 0.0
-var _flashed := false
-var _how := ["", 0.0] ## как сделать, строкой под целью; осталось секунд
-var _goal_bottom := 0.0 ## px: полоски машин рисуются ниже цели
-var _bars_bottom := 0.0 ## px: список клавиш не выше этого
-var _card := ["", "", 0.0] ## что сделать, как, осталось секунд
-var _beam: MeshInstance3D
+var _angle := 0.0 ## стрелка поворота, рад: плавно идёт к нужному
+var _marks: Node3D ## столб, ромб и кольцо цели в мире
+var _line := {text = "", key = Vector2i.ZERO} ## строка цели и место главного слова в ней
+var _goal_left := 0.0 ## с: столько ещё видна строка цели
+var _still := 0.0
+var _last_at := Vector3.ZERO
+var _rode: Node3D ## пересел: цель напомнить
+var _card := ["", 0.0] ## что сделать, если этап не дал цель; осталось секунд
+var _goal_bottom := 0.0 ## px: на телефоне низ мини-карты с полосками, под ним список покупок (shop_hero.gd)
 var _queue: Array = [] ## [имя, цвет, текст, секунды]
 var _say: Array = []
 var _say_left := 0.0
 var _prompt := ""
 var _title := ["", "", Color.WHITE, 0.0] ## крупно, мелко, цвет, осталось секунд
 var _busted := 0.0
-var _toast := ""
+var _feed: Array = [] ## карточки: {kind, head, text, left}; видны первые, остальные ждут
 var _info := ""
-var _toast_left := 0.0
-var _toasts: Array = [] ## ждут своей очереди: [текст, секунды]
+var _told := "" ## что такси уже сказало карточкой: «жду заказ», «почини машину»
 var _bars: Array = [] ## [{name, k, own}]
 var _money := -1
-var status_bottom := 0.0 ## низ денег, звёзд, рейтинга и полосок (dp): под ним встаёт выбор ответа пассажиру
 var _gain := 0
-var _gain_left := 0.0
+var _money_left := 0.0
+var status_bottom := 0.0 ## низ денег, звёзд и рейтинга, px экрана: под ним список покупок (shop_hero.gd)
 var _rating: Array = [] ## [уровень, очки] в прошлый кадр; пусто: игра только началась
 var _rating_left := 0.0
-var _view := VIEW_MIN
 var _kmh := 0.0
-var _hints_on := true
-var _hints_all := false ## открыт весь список клавиш, а не только главные
-var _hints_was := false
-var _hint_time := 0.0
+var _keys_on := false ## весь список клавиш, по H
+var _tips: Array = [] ## подсказки клавиш по очереди: {pairs: [[клавиша, дело]]} или {text}, left
+var _tip_mode := "" ## foot, car, heli или вид велика: сменилось, значит есть что подсказать
+var _tip_fight := false
 var _redraw := 0.0
 var _demo := ""
-var _radio := ["", "", 0.0] ## станция, песня, осталось секунд
 var _talks: Array = [] ## [{id, text, shout, left}]
 var _pick := {} ## окно ответов случая: {owner, head, list: [текст], call: (номер)}
 var _pick_wait: Array = [] ## окна других хозяев: ждут, пока закроют это
 var _pick_low := INF ## px: низ окна ответов. Пока окно открыто, может только подняться: строка не уедет из-под пальца
-var _foot_hints := false ## клавиши пешехода по H
-var _foot_first := 0.0 ## с: новая игра, короткий список клавиш пешком
 
 
 # ---------- чистые функции ----------
@@ -134,20 +137,62 @@ static func money_text(n: int) -> String:
 	return ("-" if n < 0 else "") + s + out
 
 
-## отрезок внутри круга радиуса r с центром в нуле; [] если мимо
-static func clip(a: Vector2, b: Vector2, r: float) -> PackedVector2Array:
-	var d := b - a
-	var qa := d.dot(d)
-	var qb := 2.0 * a.dot(d)
-	var disc := qb * qb - 4.0 * qa * (a.dot(a) - r * r)
-	if qa < 1e-6 or disc <= 0.0:
-		return PackedVector2Array()
-	var root := sqrt(disc)
-	var t0 := maxf(0.0, (-qb - root) / (2.0 * qa))
-	var t1 := minf(1.0, (-qb + root) / (2.0 * qa))
-	if t0 >= t1:
-		return PackedVector2Array()
-	return PackedVector2Array([a + d * t0, a + d * t1])
+## цель до самого действия: «Подъедь к профессору и остановись» это «Подъедь к профессору». Счёт и место после двоеточия остаются
+static func short_goal(text: String) -> String:
+	for cut: String in [". ", ": ", " и ", " va "]:
+		var at := text.find(cut)
+		if at < 4:
+			continue
+		var rest := text.substr(at + cut.length())
+		var next := rest.get_slice(" ", 0).rstrip(".,!?:")
+		if cut == ": " and RegEx.create_from_string("\\d").search(rest): # «осталось 5»
+			continue
+		if cut == ". " or next != "" and next == next.to_lower() and DOING.any(func(e: String) -> bool: return next.ends_with(e)):
+			text = text.left(at)
+	var shout := text.find("! ")
+	return text.left(shout) if shout > 11 else text # «Уходи от полиции! Дворы на карте»; короткое «Держись!» не цель
+
+
+## главное слово цели, место или человек: {начало, длина}. names: имена людей главы. Длина 0: красить нечего
+static func key_word(text: String, names: Array = []) -> Vector2i:
+	var tail := text.find(": ") + 2
+	if tail > 1 and text.length() - tail > 2 and text[tail] != text[tail].to_lower() and text[tail + 1] != " ": # «Отвези пассажира: ЦУМ»
+		return Vector2i(tail, text.length() - tail)
+	var low := text.to_lower()
+	for m: RegExMatch in RegEx.create_from_string("(?:^|\\s)(?:к|ко|в|во|на|у|до)\\s+([^\\s,.:;!?]+)(\\s+[^\\s,.:;!?]+)?").search_all(low):
+		var word := m.get_string(1)
+		if word.left(1).is_valid_int(): # «на 70 м»
+			continue
+		var two: bool = m.get_string(2).strip_edges().length() > 2 and NOT_NOUN.any(func(e: String) -> bool: return word.ends_with(e))
+		return Vector2i(m.get_start(1), (m.get_end(2) if two else m.get_end(1)) - m.get_start(1))
+	var quoted := RegEx.create_from_string("«[^»]+»").search(text)
+	if quoted:
+		return Vector2i(quoted.get_start(), quoted.get_string().length())
+	for name_: String in names: # имя в тексте стоит в другом падеже: сравниваем без последней буквы
+		for word: String in name_.to_lower().replace("-", " ").split(" ", false):
+			var stem := word if word.length() < 5 else word.left(-1)
+			var at := low.find(stem)
+			if stem.length() < 3 or at < 0 or at > 0 and low[at - 1] not in " «(":
+				continue
+			var end := at
+			while end < text.length() and text[end] not in " ,.:;!?":
+				end += 1
+			return Vector2i(at, end - at)
+	if Words.uz: # по-узбекски «куда» в конце слова: mehmonlarga, professor yoniga
+		var found := RegEx.create_from_string("(?:[^\\s,.:;!?]+ [^\\s,.:;!?]+iga|[^\\s,.:;!?]{2,}(?:ga|ka|qa))(?=$|[\\s,.:;!?])").search_all(low)
+		if not found.is_empty():
+			var m: RegExMatch = found[-1]
+			return Vector2i(m.get_start(), m.get_string().length())
+	return Vector2i.ZERO
+
+
+## от кого сообщение: ключ SOURCES
+static func source_of(text: String) -> String:
+	var low := text.to_lower()
+	for kind: String in SOURCE_WORDS:
+		if SOURCE_WORDS[kind].any(func(w: String) -> bool: return w in low):
+			return kind
+	return "info"
 
 
 # ---------- договор ----------
@@ -191,25 +236,34 @@ func prompt(text: String) -> void:
 
 
 func title(text: String, sec: float, sub: String = "", color: Color = ACCENT) -> void:
-	_title = [text, sub, color, sec]
+	_title = [text, sub, color, minf(sec, FAIL_TIME if color == RED else TITLE_TIME)]
 
 
 ## stage: тип этапа, у некоторых свой совет
 func fail(reason: String, stage := "") -> void:
 	hush()
-	_card[2] = 0.0
+	_card[1] = 0.0
 	var why := Words.t(FAIL_TEXT.get(reason, "Не вышло"))
 	title(why, FAIL_TIME, Words.keys(Words.tip(reason, stage), _phone()), RED)
 
 
-## крупная подсказка в начале этапа: что сделать и как. {gas} и другие метки станут кнопками игрока
-func card(what: String, how: String) -> void:
-	_card = [Words.t(what), Words.keys(Words.t(how), _phone()), CARD_TIME]
+## начало этапа: что сделать идёт в строку цели, как сделать в подсказку. {gas} и другие метки станут кнопками игрока
+func card(what: String, how_: String) -> void:
+	_card = [Words.t(what), GOAL_TIME]
+	_remind()
+	how(how_, CARD_TIME)
 
 
-## то же «как», мелко под целью: крупная подсказка уже ушла, а игрок забыл
-func how(text: String, sec: float) -> void:
-	_how = [Words.keys(Words.t(text), _phone()), sec]
+## как сделать этап: на ПК карточка слева сверху, на телефоне там мини-карта, поэтому в ленту
+func how(text: String, _sec: float) -> void:
+	text = Words.keys(Words.t(text), _phone())
+	if text == "":
+		return
+	var left := clampf(text.length() / READ, CARD_TIME, 10.0)
+	if _phone():
+		_post("how", Words.t(SOURCES.how[2]), text, left)
+	elif not _tips.any(func(t: Dictionary) -> bool: return t.get("text", "") == text):
+		_tips.push_front({text = text, left = left})
 
 
 ## этап кончился: его цель, полоски и счётчик больше не нужны. Реплики договариваются
@@ -218,28 +272,31 @@ func stage_over() -> void:
 	_marker = null
 	_bars = []
 	_info = ""
-	_how[1] = 0.0
+	_tips = _tips.filter(func(t: Dictionary) -> bool: return not t.has("text"))
+	_feed = _feed.filter(func(c: Dictionary) -> bool: return c.kind != "how")
 
 
 func done(head: String, reward: int) -> void:
 	clear()
-	title(head, 6.0, money_text(reward) + " " + Words.t("сум"))
+	title(head, TITLE_TIME, money_text(reward) + " " + Words.t("сум"))
 
 
 func busted() -> void:
 	_busted = 3.0
 
 
-## короткое сообщение сверху (банк, магазин, заказ). По одному, по очереди; такое же второй раз не встаёт
-func toast(text: String, sec := 2.0) -> void:
-	sec = maxf(sec, text.length() / READ)
-	if _toast_left <= 0.0:
-		_toast = text
-		_toast_left = sec
-	elif text == _toast:
-		_toast_left = maxf(_toast_left, sec)
-	elif not _toasts.any(func(t: Array) -> bool: return t[0] == text):
-		_toasts.append([text, sec])
+## короткое сообщение (банк, магазин, заказ): карточка ленты. Такое же второй раз не встаёт
+func toast(text: String, sec := CARD_TIME) -> void:
+	var kind := source_of(text)
+	_post(kind, Words.t(SOURCES[kind][2]), text, maxf(maxf(sec, CARD_TIME), text.length() / READ))
+
+
+func _post(kind: String, head: String, text: String, sec: float) -> void:
+	for c: Dictionary in _feed:
+		if c.text == text and c.head == head:
+			c.left = maxf(c.left, sec)
+			return
+	_feed.append({kind = kind, head = head, text = text, left = sec})
 
 
 ## рейтинг такси вырос: что теперь можно
@@ -260,9 +317,10 @@ func _level_up(n: int) -> void:
 	toast(text + ("" if open.is_empty() else " " + Words.t("Открыто") + ": " + ", ".join(PackedStringArray(open))), LEVEL_TIME)
 
 
-## карточка радио: станция и песня
+## станция и песня; прошлая станция из ленты уходит
 func radio(head: String, sub: String) -> void:
-	_radio = [head, sub, RADIO_TIME]
+	_feed = _feed.filter(func(c: Dictionary) -> bool: return c.kind != "radio")
+	_feed.push_front({kind = "radio", head = Words.t(SOURCES.radio[2]) if sub == "" else head, text = head if sub == "" else sub, left = CARD_TIME})
 
 
 ## подпись новой реплики: над головой, у водителя над машиной. line: {uz, ru, file, n}
@@ -278,7 +336,7 @@ func _on_spoke(id: int, line: Dictionary) -> void:
 		_talks.pop_front()
 
 
-## строка под деньгами (заказ курьера); "" убрать
+## счёт и время дела: справа внизу; "" убрать
 func info(text: String) -> void:
 	_info = text
 
@@ -292,13 +350,13 @@ func clear() -> void:
 	hush()
 	stage_over()
 	_title[3] = 0.0
-	_card[2] = 0.0
+	_card[1] = 0.0
 
 
 func visible_all(on: bool) -> void:
 	visible = on
-	if _beam:
-		_beam.visible = on and _where() != null
+	if _marks:
+		_marks.visible = on
 
 
 func set_way(pos: Vector3, name_ := "") -> void:
@@ -349,16 +407,18 @@ func _first_seat() -> Dictionary:
 	return story.next_goal()
 
 
+## цвет дела: один на строку цели, мини-карту, карту и метку в мире
 func goal_color() -> Color:
 	if own_goal():
-		return OWN
-	if _marker == null and _case[1] != null:
-		return CASE
-	var taxi := game.sys("taxi")
+		return UiColors.OWN
+	if _marker == null and (_case[1] != null or _goal == "" and _case[0] != ""):
+		return UiColors.CASE
 	var story := game.sys("story")
-	if taxi and taxi.working() and not (story and story.busy()):
-		return TAXI
-	return MISSION
+	if story and story.busy():
+		var ctx: Object = story._attempt.get("ctx")
+		return UiColors.DANGER if ctx and ctx.stage.get("type") == "chase" else UiColors.GOAL
+	var taxi := game.sys("taxi")
+	return UiColors.FARE if taxi and taxi.working() else UiColors.GOAL
 
 
 func _store_way() -> void:
@@ -462,32 +522,18 @@ func _paint_pick(v: Vector2, phone: bool) -> void:
 	if not picking():
 		return
 	var rects := pick_rects(v, phone, _pick.list.size(), _pick_low)
-	var fs := 15 if phone else 18
-	_text(Vector2(v.x / 2, rects[0].position.y - 10.0), _pick.head, fs + 1, ACCENT, 0, true)
+	var fs := 14 if phone else 16
+	_text(Vector2(v.x / 2, rects[0].position.y - 10.0), _pick.head, fs + 1, Color.WHITE, 0, true)
 	for i in rects.size():
 		var box: Rect2 = rects[i]
-		_box(box, PLATE)
+		_box(box)
 		var size := fs
-		var room := box.size.x - 48.0
+		var room := box.size.x - 54.0
 		while size > 11 and _font.get_multiline_string_size(_pick.list[i], HORIZONTAL_ALIGNMENT_LEFT, room, size).y > box.size.y - 2.0: # длинный ответ идёт в две строки
 			size -= 1
 		var h := _font.get_multiline_string_size(_pick.list[i], HORIZONTAL_ALIGNMENT_LEFT, room, size).y
-		_text(Vector2(box.position.x + 14, box.get_center().y + 6.0), str(i + 1), fs, ACCENT)
-		_ui.draw_multiline_string(_font, Vector2(box.position.x + 36, box.get_center().y - h / 2.0 + _font.get_ascent(size)), _pick.list[i], HORIZONTAL_ALIGNMENT_LEFT, room, size)
-
-
-## знак над человеком, которому нужна помощь: «!» в оранжевом круге, как на карте
-func _paint_signs() -> void:
-	var life := game.sys("life")
-	var cam := get_viewport().get_camera_3d()
-	if life == null or cam == null:
-		return
-	for s: Dictionary in life.signs():
-		if cam.is_position_behind(s.pos):
-			continue
-		var p := cam.unproject_position(s.pos) / scale.x
-		var r := 11.0 if _phone() else 15.0
-		Icons.draw(_ui, p, r * (0.5 + 0.5 * s.k), Icons.make("case", Vector2.ZERO, r)) # издали растёт, а не мигает
+		_key(Vector2(box.position.x + 12, box.get_center().y), str(i + 1))
+		_ui.draw_multiline_string(_font, Vector2(box.position.x + 42, box.get_center().y - h / 2.0 + _font.get_ascent(size)), _pick.list[i], HORIZONTAL_ALIGNMENT_LEFT, room, size)
 
 
 # ---------- сборка ----------
@@ -514,11 +560,9 @@ func _ready() -> void:
 
 
 func start() -> void:
-	_beam = _make_beam()
-	game.add_child(_beam)
+	_marks = Marks.new()
+	game.add_child(_marks)
 	_take_way()
-	var save := game.sys("save")
-	_foot_first = FOOT_FIRST if save and not save.existed else 0.0
 	my_ride = MyRide.new()
 	my_ride.game = game
 	add_child(my_ride)
@@ -602,6 +646,7 @@ static func joins(sides: Array) -> Array:
 	return out
 
 
+## низкий жёлтый столб кружка миссии (stages/go_to.gd)
 static func _make_beam() -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = 3.0
@@ -639,89 +684,61 @@ func _value(system: String, key: String, fallback: Variant) -> Variant:
 	return fallback if v == null else v
 
 
+## мир стоял: открывали карту или паузу. Закрыли, значит цель пора напомнить
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED:
+		_remind()
+
+
 func _process(dt: float) -> void:
 	if game == null:
 		return
-	var hints_down := Input.is_action_pressed("hints")
-	if hints_down and not _hints_was:
-		if not _driving():
-			_foot_hints = not _foot_hints and _foot_first <= 0.0 # короткий список открыт: H его прячет
-			_foot_first = 0.0
-		elif _hints_on and _hint_time >= HINTS_FOR: # спрятался сам: показать снова
-			_hints_all = false
-		elif not _hints_on:
-			_hints_on = true
-		elif not _hints_all: # главные -> все -> спрятать
-			_hints_all = true
-		else:
-			_hints_on = false
-			_hints_all = false
-		_hint_time = 0.0
-	_hints_was = hints_down
+	if Input.is_action_just_pressed("hints"):
+		_keys_on = not _keys_on
 	_say_left -= dt
 	if _say.is_empty() or _say_left <= 0.0:
 		_say = _queue.pop_front() if not _queue.is_empty() else []
 		if not _say.is_empty():
 			_say_left = _say[3]
-	if visible: # экран отдан сценке: название и подсказка ждут, пока их увидят
-		if _title[3] > 0.0: # сначала название, потом что делать
-			_title[3] = maxf(0.0, _title[3] - dt)
-		else:
-			_card[2] = maxf(0.0, _card[2] - dt)
-	_how[1] = maxf(0.0, _how[1] - dt)
 	_busted = maxf(0.0, _busted - dt)
-	if not _toast_waits():
-		_toast_left = maxf(0.0, _toast_left - dt)
-	if _toast_left <= 0.0 and not _toasts.is_empty():
-		var waiting: Array = _toasts.pop_front()
-		_toast = waiting[0]
-		_toast_left = waiting[1]
-	_gain_left = maxf(0.0, _gain_left - dt)
-	_radio[2] = maxf(0.0, _radio[2] - dt)
 	for t: Dictionary in _talks:
 		t.left -= dt
 	_talks = _talks.filter(func(t: Dictionary) -> bool: return t.left > 0.0)
-	var money: int = _value("economy", "money", -1)
-	if money != _money:
-		if _money >= 0 and money > _money and _title[3] <= 0.0 and not (_toast_left > 0.0 and money_text(money - _money) in _toast): # сумму уже показала плашка
-			_gain = money - _money
-			_gain_left = 2.0
-		_money = money
+	_watch_money(dt)
 	_watch_rating(dt)
-	var car := _car()
-	if car == null:
-		car = MyRide.of(game)
-	if car == null:
-		car = _heli()
+	var car := _ride()
 	var speed := 0.0
 	if car:
 		speed = absf(float(car.get("speed"))) if car.get("speed") != null else 0.0
 	_kmh += (speed * 3.6 - _kmh) * (1.0 - exp(-12.0 * dt))
-	_view += (lerpf(VIEW_MIN, VIEW_MAX, clampf(speed / (160.0 * U.STUD), 0.0, 1.0)) - _view) * (1.0 - exp(-2.0 * dt))
-	_hint_time = _hint_time + dt if car else 0.0
-	if car == null:
-		_hints_all = false
 	if _demo == "car":
 		_kmh = 66.0
-	if visible and game.is_ready:
-		_foot_first = maxf(0.0, _foot_first - dt)
 	_arrive()
 	_lead(dt)
 	_turn_arrow(dt)
-	var goal_at: Variant = _where()
-	if _beam:
-		# вблизи луч закрывает обзор: внутри него прячем
+	_step_goal(dt)
+	_step_feed(dt)
+	_step_tips(dt, car)
+	if visible: # экран отдан сценке: название ждёт, пока его увидят
+		_title[3] = maxf(0.0, _title[3] - dt)
+	if _marks:
+		var at: Variant = _where()
 		var work := game.sys("work")
-		var own: bool = work != null and work.task != null and work.task.ground_zone.get("kind") == "walk" and goal_at != null and work.task.near(goal_at, 40.0) # у круга свой столб, но низкий: издали виден общий
-		var taxi := game.sys("taxi")
-		var stopping: bool = taxi != null and taxi.state not in ["off", "line"] and car is Car and speed > 1.0 # место высадки видно, пока не встал
-		_beam.visible = visible and not own and goal_at != null and (stopping or game.focus().global_position.distance_to(goal_at) > 9.0)
-		if goal_at != null:
-			_beam.global_position = (goal_at as Vector3) + Vector3.UP * 2.0
+		if at != null and work != null and work.task != null and work.task.ground_zone.get("kind") == "walk" and work.task.near(at, 40.0): # у круга работы свой столб
+			at = null
+		_marks.show_goal(at, goal_color())
 	_redraw += dt
 	if _redraw >= 1.0 / 30.0:
 		_redraw = 0.0
 		_ui.queue_redraw()
+
+
+## на чём игрок: машина, велик или вертолёт; null: пешком
+func _ride() -> Node3D:
+	var car := _car()
+	if car == null:
+		car = MyRide.of(game)
+	return car if car else _heli()
 
 
 ## цель сейчас: миссии, работы или заказа, потом случая, потом своя точка. Больше навигатор никуда не ведёт
@@ -742,6 +759,124 @@ func _lead(dt: float) -> void:
 	_guide.step(dt, me.global_position, -me.global_basis.z, _driving())
 
 
+## что сейчас делать, одной строкой: сюжет и заказ, случай, работа, самое первое такси
+func _goal_text() -> String:
+	var text := Words.t(_goal if _goal != "" else _case[0])
+	if text != "":
+		return text
+	var work := game.sys("work")
+	if work and work.ui and work.job != "":
+		return work.ui.text()
+	if not _next.is_empty():
+		return _next.text if _guide.left > GO_NEAR else ""
+	return _card[0] if _card[1] > 0.0 else ""
+
+
+func _step_goal(dt: float) -> void:
+	var me := game.focus()
+	if me and me.is_inside_tree():
+		_still = _still + dt if me.global_position.distance_to(_last_at) < 0.3 * dt else 0.0
+		_last_at = me.global_position
+	var text := short_goal(_goal_text())
+	if text != _line.text:
+		var names := []
+		for who: String in _cast:
+			if who != "player":
+				names.append(str(_cast[who].get("uz" if Words.uz and _cast[who].has("uz") else "name", "")))
+		_line = {text = text, key = key_word(text, names)}
+		_goal_left = GOAL_TIME
+	if not visible or _title[3] > 0.0: # сначала название, потом что делать
+		return
+	_goal_left = maxf(0.0, _goal_left - dt)
+	_card[1] = maxf(0.0, _card[1] - dt)
+	var car := _ride()
+	if car != _rode or _still >= STILL and _still - dt < STILL:
+		_rode = car
+		_remind()
+
+
+func _remind() -> void:
+	_goal_left = maxf(_goal_left, REMIND)
+
+
+## насколько видна строка цели, 0..1
+func goal_shown() -> float:
+	return 0.0 if _line.text == "" or _title[3] > 0.0 or _failing() else clampf(_goal_left / FADE, 0.0, 1.0)
+
+
+func _step_feed(dt: float) -> void:
+	var taxi := game.sys("taxi")
+	var said := ""
+	if taxi and taxi.state == "line" and _info == taxi._info():
+		said = _info
+	if said != _told:
+		_told = said
+		if said != "":
+			_post("taxi", SOURCES.taxi[2], said, CARD_TIME)
+	if not visible or _failing():
+		return
+	for i in mini(_feed.size(), _slots()):
+		_feed[i].left -= dt
+	_feed = _feed.filter(func(c: Dictionary) -> bool: return c.left > 0.0)
+
+
+## сколько карточек ленты видно: заказ такси занимает одно место
+func _slots() -> int:
+	return (1 if _phone() else 2) - int(not _order().is_empty())
+
+
+## подсказка клавиши: первые TIP_SHOWS раз, когда действие стало возможным
+func _tip(id: String, pairs: Array) -> void:
+	var save := game.sys("save")
+	if save == null:
+		return
+	var seen: Variant = save.take("hints_seen")
+	var counts: Dictionary = seen if seen is Dictionary else {}
+	if int(counts.get(id, 0)) >= TIP_SHOWS:
+		return
+	counts[id] = int(counts.get(id, 0)) + 1
+	save.store("hints_seen", counts)
+	_tips.append({pairs = pairs, left = TIP_TIME})
+
+
+func _step_tips(dt: float, car: Node3D) -> void:
+	var state := game.sys("state")
+	if not visible or not game.is_ready or _phone() or _title[3] > 0.0 or state and not state.playing():
+		return
+	var mode := "foot"
+	if car is Bike:
+		mode = (car as Bike).kind
+	elif car is Heli:
+		mode = "heli"
+	elif car is Car:
+		mode = "car" if (car as Car).driver == "player" else "seat"
+	if mode != _tip_mode:
+		_tip_mode = mode
+		_tips = _tips.filter(func(t: Dictionary) -> bool: return t.has("text"))
+		match mode:
+			"foot":
+				_tip("foot", [[Keys.labels(Keys.TABLE.foot[0][0], " "), "идти"], [Keys.label("sprint"), "бег"]])
+				_tip("map", [[Keys.label("map"), "карта"], [Keys.label("hints"), "все кнопки"]])
+			"car":
+				_tip("drive", [[Keys.label("move_forward"), "газ"], [Keys.label("move_back"), "тормоз"]])
+				_tip("stop", [[Keys.label("handbrake"), "стоп"]])
+				var taxi := game.sys("taxi")
+				if taxi and taxi.state == "off" and (car as Car).kind == "taxi" and not _deal():
+					_tip("line", [[Keys.label("taxi_yes"), "на линию"]])
+			"heli":
+				_tip("heli", [[Keys.label("handbrake"), "вверх"], [Keys.label("sprint"), "вниз"]])
+			"bike", "moped", "kick", "skate":
+				_tip("bike", [[Keys.label("move_forward"), "вперёд"], [Keys.label("move_back"), "тормоз"]])
+	if _fighting() != _tip_fight:
+		_tip_fight = not _tip_fight
+		if _tip_fight:
+			_tip("fight", [[Keys.label("attack"), "удар"], [Keys.label("block"), "блок"]])
+	if not _tips.is_empty():
+		_tips[0].left -= dt
+		if _tips[0].left <= 0.0:
+			_tips.pop_front()
+
+
 # ---------- рисование ----------
 
 ## пока на экране кнопки телефона, раскладка телефонная при любом качестве
@@ -754,32 +889,24 @@ static func phone_layout(quality: String, buttons: bool) -> bool:
 	return buttons or quality == "phone"
 
 
-## мини-карта: на телефоне вверху справа, слева внизу там джойстик
+## единица экрана: на ПК всё нарисовано для высоты 720, на телефоне в dp (touch.gd)
+static func ui_scale(screen: Vector2, phone: bool) -> float:
+	return Touch.dp_scale(screen) if phone else maxf(0.5, screen.y / 720.0)
+
+
+## мини-карта: на телефоне слева сверху, слева внизу там джойстик
 static func map_rect(v: Vector2, phone: bool) -> Rect2:
-	var radius := 56.0 if phone else 96.0
-	var c := Vector2(v.x - 64, 64) if phone else Vector2(radius + 18, v.y - radius - 18)
-	return Rect2(c - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	return Rect2(LEFT, 14, 168, 108) if phone else Rect2(LEFT, v.y - 186.0, 232, 150)
 
 
-## стрелка поворота: сверху посередине, на телефоне под спидометром
+## поворот: над мини-картой, на телефоне справа от неё. По тексту плашка бывает уже
 static func guide_rect(v: Vector2, phone: bool) -> Rect2:
-	var size := Vector2(236, 52) if phone else Vector2(300, 64)
-	return Rect2(Vector2((v.x - size.x) / 2, 112.0 if phone else 14.0), size)
+	return Rect2(SIDE, 44, 144, 34) if phone else Rect2(LEFT, map_rect(v, false).position.y - 44.0, 232, 34)
 
 
-## ширина текста цели: плашка (поля по 14) кончается, не доходя до стрелки поворота. Длинная цель идёт в две строки
-static func goal_width(v: Vector2, phone: bool) -> float:
-	return minf(228.0 if phone else 420.0, guide_rect(v, phone).position.x - GOAL_LEFT - 28.0 - 8.0)
-
-
-## шаг строк списка клавиш: не влезает под цель, строки плотнее
+## шаг строк списка клавиш: не влезает, строки плотнее
 static func hint_step(room: float, rows: int) -> float:
 	return clampf(room / maxi(1, rows), 17.0, 24.0)
-
-
-## предел шкалы спидометра: свой у каждой машины, до следующих 20 км/ч
-static func speed_top(fastest: float) -> float:
-	return ceilf(fastest / 20.0) * 20.0
 
 
 func _box(r: Rect2, color: Color = BG, radius: float = 10.0) -> void:
@@ -789,114 +916,178 @@ func _box(r: Rect2, color: Color = BG, radius: float = 10.0) -> void:
 	_ui.draw_style_box(s, r)
 
 
+func _width(text: String, size: int) -> float:
+	return _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+## размер, с которым строка влезает в room
+func _fit(text: String, size: int, room: float, least := 11) -> int:
+	while size > least and _width(text, size) > room:
+		size -= 1
+	return size
+
+
+## строка без плашки: обводка 2 px и мягкая тень
+func _shade(at: Vector2, text: String, size: int, color: Color) -> void:
+	_ui.draw_string_outline(_font, at + Vector2(0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Color(0, 0, 0, 0.18 * color.a))
+	_ui.draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, 0.8 * color.a))
+	_ui.draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
 ## текст по центру/краю точки; align -1 слева, 0 по центру, 1 справа. y это базовая линия
 func _text(pos: Vector2, text: String, size: int, color: Color = Color.WHITE, align: int = -1, outline: bool = false) -> float:
-	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var w := _width(text, size)
 	var at := pos - Vector2(w * (align + 1) * 0.5, 0)
 	if outline:
-		_ui.draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0, 0, 0, 0.7))
-	_ui.draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+		_shade(at, text, size, color)
+	else:
+		_ui.draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 	return w
+
+
+## куски [[текст, цвет]] одной фразы -> строки не шире room: [{w, words: [[слово, цвет, x]]}]
+func _wrap(parts: Array, room: float, size: int) -> Array:
+	var space := _width(" ", size)
+	var lines := [{w = 0.0, words = []}]
+	var gap := 0.0
+	for part: Array in parts:
+		var words: PackedStringArray = part[0].split(" ")
+		for i in words.size():
+			if i > 0:
+				gap = space
+			if words[i] == "":
+				continue
+			var line: Dictionary = lines[-1]
+			var w := _width(words[i], size)
+			if gap > 0.0 and line.w > 0.0 and line.w + gap + w > room:
+				line = {w = 0.0, words = []}
+				lines.append(line)
+			var x: float = line.w + gap if line.w > 0.0 else 0.0
+			line.words.append([words[i], part[1], x])
+			line.w = x + w
+			gap = 0.0
+	return lines
+
+
+## строки _wrap по центру, без плашки. bottom: низ последней. Возвращает верх
+func _lines(lines: Array, x: float, bottom: float, size: int, alpha := 1.0) -> float:
+	var step := size * 1.3
+	var top := bottom - lines.size() * step
+	for i in lines.size():
+		for word: Array in lines[i].words:
+			_shade(Vector2(x - lines[i].w / 2.0 + word[2], top + (i + 1) * step - size * 0.3), word[0], size, Color(word[1], word[1].a * alpha))
+	return top
+
+
+## клавиша в белом квадратике: левый край и середина по высоте. Возвращает ширину
+func _key(at: Vector2, label: String, alpha := 1.0) -> float:
+	var w := maxf(18.0, _width(label, 12) + 10.0)
+	_box(Rect2(at.x, at.y - 9.0, w, 18), Color(0.95, 0.96, 0.96, alpha), 4)
+	_text(Vector2(at.x + w / 2.0, at.y + 4.5), label, 12, Color(UiColors.INK, alpha), 0)
+	return w
+
+
+## клавиши и что они делают в одну строку: [[клавиша или "", дело]]. Возвращает ширину; draw = false: только меряет
+func _key_row(at: Vector2, pairs: Array, size: int, outline: bool, draw := true) -> float:
+	var x := at.x
+	for pair: Array in pairs:
+		if pair[0] != "":
+			x += (_key(Vector2(x, at.y), pair[0]) if draw else maxf(18.0, _width(pair[0], 12) + 10.0)) + 5.0
+		x += (_text(Vector2(x, at.y + size * 0.36), pair[1], size, Color.WHITE, -1, outline) if draw else _width(pair[1], size)) + 9.0
+	return x - at.x - 9.0
 
 
 func _paint() -> void:
 	if game == null:
 		return
 	var phone := _phone()
-	var s: float = preload("res://scripts/game/touch.gd").dp_scale(_ui.size) if phone else 1.0
+	var s := ui_scale(_ui.size, phone)
 	scale = Vector2(s, s)
 	var v := _ui.size / s
-	var car := _car()
-	if car == null:
-		car = MyRide.of(game)
-	if car == null:
-		car = _heli()
-	var driving := car != null or _demo == "car"
-	_paint_signs()
-	_paint_talks()
+	var car := _ride()
 	var failing := _failing()
-	_goal_bottom = 0.0
+	_paint_talks()
 	if not failing:
-		_paint_goal(v, phone)
-	var work := game.sys("work")
-	if work and work.ui: # панель смены под целью
-		_goal_bottom = work.ui.paint(self, v, phone, _goal_bottom)
-	if not failing:
-		_paint_marker(v)
-		_paint_guide(v, phone)
+		_paint_marker()
+	Mini.paint(_ui, map_rect(v, phone), self, game)
+	_paint_health(v, phone, car)
 	_paint_status(v, phone)
-	_paint_bars(phone)
-	_paint_order(v, phone)
-	_paint_map(v, phone)
-	if driving:
-		_paint_speed(v, phone, car)
-		if not phone and _hints_on and _hint_time < HINTS_FOR:
-			var rows := _car_hints(car)
-			_paint_hints(v, rows if _hints_all or car is Heli else short_hints(rows, car is Car and (car as Car).kind == "taxi"))
-	elif not phone and _foot_hints:
-		_paint_hints(v, Keys.TABLE.foot)
-	elif not phone and _hints_on and _fighting():
-		_paint_hints(v, Keys.TABLE.fight)
-	elif not phone and _foot_first > 0.0:
-		_paint_hints(v, Keys.foot_short())
+	var y := 0.0 # ПК: верх столбика над мини-картой, телефон: низ столбика справа от неё
+	if phone:
+		_goal_bottom = map_rect(v, true).end.y + 14.0
+		y = 118.0
+		if not failing:
+			_paint_guide(guide_rect(v, true).end.y, true)
+		y = _paint_bars(y, true)
+		_paint_feed(Vector2(v.x - 14.0, status_bottom / s + 6.0), v, true)
+	else:
+		y = map_rect(v, false).position.y - 10.0
+		if not failing:
+			y = _paint_guide(y, false)
+		y = _paint_bars(y, false)
+		y = _paint_feed(Vector2(LEFT, y), v, false)
+		if _keys_on:
+			_paint_keys(y, car)
+		else:
+			_paint_tip()
+	_paint_speed(v, phone, car)
 	_paint_bottom(v, phone)
+	var work := game.sys("work")
 	if work and work.ui:
+		work.ui.paint(self, v, phone, y)
 		work.ui.paint_ring(self, v, phone)
 	_paint_pick(v, phone)
-	_paint_radio(v, phone)
-	_paint_center(v)
+	_paint_center(v, phone)
 
 
-func _paint_goal(v: Vector2, phone: bool) -> void:
-	var text := Words.t(_goal if _goal != "" else _case[0])
-	if text == "" and not _next.is_empty() and _guide.left > GO_NEAR:
-		text = "%s, %s" % [_next.text, _far(_guide.left)]
-	_goal_bottom = 0.0
-	if text == "":
-		return
-	var size := 15 if phone else 19
-	var width := goal_width(v, phone)
-	var h := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, size).y
-	var w := minf(width, _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
-	var at := Vector2(GOAL_LEFT, 16)
-	_box(Rect2(at, Vector2(w + 28, h + 18)))
-	_ui.draw_multiline_string(_font, at + Vector2(14, 9 + _font.get_ascent(size)), text, HORIZONTAL_ALIGNMENT_LEFT, width, size)
-	_goal_bottom = at.y + h + 18
-	if _how[1] <= 0.0 or _how[0] == "" or _card[2] > 0.0 or _title[3] > 0.0: # крупная подсказка говорит то же самое
-		return
-	var small := 11 if phone else 14
-	if phone and _goal_bottom < PAUSE_AREA.end.y: # рядом с кнопкой паузы, а не под ней
-		width -= PAUSE_AREA.end.x - at.x
-		at.x = PAUSE_AREA.end.x
-	var box := _font.get_multiline_string_size(_how[0], HORIZONTAL_ALIGNMENT_LEFT, width, small)
-	_box(Rect2(at.x, _goal_bottom + 4, minf(width, box.x) + 28, box.y + 12))
-	_ui.draw_multiline_string(_font, Vector2(at.x + 14, _goal_bottom + 10 + _font.get_ascent(small)), _how[0], HORIZONTAL_ALIGNMENT_LEFT, width, small, -1, DIM)
-	_goal_bottom += box.y + 16
+## полоски под мини-картой: здоровье, а в машине и её состояние
+func _paint_health(v: Vector2, phone: bool, car: Node3D) -> void:
+	var map := map_rect(v, phone)
+	var box := Rect2(map.position.x, map.end.y + 6.0, map.size.x, 6)
+	var body := -1.0
+	if car is Car:
+		body = (car as Car).health / 100.0
+	elif car is Heli:
+		body = (car as Heli).hp / 100.0
+	if body >= 0.0:
+		box.size.x = (map.size.x - 3.0) * 5.0 / 9.0
+		_bar(Rect2(box.end.x + 3.0, box.position.y, map.size.x - 3.0 - box.size.x, 6), body, UiColors.CAR)
+	var hp: float = _value("player", "hp", 100.0)
+	_bar(box, hp / maxf(_value("player", "max_hp", 100.0), 1.0), UiColors.HEALTH)
+	var vest: float = _value("player", "vest", 0.0)
+	if vest > 0.0: # жилет: светлая черта поверх здоровья
+		_ui.draw_rect(Rect2(box.position, Vector2(box.size.x * clampf(vest / Weapons.VEST.extra, 0.0, 1.0), 2)), VEST)
 
 
-## что на плашке: {angle: куда стрелка, big: крупно, small: мелко, here: уже на месте}
+func _bar(r: Rect2, k: float, color: Color) -> void:
+	_ui.draw_rect(r, Color(UiColors.INK, 0.78))
+	_ui.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0.0, 1.0), r.size.y)), color)
+
+
+## поворот: {angle: куда стрелка, big: что делать, far: через сколько, here: уже на месте}; пусто: вести некуда
 func _guide_info() -> Dictionary:
 	var to: Variant = _where()
 	var cam := get_viewport().get_camera_3d()
 	if to == null or cam == null:
 		return {}
-	var total := Words.f("до цели %s", [_far(_guide.left)])
 	if _guide.direct:
 		var local: Vector3 = cam.global_basis.inverse() * ((to as Vector3) - game.focus().global_position)
 		var here: bool = _guide.left < (ARRIVE if _driving() else NEAR_FOOT)
 		var work := game.sys("work")
 		if here and work and work.busy() or _at_first_taxi(): # дальше ведут круг на земле и строка шага
 			return {}
-		return {angle = atan2(local.x, -local.z), big = Words.t("Ты на месте") if here else _far(_guide.left),
-			small = Words.t("Цель рядом") if _guide.left < Guide.DIRECT else total, here = here, lost = _guide.lost and _guide.left >= Guide.DIRECT}
+		var text := ""
+		if here:
+			text = "Ты на месте"
+		elif _guide.left < Guide.DIRECT:
+			text = "Цель рядом"
+		return {angle = atan2(local.x, -local.z), big = Words.t(text), far = "" if here else _far(_guide.left), here = here}
 	var turn: Dictionary = _guide.turn
 	if turn.is_empty():
-		return {angle = 0.0, big = Words.t("Прямо"), small = total, here = false}
-	var angle: float = {slight_left = -PI / 4, slight_right = PI / 4, left = -PI / 2, right = PI / 2, back = PI}[turn.kind]
-	var big := _far(turn.dist)
-	if turn.dist <= 12.0:
-		big = Words.t({slight_left = "Левее", slight_right = "Правее", left = "Налево", right = "Направо", back = "Развернись"}[turn.kind])
-	return {angle = angle, big = big, small = total, here = false}
+		return {angle = 0.0, big = Words.t("Прямо"), far = _far(_guide.left), here = false}
+	return {angle = {slight_left = -PI / 4, slight_right = PI / 4, left = -PI / 2, right = PI / 2, back = PI}[turn.kind],
+		big = Words.t({slight_left = "Левее", slight_right = "Правее", left = "Налево", right = "Направо", back = "Развернись"}[turn.kind]),
+		far = _far(turn.dist), here = false}
 
 
 ## новый игрок у своего такси: говорит одна подсказка на E, плашка и метка поверх неё не нужны
@@ -908,55 +1099,36 @@ static func _far(metres: float) -> String:
 	return Words.far(metres).replace(".", ",")
 
 
-## стрелка доворачивает за 0,2 с; за 60 м до поворота плашка один раз светлеет
+## стрелка доворачивает за 0,2 с
 func _turn_arrow(dt: float) -> void:
-	_flash = maxf(0.0, _flash - dt)
-	var info := _guide_info()
-	if not info.is_empty():
-		_angle = lerp_angle(_angle, info.angle, 1.0 - exp(-15.0 * dt))
-	var turn: Dictionary = _guide.turn
-	if turn.is_empty() or turn.dist > 75.0:
-		_flashed = false
-	elif turn.dist <= 60.0 and not _flashed:
-		_flashed = true
-		_flash = FLASH
+	var info_ := _guide_info()
+	if not info_.is_empty():
+		_angle = lerp_angle(_angle, info_.angle, 1.0 - exp(-15.0 * dt))
 
 
-## стрелка к следующему повороту и метры; рядом с целью стрелка смотрит прямо на неё
-func _paint_guide(v: Vector2, phone: bool) -> void:
-	if v.y < 500.0 and (_busted > 0.0 or (_title[3] > 0.0 or _card[2] > 0.0) and not _strips()): # на телефоне плашка на том же месте
-		return
-	var info := _guide_info()
-	if info.is_empty():
-		return
-	var box := guide_rect(v, phone)
-	_box(box, PLATE.lerp(PLATE_LIT, sin(PI * _flash / FLASH)), 14)
-	var side := 44.0
-	var square := Rect2(box.position + Vector2(1, 1) * (box.size.y - side) / 2.0, Vector2(side, side))
+## bottom: низ плашки. Возвращает низ того, что над ней
+func _paint_guide(bottom: float, phone: bool) -> float:
+	var info_ := _guide_info()
+	if info_.is_empty():
+		return bottom
+	var x := SIDE if phone else LEFT
+	var gap := 9.0 if info_.big != "" and info_.far != "" else 0.0
+	var box := Rect2(x, bottom - 34.0, 40.0 + _width(info_.big, 15) + gap + _width(info_.far, 13) + 12.0, 34)
+	_box(box, BG, 8)
 	var job := game.sys("work")
 	var lit: bool = job != null and job.blink > 0.0 and fmod(job.blink, 0.5) > 0.25 # подсказка: стрелка мигает
-	_box(square, RED if lit else goal_color(), 10)
-	_arrow(square.get_center(), side * 0.36, _angle, info.here)
-	var x := square.end.x + 12.0
-	var room := box.end.x - x - 10.0
-	var fs := 19 if phone else 22
-	while fs > 12 and _font.get_string_size(info.big, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room: # по-узбекски длиннее
-		fs -= 1
-	if info.get("lost", false): # молча вести сквозь дома нельзя
-		_text(Vector2(x, box.position.y + box.size.y * 0.34), info.big, 15 if phone else 18)
-		var fine := 10 if phone else 12
-		_ui.draw_multiline_string(_font, Vector2(x, box.position.y + box.size.y * 0.4 + _font.get_ascent(fine)), Words.t("Дороги туда нет, держи направление"), HORIZONTAL_ALIGNMENT_LEFT, room, fine, 2, Color("a9b2bf"))
-		return
-	_text(Vector2(x, box.position.y + box.size.y * 0.48), info.big, fs)
-	_text(Vector2(x, box.position.y + box.size.y * 0.82), info.small, 12 if phone else 13, Color("a9b2bf"))
+	_arrow(Vector2(x + 21.0, box.get_center().y), 8.5, _angle, info_.here, RED if lit else goal_color())
+	var w := _text(Vector2(x + 40.0, box.get_center().y + 5.5), info_.big, 15)
+	_text(Vector2(x + 40.0 + w + gap, box.get_center().y + 5.0), info_.far, 13, DIM)
+	return box.position.y - 10.0
 
 
-## белая стрелка навигатора. angle: 0 вверх, по часовой стрелке; here: кружок «на месте»
-func _arrow(c: Vector2, r: float, angle: float, here := false) -> void:
+## стрелка поворота. angle: 0 вверх, по часовой стрелке; here: кружок «на месте»
+func _arrow(c: Vector2, r: float, angle: float, here: bool, color: Color) -> void:
 	var thick := r * 0.3
 	if here:
-		_ui.draw_arc(c, r * 0.75, 0, TAU, 32, Color.WHITE, thick * 0.7, true)
-		_ui.draw_circle(c, r * 0.3, Color.WHITE)
+		_ui.draw_arc(c, r * 0.75, 0, TAU, 32, color, thick * 0.9, true)
+		_ui.draw_circle(c, r * 0.3, color)
 		return
 	var line: PackedVector2Array
 	var dir := Vector2.UP.rotated(angle)
@@ -971,95 +1143,68 @@ func _arrow(c: Vector2, r: float, angle: float, here := false) -> void:
 		line = PackedVector2Array([Vector2(0, r), Vector2(0, r * 0.15), Vector2(0, r * 0.15) + dir * r * 0.65])
 	for i in line.size():
 		line[i] += c
-	_ui.draw_polyline(line, Color.WHITE, thick, true)
+	_ui.draw_polyline(line, color, thick, true)
 	var tip: Vector2 = line[line.size() - 1]
-	var wing := dir.orthogonal() * r * 0.45
-	_ui.draw_colored_polygon(PackedVector2Array([tip + dir * r * 0.5, tip + wing, tip - wing]), Color.WHITE)
+	var wing := dir.orthogonal() * r * 0.5
+	_ui.draw_colored_polygon(PackedVector2Array([tip + dir * r * 0.6, tip + wing, tip - wing]), color)
 
 
-func _paint_marker(v: Vector2) -> void:
+## сколько до цели: над ромбом в мире. Ромб спрятан или за спиной: подписи нет
+func _paint_marker() -> void:
 	var cam := get_viewport().get_camera_3d()
-	if _where() == null or cam == null or _at_first_taxi():
+	var to: Variant = _where()
+	var at: Variant = _marks.label_at() if _marks and to != null else null
+	if at == null or cam == null or _at_first_taxi() or cam.is_position_behind(at):
 		return
-	var phone := _phone()
-	var target: Vector3 = _where()
-	var world := target + Vector3.UP * 4.5
-	var p := cam.unproject_position(world) / scale.x
-	var behind := cam.is_position_behind(world)
-	var edge := Rect2(Vector2(40, 60), v - Vector2(80, 130))
-	if behind or not edge.has_point(p):
-		if not _guide.direct: # за краем экрана дорогу показывает стрелка сверху
-			return
-		var local := cam.global_transform.affine_inverse() * world
-		var dir := Vector2(local.x, -local.y)
-		if dir.length() < 0.01:
-			dir = Vector2.DOWN
-		dir = dir.normalized()
-		var half := edge.size / 2.0
-		var k := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
-		p = edge.get_center() + dir * k
-	var plates: Array[Rect2] = [guide_rect(v, phone), Rect2(GOAL_LEFT, 16.0, goal_width(v, phone) + 28.0, maxf(0.0, _goal_bottom - 16.0))]
-	if plates.any(func(r: Rect2) -> bool: return r.grow(16.0).has_point(p)): # из-под плашки метка не выглядывает
-		return
-	var from: Node3D = game.focus()
-	var color := goal_color()
-	_text(p + Vector2(0, -12), _far(from.global_position.distance_to(target) if from else 0.0), 17, color, 0, true)
-	var tri := PackedVector2Array([p + Vector2(-10, -6), p + Vector2(10, -6), p + Vector2(0, 8)])
-	_ui.draw_colored_polygon(tri, color)
-	tri.append(tri[0])
-	_ui.draw_polyline(tri, Color(0, 0, 0, 0.6), 1.5, true)
+	_text(cam.unproject_position(at) / scale.x + Vector2(0, -6), _far(game.focus().global_position.distance_to(to)), 15, Color.WHITE, 0, true)
 
 
-func _star(c: Vector2, r: float, full: bool) -> void:
+func _star(c: Vector2, r: float, color: Color, edge := Color.TRANSPARENT) -> void:
 	var pts := PackedVector2Array()
 	for i in 10:
 		pts.append(c + Vector2.from_angle(-PI / 2 + i * PI / 5) * (r if i % 2 == 0 else r * 0.45))
-	if full:
-		_ui.draw_colored_polygon(pts, ACCENT)
-	pts.append(pts[0])
-	_ui.draw_polyline(pts, ACCENT if full else Color(1, 1, 1, 0.5), 1.5, true)
+	_ui.draw_colored_polygon(pts, color)
+	if edge.a > 0.0:
+		pts.append(pts[0])
+		_ui.draw_polyline(pts, edge, 1.5, true)
 
 
+## справа сверху: звёзды, пока ищут; деньги и рейтинг ненадолго после изменения
 func _paint_status(v: Vector2, phone: bool) -> void:
-	var right := v.x - (136.0 if phone else 20.0)
-	var y := 14.0
+	var right := v.x - (14.0 if phone else 30.0)
+	var y := 14.0 if phone else 24.0
 	var stars := clampi(_value("wanted", "stars", 0), 0, 5)
 	if _demo != "" and _demo != "foot":
 		stars = 3
 	if stars > 0:
-		var r := 9.0 if phone else 13.0
+		var r := 9.0 if phone else 12.0
 		for i in 5:
-			_star(Vector2(right - r - (4 - i) * r * 2.3, y + r), r, i < stars)
+			_star(Vector2(right - r - (4 - i) * r * 2.3, y + r), r, Color.WHITE if i < stars else Color(0, 0, 0, 0.35), Color(0, 0, 0, 0.7))
 		y += r * 2 + 8
-	var money := _money if _demo == "" else 100000
-	if money >= 0:
-		var size := 17 if phone else 27
-		_text(Vector2(right, y + size), money_text(money) + " " + Words.t("сум"), size, GREEN, 1, true)
-		y += size + 10
-		if _gain_left > 0.0:
-			_text(Vector2(right, y + size * 0.7), "+" + money_text(_gain), int(size * 0.8), ACCENT, 1, true)
-			y += size
-	var taxi := game.sys("taxi")
-	if _info != "" and not (taxi and taxi.state == "line" and not taxi.card().is_empty()): # карточка заказа уже висит: «жду заказ» не нужно
-		var fs := 14 if phone else 20
-		_text(Vector2(right, y + fs), _info, fs, Color.WHITE, 1, true)
-		y += fs + 8
+	var state := game.sys("state")
+	var buying: bool = state != null and state.mode() in ["SHOP", "CHOICE"]
+	if _money >= 0 and (_money_left > 0.0 or buying):
+		var size := 17 if phone else 24
+		_text(Vector2(right, y + size), "%s %s" % [money_text(_money), Words.t("сум")], size, UiColors.FARE, 1, true)
+		y += size + 8
+		if _money_left > 0.0 and _gain != 0:
+			var small := 14 if phone else 18
+			_text(Vector2(right, y + small), ("+" if _gain > 0 else "") + money_text(_gain), small, UiColors.FARE if _gain > 0 else RED, 1, true)
+			y += small + 8
 	y = _paint_level(right, y, phone)
-	var hp: float = _value("player", "hp", 100.0)
-	var max_hp: float = _value("player", "max_hp", 100.0)
-	var w := 110.0 if phone else 190.0
-	var vest: float = _value("player", "vest", 0.0)
-	# полоски: здоровье, под ним жилет (пока есть, видны обе), силы
-	for row: Array in [[hp / maxf(max_hp, 1.0), RED, vest > 0.0], [vest / Weapons.VEST.extra if vest > 0.0 else -1.0, Color(0.6, 0.95, 1.0), vest > 0.0],
-			[_value("player", "stamina", -1.0) / 100.0, Color(0.35, 0.7, 1.0), false]]:
-		var k: float = row[0]
-		if k < 0.0 or k >= 0.999 and not row[2]:
-			continue
-		_box(Rect2(right - w, y, w, 9), BG, 4)
-		if k > 0.02:
-			_box(Rect2(right - w, y, w * k, 9), row[1], 4)
-		y += 15
-	status_bottom = y
+	status_bottom = y * scale.x
+
+
+func _watch_money(dt: float) -> void:
+	var money: int = _value("economy", "money", -1)
+	if visible:
+		_money_left = maxf(0.0, _money_left - dt)
+	if money == _money:
+		return
+	if _money >= 0:
+		_gain = money - _money
+		_money_left = MONEY_TIME
+	_money = money
 
 
 ## рейтинг изменился: показать на RATING_TIME. В миссии время не идёт, чтобы награду было видно после неё
@@ -1076,70 +1221,116 @@ func _watch_rating(dt: float) -> void:
 	_rating = now
 
 
-## рейтинг такси: полоска до следующего и миссия, которая его ждёт. В миссии не мешает. Возвращает новый y
+## рейтинг такси: полоска до следующего и миссия, которая его ждёт. Возвращает новый y
 func _paint_level(right: float, y: float, phone: bool) -> float:
 	var economy := game.sys("economy")
 	var story := game.sys("story")
-	if economy == null or not economy.has_method("progress") or story and story.busy():
-		return y
-	var taxi := game.sys("taxi")
-	if _rating_left <= 0.0 and not (taxi and taxi.working()):
+	if _rating_left <= 0.0 or economy == null or not economy.has_method("progress") or story and story.busy():
 		return y
 	var p: Dictionary = economy.progress()
-	var fs := 11 if phone else 15
-	var text := Words.f("Уровень %d из 10", [economy.level()])
+	var fs := 12 if phone else 15
+	_text(Vector2(right, y + fs), Words.f("Уровень %d из 10", [economy.level()]), fs, Color.WHITE, 1, true)
+	y += fs + 6
 	if p.need > 0:
-		text += " · " + Words.f("до следующего %d", [p.need - p.have])
-	_text(Vector2(right, y + fs), text, fs, Color.WHITE, 1, true)
-	y += fs + 5
-	if p.need > 0:
-		var w := 110.0 if phone else 190.0
-		_box(Rect2(right - w, y, w, 6), BG, 3)
-		if p.have > 0:
-			_box(Rect2(right - w, y, maxf(6.0, w * p.have / p.need), 6), ACCENT, 3)
+		var w := 110.0 if phone else 160.0
+		_bar(Rect2(right - w, y, w, 5), float(p.have) / p.need, UiColors.GOAL)
 		y += 12
 	var wait: Dictionary = story.waiting() if story and _next.is_empty() else {}
 	if not wait.is_empty():
-		_text(Vector2(right, y + fs), Words.f("Миссия «%s»: с уровня %d", [story.title_of(wait), int(wait.level)]), fs, DIM, 1, true)
+		_text(Vector2(right, y + fs - 2), Words.f("Миссия «%s»: с уровня %d", [story.title_of(wait), int(wait.level)]), fs - 2, DIM, 1, true)
 		y += fs + 6
 	return y
 
 
-func _paint_bars(phone: bool) -> void:
-	var y := maxf(PAUSE_AREA.end.y + 10.0 if phone else 76.0, _goal_bottom + 8.0)
+## полоски работ и погони: имя и полоска. ПК: y это низ, растут вверх; телефон: y это верх. Возвращает новый y
+func _paint_bars(y: float, phone: bool) -> float:
 	for bar: Dictionary in _bars:
-		var w := 130.0 if phone else 240.0
-		var name_ := Words.t(bar.name)
-		_text(Vector2(18, y + 13), name_, 13 if phone else 16, Color.WHITE, -1, true)
-		var x := 18.0 + maxf(w * 0.5, _font.get_string_size(name_, 0, -1, 13 if phone else 16).x + 8.0)
-		_box(Rect2(x, y + 3, w * 0.64, 10), BG, 4)
-		if bar.k > 0.02:
-			_box(Rect2(x, y + 3, w * 0.64 * clampf(bar.k, 0.0, 1.0), 10), ACCENT if bar.own else RED, 4)
-		y += 20
-	_bars_bottom = y if not _bars.is_empty() else 0.0
+		var box := Rect2(SIDE, y + 16.0, 144, 6) if phone else Rect2(LEFT, y - 6.0, 232, 6)
+		_text(box.position + Vector2(0, -5), Words.t(bar.name), 12, Color.WHITE, -1, true)
+		_bar(box, bar.k, UiColors.GOAL if bar.own else RED)
+		y += 28.0 if phone else -28.0
+	return y
 
 
-## предложенный заказ такси: справа, на телефоне посередине. Полоска: сколько осталось подумать
-func _paint_order(v: Vector2, phone: bool) -> void:
+## заказ такси или тот, кто ловит на улице: {head, place, far, sum, keys}; пусто: нет
+func _order() -> Dictionary:
 	var taxi := game.sys("taxi")
 	var held := game.sys("phone")
-	var card_: Dictionary = taxi.card() if taxi and not (held and held.opened()) else {}
-	if card_.is_empty() or phone and (_choosing() or picking()): # выбор ответа короткий, заказ подождёт
-		return
-	var fs := 12 if phone else 17
-	var width := 240.0 if phone else 330.0
-	var rows: Array = card_.lines.slice(0, 3) if phone else card_.lines # у телефона свои кнопки
-	var h := fs * 2.6 + rows.size() * fs * 1.45 + 14.0
-	var at := Vector2((v.x - width) / 2, 212.0 if _toast_left > 0.0 and _driving() else 170.0) if phone else Vector2(v.x - width - 20, v.y * 0.3)
-	_box(Rect2(at, Vector2(width, h)))
-	_text(at + Vector2(14, fs * 1.9), card_.head, int(fs * 1.4), GREEN)
-	for i in rows.size():
-		var text: String = rows[i]
-		var size := fs
-		while size > 9 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width - 28:
-			size -= 1
-		_text(at + Vector2(14, fs * 2.2 + (i + 1) * fs * 1.45), text, size, Color.WHITE if phone or i < rows.size() - 1 else ACCENT)
-	_box(Rect2(at + Vector2(14, h - 9), Vector2((width - 28) * clampf(card_.k, 0.0, 1.0), 4)), ACCENT, 2)
+	if taxi == null or held and held.opened() or taxi.card().is_empty():
+		return {}
+	var hail: bool = taxi.offer.is_empty()
+	var got: Dictionary = taxi._street if hail else taxi.offer
+	var kind: String = taxi.KINDS[got.kind].title
+	var head := "Taksichi.uz · " + Words.t("новый заказ" if got.kind == "simple" else kind).to_lower()
+	if hail:
+		head = Words.t("Ловит такси") + ("" if got.get("who", "") == "" else ": " + taxi.name_of(got))
+	elif got.get("call", false):
+		head = Words.f("Звонит %s", [taxi.name_of(got)])
+	return {head = head, place = Words.t(kind if got.kind == "follow" else got.title), far = "" if got.kind == "follow" else _far(got.ride),
+		sum = "%s %s" % [money_text(taxi.price(got)), Words.t("сум")],
+		keys = [[Keys.label("taxi_yes"), Words.t("посадить" if hail else "взять")], [Keys.label("taxi_no"), Words.t("не брать" if hail else "нет")]]}
+
+
+## лента. ПК: at это левый нижний угол, карточки растут вверх; телефон: правый верхний, одна карточка. Возвращает верх ленты
+func _paint_feed(at: Vector2, v: Vector2, phone: bool) -> float:
+	if _failing():
+		return at.y
+	var wide := minf(CARD_WIDE, v.x - SIDE - 170.0) if phone else CARD_WIDE
+	var list := []
+	var order := _order()
+	if not order.is_empty():
+		var parts := [[order.place, Color.WHITE], [" · ", Color.WHITE], [order.far + (" · " if order.far != "" else ""), Color.WHITE], [order.sum, UiColors.FARE]]
+		var line: String = parts.reduce(func(sum: String, p: Array) -> String: return sum + p[0], "")
+		var rows := [parts]
+		if _width(line, 15) > wide - 68.0: # длинное место отдельной строкой
+			rows = [[parts[0]], [parts[2], parts[3]]]
+		list.append({kind = "taxi", head = order.head, rows = rows, keys = [] if phone else order.keys, a = 1.0}) # на телефоне свои кнопки «ВЗЯТЬ» и «НЕТ»
+	for c: Dictionary in _feed.slice(0, _slots()):
+		list.append({kind = c.kind, head = c.head, rows = [[[c.text, Color.WHITE]]], keys = [], a = clampf(c.left / 0.3, 0.0, 1.0)})
+	var y := at.y
+	for c: Dictionary in list:
+		var lines := []
+		for row: Array in c.rows:
+			lines.append_array(_wrap(row, wide - 68.0, 15))
+		var h := maxf(56.0, 36.0 + lines.size() * 19.0 + (25.0 if not c.keys.is_empty() else 0.0))
+		var box := Rect2(at.x - wide if phone else at.x, y if phone else y - h, wide, h)
+		_paint_card(box, c, lines)
+		y += h + 6.0 if phone else -h - 6.0
+	return y
+
+
+func _paint_card(box: Rect2, c: Dictionary, lines: Array) -> void:
+	_box(box, Color(BG, BG.a * c.a))
+	var source: Array = SOURCES[c.kind]
+	var square := Rect2(box.position.x + 10.0, box.get_center().y - 18.0, 36, 36)
+	_box(square, Color(source[0], c.a), 8)
+	_sign(square.get_center(), source[1], Color(UiColors.INK, c.a))
+	var x := box.position.x + 56.0
+	var y := box.position.y + 21.0
+	_text(Vector2(x, y), c.head, _fit(c.head, 12, box.size.x - 64.0, 8), Color(1, 1, 1, 0.7 * c.a))
+	for line: Dictionary in lines:
+		y += 19.0
+		for word: Array in line.words:
+			_text(Vector2(x + word[2], y), word[0], 15, Color(word[1], c.a))
+	if not c.keys.is_empty():
+		_key_row(Vector2(x, y + 20.0), c.keys, 13, false)
+
+
+## рисунок в квадрате карточки
+func _sign(c: Vector2, sign_: String, color: Color) -> void:
+	match sign_:
+		"checks": # шашечки
+			for i in 9:
+				if i % 2 == 0:
+					_ui.draw_rect(Rect2(c + Vector2(i % 3 - 1.5, i / 3 - 1.5) * 5.0, Vector2(5, 5)), color)
+		"star":
+			_star(c, 11.0, color)
+		"note":
+			_ui.draw_circle(c + Vector2(-3, 7), 4.0, color)
+			_ui.draw_line(c + Vector2(0, 7), c + Vector2(0, -9), color, 2.5)
+			_ui.draw_line(c + Vector2(0, -8), c + Vector2(7, -4), color, 3.0)
+		_:
+			_text(c + Vector2(0, 8), sign_, 22, color, 0)
 
 
 func _map_marks() -> Array: ## метки map_icons.gd
@@ -1172,125 +1363,44 @@ func _map_marks() -> Array: ## метки map_icons.gd
 				mark.stick = true
 				known = true
 		if not known:
-			out.append(Icons.make("goal", at, 10.0, {stick = true}))
+			out.append(Icons.make("goal", at, 10.0, {stick = true, color = goal_color()}))
 	return out
 
 
-## значок любого вида; у работ свои рисунки: каска, звезда, пламя, машинка
 func draw_mark(on: Control, at: Vector2, r: float, m: Dictionary) -> void:
-	if m.icon.begins_with("w:"):
-		var work := game.sys("work")
-		var id: String = m.icon.substr(2)
-		work.ui.icon(on, at, r, id, work.ban_left(id))
-	else:
-		Icons.draw(on, at, r, m)
+	Icons.draw(on, at, r, m)
 
 
-func _paint_map(v: Vector2, phone: bool) -> void:
-	var focus: Node3D = game.focus()
-	var cam := get_viewport().get_camera_3d()
-	if focus == null or cam == null:
-		return
-	var radius := map_rect(v, phone).size.x / 2.0
-	var c := map_rect(v, phone).get_center()
-	var me := Vector2(focus.global_position.x, focus.global_position.z)
-	var look := -cam.global_basis.z
-	var turn := -atan2(look.x, -look.z)
-	var scale_px := radius / _view
-	_ui.draw_circle(c, radius, BG)
-	var lo := Vector2i(((me - Vector2(_view, _view)) / CELL).floor())
-	var hi := Vector2i(((me + Vector2(_view, _view)) / CELL).floor())
-	for x in range(lo.x, hi.x + 1):
-		for y in range(lo.y, hi.y + 1):
-			for seg: Array in _grid.get(Vector2i(x, y), []):
-				var width := maxf(2.0, seg[2] * scale_px)
-				var part := clip((seg[0] - me).rotated(turn) * scale_px, (seg[1] - me).rotated(turn) * scale_px, maxf(10.0, radius - width / 2.0))
-				if part.size() == 2:
-					_ui.draw_line(c + part[0], c + part[1], Color(0.92, 0.92, 0.92) if seg[3] else Color(0.47, 0.49, 0.51), width, true)
-	var line: PackedVector2Array = _guide.path
-	var line_color := OWN if own_goal() else LINE
-	if not _guide.direct:
-		for i in line.size() - 1:
-			var part := clip((line[i] - me).rotated(turn) * scale_px, (line[i + 1] - me).rotated(turn) * scale_px, radius - 4.0)
-			if part.size() == 2:
-				_ui.draw_line(c + part[0], c + part[1], line_color, 4.0 if phone else 6.0, true)
-				_ui.draw_circle(c + part[1], 2.0 if phone else 3.0, line_color)
-	_ui.draw_arc(c, radius, 0, TAU, 64, Color(0.9, 0.9, 0.9), 2.0, true)
-	var north := c + Vector2(0, -1).rotated(turn) * (radius - 11)
-	_ui.draw_circle(north, 10, BG)
-	_text(north + Vector2(0, 5), "N", 13, Color.WHITE, 0)
-	for m: Dictionary in _map_marks():
-		var q: Vector2 = (m.pos - me).rotated(turn) * scale_px
-		if q.length() > radius - 10: # на краю только активное дело и случай рядом, остальное за кругом не видно
-			if not m.stick and not (m.icon == "case" and m.pos.distance_to(me) < CASE_SEE):
-				continue
-			q = q.normalized() * (radius - 10)
-		draw_mark(_ui, c + q, m.r * (0.8 if phone else 1.0), m)
-	if way != null:
-		var q := (Vector2(way.x, way.z) - me).rotated(turn) * scale_px
-		if q.length() > radius - 10:
-			q = q.normalized() * (radius - 10)
-		pin(_ui, c + q, 7.0 if phone else 9.0)
-	var arrow := PackedVector2Array([c + Vector2(0, -9), c + Vector2(7, 8), c + Vector2(0, 4), c + Vector2(-7, 8)]) # игрок поверх всех значков
-	_ui.draw_colored_polygon(arrow, ACCENT)
-	arrow.append(arrow[0])
-	_ui.draw_polyline(arrow, Color(0, 0, 0, 0.8), 1.5, true)
-
-
-## булавка своей точки: остриё в at
-static func pin(on: Control, at: Vector2, r: float) -> void:
-	var head := at + Vector2(0, -r * 1.7)
-	on.draw_circle(head, r + 1.5, Color(0, 0, 0, 0.6))
-	on.draw_colored_polygon(PackedVector2Array([at, head + Vector2(-r * 0.8, r * 0.6), head + Vector2(r * 0.8, r * 0.6)]), OWN)
-	on.draw_circle(head, r, OWN)
-	on.draw_circle(head, r * 0.4, Color.WHITE)
-
-
+## справа внизу: скорость за рулём, над ней счёт и время дела. На телефоне скорость справа от мини-карты, счёт под ней
 func _paint_speed(v: Vector2, phone: bool, car: Node3D) -> void:
-	var r := 48.0 if phone else 92.0
-	var c := Vector2(v.x / 2, 56) if phone else Vector2(v.x - r - 18, v.y - r - 14)
+	var at := Vector2(v.x - 30.0, v.y - 26.0)
 	var held := game.sys("phone")
 	if not phone and held and held.opened():
-		c.x = minf(c.x, held.rect().position.x - r - 10.0)
-	_ui.draw_circle(c, r, BG)
-	var top := 180.0
-	if car is Bike:
-		top = speed_top(Bike.CFG[(car as Bike).kind].sprint)
-	elif car is Heli:
-		top = speed_top(Heli.TOP * 3.6)
-	elif car is Car:
-		top = speed_top((car as Car).max_speed * 3.6 * (NITRO if Car.INFO[car.kind].get("boost", false) else 1.0))
-	var lit := int(roundf(clampf(_kmh / top, 0.0, 1.0) * 36))
-	for i in 37:
-		var dir := Vector2.from_angle(deg_to_rad(-210.0 + i * 240.0 / 36.0))
-		_ui.draw_line(c + dir * r * 0.8, c + dir * r * 0.94, ACCENT if i <= lit and _kmh > 1.0 else Color(0.27, 0.29, 0.33), 2.0 if phone else 3.5, true)
-	var size := 30 if phone else 56
-	_text(c + Vector2(0, size * 0.34), str(int(roundf(_kmh))), size, Color.WHITE, 0)
-	_text(c + Vector2(0, r * 0.62), Words.t("км/ч"), 11 if phone else 15, DIM, 0)
-	if car == null:
-		return
-	if car is Heli: # высота, а пока винт не раскрутился, его обороты; внизу целость
+		at.x = minf(at.x, held.rect().position.x / scale.x - 20.0)
+	if car != null or _demo == "car":
+		var unit := Words.t("км/ч").to_upper()
+		var number := str(int(roundf(_kmh)))
+		if phone:
+			_text(Vector2(SIDE + _text(Vector2(SIDE, 110), number, 26, Color.WHITE, -1, true) + 5.0, 110), unit, 11, DIM, -1, true)
+		else:
+			_text(at - Vector2(_text(at, unit, 12, DIM, 1, true) + 5.0, 0), number, 30, Color.WHITE, 1, true)
+			at.y -= 36.0
+	var rows := [] ## [текст, размер, цвет], снизу вверх
+	if car is Heli: # высота, а пока винт не раскрутился, его обороты
 		var heli := car as Heli
-		var ready_: bool = heli.power >= Heli.FLY_POWER or not heli.grounded
-		_text(c + Vector2(0, -r * 0.4), Words.f("высота %d м", [int(heli.height_above)]) if ready_ else Words.f("винт %d%%", [int(heli.power * 100.0)]), 10 if phone else 14, Color.WHITE, 0)
-		var bar := Rect2(c + Vector2(-r * 0.4, r * 0.74), Vector2(r * 0.8, 5.0 if phone else 8.0))
-		_box(bar, Color(0.27, 0.29, 0.33), 3)
-		if heli.hp > 0.0:
-			_box(Rect2(bar.position, Vector2(maxf(4.0, bar.size.x * heli.hp / 100.0), bar.size.y)), ACCENT if heli.hp >= Heli.SMOKE_HP else RED, 3)
-		return
-	if car is Bike: # коробки передач нет, только отдых после спринта
-		if (car as Bike).tired > 0.0:
-			_text(c + Vector2(0, -r * 0.4), Words.t("ОТДЫХ"), 10 if phone else 14, DIM, 0)
-		return
-	var forward := 0.0
-	if car is RigidBody3D:
-		forward = (car as RigidBody3D).linear_velocity.dot(-car.global_basis.z)
-	var status := "R" if forward < -0.3 else ("D" if forward > 0.3 else "N")
-	if car.get("lights") == true:
-		status += "  " + Words.t("ФАРЫ")
-	if Input.is_action_pressed("handbrake"):
-		status += "  (P)"
-	_text(c + Vector2(0, -r * 0.4), status, 10 if phone else 14, Color.WHITE, 0)
+		rows.append([Words.f("высота %d м", [int(heli.height_above)]) if heli.power >= Heli.FLY_POWER or not heli.grounded else Words.f("винт %d%%", [int(heli.power * 100.0)]), 14, DIM])
+	elif car is Bike and (car as Bike).tired > 0.0:
+		rows.append([Words.t("ОТДЫХ"), 14, DIM])
+	if _info != "" and _info != _told:
+		rows.append([_info, 15, Color.WHITE])
+	var work := game.sys("work")
+	if work and work.ui and work.job != "" and work.clock_left > 0.0:
+		rows.append([work.ui.time_text(work.clock_left), 22, RED if work.clock_left < 15.0 else Color.WHITE])
+	if phone: # по центру под строкой цели
+		at = Vector2(v.x / 2.0, 58.0)
+	for row: Array in rows:
+		_text(at, row[0], row[1], row[2], 0 if phone else 1, true)
+		at.y += (row[1] + 6.0) * (1.0 if phone else -1.0)
 
 
 func _driving() -> bool:
@@ -1322,52 +1432,36 @@ func _car_hints(car: Node3D) -> Array:
 	return rows
 
 
-## HINTS_SHORT самых нужных строк в порядке таблицы и строка про остальные
-static func short_hints(rows: Array, taxi := false) -> Array:
-	if rows.size() <= HINTS_SHORT:
-		return rows
-	var keep := []
-	for action: String in (["taxi_yes"] if taxi else []) + HINTS_FIRST:
-		for row: Array in rows:
-			if row[0][0] == action and keep.size() < HINTS_SHORT:
-				keep.append(row)
-	var out := rows.filter(func(row: Array) -> bool: return row in keep)
-	if taxi and not out.is_empty(): # в такси сначала то, чем зарабатывают
-		out.sort_custom(func(a: Array, b: Array) -> bool: return a[0][0] == "taxi_yes" and b[0][0] != "taxi_yes")
-	out.append([["hints"], "все кнопки", ""])
-	return out
-
-
-func _paint_hints(v: Vector2, rows: Array) -> void:
-	var alpha := 0.45 if _hint_time > 12.0 else 1.0
-	var bottom := v.y - 236.0 - (50.0 if _radio[2] > 0.0 else 0.0) # снизу карточка радио
-	var step := hint_step(bottom - maxf(_goal_bottom, _bars_bottom) - 8.0, rows.size())
-	var y := bottom - rows.size() * step
+## весь список клавиш по H: над лентой слева
+func _paint_keys(bottom: float, car: Node3D) -> void:
+	var rows: Array = _car_hints(car) if car else (Keys.TABLE.fight if _fighting() else []) + Keys.TABLE.foot
+	var step := hint_step(bottom - LEFT, rows.size())
+	var wide := 0.0
 	for row: Array in rows:
-		_box(Rect2(18, y, 66, step - 3.0), Color(BG, 0.7 * alpha), 6)
-		_text(Vector2(51, y + step / 2.0 + 3.0), Words.t(Keys.labels(row[0], " / ")), 12, Color(ACCENT, alpha), 0)
-		_text(Vector2(92, y + step / 2.0 + 3.0), Words.t(row[1]), 13, Color(1, 1, 1, alpha), -1, alpha > 0.9)
+		wide = maxf(wide, _width(Words.t(row[1]), 13))
+	var y := maxf(8.0, bottom - rows.size() * step - 8.0)
+	_box(Rect2(LEFT, y, wide + 112.0, rows.size() * step + 8.0))
+	for row: Array in rows:
+		var label := Words.t(Keys.labels(row[0], " "))
+		var w := maxf(18.0, _width(label, 12) + 10.0)
+		_key(Vector2(LEFT + 88.0 - w, y + 4.0 + step / 2.0), label)
+		_text(Vector2(LEFT + 98.0, y + 9.0 + step / 2.0), Words.t(row[1]), 13)
 		y += step
 
 
-## слева снизу над мини-картой; на телефоне там кнопки, поэтому слева сверху, а если там цель, то под стрелкой
-func _paint_radio(v: Vector2, phone: bool) -> void:
-	if _radio[2] <= 0.0:
+## одна подсказка слева сверху: клавиши первых раз или как сделать этап
+func _paint_tip() -> void:
+	if _tips.is_empty() or _title[3] > 0.0 or _failing():
 		return
-	var fs := 12 if phone else 15
-	var at := Vector2(GOAL_LEFT, maxf(16.0, _goal_bottom + 4.0)) if phone else Vector2(18, v.y - 262.0)
-	var room := guide_rect(v, phone).position.x - at.x - 8.0 if phone else 420.0
-	var sub := str(_radio[1])
-	while sub.length() > 4 and _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2).x > room - 24.0:
-		sub = sub.left(-4) + "..."
-	var w := maxf(_font.get_string_size(_radio[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2).x) + 24.0
-	var h := fs * 2.0 + (16.0 if sub != "" else 2.0)
-	if phone and at.y + h > RADIO_LOW: # ниже пауза и кнопки такси
-		at = Vector2((v.x - w) / 2.0, guide_rect(v, true).end.y + 8.0 + (40.0 if _toast_left > 0.0 else 0.0))
-	_box(Rect2(at, Vector2(w, h)))
-	_text(at + Vector2(12, fs + 6), _radio[0], fs, ACCENT)
-	if sub != "":
-		_text(at + Vector2(12, fs * 2.0 + 8), sub, fs - 2)
+	var tip: Dictionary = _tips[0]
+	if tip.has("text"):
+		var size := _font.get_multiline_string_size(tip.text, HORIZONTAL_ALIGNMENT_LEFT, 300, 14)
+		_box(Rect2(LEFT, LEFT, minf(300.0, size.x) + 24.0, size.y + 18.0))
+		_ui.draw_multiline_string(_font, Vector2(LEFT + 12.0, LEFT + 9.0 + _font.get_ascent(14)), tip.text, HORIZONTAL_ALIGNMENT_LEFT, 300, 14)
+		return
+	var pairs: Array = tip.pairs.map(func(p: Array) -> Array: return [Words.t(p[0]), Words.t(p[1])])
+	_box(Rect2(LEFT, LEFT, _key_row(Vector2.ZERO, pairs, 14, false, false) + 24.0, 34))
+	_key_row(Vector2(LEFT + 12.0, LEFT + 17.0), pairs, 14, false)
 
 
 ## реплики жителей: над головой или над машиной водителя, крик крупнее
@@ -1396,53 +1490,56 @@ func _paint_talks() -> void:
 		_ui.draw_multiline_string(_font, base, t.text, HORIZONTAL_ALIGNMENT_CENTER, width, size, -1, ACCENT if t.shout else Color.WHITE)
 
 
+## снизу вверх: цель, что сделает клавиша, реплика. Места не ездят: строка цели погасла, остальное стоит где стояло
 func _paint_bottom(v: Vector2, phone: bool) -> void:
-	var width := minf(420.0, v.x - SAY_SIDES * 2.0) if phone else minf(620.0, v.x * 0.46)
-	var bottom := v.y - (16.0 if phone else 24.0)
-	if not _say.is_empty():
-		var size := 15 if phone else 20
-		var h := _font.get_multiline_string_size(_say[2], HORIZONTAL_ALIGNMENT_CENTER, width - 28, size).y
-		var box := Rect2((v.x - width) / 2, bottom - h - size - 26, width, h + size + 26)
-		_box(box)
-		_text(Vector2(v.x / 2, box.position.y + size + 6), Words.t(_say[0]), size, _say[1], 0)
-		_ui.draw_multiline_string(_font, Vector2(box.position.x + 14, box.position.y + size + 14 + _font.get_ascent(size)), _say[2], HORIZONTAL_ALIGNMENT_CENTER, width - 28, size)
-		bottom = box.position.y - 10
+	var shown := goal_shown()
+	if shown > 0.0:
+		var key: Vector2i = _line.key
+		var text: String = _line.text
+		var size := _fit(text, 18 if phone else 21, v.x - SIDE * 2.0 if phone else v.x * 0.5, 12)
+		var lines := _wrap([[text.left(key.x), Color.WHITE], [text.substr(key.x, key.y), goal_color()], [text.substr(key.x + key.y), Color.WHITE]], INF, size)
+		_lines(lines, v.x / 2.0, 14.0 + size * 1.3 if phone else v.y - GOAL_UP, size, shown)
+	var bottom := v.y - (16.0 if phone else GOAL_UP + 32.0)
 	var story := game.sys("story")
 	var invite: String = story.invite() if story and story.has_method("invite") else ""
-	var offered := invite != "" and _prompt.contains(invite) # строка внизу про то же, что и панель
-	if invite != "" and _busted <= 0.0 and not _failing():
-		bottom = _paint_invite(v, phone, invite, bottom)
-	if _prompt != "" and not offered and not phone and _busted <= 0.0 and not _failing(): # под BUSTED подсказку прячем
-		var prompt_ := Words.t(_prompt)
-		var w := _font.get_string_size(prompt_, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		_box(Rect2((v.x - w) / 2 - 16, bottom - 34, w + 32, 34))
-		_text(Vector2(v.x / 2, bottom - 11), prompt_, 17, Color.WHITE, 0)
-		bottom -= 34.0
+	var offered := invite != "" and _prompt.contains(invite) # строка внизу про то же, что и предложение
+	if _busted <= 0.0 and not _failing(): # под «ПОЙМАЛИ» подсказку прячем
+		if _prompt != "" and not offered and not phone: # на телефоне строку пишет touch.gd у самой кнопки
+			bottom = _paint_act(v, prompt_pairs(Words.t(_prompt)), bottom)
+		if invite != "":
+			bottom = _paint_act(v, [["" if phone else Words.t(Keys.label("accept")), invite]], bottom)
+	if not _say.is_empty():
+		var room := minf(420.0, v.x - SAY_SIDES * 2.0) if phone else v.x * 0.56
+		var parts := [[Words.t(_say[0]) + ": ", _say[1]], [_say[2], Color.WHITE]]
+		var size := 15 if phone else 20
+		var lines := _wrap(parts, room, size)
+		while lines.size() > 2 and size > (12 if phone else 16):
+			size -= 1
+			lines = _wrap(parts, room, size)
+		bottom = _lines(lines, v.x / 2.0, bottom, size) - 6.0
 	_pick_low = minf(_pick_low, bottom - 8.0) if picking() or _choosing() else bottom - 8.0
 
 
-## предложение миссии: крупная панель по центру внизу и кнопка согласия
-func _paint_invite(v: Vector2, phone: bool, text: String, bottom: float) -> float:
-	var size := 26
-	while size > 14 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > v.x * 0.7:
+## «E — Сесть · F — пассажиром» -> [[E, Сесть], [F, пассажиром]]; без клавиши первое пустое
+static func prompt_pairs(text: String) -> Array:
+	var out := []
+	for part: String in text.split(" · "):
+		var at := part.find(" — ")
+		if at > 0 and at <= 8:
+			out.append([part.left(at), part.substr(at + 3)])
+		elif out.is_empty():
+			out.append(["", part])
+		else: # точка внутри самой подписи
+			out[-1][1] += " · " + part
+	return out
+
+
+func _paint_act(v: Vector2, pairs: Array, bottom: float) -> float:
+	var size := 17
+	while size > 11 and _key_row(Vector2.ZERO, pairs, size, true, false) > v.x * 0.6:
 		size -= 1
-	var w := maxf(_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, 160.0) + 48.0
-	var h := size + 58.0
-	var box := Rect2((v.x - w) / 2, bottom - h, w, h)
-	_box(box)
-	_text(Vector2(v.x / 2, box.position.y + size + 10.0), text, size, ACCENT, 0)
-	_text(Vector2(v.x / 2, box.end.y - 14.0), Words.f("%s: да", [Words.t(Keys.label("accept"))]), 20, Color.WHITE, 0)
-	return box.position.y - (8.0 if phone else 10.0)
-
-
-## на ходу вместо крупной плашки строка сверху: дорогу не закрывает. Почему провал, видно крупно всегда
-func _strips() -> bool:
-	return _driving() and _kmh > FAST and not (_title[3] > 0.0 and _title[2] == RED)
-
-
-## на телефоне за рулём открыт выбор ответа: сообщению некуда встать, оно подождёт
-func _toast_waits() -> bool:
-	return _failing() or _phone() and _driving() and (_choosing() or picking())
+	_key_row(Vector2((v.x - _key_row(Vector2.ZERO, pairs, size, true, false)) / 2.0, bottom - 13.0), pairs, size, true)
+	return bottom - 32.0
 
 
 ## только что очнулся: на экране одна плашка, почему упал. Цель, предложение и сообщения после неё
@@ -1451,56 +1548,22 @@ func _failing() -> bool:
 	return _title[3] > 0.0 and _title[2] == RED and not (story and story.has_method("busy") and story.busy())
 
 
-func _paint_center(v: Vector2) -> void:
-	var phone := _phone()
-	var top := maxf(v.y * 0.12, guide_rect(v, false).end.y + 8.0)
-	if phone: # за рулём сверху спидометр и стрелка
-		top = v.y * 0.12 if not _driving() else guide_rect(v, true).end.y + 8.0
+## крупно по центру: поймали, название миссии, итог, почему провал
+func _paint_center(v: Vector2, phone: bool) -> void:
 	if _busted > 0.0:
-		_text(Vector2(v.x / 2, v.y * 0.38), Words.t("ПОЙМАЛИ"), 72, Color(0.35, 0.59, 1.0), 0, true)
-	var strip := _strips()
-	if _title[3] > 0.0:
-		if strip:
-			top = _strip(v, top, Words.t(_title[0]) + ("" if _title[1] == "" else " · " + _title[1]), _title[2]) + 6.0
-		else:
-			_plate(v, Words.t(_title[0]), _title[1], _title[2])
-	elif _card[2] > 0.0:
-		if strip:
-			top = _strip(v, top, _card[0], ACCENT) + 6.0
-		else:
-			_plate(v, _card[0], _card[1], ACCENT)
-	if _toast_left > 0.0 and not _toast_waits():
-		_strip(v, top, _toast, Color.WHITE)
+		_text(Vector2(v.x / 2, v.y * 0.38), Words.t("ПОЙМАЛИ"), 40 if phone else 72, UiColors.POLICE, 0, true)
+	if _title[3] <= 0.0:
+		return
+	var alpha := clampf(_title[3] / FADE, 0.0, 1.0)
+	var head := Words.t(_title[0])
+	var big := _fit(head, 28 if phone else 46, v.x * 0.7, 14)
+	var y := v.y * 0.32
+	_text(Vector2(v.x / 2, y), head, big, Color(_title[2], alpha), 0, true)
+	if _title[1] != "":
+		var fs := 15 if phone else 21
+		var lines := _wrap([[_title[1], Color.WHITE]], v.x * 0.5, fs)
+		_lines(lines, v.x / 2, y + 12.0 + lines.size() * fs * 1.3, fs, alpha)
 
-
-## строка сверху по центру; длинная переносится и за край не уходит. Возвращает свой низ
-func _strip(v: Vector2, top: float, text: String, color: Color) -> float:
-	var room := minf(620.0, v.x * 0.6)
-	var size := 15 if _phone() else 18
-	var box := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, room, size)
-	var w := minf(room, box.x)
-	_box(Rect2((v.x - w) / 2 - 16, top, w + 32, box.y + 12))
-	_ui.draw_multiline_string(_font, Vector2((v.x - room) / 2, top + 6 + _font.get_ascent(size)), text, HORIZONTAL_ALIGNMENT_CENTER, room, size, -1, color)
-	return top + box.y + 12
-
-
-## крупная плашка: строка и пояснение, длинное переносится
-func _plate(v: Vector2, head: String, sub: String, color: Color) -> void:
-	var small := v.y < 500.0
-	var width := v.x * (0.56 if small else 0.6)
-	var big := 24 if small else 44
-	while big > 14 and _font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > width - 28:
-		big -= 2
-	var fs := 15 if small else 25
-	var h := _font.get_multiline_string_size(sub, HORIZONTAL_ALIGNMENT_CENTER, width - 36, fs).y if sub != "" else 0.0
-	var box := Rect2((v.x - width) / 2, v.y * (0.3 if small else 0.24), width, big * 1.4 + h + (26 if small else 40))
-	_box(box)
-	_text(Vector2(v.x / 2, box.position.y + big * 1.25), head, big, color, 0)
-	if sub != "":
-		_ui.draw_multiline_string(_font, Vector2(box.position.x + 18, box.position.y + big * 1.5 + 10 + _font.get_ascent(fs)), sub, HORIZONTAL_ALIGNMENT_CENTER, width - 36, fs)
-
-
-# ---------- только для снимков: --hud foot|car|goal [--size 1600x720] ----------
 
 func _show_demo() -> void:
 	var args := OS.get_cmdline_user_args()
