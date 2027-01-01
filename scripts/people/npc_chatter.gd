@@ -111,7 +111,7 @@ func _crash(pos: Vector3) -> void:
 			if brain and _calm(id):
 				brain.force(id, "Watch", {pos = pos, enemy = {}, duration = WATCH_TIME})
 				if films:
-					people.play(id, "phone"))
+					people.play(id, "photo"))
 	_see("see_crash", pos)
 
 

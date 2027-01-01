@@ -17,16 +17,24 @@ static var _busy := {} ## модель -> {L, R, back}: что занято де
 static var _paint: StandardMaterial3D
 
 
-## вещь, которую видно сейчас: у говорящего по телефону это телефон
+const LUGGAGE := ["bag", "bags", "case"] ## можно поставить на землю
+const CALLS := ["phone", "glance", "look", "photo"]
+
+
+## что видно сейчас. "bag+phone": сумка в левой, телефон в правой; "bag|down": стоит у ног, "bag|sit": у ног сидящего
 static func shown(npc: Variant, anim: String) -> String:
 	if npc.seat >= 0 or npc.state in HIDE:
 		return ""
-	if anim in ["phone", "glance", "look"]:
-		return "phone"
 	var item: String = npc.life.get("item", "")
-	if anim != "" and item != "pack": # сидит, ест, метёт: руки нужны
-		return ""
-	return item
+	if anim in CALLS:
+		if item == "pack" or (item in LUGGAGE and anim != "photo" and not busy(npc.model).L):
+			return item + "+phone"
+		return item + "|down+phone" if item in LUGGAGE else "phone"
+	if anim == "" or item == "pack" or (anim == "watch" and item in LUGGAGE):
+		return item
+	if item in LUGGAGE: # сидит, ест, метёт: руки нужны
+		return item + ("|sit" if anim == "sit" else "|down")
+	return ""
 
 
 ## у модели уже нарисовано что-то в руке или на спине
@@ -56,11 +64,22 @@ static func side(item: String, model: int) -> String:
 
 ## повесить вещь на скелет; возвращает узлы, их же потом снять через drop()
 static func put(sk: Skeleton3D, item: String, model: int, tint: int) -> Array:
+	if "+" in item:
+		var all := []
+		for part: String in item.split("+"):
+			all.append_array(put(sk, part + "|left" if part in LUGGAGE else part, model, tint))
+		return all
+	var place := item.get_slice("|", 1) if "|" in item else ""
+	item = item.get_slice("|", 0)
 	if item not in KINDS:
 		return []
+	if place in ["down", "sit"]:
+		return _stand(sk, "bag" if item == "bags" else item, BAGS[tint % BAGS.size()], Vector3(0.95, 1.65 if item != "case" else 1.2, -0.3) if place == "down" else Vector3(0.95, 1.3 if item != "case" else 0.85, -1.5))
 	if item == "pack":
 		return [] if busy(model).back else [_hang(sk, "Waist", _mesh("pack", PACKS[tint % PACKS.size()]), Transform3D(Basis.IDENTITY, Vector3(0, 0.85, 0.82)))]
-	var hands: Array = ["R", "L"].filter(func(h: String) -> bool: return not busy(model)[h]) if item == "bags" else [side(item, model)]
+	var hands: Array = ["R", "L"].filter(func(h: String) -> bool: return not busy(model)[h]) if item == "bags" else ["L" if place == "left" else side(item, model)]
+	if place == "left":
+		hands = ["L"]
 	var out := []
 	for h: String in hands:
 		if h == "":
@@ -79,6 +98,17 @@ static func put(sk: Skeleton3D, item: String, model: int, tint: int) -> Array:
 	return out
 
 
+## вещь стоит рядом с человеком; at в единицах фигуры, высота ручки
+static func _stand(sk: Skeleton3D, item: String, color: Color, at: Vector3) -> Array:
+	var m := MeshInstance3D.new()
+	m.mesh = _mesh(item, color)
+	m.position = at
+	m.visibility_range_end = SEEN
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sk.add_child(m)
+	return [m]
+
+
 static func drop(nodes: Array) -> void:
 	for n: Node in nodes:
 		if is_instance_valid(n):
@@ -92,6 +122,13 @@ const ARM := {bread = [18, 72], flowers = [22, 78], umbrella = [30, 92]}
 
 ## руки под вещь; frame это поза из Pose.compute
 static func hold(frame: Dictionary, item: String, model: int) -> void:
+	if "|" in item: # стоит на земле
+		return
+	if "+" in item:
+		if item.get_slice("+", 0) in LUGGAGE: # сумка в опущенной левой
+			frame.LeftShoulder = frame.get("LeftShoulder", Vector3.ZERO) * 0.35
+			frame.LeftElbow = Vector3(6, 0, 0)
+		return
 	match item:
 		"", "pack", "phone":
 			return

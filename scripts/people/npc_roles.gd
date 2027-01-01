@@ -4,7 +4,7 @@ class_name NpcRoles
 ## дело: потребность, вид точки Poi, шаги, часы [с, до]
 const JOBS := {
 	sit = {need = "tired", poi = "bench", steps = [["play", "sit", 30]]},
-	meet = {need = "social", poi = "bench", steps = [["play", "phone", 8], ["wait", 15]]},
+	meet = {need = "social", poi = "bench", steps = [["play", "sit", 20]]},
 	hang = {need = "social", poi = "stop", steps = [["wait", 20]]},
 	eat = {need = "hunger", poi = "stall", steps = [["say", "buy"], ["play", "eat", 8]], hours = [7, 22]},
 	shop = {need = "hunger", poi = "door", steps = [["enter"]], hours = [8, 22]},
@@ -68,6 +68,8 @@ static func grow(needs: Dictionary, dt: float, hour: float) -> void:
 
 
 static func _steps(job: Dictionary, point: Dictionary) -> Array:
+	if job.poi == "bench":
+		return [{op = "goto", pos = point.pos, bench = true}, {op = "sit", time = job.steps[0][2]}]
 	var out := [{op = "goto", pos = point.pos}]
 	if point.get("yaw") != null:
 		out.append({op = "face", yaw = point.yaw})

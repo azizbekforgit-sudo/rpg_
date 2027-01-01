@@ -131,7 +131,11 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 			b.play(n, "stagger")
 			d.t = 0.0
 		"Talk":
-			_off_road(b, n, d, b.walk_speed(n) * 1.3)
+			if n.get("bench") != null: # сидит: отвечает сидя
+				Poi.reserve(n.bench.poi, n.id)
+				b.play(n, "sit")
+			else:
+				_off_road(b, n, d, b.walk_speed(n) * 1.3)
 			if not d.has("kerb"):
 				b.stop(n)
 			d.t = 0.0
@@ -266,6 +270,8 @@ static func exit(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 		"Report":
 			b.end_report(n, d)
 		"Talk":
+			if n.get("bench") != null:
+				n.look = null
 			b.end_talk(n, d.get("partner", {}))
 
 
@@ -385,6 +391,12 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 	var finished := false
 	match s.op:
 		"goto":
+			if first and s.get("bench", false):
+				if n.get("bench") != null: # уже сидит: разговор кончился
+					d.i += 1
+					d.started = false
+					return ""
+				s.pos = Poi.place(obj.poi, n.id).front
 			if first:
 				var path: Array = b.route(n, s.pos)
 				if path.is_empty():
@@ -412,6 +424,21 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			else:
 				b.face(n, s.pos)
 			finished = true
+		"sit":
+			if first:
+				var place := Poi.place(obj.poi, n.id)
+				if n.get("bench") == null and not place.is_empty() and Vector2(n.pos.x - place.front.x, n.pos.z - place.front.z).length() > ARRIVED: # спугнули и отошёл: сначала обратно
+					d.i -= 1
+					d.started = false
+					return ""
+				if n.get("bench") == null and not b.people.sit_down(n, place): # место занято
+					n.objective = null
+					return "done"
+				b.play(n, "sit")
+			if d.t >= s.get("time", 30.0):
+				b.people.rise(n)
+				b.play(n, "")
+				finished = true
 		"play", "use":
 			if first:
 				b.play(n, s.get("anim", s.op))

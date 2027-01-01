@@ -169,6 +169,8 @@ static func _floor(collider: Object) -> bool:
 
 
 func _ground(npc: Variant) -> float:
+	if npc.bench != null: # сидит на лавке: высоту знает people.sit_down
+		return npc.pos.y
 	var at: Vector3 = npc.pos
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.7, at + Vector3.DOWN * 0.9, Layers.CITY)

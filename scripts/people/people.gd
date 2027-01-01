@@ -76,6 +76,8 @@ const APART := 30.0 ## м: дальше друг уже идёт сам
 const FAR_GOAL := [150.0, 550.0] ## м до цели остальных: проходят мимо и уходят
 const VIEW_COS := 0.5735764 ## половина обзора камеры с запасом, cos 55°
 const SIDE_MAX := 1.0 ## м: дальше от своей дороги не отходят
+const SEAT_LIFT := [0.1, 0.35] ## м: на столько сидящий выше земли, если сиденье не нашли, и самое большее
+const SEAT_LOW := 0.3 ## м: сиденье такой высоты по росту, ступни на земле
 const SIDE_SHOP := 0.25 ## м: то же в магазине
 const APART_SIDE := 0.75 ## м между серединами тел, когда расходятся
 const LOOK_AHEAD := 3.5 ## м: с такого расстояния начинают расходиться
@@ -141,6 +143,7 @@ class Npc extends RefCounted:
 	var speed := 0.0
 	var moved := 0.0 ## фактическая скорость за шаг
 	var side := 0.0 ## на сколько метров вправо хочет отойти
+	var bench: Variant = null ## сидит на лавке: {poi, seat, front, yaw, beside: место спутника}
 	var side_until := 0.0
 	var off := Vector3.ZERO ## на сколько отошёл от base
 	var slow := 1.0 ## доля скорости: впереди кто-то идёт
@@ -340,6 +343,9 @@ func _part(n: Npc) -> void:
 	if not m.follows:
 		return
 	m.follows = false
+	if m.bench != null:
+		rise(m)
+		play(m.id, "")
 	if m.role == "child" or (n.life.get("done", false) and n.life.goal.door and n.pos.distance_to(m.pos) < 6.0):
 		despawn(m.id)
 
@@ -416,9 +422,56 @@ static func yaw_to(d: Vector3) -> float:
 func face(id: int, pos: Vector3) -> void:
 	var n := get_npc(id)
 	if n:
+		if n.bench != null: # сидит: поворачивает голову
+			n.look = pos
+			return
 		var d := Vector3(pos.x - n.pos.x, 0, pos.z - n.pos.z)
 		if d.length() > 0.1 * S:
 			n.yaw = yaw_to(d)
+
+
+## сел на лавку; place из Poi.place(). false: место занято
+func sit_down(n: Npc, place: Dictionary) -> bool:
+	if place.is_empty():
+		return false
+	var taken := _npcs.values().filter(func(o: Npc) -> bool: return o != n and o.seat < 0).map(func(o: Npc) -> Vector3: return o.pos)
+	for v: Dictionary in _eyes: # и герой, если сидит здесь
+		taken.append(v.pos)
+	if taken.any(func(p: Vector3) -> bool: return Vector2(p.x - place.seat.x, p.z - place.seat.z).length() < 0.4 and absf(p.y - place.seat.y) < 1.5):
+		return false
+	var ground := n.pos.y
+	var lift := SEAT_LIFT[0] as float
+	if is_inside_tree(): # сиденья разной высоты
+		var at := Vector3(place.seat.x, ground, place.seat.z)
+		var got := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.95, at, Layers.CITY | Layers.PROPS))
+		if not got.is_empty():
+			lift = clampf(got.position.y - ground - SEAT_LOW, 0.0, SEAT_LIFT[1])
+	stop(n.id)
+	n.bench = place.duplicate()
+	n.bench.front.y = ground
+	n.base = Vector3(place.seat.x, ground + lift, place.seat.z)
+	n.off = Vector3.ZERO
+	n.pos = n.base
+	n.moved = 0.0
+	n.yaw = place.yaw
+	n.look = null
+	play(n.id, "sit")
+	var mate := get_npc(n.mate)
+	if mate and mate.follows and Poi.reserve(place.poi, mate.id): # спутник сядет рядом
+		n.bench.beside = Poi.place(place.poi, mate.id)
+	return true
+
+
+## встал перед лавкой
+func rise(n: Npc) -> void:
+	if n.bench == null:
+		return
+	Poi.release(n.bench.poi, n.id)
+	n.base = n.bench.front
+	n.off = Vector3.ZERO
+	n.pos = n.base
+	n.bench = null
+	n.look = null
 
 
 ## поза дела из Pose до смены шага или состояния
@@ -1308,6 +1361,14 @@ func _follow(n: Npc, lead: Npc, dt: float) -> void:
 	n.side = 0.0
 	n.base += n.off # шёл сам: с места не прыгает
 	n.off = Vector3.ZERO
+	var beside: Dictionary = lead.bench.get("beside", {}) if lead.bench != null else {}
+	if n.bench != null:
+		if not beside.is_empty():
+			if n.shown_anim(_clock) != "sit":
+				play(n.id, "sit")
+			return
+		rise(n)
+		play(n.id, "")
 	var fwd := Vector3(-sin(lead.yaw), 0, -cos(lead.yaw))
 	var right := Vector3(-fwd.z, 0, fwd.x)
 	if _clock >= n.flank_at and lead.on_link == 0:
@@ -1318,6 +1379,8 @@ func _follow(n: Npc, lead: Npc, dt: float) -> void:
 	var target := lead.pos + (right * n.flank * SHOULDER if n.flank != 0.0 else fwd * -SHOULDER)
 	if lead.inside != null: # заходят в одну дверь
 		target = lead.inside
+	elif lead.bench != null:
+		target = beside.front if not beside.is_empty() else lead.bench.front + right * SHOULDER
 	var d := Vector3(target.x - n.base.x, 0, target.z - n.base.z)
 	var left := d.length()
 	if left > 0.12:
@@ -1327,8 +1390,11 @@ func _follow(n: Npc, lead: Npc, dt: float) -> void:
 		var step := minf(left, speed * dt)
 		n.base += d / left * step
 		n.moved = step / dt
-	n.base.y = lead.base.y if left < 4.0 else n.base.y
+	n.base.y = (lead.bench.front.y if lead.bench != null else lead.base.y) if left < 4.0 else n.base.y
 	n.pos = n.base
+	if not beside.is_empty() and left <= 0.15 and not (Poi.reserve(beside.poi, n.id) and sit_down(n, beside)):
+		Poi.release(beside.poi, n.id)
+		lead.bench.erase("beside")
 	n.node = lead.node
 	n.from = lead.from
 	n.progress_at = _clock
