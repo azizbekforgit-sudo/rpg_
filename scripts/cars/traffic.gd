@@ -66,6 +66,8 @@ const Colors := preload("res://scripts/cars/car_colors.gd")
 const Mopeds := preload("res://scripts/cars/mopeds.gd")
 # ====================================
 const WALK_NEED := 5.0
+const COMING_SLOW := 0.5 ## м/с: медленнее считаем, что стоит
+const COMING_SIDE := 0.5 ## м: запас сбоку от кузова
 const EMPTY_DIST := 60.0 * M
 const EMPTY_TIME := 60.0
 const EMPTY_MAX := 10
@@ -418,6 +420,27 @@ func walk_allowed(phase: String, pos := Vector3.INF) -> bool:
 		if _flat(d - vel * k) < 10.0:
 			return false
 	return true
+
+
+## проедет ли машина (поток, игрок, любая настоящая) через отрезок a–b (метры, мир) раньше чем через secs секунд.
+## Стоящие не считаются. Зовёт people.gd перед переходом вне зебры
+func coming(a: Vector3, b: Vector3, secs: float) -> bool:
+	var registry := game.sys("registry")
+	if registry == null:
+		return false
+	var from := Vector2(a.x, a.z)
+	var to := Vector2(b.x, b.z)
+	for e: Dictionary in registry.all():
+		var vel := Vector2(e.vel.x, e.vel.z)
+		if vel.length() < COMING_SLOW:
+			continue
+		var at := Vector2(e.pos.x, e.pos.z)
+		var way := vel.normalized()
+		# путь кузова за это время: от заднего бампера сейчас до переднего потом
+		var near := Geometry2D.get_closest_points_between_segments(from, to, at - way * e.half.z, at + vel * secs + way * e.half.z)
+		if near[0].distance_to(near[1]) < e.half.x + COMING_SIDE:
+			return true
+	return false
 
 
 # ===== копии и настоящие машины =====
