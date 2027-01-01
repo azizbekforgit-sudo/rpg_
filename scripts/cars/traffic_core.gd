@@ -20,14 +20,18 @@ const SIDE_SLOPE := 0.35 ## сдвиг вбок на 1 studs пути
 const SIDE_SPEED := 25.0 / 3.6 * M ## скорость объезда
 const SIDE_RATE := 1.2 * M ## вбок не быстрее, studs/с
 const SIDE_ACC := 2.0 * M ## разгон вбок: сдвиг плавно начинается и плавно кончается
-const SIDE_KEEP := 1.0 ## с: после встречного столько ещё едет прижавшись
 const SIDE_WAIT := 1.5 ## с: чаще сторону не меняет
 const SIDE_BACK := 30.0 ## studs: столько проедет, пока возвращается в полосу
 const NOSE := 0.14 ## рад (8°): больше нос вбок не поворачивает
 const STAND := 16.0 ## studs: за столько встаёт перед помехой. Ближе вбок уже не вывернуть
 const MEET := 4.0 ## с до встречи со встречным: раньше не реагирует
 const MEET_STOP := 1.5 ## с: разъехаться негде и осталось меньше, тормозит совсем
-const MEET_EASY := 0.6 ## доля своей скорости, пока разъезжается
+const MEET_EASY := 0.9 ## доля своей скорости, пока обходит встречного
+const MEET_TIGHT := 0.6 ## то же, если разъедутся впритирку
+const MEET_SPARE := 0.6 * M ## зазор между кузовами, меньше которого впритирку
+const MEET_RATE := 2.2 * M ## вбок от встречного не быстрее, studs/с
+const MEET_ACC := 4.0 * M ## разгон вбок от встречного
+const MEET_EDGE := 1.5 ## studs: встречный правее середины нашей полосы на столько: прижиматься к нему нельзя, обходим слева
 const BODIES := 6.9 ## studs между серединами кузовов: ближе заденут бортами
 const PASS_SLOW := 10.0 / 3.6 * M ## кто едет быстрее, того не объезжаем, а едем за ним
 const LET_PASS := 20.0 / 3.6 * M ## скорость, когда навстречу по нашей полосе кто-то объезжает помеху
@@ -105,7 +109,7 @@ class Rec:
 	var nose := 0.0 ## рад: насколько нос повёрнут в сторону сдвига
 	var keep := 0.0 ## с: ещё держит выбранную сторону
 	var side_wait := 0.0 ## с: ещё нельзя менять сторону
-	var dodge := false ## прижался, разъезжается со встречным
+	var dodge := false ## обходит встречного или возвращается после него: сдвиг быстрее, скорость держит
 	var brake := 0.0 ## с: ещё стоит перед встречным, с которым не разъехаться
 	var alarm := false ## в этот шаг впереди лобовой удар: traffic.gd сигналит
 	var block := {} ## помеха на пути: {pos, r, car, mine, waited}. Задняя машина берёт её у передней
@@ -452,12 +456,17 @@ static func velocity(c: Rec) -> Vector3:
 	return way * c.speed + _right(way) * c.slide
 
 
+static func _side_rate(c: Rec) -> float:
+	return MEET_RATE if c.dodge else SIDE_RATE
+
+
 ## [сдвиг, скорость вбок] через dt, если проедет move: без рывка в начале и в конце
 static func _drift(c: Rec, move: float, dt: float) -> Array:
-	var top := minf(SIDE_RATE, move / dt * SIDE_SLOPE)
+	var acc := MEET_ACC if c.dodge else SIDE_ACC
+	var top := minf(_side_rate(c), move / dt * SIDE_SLOPE)
 	var left := c.side - c.shift
-	var want := signf(left) * minf(top, minf(sqrt(1.3 * SIDE_ACC * absf(left)), absf(left) * 2.5))
-	var slide := clampf(move_toward(c.slide, want, SIDE_ACC * dt), -top, top)
+	var want := signf(left) * minf(top, minf(sqrt(1.3 * acc * absf(left)), absf(left) * 2.5))
+	var slide := clampf(move_toward(c.slide, want, acc * dt), -top, top)
 	if absf(left) <= absf(slide) * dt + 0.02 and slide * left >= 0.0:
 		return [c.side, 0.0]
 	return [c.shift + slide * dt, slide]
@@ -818,17 +827,16 @@ static func _press(c: Rec) -> float:
 	return clampf(G.links[c.lane.link].w / 2.0 - 3.3, SIDE_RIGHT, SIDE_RIGHT + M)
 
 
-## навстречу по нашей полосе едет машина (_oncoming). 0: не мешает, 1: сбавить и прижаться, 2: встать.
-## Влево от встречного не уходим никогда
+## навстречу по нашей полосе едет машина (_oncoming). 0: не мешает, 1: обходим на ходу, 2: впритирку, сбавить, 3: встать.
+## Вправо к краю, а если он сам едет по этому краю, то влево, когда там пусто. Сторону держим до разъезда
 func _avoid(c: Rec, obstacles: Array) -> int:
 	if _oncoming.is_empty() or c.s < 0.0 or _turning(c):
 		return 0
 	var time := INF
 	var their := 0.0 # где он будет при встрече: сдвиг от середины нашей полосы
-	var near := false
 	for o: Dictionary in _oncoming:
 		var ahead: float = (o.pos - c.pos as Vector3).dot(c.look)
-		if ahead < -LEN:
+		if ahead < -LEN * 0.7: # кузова уже разошлись
 			continue
 		var t: float = maxf(0.0, ahead - LEN / 2.0 - o.r) / (c.speed - o.vel.dot(c.look))
 		if t > MEET:
@@ -837,23 +845,47 @@ func _avoid(c: Rec, obstacles: Array) -> int:
 		if o.vel.dot(p[1]) > -M * 0.5: # наша дорога туда уже не ведёт
 			continue
 		var side: float = (o.pos + o.vel * t - p[0] as Vector3).dot(_right(p[1]))
-		near = near or absf(side) < 6.0 * M
+		if c.dodge and absf(side) < 6.0 * M:
+			c.keep = 0.1 # ещё не разъехались
 		if ahead > 0.0 and t < time and absf(side - (0.0 if c.dodge else c.side)) < BODIES:
 			time = t
 			their = side
-	if c.dodge and near:
-		c.keep = SIDE_KEEP
 	if time == INF:
 		return 0
-	if not c.dodge and their < 1.5:
-		var to := _press(c)
-		if _obstacle_gap(c, obstacles, to) == INF and _aim(c, to):
+	if not c.dodge or c.side == 0.0: # ещё не выбрал сторону или уже возвращался
+		var to := _press(c) if their < MEET_EDGE else their - BODIES - MEET_SPARE
+		var free := _obstacle_gap(c, obstacles, to) == INF if their < MEET_EDGE else _free_left(c, obstacles, to, time)
+		if free and _aim(c, to):
 			c.dodge = true
-			c.keep = SIDE_KEEP
+			c.keep = 0.1
 	if time < MEET_STOP and absf(their - c.side) < BODIES:
 		c.brake = 1.0
 		c.alarm = true
-	return 2 if c.brake > 0.0 else 1
+	if c.brake > 0.0:
+		return 3
+	# где будем сами при встрече: полсекунды уходит на разгон вбок
+	var at := move_toward(c.shift, c.side, _side_rate(c) * maxf(0.0, time - 0.5))
+	return 2 if absf(their - at) < BODIES + MEET_SPARE else 1
+
+
+## слева есть полоса, и до встречи через time с и возврата на ней никого не будет
+func _free_left(c: Rec, obstacles: Array, side: float, time: float) -> bool:
+	var link: Dictionary = G.links[c.lane.link]
+	if c.lane.i == 1 and (G.lane_count(c.lane.link, -c.lane.dir) < 1 or link.median > 0.0) or -side > maxf(link.w, 7.8):
+		return false
+	if _obstacle_gap(c, obstacles, side) < INF:
+		return false
+	var right := _right(c.look)
+	var busy := func(pos: Vector3, along: float) -> bool: # along: его скорость по нашему ходу
+		var d := pos - c.pos
+		var ahead := d.dot(c.look)
+		if absf(d.dot(right) + c.shift - side) > 6.8:
+			return false
+		return ahead > -LEN * 1.5 - maxf(0.0, along - c.speed) * 2.0 and ahead < LEN * 1.5 + maxf(0.0, c.speed - along) * (time + 2.0)
+	for o: Rec in cars.values():
+		if o != c and busy.call(o.pos, o.speed * o.look.dot(c.look)):
+			return false
+	return not _oncoming.any(func(o: Dictionary) -> bool: return busy.call(o.pos, o.vel.dot(c.look)))
 
 
 ## навстречу по нашей полосе объезжают помеху: [плавно до, не быстрее]
@@ -1054,8 +1086,8 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	if c.give > 0.0:
 		c.give -= dt
 		want *= HURRY if c.rush else 0.45
-		if c.s >= 0.0 and not _turning(c) and c.side == 0.0 and _obstacle_gap(c, near, SIDE_RIGHT) == INF:
-			_aim(c, SIDE_RIGHT)
+		if c.s >= 0.0 and not _turning(c) and c.side == 0.0 and _obstacle_gap(c, near, SIDE_RIGHT) == INF and _aim(c, SIDE_RIGHT):
+			c.dodge = false
 	want = minf(want, c.cap)
 	var easy := INF ## до этой скорости сбавляет только плавно
 	var own := want
@@ -1138,12 +1170,12 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 
 	var og := INF
 	var meet := _avoid(c, near)
-	if meet == 2:
+	if meet == 3:
 		want = 0.0
 		state = "Yield"
 		reason = "Yield"
-	elif meet == 1:
-		easy = minf(easy, own * MEET_EASY)
+	elif meet > 0:
+		easy = minf(easy, own * (MEET_EASY if meet == 1 else MEET_TIGHT))
 	if not near.is_empty() or c.side != 0.0:
 		og = _obstacle_gap(c, near, c.side)
 		if og < INF:
@@ -1166,15 +1198,19 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 				c.keep = maxf(c.keep, 0.2)
 				if _racing: # не гонимся рядом по встречной: отстаём и возвращаемся
 					easy = minf(easy, PASS_SLOW)
-			elif c.keep <= 0.0 and _aim(c, 0.0):
-				c.dodge = false
-		if minf(c.side, c.shift) < -3.0:
+			elif c.keep <= 0.0:
+				if c.dodge: # разъехались: сразу назад, без паузы
+					c.side = 0.0
+				else:
+					_aim(c, 0.0)
+		if minf(c.side, c.shift) < -3.0 and not c.dodge:
 			easy = minf(easy, SIDE_SPEED)
 		var left := absf(c.side - c.shift)
 		if left > 0.3 and not near.is_empty(): # сдвиг должен кончиться раньше, чем доедем до помехи
 			var room := _obstacle_gap(c, near, c.shift)
 			if room < INF:
-				easy = minf(easy, maxf(SIDE_RATE / SIDE_SLOPE, SIDE_RATE * room / (left + 1.2)))
+				var rate := _side_rate(c)
+				easy = minf(easy, maxf(rate / SIDE_SLOPE, rate * room / (left + 1.2)))
 		if og < INF:
 			var v := sqrt(2.0 * COMFORT * maxf(0.0, og - (STAND if c.shift > -3.0 else 0.0)))
 			if v < want:
@@ -1235,6 +1271,8 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	var drift := _drift(c, move, dt)
 	c.shift = drift[0]
 	c.slide = drift[1]
+	if c.side == 0.0 and absf(c.shift) < 0.3:
+		c.dodge = false # снова в полосе
 	if move > 0.0: # стоя нос не крутит
 		c.nose = lerpf(c.nose, clampf(atan2(c.slide, maxf(c.speed, 1.0)), -NOSE, NOSE), 1.0 - exp(-dt * 6.0))
 	# встала вплотную к помехе: плавно сдаёт назад, чтобы хватило места объехать
