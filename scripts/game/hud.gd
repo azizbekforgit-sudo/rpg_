@@ -12,6 +12,8 @@ const CARD_TIME := 5.0 ## с: сколько висит подсказка в н
 const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг вырос
 const RATING_TIME := 4.0 ## с: столько виден рейтинг после изменения
 const FAIL_TIME := 4.0 ## с: сколько видно, почему провал и что попробовать
+const READ := 12.0 ## знаков в секунду: быстрее сообщение не прочесть
+const FAST := 20.0 ## км/ч: быстрее крупная плашка закрывает дорогу, вместо неё строка сверху
 const HINTS_FOR := 15.0 ## с после посадки: столько виден список клавиш машины
 const HINTS_SHORT := 5 ## строк в коротком списке, остальное по H
 const HINTS_FIRST := ["move_forward", "move_left", "handbrake", "interact", "boost", "map", "horn"] ## что важнее, по первому действию строки
@@ -49,6 +51,7 @@ const PLATE := Color(0.055, 0.067, 0.086, 0.88) ## #0E1116, плашка стр�
 const PLATE_LIT := Color(0.2, 0.25, 0.33, 0.94)
 const FLASH := 0.8 ## с: плашка светлеет перед поворотом
 const RADIO_TIME := 3.0 ## с: станция и песня слева снизу
+const RADIO_LOW := 72.0 ## px: на телефоне ниже этого слева кнопки (touch.gd, taxi_yes)
 const TALK_FAR := 40.0 ## м: дальше подписи реплик не видно
 const TALKS := 3 ## подписей сразу
 # окно ответов случая (scripts/life)
@@ -228,6 +231,7 @@ func busted() -> void:
 
 ## короткое сообщение сверху (банк, магазин, заказ). По одному, по очереди; такое же второй раз не встаёт
 func toast(text: String, sec := 2.0) -> void:
+	sec = maxf(sec, text.length() / READ)
 	if _toast_left <= 0.0:
 		_toast = text
 		_toast_left = sec
@@ -658,11 +662,15 @@ func _process(dt: float) -> void:
 		_say = _queue.pop_front() if not _queue.is_empty() else []
 		if not _say.is_empty():
 			_say_left = _say[3]
-	_title[3] = maxf(0.0, _title[3] - dt)
-	_card[2] = maxf(0.0, _card[2] - dt)
+	if visible: # экран отдан сценке: название и подсказка ждут, пока их увидят
+		if _title[3] > 0.0: # сначала название, потом что делать
+			_title[3] = maxf(0.0, _title[3] - dt)
+		else:
+			_card[2] = maxf(0.0, _card[2] - dt)
 	_how[1] = maxf(0.0, _how[1] - dt)
 	_busted = maxf(0.0, _busted - dt)
-	_toast_left = maxf(0.0, _toast_left - dt)
+	if not _toast_waits():
+		_toast_left = maxf(0.0, _toast_left - dt)
 	if _toast_left <= 0.0 and not _toasts.is_empty():
 		var waiting: Array = _toasts.pop_front()
 		_toast = waiting[0]
@@ -674,7 +682,7 @@ func _process(dt: float) -> void:
 	_talks = _talks.filter(func(t: Dictionary) -> bool: return t.left > 0.0)
 	var money: int = _value("economy", "money", -1)
 	if money != _money:
-		if _money >= 0 and money > _money:
+		if _money >= 0 and money > _money and _title[3] <= 0.0 and not (_toast_left > 0.0 and money_text(money - _money) in _toast): # сумму уже показала плашка
 			_gain = money - _money
 			_gain_left = 2.0
 		_money = money
@@ -911,7 +919,7 @@ func _turn_arrow(dt: float) -> void:
 
 ## стрелка к следующему повороту и метры; рядом с целью стрелка смотрит прямо на неё
 func _paint_guide(v: Vector2, phone: bool) -> void:
-	if v.y < 500.0 and (_title[3] > 0.0 or _card[2] > 0.0 or _busted > 0.0): # на телефоне плашка на том же месте
+	if v.y < 500.0 and (_busted > 0.0 or (_title[3] > 0.0 or _card[2] > 0.0) and not _strips()): # на телефоне плашка на том же месте
 		return
 	var info := _guide_info()
 	if info.is_empty():
@@ -968,6 +976,7 @@ func _paint_marker(v: Vector2) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if _where() == null or cam == null or _at_first_taxi():
 		return
+	var phone := _phone()
 	var target: Vector3 = _where()
 	var world := target + Vector3.UP * 4.5
 	var p := cam.unproject_position(world) / scale.x
@@ -984,10 +993,12 @@ func _paint_marker(v: Vector2) -> void:
 		var half := edge.size / 2.0
 		var k := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
 		p = edge.get_center() + dir * k
+	var plates: Array[Rect2] = [guide_rect(v, phone), Rect2(GOAL_LEFT, 16.0, goal_width(v, phone) + 28.0, maxf(0.0, _goal_bottom - 16.0))]
+	if plates.any(func(r: Rect2) -> bool: return r.grow(16.0).has_point(p)): # из-под плашки метка не выглядывает
+		return
 	var from: Node3D = game.focus()
-	var metres := int(from.global_position.distance_to(target)) if from else 0
 	var color := goal_color()
-	_text(p + Vector2(0, -12), Words.f("%d м", [metres]), 17, color, 0, true)
+	_text(p + Vector2(0, -12), _far(from.global_position.distance_to(target) if from else 0.0), 17, color, 0, true)
 	var tri := PackedVector2Array([p + Vector2(-10, -6), p + Vector2(10, -6), p + Vector2(0, 8)])
 	_ui.draw_colored_polygon(tri, color)
 	tri.append(tri[0])
@@ -1023,7 +1034,8 @@ func _paint_status(v: Vector2, phone: bool) -> void:
 		if _gain_left > 0.0:
 			_text(Vector2(right, y + size * 0.7), "+" + money_text(_gain), int(size * 0.8), ACCENT, 1, true)
 			y += size
-	if _info != "":
+	var taxi := game.sys("taxi")
+	if _info != "" and not (taxi and taxi.state == "line" and not taxi.card().is_empty()): # карточка заказа уже висит: «жду заказ» не нужно
 		var fs := 14 if phone else 20
 		_text(Vector2(right, y + fs), _info, fs, Color.WHITE, 1, true)
 		y += fs + 8
@@ -1333,18 +1345,21 @@ func _paint_hints(v: Vector2, rows: Array) -> void:
 		y += step
 
 
-## слева снизу над мини-картой; на телефоне внизу слева кнопки, поэтому рядом с паузой, не доходя до стрелки
+## слева снизу над мини-картой; на телефоне там кнопки, поэтому слева сверху, а если там цель, то под стрелкой
 func _paint_radio(v: Vector2, phone: bool) -> void:
 	if _radio[2] <= 0.0:
 		return
 	var fs := 12 if phone else 15
-	var at := Vector2(PAUSE_AREA.end.x + 8.0, maxf(PAUSE_AREA.position.y + 2.0, _goal_bottom + 4.0)) if phone else Vector2(18, v.y - 262.0)
+	var at := Vector2(GOAL_LEFT, maxf(16.0, _goal_bottom + 4.0)) if phone else Vector2(18, v.y - 262.0)
 	var room := guide_rect(v, phone).position.x - at.x - 8.0 if phone else 420.0
 	var sub := str(_radio[1])
 	while sub.length() > 4 and _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2).x > room - 24.0:
 		sub = sub.left(-4) + "..."
 	var w := maxf(_font.get_string_size(_radio[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2).x) + 24.0
-	_box(Rect2(at, Vector2(w, fs * 2.0 + (16.0 if sub != "" else 2.0))))
+	var h := fs * 2.0 + (16.0 if sub != "" else 2.0)
+	if phone and at.y + h > RADIO_LOW: # ниже пауза и кнопки такси
+		at = Vector2((v.x - w) / 2.0, guide_rect(v, true).end.y + 8.0 + (40.0 if _toast_left > 0.0 else 0.0))
+	_box(Rect2(at, Vector2(w, h)))
 	_text(at + Vector2(12, fs + 6), _radio[0], fs, ACCENT)
 	if sub != "":
 		_text(at + Vector2(12, fs * 2.0 + 8), sub, fs - 2)
@@ -1415,20 +1430,47 @@ func _paint_invite(v: Vector2, phone: bool, text: String, bottom: float) -> floa
 	return box.position.y - (8.0 if phone else 10.0)
 
 
+## на ходу вместо крупной плашки строка сверху: дорогу не закрывает. Почему провал, видно крупно всегда
+func _strips() -> bool:
+	return _driving() and _kmh > FAST and not (_title[3] > 0.0 and _title[2] == RED)
+
+
+## на телефоне за рулём открыт выбор ответа: сообщению некуда встать, оно подождёт
+func _toast_waits() -> bool:
+	return _phone() and _driving() and (_choosing() or picking())
+
+
 func _paint_center(v: Vector2) -> void:
-	if _toast_left > 0.0:
-		var w := _font.get_string_size(_toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		var top := maxf(v.y * 0.12, guide_rect(v, false).end.y + 8.0)
-		if _phone(): # за рулём сверху спидометр и стрелка, посередине может быть выбор ответа
-			top = v.y * 0.12 if not _driving() else (v.y - 90.0 if _choosing() else guide_rect(v, true).end.y + 8.0)
-		_box(Rect2((v.x - w) / 2 - 16, top, w + 32, 34))
-		_text(Vector2(v.x / 2, top + 23), _toast, 18, Color.WHITE, 0)
+	var phone := _phone()
+	var top := maxf(v.y * 0.12, guide_rect(v, false).end.y + 8.0)
+	if phone: # за рулём сверху спидометр и стрелка
+		top = v.y * 0.12 if not _driving() else guide_rect(v, true).end.y + 8.0
 	if _busted > 0.0:
 		_text(Vector2(v.x / 2, v.y * 0.38), Words.t("ПОЙМАЛИ"), 72, Color(0.35, 0.59, 1.0), 0, true)
-	if _card[2] > 0.0: # подсказка этапа важнее остальных надписей
-		_plate(v, _card[0], _card[1], ACCENT)
-	elif _title[3] > 0.0:
-		_plate(v, Words.t(_title[0]), _title[1], _title[2])
+	var strip := _strips()
+	if _title[3] > 0.0:
+		if strip:
+			top = _strip(v, top, Words.t(_title[0]) + ("" if _title[1] == "" else " · " + _title[1]), _title[2]) + 6.0
+		else:
+			_plate(v, Words.t(_title[0]), _title[1], _title[2])
+	elif _card[2] > 0.0:
+		if strip:
+			top = _strip(v, top, _card[0], ACCENT) + 6.0
+		else:
+			_plate(v, _card[0], _card[1], ACCENT)
+	if _toast_left > 0.0 and not _toast_waits():
+		_strip(v, top, _toast, Color.WHITE)
+
+
+## строка сверху по центру; длинная переносится и за край не уходит. Возвращает свой низ
+func _strip(v: Vector2, top: float, text: String, color: Color) -> float:
+	var room := minf(620.0, v.x * 0.6)
+	var size := 15 if _phone() else 18
+	var box := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, room, size)
+	var w := minf(room, box.x)
+	_box(Rect2((v.x - w) / 2 - 16, top, w + 32, box.y + 12))
+	_ui.draw_multiline_string(_font, Vector2((v.x - room) / 2, top + 6 + _font.get_ascent(size)), text, HORIZONTAL_ALIGNMENT_CENTER, room, size, -1, color)
+	return top + box.y + 12
 
 
 ## крупная плашка: строка и пояснение, длинное переносится
