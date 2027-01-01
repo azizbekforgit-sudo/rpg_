@@ -7,6 +7,7 @@ signal busted(stars: int)
 signal crime(kind: String, at: Vector3) ## что сделал игрок: hit_person, shot, beat, ram_police, steal_car; stars: прибавилась звезда
 
 const Words := preload("res://scripts/game/words.gd")
+const Pursuit := preload("res://scripts/game/pursuit.gd")
 const POINTS := {"hit": 10, "theft": 20, "carjack": 20, "beat": 20, "armed": 20, "weapon": 30, "shot": 30, "knockout": 40,
 	"beatStaff": 60, "runOver": 60, "ram": 60, "hitCop": 60, "downCop": 100}
 const WHY := {"hit": "удар", "theft": "кража в магазине", "carjack": "угон машины", "beat": "избиение", "armed": "оружие в руках",
@@ -28,6 +29,17 @@ const STARS := [20, 60, 140, 260, 420]
 const STAR_HIDE := 10.0 ## с: полиция не видит столько, и гаснет одна звезда, потом следующая
 const HUNT_WAIT := 25.0 ## с: отсчёт не идёт, пока первый экипаж едет к месту, но не дольше этого
 const RESPONSE := [[2, 1], [2, 1], [2, 2], [2, 3], [2, 4]] ## пеших, машин
+# ===== игрок в машине: погоня и «зажали» =====
+const CHASE_CARS := [1, 2, 3, 4, 4] ## машин в погоне по звёздам
+const CHASE_GAP := 6.0 ## с между новыми машинами погони
+const BOARDED := 5.0 ## с: только что сел, из машины не арестуют
+const PIN_SPEED := 8.0 ## км/ч: медленнее считаем, что зажали
+const PIN_FREE := 15.0 ## км/ч: вырвался, отсчёт заново
+const PIN_TIME := [3.0, 3.0, 3.0, 2.0, 2.0] ## с по звёздам
+const PIN_CAR := 6.0 ## м между серединами машин
+const PIN_COP := 1.6 ## м от милиционера до кузова
+const STAND_SPEED := 1.0 ## м/с: пеший стоит
+# ==============================================
 const ID_TIME := 300.0
 const COP_RANGE := 300.0
 const SIGHT := 40.0
@@ -90,6 +102,11 @@ var _why := "" ## за что последняя звезда
 var _plan := {} ## этап police: {cars, retarget_at}
 var _freeze := 0.0
 var _taken := {} ## арест вне миссии: {stars, why}
+var pursuit: Node ## машины погони (pursuit.gd)
+var _boarded := -INF ## когда сел в машину
+var _pinned := 0.0 ## с: сколько зажат
+var _hands := false ## игрок сдаётся, руки вверх
+var _hands_until := -INF
 
 
 # ---------- чистые функции ----------
@@ -207,6 +224,8 @@ func report(crime_name: String, pos: Variant = null, crime_id: String = "") -> b
 	var before := stars
 	var added := add_record(_rec, crime_name, crime_id, _clock, pos)
 	if added:
+		if _driving() != null and stars == 1: # от пешего милиционера на машине не сдаются: сразу погоня
+			_rec.points = STARS[1]
 		if before == 0 and stars > 0:
 			_rec.hunt_from = _clock + HUNT_WAIT
 		_publish()
@@ -254,6 +273,8 @@ func _on_act(kind: String, pos: Vector3, data: Dictionary) -> void:
 		"carjack":
 			crime.emit("steal_car", s.pos)
 			_offence("carjack", s.pos, id, "jack/%d" % id)
+			if n != null and n.stat == "cop": # вытащили из патрульной: падает, встаёт и только потом кричит
+				game.sys("brain").force(n, "Fall")
 		"carHit":
 			if n == null or n.stat == "criminal":
 				return
@@ -402,7 +423,7 @@ func witness(npc_id: int, stat: String, s: Dictionary) -> void:
 		if stars > 0: # звезду дал _on_act
 			seen(s.pos)
 			if (not _tasks.has(npc_id) and _chasers() < 2) or (me and not _tasks.get(npc_id, {}).get("player", false)):
-				_assign(npc_id, {type = "police", player = true, npc = -1, pos = s.pos})
+				_assign(npc_id, {type = "police", player = true, npc = -1, pos = s.pos, saw = me or float(s.get("dist", INF)) <= NpcDuty.SAW_DIST})
 	elif _tasks.has(npc_id):
 		return
 	elif s.get("victim_player", false) and s.kind == "hit" and stars == 0 and str(s.get("source_stat", "")) != "cop": # героя бьют на глазах
@@ -414,7 +435,7 @@ func witness(npc_id: int, stat: String, s: Dictionary) -> void:
 ## offender: кого описал свидетель: номер жителя, PLAYER или -1
 func call_service(service: String, pos: Vector3, offender: int = -1) -> bool:
 	if service == "102":
-		if _muted("beat"):
+		if _muted("beat") or offender > 0 and _npc(offender).get("stat") == "cop": # дерётся милиционер: он и есть милиция
 			return true
 		_calls.append({pos = pos, npc = offender, at = _clock})
 		return true
@@ -451,6 +472,7 @@ func danger(pos: Vector3) -> bool:
 func finish(npc_id: int) -> void:
 	var task: Variant = _tasks.get(npc_id)
 	_tasks.erase(npc_id)
+	_free_slot(npc_id)
 	if task != null and task.type == "medic":
 		for other: Dictionary in _tasks.values():
 			if other.type == "medic" and other.npc == task.npc:
@@ -462,10 +484,17 @@ func arrest(npc_id: int) -> void:
 	var task: Variant = _tasks.get(npc_id)
 	if task == null:
 		return
-	var people := game.sys("people")
 	if not task.player:
 		_lead_away(npc_id, task.npc)
 		return
+	_bust(npc_id)
+
+
+## игрок пойман. npc_id: кто говорит, -1 никто
+func _bust(npc_id: int) -> void:
+	if _freeze > 0.0:
+		return
+	var people := game.sys("people")
 	var n := stars
 	var chapter := game.sys("story")
 	_taken = {} if chapter and chapter.busy() else {stars = n, why = _why} # в миссии арест это повтор этапа
@@ -528,7 +557,7 @@ func _lead_away(cop: int, who: int) -> void:
 
 ## полицейский просит машину (долго бежит за машиной)
 func car(pos: Vector3) -> void:
-	if stars > 0 and _plan.is_empty() and _cars.size() <= RESPONSE[stars - 1][1]:
+	if stars > 0 and _plan.is_empty() and _cars.size() + pursuit.size() < _cars_wanted():
 		_dispatch_car(pos)
 
 
@@ -540,10 +569,23 @@ func map_marks() -> Array:
 			var info: Dictionary = traffic.get_car(id)
 			if not info.is_empty():
 				out.append({icon = "police", text = "П", pos = info.pos, color = Color(0.35, 0.59, 1.0)})
+	for at: Vector3 in pursuit.places():
+		out.append({icon = "police", text = "П", pos = at, color = Color(0.35, 0.59, 1.0)})
 	return out
 
 
+func _init() -> void:
+	pursuit = Pursuit.new()
+	pursuit.wanted = self
+	add_child(pursuit)
+
+
 func start() -> void:
+	pursuit.game = game
+	pursuit.start()
+	var enter := game.sys("enter")
+	if enter:
+		enter.entered.connect(_on_entered)
 	var args := OS.get_cmdline_user_args() # только для снимков: --wanted 3
 	var at := args.find("--wanted")
 	if game.testing and at >= 0 and at + 1 < args.size():
@@ -554,6 +596,195 @@ func start() -> void:
 	var people := game.sys("people")
 	if people:
 		people.stimulus.connect(_on_act)
+
+
+# ---------- сдача, побег, машина ----------
+
+## звёзд не меньше двух: убегает, ударил, сел за руль. false: звёзды сейчас считает сюжет
+func _raise(pos: Vector3) -> bool:
+	if _muted("resist"):
+		return false
+	if stars == 1:
+		_rec.points = STARS[1]
+		_publish()
+		crime.emit("stars", pos)
+	return true
+
+
+## после окрика пошёл прочь (npc_duty.gd)
+func resist(pos: Vector3) -> bool:
+	if not _raise(pos):
+		return false
+	seen(pos)
+	return true
+
+
+## машина, в которой игрок сидит; null: пеший, на велосипеде, в вертолёте
+func _driving() -> Car:
+	var enter := game.sys("enter") if game else null
+	return enter.car_of_player() if enter else null
+
+
+## гонимся за машиной, а не за пешим. В главе со своим розыском машины ведёт сюжет
+func chasing() -> bool:
+	return stars >= 2 and _plan.is_empty() and _rec.story.is_empty() and _driving() != null
+
+
+func _cars_wanted() -> int:
+	return CHASE_CARS[stars - 1] if chasing() else RESPONSE[stars - 1][1]
+
+
+func _on_entered(car: Car, _seat: int) -> void:
+	_boarded = _clock
+	_pinned = 0.0
+	if stars == 0 or car.driver != "player" or not _rec.story.is_empty():
+		return
+	_raise(car.global_position)
+	if _rec.last_seen != null:
+		self.car(_rec.last_seen)
+
+
+func on_bike() -> bool:
+	var enter := game.sys("enter")
+	return enter != null and enter.bike_of_player() != null
+
+
+## стащить с велосипеда или скутера. true: сидел на нём
+func drag_off() -> bool:
+	if not on_bike():
+		return false
+	game.sys("enter").eject()
+	return true
+
+
+func _pace() -> float:
+	if on_bike():
+		return absf(game.sys("enter").bike_of_player().speed)
+	var v: Vector3 = game.sys("player").velocity
+	return Vector2(v.x, v.z).length()
+
+
+## игрок стоит и ничего не делает: можно сдаваться. В меню, в посадке и в приёме драки отсчёт не идёт
+func standing() -> bool:
+	var p := game.sys("player")
+	var combat := game.sys("combat")
+	return p != null and p.active and p.hp > 0 and p.wish.length() < 0.1 and _pace() < STAND_SPEED and not (combat and combat.locked())
+
+
+## игрок бежит от from, а ноги не идут: упёрся в стену, застрял
+func cornered(from: Vector3, speed: float) -> bool:
+	var p := game.sys("player")
+	var combat := game.sys("combat")
+	if p == null or not p.active or _pace() >= speed or (combat and combat.locked()):
+		return false
+	return on_bike() or p.wish.length() > 0.1 and p.wish.dot(from - p.global_position) <= 0.0
+
+
+## игрок сдаётся: зовёт npc_duty.gd, пока стоит рядом
+func hold_hands() -> void:
+	if not drag_off():
+		_hands_until = _clock + 0.6
+
+
+## руки вверх держатся, пока стоит; сдвинулся: опустил
+func _step_hands() -> void:
+	var p := game.sys("player")
+	if p == null:
+		return
+	if _hands and p._show != "HandsUp": # позу сменили: упал, сел, перенесли
+		_hands = false
+	var up: bool = _freeze > 0.0 and _hands or _clock < _hands_until and standing()
+	if up and not _hands and p._show == "" and not p.seated():
+		_hands = true
+		var combat := game.sys("combat")
+		if combat and combat.weapons:
+			combat.weapons.draw_gun(false)
+		p.drop_phone()
+		p.show_pose("HandsUp")
+	elif not up and _hands:
+		_hands = false
+		_hands_until = -INF
+		p.stop_pose()
+
+
+## арест в машине только так: почти стоит, рядом патруль или милиционер у двери, и так PIN_TIME подряд
+func _pin(dt: float) -> void:
+	var enter := game.sys("enter")
+	var ride: Node3D = _driving()
+	if ride == null and enter and enter.heli_of_player() and enter.heli_of_player().grounded:
+		ride = enter.heli_of_player()
+	if ride == null or stars == 0 or _freeze > 0.0 or _clock - _boarded < BOARDED or not _rec.story.is_empty():
+		_pinned = 0.0
+		return
+	var mine := ride as Car
+	var kmh: float = (mine.linear_velocity.length() if mine else ride.speed) * 3.6
+	if kmh > PIN_FREE:
+		_pinned = 0.0
+		return
+	if mine and (mine.global_basis.y.y < 0.5 or mine.physics.grounded() == 0): # на боку или в воздухе: отсчёт стоит
+		return
+	if kmh >= PIN_SPEED:
+		return
+	var cop := _cop_at(ride)
+	if cop < 0 and not _patrol_at(ride):
+		_pinned = 0.0
+		return
+	_pinned += dt
+	if _pinned >= PIN_TIME[stars - 1]:
+		_pinned = 0.0
+		enter.eject()
+		_hands_until = _clock + 0.6
+		game.sys("player").show_pose("HandsUp")
+		_hands = true
+		_bust(cop)
+
+
+## милиционер у самого кузова; -1: нет
+func _cop_at(ride: Node3D) -> int:
+	for id: int in _tasks:
+		if not _tasks[id].player:
+			continue
+		var d := _npc(id)
+		if d.get("state") != "Duty":
+			continue
+		if ride is Car:
+			if preload("res://scripts/cars/enter.gd").hull_distance(ride.global_transform, (ride as Car).half, d.pos) <= PIN_COP:
+				return id
+		elif d.pos.distance_to(ride.global_position) <= PIN_COP + 2.0:
+			return id
+	return -1
+
+
+## патрульная с водителем на вызове вплотную
+func _patrol_at(ride: Node3D) -> bool:
+	var registry := game.sys("registry")
+	var more: float = maxf(0.0, (ride as Car).half.z - 2.2) if ride is Car else 1.0 # длинный грузовик
+	return registry != null and registry.near(ride.global_position, PIN_CAR + more).any(func(e: Dictionary) -> bool:
+		return e.kind == "police" and e.driver not in ["", "player"] and (_cars.has(e.id) or pursuit.owns(e.car)))
+
+
+## за рулём патрульной милиционер, а не прохожий: поток сажает кого попало
+func uniform(id: int) -> void:
+	var people := game.sys("people")
+	var registry := game.sys("registry")
+	var e: Dictionary = registry.get_one(id) if registry else {}
+	if people == null or e.is_empty() or not e.driver.is_valid_int():
+		return
+	var n: Variant = people.get_npc(int(e.driver))
+	var models: Array = people.service_models("police")
+	if n == null or n.stat == "cop" or models.is_empty():
+		return
+	people.despawn(n.id)
+	e.car.driver = "traffic" if not e.real else ""
+	people.seat(models.pick_random(), e.car)
+
+
+func _free_slot(id: int) -> void:
+	var brain := game.sys("brain") if game else null
+	var people := game.sys("people") if game else null
+	var n: Variant = people.get_npc(id) if people else null
+	if brain and n != null:
+		brain.free_slot(n)
 
 
 # ---------- наряды ----------
@@ -594,6 +825,7 @@ func _drop_tasks() -> void:
 	for id: int in _tasks.keys():
 		if _tasks[id].player:
 			_tasks.erase(id)
+			_free_slot(id)
 			var n: Variant = people.get_npc(id) if people else null
 			if n != null:
 				n.afraid_until = people.now() + QUIET # минуту после погони не болтает
@@ -607,6 +839,7 @@ func _dismiss_cars() -> void:
 	if traffic and traffic.has_method("dismiss"):
 		for id: int in _cars:
 			traffic.dismiss(id)
+	pursuit.leave()
 	_cars.clear()
 	_goals.clear()
 	_near.clear()
@@ -770,10 +1003,15 @@ func _patrol() -> void:
 	if traffic == null or stars == 0:
 		return
 	var here: Vector3 = game.focus().global_position
+	var after_car := chasing()
 	for id: int in _cars.keys():
 		var info: Dictionary = traffic.get_car(id)
 		if info.is_empty():
 			continue # уберёт _unload
+		uniform(id)
+		if after_car and not _cars[id] and pursuit.take(id): # дальше её ведёт водитель погони
+			_forget_car(id)
+			continue
 		var sees := _sees(info.pos, CAR_SIGHT)
 		if sees:
 			seen(here)
@@ -819,7 +1057,7 @@ func _want_police() -> void:
 		return
 	var pos: Vector3 = _rec.last_seen
 	var response: Array = RESPONSE[stars - 1]
-	if _clock - _last_car >= CAR_GAP and _cars.size() < response[1]:
+	if _clock - _last_car >= (CHASE_GAP if chasing() else CAR_GAP) and _cars.size() + pursuit.size() < _cars_wanted():
 		_dispatch_car(pos)
 	var need: int = response[0] - _chasers()
 	if need > 0:
@@ -835,6 +1073,8 @@ func _unload() -> void:
 	for id: int in _cars.keys():
 		var info: Dictionary = traffic.get_car(id)
 		if info.is_empty():
+			if chasing() and not _cars[id]: # протаранили раньше, чем погоня её забрала: гонится дальше
+				pursuit.take(id)
 			_forget_car(id)
 		elif info.arrived and not _cars[id]:
 			if _plan.is_empty() and not (_catchable() and info.pos.distance_to(game.focus().global_position) < CREW_OUT and _sees(info.pos)):
@@ -914,6 +1154,8 @@ func _physics_process(dt: float) -> void:
 			game.sys("player").dark = true
 		if _freeze <= 0.0:
 			_to_station()
+	_pin(dt)
+	_step_hands()
 	_tick += dt
 	if _tick >= 0.5:
 		_tick = 0.0
