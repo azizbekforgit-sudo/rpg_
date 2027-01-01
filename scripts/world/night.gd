@@ -5,7 +5,9 @@ extends Node3D
 signal hour_changed(h: float)
 
 const STEP := 2.0
-const EVENING := 16.6 ## 16:36, как стояло солнце в карте
+const EVENING := 16.6 ## 16:36, с этого часа начинаются снимки и тесты
+const TURN := 1.0 / 6.0 ## часа: столько солнце переезжает в луну и обратно
+const MOON := Vector2(-40.0, 0.0)
 
 var game
 var hour := EVENING
@@ -25,11 +27,13 @@ static func dark(h: float) -> float:
 	return maxf(smoothstep(17.5, 19.5, h), 1.0 - smoothstep(5.5, 7.0, h))
 
 
-## наклон и поворот солнца, градусы; в 16:36 как было (-27, 128). Ночью это луна.
+## наклон и поворот солнца, градусы. Солнце встаёт на востоке (+x, поворот 90), в полдень на юге, садится на западе (-90).
+## Ночью это луна. У 6:00 и 19:00 солнце и луна меняются плавно, за 10 игровых минут
 static func sun_angle(h: float) -> Vector2:
-	if h < 6.0 or h > 19.0:
-		return Vector2(-40.0, 128.0)
-	return Vector2(-maxf(6.0, 50.0 * sin(PI * (h - 6.0) / 13.0)), 128.0 + (h - EVENING) * 12.0)
+	var day := clampf(h, 6.0, 19.0)
+	var sun := Vector2(-maxf(6.0, 50.0 * sin(PI * (day - 6.0) / 13.0)), 90.0 - (day - 6.0) * 180.0 / 13.0)
+	var moon := maxf(smoothstep(19.0, 19.0 + TURN, h), 1.0 - smoothstep(6.0 - TURN, 6.0, h))
+	return sun.lerp(MOON, moon)
 
 
 func start() -> void:
@@ -74,7 +78,7 @@ func _turn_sun(dt: float) -> void:
 	var gap := Vector2(_sun_at.x - now.x, rad_to_deg(angle_difference(deg_to_rad(now.y), deg_to_rad(_sun_at.y))))
 	if gap.length() < 0.005:
 		return
-	now += gap if gap.length() > 3.0 else gap * minf(1.0, dt / STEP) # прыжок часов: сразу
+	now += gap if gap.length() > 40.0 else gap * minf(1.0, dt / STEP) # прыжок часов: сразу
 	sun.rotation_degrees = Vector3(now.x, now.y, 0)
 
 

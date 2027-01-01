@@ -420,7 +420,7 @@ static func spray(d: Array) -> CPUParticles3D:
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	drop.material = paint
 	out.mesh = drop
-	out.emitting = str(d[3]) == "snow" # мойку включает машина, снег идёт всегда
+	out.emitting = str(d[3]) == "snow" and WorldLook.winter() # мойку включает машина, снег идёт всегда
 	out.set_meta("Station", str(d[4]))
 	out.position = Vector3(d[0], d[1], d[2]) * U.STUD
 	return out

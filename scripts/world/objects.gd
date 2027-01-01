@@ -11,6 +11,7 @@ const WIDE := 16.0 ## м: запас на половину самого круп
 const DIR := "res://assets/props/new/%s.glb"
 ## эти стоят на земле: высоту берём по полу под ними, а не из данных (прилавки тонули, подарки в площади)
 const ON_FLOOR := ["meva_rastasi", "non_rastasi", "qovunlar", "ziravorlar", "tandir", "mangal", "osh_qozoni", "sovga_qutisi", "qand_tayoq", "karton_quti"]
+const WINTER := ["qor_odam", "kichik_archa", "qand_tayoq", "sovga_qutisi"] ## ставим только зимой
 const SETTLE := 60.0 ## м: ближе пол уже твёрдый
 const STEP_UP := 0.6 ## м: дальше это не пол, а стол или крыша
 
@@ -41,6 +42,8 @@ func start() -> void:
 			list_all.remove_at(i)
 	var off: Array = _read("green_fix.json", {}).get("objects", []) # стояли на проезжей части
 	for r: Dictionary in list_all + life.get("objects", []):
+		if r.n in WINTER and not WorldLook.winter():
+			continue
 		if not frames.has(r.at) or not ResourceLoader.exists(DIR % r.n):
 			push_warning("[objects] нет места или модели: %s, %s" % [r.at, r.n])
 			continue

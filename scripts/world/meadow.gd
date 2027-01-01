@@ -118,12 +118,12 @@ func _drop(key: Vector2i) -> void:
 func _trees_in(key: Vector2i) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var trees := city.get_node_or_null("Trees") as Trees
-	if trees == null:
+	if trees == null or WorldLook.winter():
 		return out
 	var per := int(city.chunk / CELL)
 	var box := Rect2(Vector2(key) * CELL, Vector2.ONE * CELL)
 	for t: PackedFloat64Array in trees.chunks.get("%d_%d" % [floori(float(key.x) / per), floori(float(key.y) / per)], []):
-		if int(t[6]) == 0 and box.has_point(Vector2(t[1], t[3])):
+		if int(t[6]) >= 10 and box.has_point(Vector2(t[1], t[3])):
 			out.append(Vector3(t[1], t[2], t[3]))
 	return out
 

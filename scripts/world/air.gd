@@ -79,7 +79,7 @@ func _process(dt: float) -> void:
 			one.amount_ratio = share
 	var roof := _under_roof(at)
 	_dust.emitting = share > 0.0 and city.dark < 0.6 and not roof
-	_leaves.emitting = share > 0.0 and not roof and _tree_near(at)
+	_leaves.emitting = share > 0.0 and not roof and not WorldLook.winter() and _tree_near(at)
 	_splash.emitting = share > 0.0 and at.distance_to(_splash_at) < SPLASH_NEAR
 	if _splash.emitting:
 		_splash.global_position = _splash_at
@@ -103,7 +103,7 @@ func _tree_near(at: Vector3) -> bool:
 	if trees == null:
 		return false
 	for t: PackedFloat64Array in trees.chunks.get("%d_%d" % [floori(at.x / Trees.CHUNK), floori(at.z / Trees.CHUNK)], []):
-		if int(t[6]) == 0 and Vector2(t[1] - at.x, t[3] - at.z).length() < 16.0:
+		if int(t[6]) >= 10 and Vector2(t[1] - at.x, t[3] - at.z).length() < 16.0:
 			return true
 	return false
 

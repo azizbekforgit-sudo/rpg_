@@ -14,4 +14,4 @@ func test_dark(t: Object) -> void:
 func test_sun(t: Object) -> void:
 	var a := Night.sun_angle(16.6)
 	t.near(a.x, -27.0, 1.0, "наклон как в карте")
-	t.near(a.y, 128.0, 0.01, "поворот как в карте")
+	t.near(a.y, -56.8, 0.1, "после полудня солнце на западе")

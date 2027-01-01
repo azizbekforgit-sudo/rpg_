@@ -34,7 +34,7 @@ func start() -> void:
 		add_child(node)
 		var groups := RoomBuild.half(cache[place.kind], place, city, node, true)
 		_watch(groups)
-		if place.kind == "NewYearSquare":
+		if place.kind == "NewYearSquare" and WorldLook.winter():
 			_fir(node)
 		if place.kind == "Farhod":
 			_monument(node)

@@ -5,9 +5,14 @@ extends Node3D
 const RAYS := 0.0016 ## густота воздуха для лучей солнца: больше 0.004 уже молоко
 const CONTRAST := 1.05
 const SATURATION := 1.08
+const SEASON := "зима" ## время года: зимой ёлка и снеговики, листья не падают
 const Spots := preload("res://scripts/world/spots.gd")
 const HORIZON := Color(0.96, 0.8, 0.59) ## тёплый край неба днём
 const HAZE := Color(0.76, 0.8, 0.88) ## дымка: дома вдали светлее и голубее, чем вблизи
+
+static func winter() -> bool:
+	return SEASON == "зима"
+
 
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
