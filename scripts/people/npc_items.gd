@@ -21,7 +21,7 @@ static var _paint: StandardMaterial3D
 static func shown(npc: Variant, anim: String) -> String:
 	if npc.seat >= 0 or npc.state in HIDE:
 		return ""
-	if anim in ["phone", "glance"]:
+	if anim in ["phone", "glance", "look"]:
 		return "phone"
 	var item: String = npc.life.get("item", "")
 	if anim != "" and item != "pack": # сидит, ест, метёт: руки нужны

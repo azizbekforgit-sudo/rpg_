@@ -298,7 +298,7 @@ static func _go(b: Object, n: Variant, dt: float) -> String:
 	if way.is_empty() or life.ways > b.WAYS_MOST:
 		b.lose_way(n)
 	else:
-		b.move(n, way, b.life_speed(n))
+		b.move(n, FootGraph.ahead(way, n.pos), b.life_speed(n))
 	return ""
 
 
@@ -376,6 +376,9 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		"wait": # ждёт и оглядывается, а не стоит столбом
 			if int(d.t / GLANCE) != int((d.t - dt) / GLANCE):
 				n.yaw += (b.random() - 0.5) * 1.6
+				var idle: float = b.random()
+				if idle < 0.3:
+					b.play(n, "watch" if idle < 0.15 else "look")
 			finished = d.t >= s.get("time", 3)
 		"enter":
 			return _enter_door(b, n, d, s)

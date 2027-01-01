@@ -3,7 +3,7 @@ class_name Pose
 
 const RUN_FROM := 9.0
 const IDLE_BELOW := 0.3
-const ONCE := {punch = 0.6, kick = 0.8, pull = 1.0, knock = 3.0, wave = 3.0}
+const ONCE := {punch = 0.6, kick = 0.8, pull = 1.0, knock = 3.0, wave = 3.0, watch = 2.6, look = 3.5}
 
 
 # ===== плавность: что можно крутить =====
@@ -79,6 +79,10 @@ static func _act(f: Dictionary, anim: String, t: float) -> float:
 			_arms(f, 45 + sin(t * 3) * 18, 60 + sin(t * 3) * 18, 30, 45)
 		"phone":
 			f.RightShoulder = Vector3(45, 0, 8); f.RightElbow = Vector3(130, 0, 0); f.Neck = Vector3(-4, 0, -10)
+		"watch": # смотрит на часы
+			f.LeftShoulder = Vector3(48, 0, -14); f.LeftElbow = Vector3(88, 0, 0); f.Neck = Vector3(-22, 8, 0)
+		"look": # посмотрел в телефон и убрал
+			f.RightShoulder = Vector3(32, 0, -8); f.RightElbow = Vector3(83, 0, 0); f.Neck = Vector3(-20, 0, 0)
 		"glance": # смотрит в телефон
 			f.RightShoulder = Vector3(32, 0, -8); f.RightElbow = Vector3(83, 0, 0); f.Neck = Vector3(-20, 0, 0)
 		"arrange":
@@ -168,11 +172,6 @@ static func compute(state: String, speed: float, phase: float, t: float, anim :=
 			f.Neck = Vector3(sin(t * 2.5) * 5, 0, 0)
 		"Report":
 			f.RightShoulder = Vector3(45, 0, 8); f.RightElbow = Vector3(130, 0, 0); f.Neck = Vector3(-4, 0, -10)
-		"Job":
-			if still:
-				var w := sin(t * 3)
-				_arms(f, 45 + w * 15, 45 - w * 15, 55, 55)
-				f.Waist = Vector3(-14, w * 8, 0)
 	if anim != "" and still and state not in ["Down", "Fall"]:
 		y += _act(f, anim, t)
 	return [f, y]

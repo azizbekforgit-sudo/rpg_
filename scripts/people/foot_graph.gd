@@ -26,6 +26,7 @@ const ZEBRA_NEAR := 12.0 ## м
 const DEAR := 5.0
 const JOINS := "res://assets/data/npc_links.json" ## tools/port/goals.py: [[x, z, x, z, через дорогу ли]], связки между кусками тротуаров и дорожки к дверям
 const PIECE := 60 ## узлов: меньший отдельный кусок это обрывок
+const ON_WAY := 3.5 ## м: сбоку от отрезка не дальше, значит он уже на нём
 const SAME := 0.3 ## м: конец связки это уже готовый узел
 
 
@@ -445,6 +446,20 @@ static func path(a: int, b: int) -> Array:
 	var s := Search.new(a, b)
 	s.step(CAP + 1)
 	return s.out
+
+
+## путь без точек за спиной: человек уже на этом отрезке, назад к ближнему узлу не идёт
+static func ahead(way: Array, from: Vector3) -> Array:
+	var out := way.duplicate()
+	var p := Vector2(from.x, from.z)
+	while out.size() > 1:
+		var a := Vector2(out[0].x, out[0].z)
+		var b := Vector2(out[1].x, out[1].z)
+		var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+		if q.distance_to(p) > ON_WAY or (q.distance_to(a) < 0.3 and p.distance_to(a) > 1.0):
+			break
+		out.remove_at(0)
+	return out
 
 
 ## узел на обрывке тропинки, с которого никуда не дойти

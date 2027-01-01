@@ -75,8 +75,13 @@ const CATCH_UP := 1.7 ## отстал: во столько раз быстрее
 const APART := 30.0 ## м: дальше друг уже идёт сам
 const FAR_GOAL := [150.0, 550.0] ## м до цели остальных: проходят мимо и уходят
 const VIEW_COS := 0.5735764 ## половина обзора камеры с запасом, cos 55°
-const SIDE_MAX := 1.0
-const BODY := 2.5 * S ## ближе этого расходимся
+const SIDE_MAX := 1.0 ## м: дальше от своей дороги не отходят
+const APART_SIDE := 0.75 ## м между серединами тел, когда расходятся
+const LOOK_AHEAD := 3.5 ## м: с такого расстояния начинают расходиться
+const NEAR_LOOK := 50.0 ## м от игрока: ближе смотрят и на столбы со стенами
+const SIDE_FAST := 1.0 ## м/с: шаг в сторону
+const SIDE_BACK := 0.5 ## м/с: возврат на свою дорогу
+const SIDE_HOLD := 0.7 ## с
 const STUCK := 3.0
 const CAR_HALF := Vector3(4.2 * S, 1.0, 7.0 * S) ## м: полкузова, если размер машины неизвестен
 const BODY_HALF := 0.3 * S ## м: на столько человек шире точки
@@ -91,8 +96,9 @@ const FALL_HURT := 15.0 ## здоровья теряет упавший; от п
 const PUSH_ASIDE := 3.0 ## м/с: как быстро медленная машина сдвигает вбок
 const THROW := 0.13 ## с: на столько секунд хода машины отлетает вперёд
 const THROW_MAX := 2.6 ## м: дальше 3 м показ людей переставил бы рывком
-const BUMP_DIST := 2.0 * S
+const BUMP_DIST := 0.85 ## м: тела не дают подойти ближе 0,59
 const BUMP_SPEED := 9.0 * S
+const BUMP_STEP := 0.55 ## м: на столько отступает
 const MAX_HP := 100.0
 const STEP := 0.05 ## шаг расчёта
 const WARM_BY := 4 ## сколько внешностей готовить за кадр на экране загрузки
@@ -133,7 +139,13 @@ class Npc extends RefCounted:
 	var at := 0 ## следующая точка path
 	var speed := 0.0
 	var moved := 0.0 ## фактическая скорость за шаг
-	var side := 0.0
+	var side := 0.0 ## на сколько метров вправо хочет отойти
+	var side_until := 0.0
+	var off := Vector3.ZERO ## на сколько отошёл от base
+	var slow := 1.0 ## доля скорости: впереди кто-то идёт
+	var posts: Array = [] ## столбы и лавки рядом
+	var posts_at := 0.0
+	var wall_at := 0.0
 	var look: Variant = null ## куда повёрнута голова (Vector3 или null)
 	var last_node := 0
 	var from := 0
@@ -191,6 +203,8 @@ var _pending := -1
 var _pending_at := 0.0
 var _rng := RandomNumberGenerator.new()
 var _eyes: Array = [] ## кто смотрит: viewers последнего шага
+var _bumped := {} ## id -> когда толкнули
+var _ran := 0.0 ## м/с героя: упёрся в человека и встал, а толчок ещё считаем
 var _ajar: Array = [] ## двери, в которые сейчас проходят [{at, until}]
 var _fps_time := 0.0 ## с: сколько подряд кадров мало (меньше нуля: много)
 
@@ -306,6 +320,7 @@ func spawn(model_id: int, pos: Vector3, opts := {}) -> int:
 func despawn(id: int) -> void:
 	var n := get_npc(id)
 	if _npcs.erase(id):
+		_bumped.erase(id)
 		if n.mate:
 			_part(n)
 		Poi.release_all(id)
@@ -340,6 +355,7 @@ func place(id: int, pos: Vector3, yaw: float) -> void:
 		n.pos = pos
 		n.yaw = yaw
 		n.side = 0.0
+		n.off = Vector3.ZERO
 		stop(id)
 
 
@@ -587,8 +603,18 @@ func _traffic(dt: float, viewers: Array, cars: Array) -> void:
 		if v.get("speed", 0.0) < BUMP_SPEED:
 			continue
 		for n: Npc in _npcs.values():
-			if n.state not in ["Down", "Fall"] and absf(n.pos.y - v.pos.y) <= 1.5 * S + BUMP_DIST and Vector2(n.pos.x - v.pos.x, n.pos.z - v.pos.z).length() <= BUMP_DIST:
-				stimulus.emit("bump", n.pos, {source = {kind = "player", id = 1}, victim = {kind = "npc", id = n.id}})
+			var to := Vector3(n.pos.x - v.pos.x, 0, n.pos.z - v.pos.z)
+			if n.state in ["Down", "Fall"] or n.seat >= 0 or absf(n.pos.y - v.pos.y) > 1.0 or to.length() > BUMP_DIST:
+				continue
+			if v.has("face") and v.face.dot(to.normalized()) < 0.5: # прошёл рядом, а не на него
+				continue
+			if n.story or _clock - _bumped.get(n.id, -INF) < 1.0:
+				continue
+			_bumped[n.id] = _clock
+			if n.state in ["Walk", "Talk", "Watch", "Argue"] or (n.state == "Job" and n.anim == ""): # сидит или работает: только скажет
+				var side := Vector3(-v.get("face", to.normalized()).z, 0, v.get("face", to.normalized()).x)
+				_shift(n, (side * (1.0 if side.dot(to) >= 0.0 else -1.0) + to.normalized() * 0.5).normalized() * BUMP_STEP)
+			stimulus.emit("bump", v.pos, {source = {kind = "player", id = 1}, victim = {kind = "npc", id = n.id}, power = v.speed})
 
 
 ## в какую сторону от машины; ровно посередине: вправо
@@ -800,6 +826,7 @@ func _advance(n: Npc, dt: float) -> void:
 	var d := target - n.base
 	var flat := Vector3(d.x, 0, d.z)
 	var left := flat.length()
+	pace *= n.slow
 	var step := n.speed * pace * dt
 	var dir := flat / left if left > 0.01 * S else Vector3.ZERO
 	if left <= step:
@@ -824,21 +851,141 @@ func _advance(n: Npc, dt: float) -> void:
 		n.yaw = yaw_to(dir)
 
 
-## идём правее встречных, не останавливаясь
-func _avoid(n: Npc, dt: float) -> void:
-	var want := 0.0
+## обходим встречных, медленных, героя, столбы, деревья и углы стен; кто идёт в затылок, сбавляет.
+## Сдвиг off хранится в мире и меняется плавно: на повороте человека не перекидывает на другую сторону
+func _avoid(n: Npc, dt: float, far: float) -> void:
+	n.slow = 1.0
+	if n.moved <= 0.0: # стоит там, где встал
+		n.pos = n.base + n.off
+		return
 	var fwd := Vector3(-sin(n.yaw), 0, -cos(n.yaw))
-	if n.moved > 0:
-		for o: Npc in _npcs.values():
-			if o != n and o.id != n.mate:
-				var d := Vector3(o.pos.x - n.pos.x, 0, o.pos.z - n.pos.z)
-				if d.length_squared() < BODY * BODY * 4 and d.dot(fwd) > 0:
-					want = SIDE_MAX
-					break
+	var right := Vector3(-fwd.z, 0, fwd.x)
 	if n.inside != null: # в дверь идёт по прямой
-		want = 0.0
-	n.side += clampf(want - n.side, -2.0 * S * dt, 2.0 * S * dt)
-	n.pos = n.base + Vector3(-fwd.z, 0, fwd.x) * n.side
+		n.side = 0.0
+	else:
+		var want := _dodge(n, fwd, right, far)
+		if is_nan(want): # впереди свободно; обход держим ещё немного, чтобы не вилять
+			if _clock >= n.side_until:
+				n.side = 0.0
+		else:
+			if absf(want - n.side) > 0.3 and far < NEAR_LOOK and not _room(n.base, right * want):
+				var other := clampf(n.off.dot(right) - signf(want) * APART_SIDE, -SIDE_MAX, SIDE_MAX)
+				want = other if _room(n.base, right * other) else 0.0
+				n.slow = minf(n.slow, 0.6)
+			n.side = want
+			n.side_until = _clock + SIDE_HOLD
+	n.off = n.off.move_toward(right * n.side, (SIDE_FAST if n.side != 0.0 else SIDE_BACK) * dt)
+	n.pos = n.base + n.off
+
+
+## сбоку на этот сдвиг нет стены
+func _room(from: Vector3, move: Vector3) -> bool:
+	if not is_inside_tree() or move.length() < 0.05:
+		return true
+	var at := from + Vector3.UP * 0.9
+	var q := PhysicsRayQueryParameters3D.create(at, at + move + move.normalized() * 0.3, Layers.CITY)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## на сколько метров вправо (меньше нуля: влево) от своей дороги отойти; NAN: ничего не мешает
+func _dodge(n: Npc, fwd: Vector3, right: Vector3, far: float) -> float:
+	var cur := n.off.dot(right)
+	var close := LOOK_AHEAD
+	var got := NAN
+	for o: Npc in _npcs.values():
+		var dx := o.pos.x - n.pos.x
+		var dz := o.pos.z - n.pos.z
+		if absf(dx) > LOOK_AHEAD or absf(dz) > LOOK_AHEAD or o == n or o.id == n.mate or o.seat >= 0 or absf(o.pos.y - n.pos.y) > 1.5:
+			continue
+		var ahead := dx * fwd.x + dz * fwd.z
+		var lat := dx * right.x + dz * right.z
+		var same := o.moved > 0.1 and cos(o.yaw - n.yaw) > 0.5
+		if same and absf(ahead) < 0.5 and absf(lat) < 0.45 and o.id < n.id: # идут в одной точке: второй отстаёт
+			n.slow = 0.5
+		if ahead <= 0.0 or ahead >= close or absf(lat) >= APART_SIDE:
+			continue
+		if same and o.moved > n.moved * 0.95: # идёт впереди не медленнее: просто не наступаем на пятки
+			if ahead < 0.9:
+				n.slow = minf(n.slow, 0.7)
+			continue
+		close = ahead
+		# встречные оба видят друг друга с одной стороны: расходятся без договора
+		got = cur + lat + APART_SIDE if lat <= 0.2 else cur + lat - APART_SIDE
+	for v: Dictionary in _eyes:
+		if v.has("speed"): # герой пешком
+			var d: Vector3 = v.pos - n.pos
+			var ahead := d.dot(fwd)
+			var lat := d.dot(right)
+			if ahead > 0.0 and ahead < close and absf(lat) < APART_SIDE and absf(d.y) < 1.5:
+				close = ahead
+				got = cur + lat + APART_SIDE if lat <= 0.0 else cur + lat - APART_SIDE
+	if far < NEAR_LOOK:
+		if _clock >= n.posts_at:
+			n.posts_at = _clock + 0.6
+			n.posts = _posts(n.pos)
+		for p: Vector3 in n.posts: # y здесь радиус
+			var d := Vector3(p.x - n.pos.x, 0, p.z - n.pos.z)
+			var ahead := d.dot(fwd)
+			var lat := d.dot(right)
+			var wide := p.y + 0.35
+			if ahead > -0.2 and ahead < minf(close, 2.5) and absf(lat) < wide:
+				close = ahead
+				got = cur + lat + wide if lat <= 0.0 else cur + lat - wide
+				if absf(got) > SIDE_MAX: # с этой стороны не поместится
+					var back := cur + lat - wide if lat <= 0.0 else cur + lat + wide
+					got = back if absf(back) < absf(got) else got
+		if is_nan(got) and is_inside_tree() and _clock >= n.wall_at:
+			n.wall_at = _clock + 0.4
+			got = _round_corner(n, fwd, right)
+	return got if is_nan(got) else clampf(got, -SIDE_MAX, SIDE_MAX)
+
+
+## столбы, деревья, лавки, лотки рядом: [Vector3(x, радиус, z)]. Из тех же списков, что у машин
+func _posts(at: Vector3) -> Array:
+	var out := []
+	if game == null:
+		return out
+	var flat := Vector2(at.x, at.z) / S
+	for name: String in ["props", "objects"]:
+		var src: Node = game.sys(name)
+		if src == null:
+			continue
+		var rows: Array = src._around(flat, 4.0 / S) if name == "props" else src.records(flat, 4.0 / S)
+		for r: Dictionary in rows:
+			if not is_nan(r.y) and absf(r.y - at.y) > 2.0:
+				continue
+			var wide := 0.2
+			if r.has("half"):
+				wide = minf(r.half.x, r.half.y) * S # длинную лавку обходят по короткой стороне
+			elif r.kind == "tree":
+				wide = maxf(0.2, r.trunk * 0.5 * S)
+			elif r.kind == "bush":
+				continue
+			elif r.kind in ["bench", "bin", "atm"]:
+				wide = 0.45
+			out.append(Vector3(r.at.x * S, minf(wide, 0.8), r.at.y * S))
+	return out
+
+
+## впереди угол стены: в какую сторону он обходится; NAN: стены нет или обойти нельзя
+func _round_corner(n: Npc, fwd: Vector3, right: Vector3) -> float:
+	var left := INF
+	if n.at < n.path.size():
+		left = Vector2(n.path[n.at].x - n.base.x, n.path[n.at].z - n.base.z).length() if n.at == n.path.size() - 1 else INF
+	var reach := minf(1.6, left - 0.3) # последняя точка может стоять у самой двери
+	if reach < 0.4:
+		return NAN
+	var space := get_world_3d().direct_space_state
+	var free := func(k: float) -> bool:
+		var from := n.base + right * k + Vector3.UP * 0.9
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + fwd * reach, Layers.CITY)).is_empty()
+	var cur := n.off.dot(right)
+	if free.call(cur):
+		return n.side if n.side != 0.0 and not free.call(0.0) else NAN
+	for k: float in [0.5, -0.5, 1.0, -1.0]:
+		if free.call(k) and _room(n.base, right * k):
+			return k
+	return NAN
 
 
 ## без мозга: идти к случайному соседу, не поворачивая назад без нужды
@@ -1136,11 +1283,15 @@ func _follow(n: Npc, lead: Npc, dt: float) -> void:
 	n.moved = 0.0
 	n.waiting = false
 	n.side = 0.0
+	n.base += n.off # шёл сам: с места не прыгает
+	n.off = Vector3.ZERO
 	var fwd := Vector3(-sin(lead.yaw), 0, -cos(lead.yaw))
 	var right := Vector3(-fwd.z, 0, fwd.x)
 	if _clock >= n.flank_at and lead.on_link == 0:
-		n.flank_at = _clock + 1.0
+		n.flank_at = _clock + 0.6
 		n.flank = _free_flank(n, lead, right)
+		if _someone_ahead(n, lead, fwd): # встречный: пропускает, идя следом за ведущим
+			n.flank = 0.0
 	var target := lead.pos + (right * n.flank * SHOULDER if n.flank != 0.0 else fwd * -SHOULDER)
 	if lead.inside != null: # заходят в одну дверь
 		target = lead.inside
@@ -1159,6 +1310,17 @@ func _follow(n: Npc, lead: Npc, dt: float) -> void:
 	n.from = lead.from
 	n.progress_at = _clock
 	n.yaw = yaw_to(d / left) if left > 0.6 else lead.yaw
+
+
+## впереди ведомого, на его полосе, кто-то стоит или идёт
+func _someone_ahead(n: Npc, lead: Npc, fwd: Vector3) -> bool:
+	var spots := _npcs.values().filter(func(o: Npc) -> bool: return o != n and o != lead and o.seat < 0).map(func(o: Npc) -> Vector3: return o.pos)
+	spots.append_array(_eyes.filter(func(v: Dictionary) -> bool: return v.has("speed")).map(func(v: Dictionary) -> Vector3: return v.pos))
+	var at := n.pos if n.flank != 0.0 else lead.pos + Vector3(-fwd.z, 0, fwd.x) * SHOULDER
+	return spots.any(func(p: Vector3) -> bool:
+		var d := p - at
+		var ahead := d.dot(fwd)
+		return ahead > -0.3 and ahead < 3.0 and absf(d.x * -fwd.z + d.z * fwd.x) < 0.6 and absf(d.y) < 1.5)
 
 
 func _free_flank(n: Npc, lead: Npc, right: Vector3) -> float:
@@ -1269,7 +1431,7 @@ func step(dt: float, viewers: Array, cars := []) -> void:
 			_follow(n, lead, dt)
 		else:
 			_advance(n, dt)
-			_avoid(n, dt)
+			_avoid(n, dt, d)
 	_traffic(dt, viewers, cars)
 	_hold_count(viewers)
 	_cull(viewers, dt)
@@ -1354,7 +1516,10 @@ func _viewers() -> Array:
 		v.drive = absf((focus as Car).speed)
 	var body := focus as CharacterBody3D
 	if body and not (body.has_method("seated") and body.seated()):
-		v.speed = Vector2(body.velocity.x, body.velocity.z).length()
+		_ran = maxf(Vector2(body.velocity.x, body.velocity.z).length(), _ran - 0.5)
+		v.speed = _ran
+		if "yaw" in body:
+			v.face = Vector3(-sin(body.yaw), 0, -cos(body.yaw))
 	return [v]
 
 
