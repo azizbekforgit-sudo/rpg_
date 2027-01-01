@@ -1,0 +1,108 @@
+{
+ "phase": 1,
+ "names": {
+  "1": "Люди, занос, милиция, крепкие машины"
+ },
+ "tasks": [
+  {
+   "id": 1,
+   "who": "P1",
+   "phase": 1,
+   "text": "Меньше людей, и не кучей. Подробно: docs/plan25/PLAN.md, задача 1",
+   "status": "todo"
+  },
+  {
+   "id": 2,
+   "who": "P1",
+   "phase": 1,
+   "text": "Дошёл до двери: вошёл и пропал. Подробно: docs/plan25/PLAN.md, задача 2",
+   "status": "todo"
+  },
+  {
+   "id": 3,
+   "who": "P1",
+   "phase": 1,
+   "text": "День человека: цепочка дел и дом. Подробно: docs/plan25/PLAN.md, задача 3",
+   "status": "todo"
+  },
+  {
+   "id": 4,
+   "who": "P1",
+   "phase": 1,
+   "text": "Велосипедисты не разворачиваются. Подробно: docs/plan25/PLAN.md, задача 4",
+   "status": "todo"
+  },
+  {
+   "id": 5,
+   "who": "P1",
+   "phase": 1,
+   "text": "Проверка глазами героя. Подробно: docs/plan25/PLAN.md, задача 5",
+   "status": "todo"
+  },
+  {
+   "id": 6,
+   "who": "P2",
+   "phase": 1,
+   "text": "Занос как в Most Wanted 2005. Подробно: docs/plan25/PLAN.md, задача 6",
+   "status": "todo"
+  },
+  {
+   "id": 7,
+   "who": "P2",
+   "phase": 1,
+   "text": "Герой не умирает от двух ударов. Подробно: docs/plan25/PLAN.md, задача 7",
+   "status": "todo"
+  },
+  {
+   "id": 8,
+   "who": "P2",
+   "phase": 1,
+   "text": "Машина крепче, предел по виду. Подробно: docs/plan25/PLAN.md, задача 8",
+   "status": "todo"
+  },
+  {
+   "id": 9,
+   "who": "P3",
+   "phase": 1,
+   "text": "Пеший арест в три шага. Подробно: docs/plan25/PLAN.md, задача 9",
+   "status": "todo"
+  },
+  {
+   "id": 10,
+   "who": "P3",
+   "phase": 1,
+   "text": "В машине: погоня, арест только зажатого. Подробно: docs/plan25/PLAN.md, задача 10",
+   "status": "todo"
+  },
+  {
+   "id": 11,
+   "who": "P3",
+   "phase": 1,
+   "text": "Свидетель и окрик. Подробно: docs/plan25/PLAN.md, задача 11",
+   "status": "todo"
+  },
+  {
+   "id": 12,
+   "who": "P4",
+   "phase": 1,
+   "text": "Встречные обходят уверенно. Подробно: docs/plan25/PLAN.md, задача 12",
+   "status": "todo"
+  },
+  {
+   "id": 13,
+   "who": "P4",
+   "phase": 1,
+   "text": "Объезжают любую пробку и аварию. Подробно: docs/plan25/PLAN.md, задача 13",
+   "status": "todo"
+  },
+  {
+   "id": 14,
+   "who": "P5",
+   "phase": 1,
+   "text": "Машина ждёт у больницы и участка. Подробно: docs/plan25/PLAN.md, задача 14",
+   "status": "todo"
+  }
+ ],
+ "alive": {},
+ "seen": {}
+}
