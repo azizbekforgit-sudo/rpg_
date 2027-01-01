@@ -11,6 +11,7 @@ const SCARY := ["Flee", "Fight", "Cower", "HandsUp"]
 const CALM := ["Walk", "Job"]
 const FIRM := ["Flee", "Fight", "Cower", "HandsUp", "Dodge", "Stagger", "Report", "Duty"] ## пустяком не перебить
 const RECALL_GAP := 60.0
+const STALL_FAR := 120.0 ## м: прилавок ищут вокруг базара
 const GAWK_GAP := 90.0 ## с: на того же лежащего второй раз не смотрит
 const BUMP_HARD := 6.0 ## м/с: герой врезался бегом, человек пошатнулся
 const TALK_RANGE := 8.0 * U.STUD
@@ -123,6 +124,8 @@ func change(n: Variant, name: String, data := {}) -> void:
 	_call(old, "exit", n, r.data)
 	if old in SCARY and name not in SCARY: # после испуга 20–60 с настороже
 		n.afraid_until = now() + 20 + 40 * random()
+	if n.get("bench") != null and name not in ["Talk", "Job"] and not (name == "Walk" and n.follows): # говорит сидя, на всё остальное встаёт
+		people.rise(n)
 	n.state = name
 	n.state_since = now()
 	r.state = name
@@ -729,11 +732,14 @@ func arrival(n: Variant) -> Dictionary:
 		"stop":
 			steps.append({op = "wait", time = 25.0 + 25.0 * random()})
 		"bazaar":
-			var stall: Array = Poi.find("stall", goal.pos, 45.0)
+			var stall: Array = Poi.find("stall", goal.pos, STALL_FAR)
 			if not stall.is_empty():
 				steps.append({op = "goto", pos = stall[0].pos})
 				job.poi = stall[0].id
-			steps.append_array([{op = "say", line = "buy"}, {op = "wait", time = 8.0 + 8.0 * random()}])
+				steps.append_array([{op = "say", line = "buy"}, {op = "wait", time = 8.0 + 8.0 * random()}])
+			else: # прилавка нет: посмотрел и ушёл без покупки
+				n.life.missed = true
+				steps.append({op = "wait", time = 6.0 + 6.0 * random()})
 		"park":
 			var bench: Array = Poi.find("bench", goal.pos, 45.0) if why not in ["jog", "photo", "concert"] else []
 			if why == "concert":
@@ -744,7 +750,7 @@ func arrival(n: Variant) -> Dictionary:
 				steps.append({op = "play", anim = "stretch", time = 14.0})
 			elif not bench.is_empty() and random() < 0.75:
 				job.poi = bench[0].id
-				steps.append_array([{op = "goto", pos = bench[0].pos}, {op = "face", yaw = bench[0].yaw}, {op = "play", anim = "sit", time = 25.0 + 25.0 * random()}])
+				steps.append_array([{op = "goto", pos = bench[0].pos, bench = true}, {op = "sit", time = 25.0 + 25.0 * random()}])
 			for i in 2: # прогуляться по дорожкам рядом
 				var spot := _stroll_spot(goal.pos)
 				if spot != Vector3.INF:
