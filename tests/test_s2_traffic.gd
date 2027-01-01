@@ -134,7 +134,7 @@ func test_street_cars(t: Object) -> void:
 	t.ok(traffic.cars_for(0, INF) == [0, 1], "вдали от дорог")
 
 
-## дорогу перегородили: через 5 с машина разворачивается или объезжает, но не стоит вечно
+## дорогу перегородили: через 12 с машина разворачивается или объезжает, но не стоит вечно
 func test_closed_road(t: Object) -> void:
 	for id in range(1, G.links.size()):
 		var l: Dictionary = G.links[id]
@@ -205,6 +205,53 @@ func test_rammed(t: Object) -> void:
 	t.ok(traffic.rammed(c.pos - c.look * 25.0 + side * 2.0, c.look, c.look * 100.0) == [c.id], "сзади в неё")
 	t.ok(traffic.rammed(c.pos + side * 20.0, -side, -side * 60.0) == [c.id], "сбоку в неё")
 	traffic.free()
+
+
+## машина игрока тремя кругами, как в traffic.gd
+func _body(at: Vector3, look: Vector3, vel := Vector3.ZERO) -> Array:
+	return [-0.6, 0.0, 0.6].map(func(part: float) -> Dictionary: return {pos = at - look * 7.8 * part, r = 3.4, vel = vel, mine = true})
+
+
+## перекрыл полосу: трое объезжают по одному, никто не разворачивается, вбок не быстрее 1,2 м/с
+func test_round(t: Object) -> void:
+	var core := T.new()
+	var id := _long_link()
+	var p: Array = G.lane_point(id, 1, 0.5)
+	var wall := _body(p[0], p[1])
+	var list: Array = []
+	for i in 3:
+		list.append(core.add(id, 1, G.links[id].len * 0.5 - 50.0 - 30.0 * i))
+	var side := 0.0
+	var turned := false
+	for n in 600:
+		core.step(0.05, n * 0.05, wall)
+		for c: T.Rec in list:
+			side = maxf(side, absf(c.slide))
+			turned = turned or c.lane.link == id and c.lane.dir < 0
+	for c: T.Rec in list:
+		t.ok(c.lane.link != id or c.pos.distance_to(p[0]) > 20.0 and (c.pos - p[0]).dot(p[1]) > 0.0, "объехала")
+	t.ok(not turned, "без разворота")
+	t.ok(side <= T.SIDE_RATE + 0.01, "вбок плавно")
+
+
+## игрок едет навстречу по нашей полосе: прижимается вправо и сбавляет, влево не уходит
+func test_meet(t: Object) -> void:
+	var core := T.new()
+	var id := _long_link()
+	var c: T.Rec = core.add(id, 1, 30.0)
+	c.speed = 30.0
+	var look := c.look
+	var right := Vector3(-look.z, 0, look.x)
+	var at := c.pos + look * 260.0 - right * 4.6 # разойтись можно, если прижаться
+	var left := 0.0
+	var most := 0.0
+	for n in 120:
+		at -= look * 50.0 * 0.05
+		core.step(0.05, n * 0.05, _body(at, -look, -look * 50.0))
+		left = minf(left, c.shift)
+		most = maxf(most, c.shift)
+	t.ok(left > -0.1, "влево не уходит: %.1f" % left)
+	t.ok(most > 2.0, "прижалась вправо: %.1f" % most)
 
 
 ## задетая машина возвращается на полосу под своим номером

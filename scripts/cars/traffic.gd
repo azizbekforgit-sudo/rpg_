@@ -60,6 +60,12 @@ const WAIT_HONK := [4.0, 8.0] ## с: стоит позади из-за авар�
 const CUT_SPEED := 30.0 / 3.6 ## м/с
 const CUT_GAP := 4.0 ## м перед носом
 const CUT_WAIT := 20.0
+const ALARM_WAIT := 4.0 ## с: длинный гудок перед лобовой не чаще
+const MINE_HONK := 2.0 ## с: столько стоит из-за игрока, потом короткий гудок
+const PASS_NEAR := 8.0 ## м: объезжает игрока и поравнялся, пора ругаться
+const PASS_SIDE := 6.0 ## м вдоль дороги: ещё поравнялся
+const TALK_EACH := 20.0 ## с: один и тот же водитель не чаще
+const TALK_ALL := 4.0 ## с: все вместе не чаще
 const BUMP_WAIT := 4.0 ## с: на лёгкие толчки водители отзываются не чаще
 const Mood := preload("res://scripts/cars/driver_mood.gd")
 const Colors := preload("res://scripts/cars/car_colors.gd")
@@ -588,6 +594,14 @@ func _shouting_near(car: Car) -> bool:
 	return false
 
 
+## лобовая, разъехаться негде: длинный гудок
+func _alarm() -> void:
+	for c: Core.Rec in core.cars.values():
+		if c.alarm and _views.has(c.id) and _clock - _honked.get(c.id, -INF) >= ALARM_WAIT:
+			_honked[c.id] = _clock
+			Mood.honk(game.sys("sounds"), _views[c.id], c.id, "long")
+
+
 ## гудки без удара: стоит позади из-за аварии или игрок подрезал
 func _grumble(mine: Car) -> void:
 	var people := game.sys("people")
@@ -1019,17 +1033,18 @@ func _collect_obstacles() -> Array:
 
 
 ## кого таранит машина игрока: за AHEAD с кузова наложатся, а сближаются быстрее 15 км/ч.
-## Проехал рядом, даже впритирку: машина остаётся в потоке
+## Проехал рядом, даже впритирку, или она успевает прижаться: машина остаётся в потоке
 func rammed(pos: Vector3, look: Vector3, vel: Vector3) -> Array:
 	var out := []
 	for c: Core.Rec in core.cars.values():
 		var d := c.pos - pos
 		var dist := _flat(d)
-		var v := vel - c.look * c.speed
+		var their := Core.velocity(c)
+		var v := vel - their
 		if dist > 0.1 and dist < 120.0 and (v.x * d.x + v.z * d.z) / dist > RAM:
 			for step in 8:
 				var ahead := AHEAD * step / 7.0
-				if Core.overlaps(pos + vel * ahead, look, c.pos + c.look * c.speed * ahead, c.look):
+				if Core.overlaps(pos + vel * ahead, look, c.pos + their * ahead, c.look):
 					out.append(c.id)
 					break
 	return out
@@ -1055,6 +1070,7 @@ func _physics_process(dt: float) -> void:
 		_part_ways(mine)
 	if _move >= 0.05:
 		core.step(minf(_move, 0.2), _clock, _obstacles())
+		_alarm()
 		_move = 0.0
 		_since = 0.0
 	if _slow >= 0.5:
