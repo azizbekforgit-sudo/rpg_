@@ -470,7 +470,7 @@ func talk_to(id: int) -> bool:
 		var lead: Variant = people.get_npc(n.mate)
 		if lead != null and lead.state == "Walk" and lead.afraid_until <= now():
 			n = lead
-	if n.state == "Walk" and n.role != "seller" and (lives(n) or n.follows) and not n.life.is_empty() and not n.life.get("done", false):
+	if n.state == "Walk" and n.role != "seller" and (lives(n) or n.follows) and n.life.has("goal") and not n.life.get("done", false):
 		change(n, "Talk", {partner = who, chat = 0})
 		var mate: Variant = people.get_npc(n.mate) if n.mate else null
 		if mate != null and mate.state == "Walk":
@@ -624,7 +624,9 @@ func lives(n: Variant) -> bool:
 
 ## новая карточка; откуда: место, где только что был. Продавец или дворник вместо этого может вернуться к своему делу
 func new_life(n: Variant) -> void:
-	var from: Dictionary = n.life.get("goal", {}) if n.life.get("done", false) else {}
+	var got: bool = n.life.get("done", false) and not n.life.get("missed", false)
+	var from: Dictionary = n.life.get("goal", {}) if got else {}
+	var carried: String = n.life.get("item", "")
 	var skip: Dictionary = n.life.get("skip", {})
 	if n.role in POSTS and n.mate == 0 and random() < 0.5:
 		var job := choose_job(n)
@@ -634,8 +636,12 @@ func new_life(n: Variant) -> void:
 	var mate: Variant = people.get_npc(n.mate) if n.mate else null
 	n.life = NpcLife.card(n.role, n.stat, n.pos, people.hour(), _rng, {from = from, skip = skip, taken = people.taken_lives(n.pos), kid = mate != null and mate.role == "child"})
 	if n.life.is_empty():
+		n.life = {item = carried}
 		lose_way(n)
-	elif mate != null:
+		return
+	if from.get("kind") not in ["shop", "bazaar"]: # вещь из воздуха в руках не появляется: новая только после покупки
+		n.life.item = carried
+	if mate != null:
 		people.share_life(n)
 
 
@@ -644,11 +650,12 @@ func lose_way(n: Variant) -> void:
 	var skip: Dictionary = n.life.get("skip", {})
 	if n.life.has("goal"):
 		skip[n.life.goal.id] = true
-	n.life = {skip = skip}
+	var carried: String = n.life.get("item", "")
+	n.life = {skip = skip, item = carried}
 	n.lost += 1
 	if n.lost >= LOST_MOST:
 		n.lost = 0
-		n.life = {}
+		n.life = {item = carried}
 		n.roam_until = now() + ROAM
 
 
@@ -695,12 +702,12 @@ func arrival(n: Variant) -> Dictionary:
 	var job := {kind = "life", target = goal.pos, steps = steps}
 	if goal.tag == "market":
 		steps.append({op = "market"})
-	if n.life.get("blocked", false) and not unseen(n): # к двери прямо не пройти: на глазах не исчезает, идёт по другому делу
-		steps.append({op = "wait", time = 4.0})
-		return job
 	if goal.door:
+		if n.life.get("blocked", false) or goal.at == goal.pos: # к двери прямо не пройти
+			steps.append_array([{op = "wait", time = 4.0}, {op = "enter"}])
+			return job
 		steps.append({op = "face", pos = goal.at + (goal.at - goal.pos)})
-		steps.append({op = "enter"})
+		steps.append({op = "enter", door = goal.at, pos = NpcStates.beyond(goal.pos, goal.at)})
 		return job
 	match goal.kind:
 		"stop":
