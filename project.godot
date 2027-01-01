@@ -989,7 +989,7 @@ skip={
 "meta_pressed": false,
 "pressed": false,
 "keycode": 0,
-"physical_keycode": 32,
+"physical_keycode": 4194305,
 "key_label": 0,
 "unicode": 0,
 "location": 0,
@@ -999,7 +999,7 @@ skip={
 "resource_local_to_scene": false,
 "resource_name": "",
 "device": -1,
-"button_index": 0,
+"button_index": 6,
 "pressure": 0.0,
 "pressed": false,
 "script": null
