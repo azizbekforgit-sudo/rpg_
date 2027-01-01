@@ -209,7 +209,7 @@ func get_car(id: int) -> Dictionary:
 	var c: Core.Rec = core.cars.get(id)
 	if c == null:
 		return {}
-	return {pos = c.pos * S, speed = c.speed * S, model = c.model, arrived = _service.has(id) and _service[id].arrived >= 0.0}
+	return {pos = c.pos * S, look = c.look, speed = c.speed * S, model = c.model, arrived = _service.has(id) and _service[id].arrived >= 0.0}
 
 
 ## служебная машина едет к месту с сиреной; -1: не вышло
@@ -280,6 +280,14 @@ func retarget(id: int, pos: Vector3) -> bool:
 	_service[id].arrived = -1.0
 	c.hold = false
 	return true
+
+
+## служебная встаёт прямо здесь: цель рядом. Дальше её отпустит retarget или dismiss
+func halt(id: int) -> void:
+	var c: Core.Rec = core.cars.get(id)
+	if c and _service.has(id):
+		_service[id].arrived = _clock
+		c.hold = true
 
 
 ## снять с вызова (звёзды погасли, экипаж вернулся): дальше едет как обычная
@@ -533,7 +541,7 @@ func _hit_by_player(car: Car, h: Dictionary, kmh: float) -> void:
 	Mood.honk(game.sys("sounds"), car, h.id, "long")
 	var wanted := game.sys("wanted")
 	if wanted:
-		wanted.call_service("102", car.global_position)
+		wanted.call_service("102", car.global_position, wanted.PLAYER)
 
 
 ## лёгкий толчок игрока (слабее настоящего удара): водитель гудит и ругается, машина остаётся в потоке.

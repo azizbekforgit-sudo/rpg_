@@ -331,7 +331,7 @@ func report(n: Variant, d: Dictionary) -> void:
 		return
 	var enemy: Dictionary = d.get("enemy", {})
 	var call: String = d.get("call", "102") if d.get("call", "") != "" else "102"
-	wanted.call_service(call, d.pos, enemy.id if enemy.get("kind") == "npc" else -1)
+	wanted.call_service(call, d.pos, enemy.id if enemy.get("kind") == "npc" else (0 if enemy.get("kind") == "player" else -1)) # 0: игрок, wanted.PLAYER
 	if enemy.get("kind") == "player":
 		var s: Dictionary = d.get("stimulus", {})
 		var victim: Variant = people.get_npc(s.victim.id) if s.get("victim", {}).get("kind") == "npc" else null
@@ -379,6 +379,11 @@ func arrest(n: Variant) -> void:
 		wanted.arrest(n.id)
 	_tasks.erase(n.id)
 	n.objective = null
+
+
+## на игрока пожаловались, но розыска нет
+func warn(n: Variant) -> void:
+	people.tell(n.id, "Fuqaro, sizdan shikoyat tushdi. Ehtiyot bo'ling!", "Гражданин, на вас жалуются. Поосторожнее!")
 
 
 func stars() -> int:
@@ -563,7 +568,7 @@ func walk_speed(n: Variant) -> float:
 
 
 func run_speed(n: Variant) -> float:
-	return _speed(n, 15.0 * S)
+	return _speed(n, 22.5 * S if n.stat == "cop" and _tasks.has(n.id) else 15.0 * S) # милиционер в погоне: 6,3 м/с
 
 
 func move(n: Variant, points: Array, speed: float) -> void:
