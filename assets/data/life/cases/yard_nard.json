@@ -120,7 +120,7 @@
     "do": "sit",
     "at": "spot",
     "text": "seat",
-    "fail": "leave"
+    "fail": "gone"
    },
    {
     "do": "mini",
@@ -179,7 +179,7 @@
     "do": "sit",
     "at": "spot",
     "text": "seat",
-    "fail": "leave"
+    "fail": "gone"
    },
    {
     "do": "remember",
@@ -223,6 +223,19 @@
    {
     "do": "remember",
     "fact": "passed_by",
+    "who": "bobo",
+    "good": false
+   }
+  ],
+  "gone": [
+   {
+    "do": "say",
+    "who": "bobo",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "left_halfway",
     "who": "bobo",
     "good": false
    }

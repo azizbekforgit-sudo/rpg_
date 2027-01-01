@@ -13,11 +13,13 @@ const DOES := ["put_person", "put_car", "put_prop", "say", "gesture", "sound", "
 const SOLID := 45.0 ## м до игрока: здесь земля уже твёрдая, ставим точно на неё
 const GROUND_EVERY := 0.4 ## с между пробами земли
 const ASK_FOOT := 5.0 ## м: пешком подсказка E
-const ASK_CAR := 18.0 ## м: за рулём окно ответов открывается само
+const ASK_CAR := 12.0 ## м: остановился ближе, и окно ответов открывается
+const SLOW := 5.0 / 3.6 ## м/с: медленнее это «остановился»
 const SEEN := 28.0 ## м: просьбу уже видно и слышно
-const THINK := 8.0 ## с: не ответил и уехал
-const AWAY := 35.0 ## м: уехал
-const SHUT := 45.0 ## м: окно закрывается
+const LEAVE := 25.0 ## м: отъехал, строка и окно гаснут
+const WALKED := 9.0 ## м: отошёл пешком, окно гаснет
+const WINDOW := 15.0 ## с: не ответил, окно гаснет само
+const LEFT_IT := 45.0 ## м: остановился, не ответил и уехал (ветка left у выбора)
 const WALK_MOST := 20.0 ## с: дольше никто не идёт
 const STAY := 8.0 ## с после конца: люди ещё стоят
 const CAR_GONE := 70.0 ## м: машину и вещи случая убираем, когда игрок дальше
@@ -41,6 +43,7 @@ var facts: Array = [] ## что уже записано в летопись
 var over := false ## шаги кончились, осталось тихо убрать своих
 var asked := false ## игрок увидел просьбу
 var answered := false
+var agreed := false ## игрок согласился помочь
 
 var _people := {} ## имя -> номер жителя
 var _cars := {}
@@ -59,7 +62,10 @@ var _clock := 0.0
 var _ground := 0.0
 var _over_at := 0.0
 var _open := false ## окно ответов на экране
-var _seen_at := -1.0
+var _window := 0.0 ## с, сколько окну ещё гореть
+var _tired := false ## окно погасло без ответа: само снова не откроется, пока игрок не тронется
+var _closest := INF ## м: так близко игрок уже подъезжал
+var _last: Car = null ## последняя машина игрока: он мог выйти
 var _voice: AudioStreamPlayer3D
 
 
@@ -151,6 +157,24 @@ func driven() -> Car:
 	var enter := game.sys("enter")
 	var c: Car = enter.car_of_player() if enter else null
 	return c if c != null and c.driver == "player" else null
+
+
+## машина игрока, даже если он вышел и стоит рядом
+func own_car() -> Car:
+	if driven():
+		return driven()
+	return _last if is_instance_valid(_last) and near_player(_last.global_position) < 40.0 else null
+
+
+## игрок на велосипеде или скутере
+func on_bike() -> Node3D:
+	var enter := game.sys("enter")
+	return enter.bike_of_player() if enter and enter.has_method("bike_of_player") else null
+
+
+## строка на языке игры там, где слов случая нет
+static func both(ru: String, uz: String) -> String:
+	return uz if Words.uz else ru
 
 
 func near_player(at: Vector3) -> float:
@@ -271,10 +295,15 @@ func fits(when: String) -> bool:
 func step(dt: float) -> void:
 	_clock += dt
 	_settle(dt)
+	if driven():
+		_last = driven()
 	for lamp: Variant in _lamps:
 		if is_instance_valid(lamp):
 			lamp.visible = fmod(_clock, BLINK * 2.0) < BLINK
 	if over:
+		return
+	if not answered and life.taken_by_other(self): # игрок помогает другому: этот пока молчит
+		_shut()
 		return
 	for m: Object in _all:
 		if m.has_method("always"):
@@ -332,10 +361,8 @@ func finish() -> void:
 	_modules.clear()
 
 
-## случай сняли: миссия, погоня, заказ или игрок уехал. Просьбу видел и не ответил: проехал мимо
-func cancel(left_it: bool) -> void:
-	if not over and left_it and asked and not answered:
-		_pass_by()
+## случай сняли: миссия, погоня, заказ или игрок уехал. Молчание это не отказ: в летопись не пишем
+func cancel() -> void:
 	finish()
 	_over_at = -INF
 
@@ -512,7 +539,7 @@ func _tick(dt: float) -> String:
 			if s.get("wait") != false:
 				_face(str(s.get("who", "")), s)
 			return "ok"
-		"choice": return _choice()
+		"choice": return _choice(dt)
 		"pay": return "ok" if pay(int(s.get("money", 0))) else "fail"
 		"goto":
 			go(str(s.get("to", "end"))) # список уже другой: следующий шаг возьмём в этом же кадре
@@ -708,76 +735,147 @@ func _hazard_off(c: Car) -> void:
 
 func _see() -> void:
 	asked = true
-	if _seen_at < 0.0:
-		_seen_at = _clock
 
 
-## ответы, которые сейчас можно дать
+## ответ «нет» (или «спасибо, пойду»)
+static func is_no(o: Dictionary) -> bool:
+	return o.get("pass", false) or str(o.get("goto", "")) in ["leave", "bye", "end"]
+
+
+## ответы, которые сейчас можно дать или хотя бы показать: {.., why: чего не хватает}. Пустое why: можно
 func options() -> Array:
-	return _now.get("options", []).filter(func(o: Dictionary) -> bool: return _can(str(o.get("need", ""))))
+	var out := []
+	for o: Dictionary in _now.get("options", []):
+		var why := _lack(str(o.get("need", "")))
+		if why != HIDE:
+			out.append(o.merged({why = why}))
+	return out
 
 
-func _can(need: String) -> bool:
-	if need.begins_with("money:"):
-		var economy := game.sys("economy")
-		return economy != null and economy.money >= price(int(need.get_slice(":", 1)))
-	return need == "" or fits(need)
+const HIDE := "-" ## такой ответ сейчас не показывают
 
 
-func _choice() -> String:
-	var far := nearest()
-	if far <= SEEN:
-		_see()
-	if _seen_at >= 0.0 and _clock - _seen_at > THINK and far > AWAY:
-		return _pass_word()
-	if _open and far > SHUT:
-		_shut()
-	elif not _open and driven() != null and far <= ASK_CAR:
-		_show()
-	elif _open:
-		_show() # пересел или потратил деньги: ответы могли смениться
+## чего не хватает для ответа. need: условия через запятую: money:5000, seats:3, my_car, in_car, on_foot...
+func _lack(need: String) -> String:
+	for one: String in need.split(",", false):
+		match one.get_slice(":", 0):
+			"money":
+				var economy := game.sys("economy")
+				var short: int = price(int(one.get_slice(":", 1))) - (economy.money if economy else 0)
+				if short > 0:
+					return both("не хватает %s", "%s yetmaydi") % (economy.format_sum(short) if economy else str(short))
+			"seats":
+				if driven() and free_seats(driven()) < int(one.get_slice(":", 1)):
+					return both("мало мест в машине", "mashinada joy kam")
+			"my_car":
+				if own_car() == null:
+					return both("нужна машина рядом", "yoningizda mashina kerak")
+			_:
+				if not fits(one) or one == "on_foot" and on_bike():
+					return HIDE
 	return ""
 
 
-## ответ «проехал мимо»: с пометкой pass, иначе с веткой leave
-func pass_option() -> Dictionary:
-	var list: Array = _now.get("options", [])
-	for o: Dictionary in list:
-		if o.get("pass", false):
-			return o
-	for o: Dictionary in list:
-		if o.get("goto") == "leave":
-			return o
-	return {}
+## свободные места, кроме водительского
+func free_seats(c: Car) -> int:
+	var people := game.sys("people")
+	return range(c.seats.size()).filter(func(i: int) -> bool: return not c.seats[i].driver and not people.seat_taken(c, i)).size()
 
 
-func _pass_word() -> String:
-	answered = true
-	var o := pass_option()
-	if not o.is_empty() and book.get("branches", {}).has(o.get("goto")):
-		return str(o.goto)
-	remember("passed_by", false)
-	return "end"
+## «да», которое сейчас можно сказать
+func _yes() -> Array:
+	return options().filter(func(o: Dictionary) -> bool: return not is_no(o) and o.why == "")
 
 
-## случай убирают раньше, чем пройдёт ветка: берём из неё только память
-func _pass_by() -> void:
-	answered = true
-	var done := false
-	if _now.get("do") == "choice":
-		for s: Dictionary in book.get("branches", {}).get(pass_option().get("goto"), []):
-			if s.get("do") == "remember":
-				remember(str(s.get("fact", "")), s.get("good", false), str(s.get("who", "")))
-				done = true
-	if not done:
-		remember("passed_by", false)
+## окно с одним отказом не показываем: говорим, чего не хватает. "" всё есть
+func _why_not() -> String:
+	if on_bike():
+		return both("Слезь, чтобы помочь", "Yordam berish uchun tushing")
+	if not _yes().is_empty():
+		return ""
+	for o: Dictionary in options():
+		if not is_no(o) and o.why != "":
+			if str(o.get("need", "")).contains("seats"):
+				return both("Мало мест: пересядь в машину побольше", "Joy kam: kattaroq mashinaga o'ting")
+			return both("Чтобы помочь: %s", "Yordam uchun: %s") % o.why
+	if driven():
+		return both("Выйди из машины, чтобы помочь", "Yordam berish uchun mashinadan tushing")
+	return both("Сядь в машину, чтобы помочь", "Yordam berish uchun mashinaga o'tiring")
+
+
+## м до того, кто просит
+func _to_asker() -> float:
+	var who := str(_now.get("who", ""))
+	return nearest() if who == "" else near_player(point(who))
+
+
+## на чём едет игрок: м/с, 0 пешком
+func _speed() -> float:
+	if driven():
+		return driven().linear_velocity.length()
+	return absf(float(on_bike().get("speed"))) if on_bike() else 0.0
+
+
+func _choice(dt: float) -> String:
+	var far := _to_asker()
+	if far <= SEEN:
+		_see()
+		_closest = minf(_closest, far)
+	elif far > SEEN + 4.0:
+		if _closest < ASK_CAR and far > LEFT_IT and _now.has("left"):
+			return str(_now.left)
+		if far > LEFT_IT:
+			_closest = INF # вернулся: зовёт снова
+	if _speed() > SLOW:
+		_tired = false
+	if _open:
+		_window -= dt
+		if _window <= 0.0 or far > (LEAVE if driven() else WALKED) or _yes().is_empty():
+			_tired = _window <= 0.0
+			_shut()
+		else:
+			_show() # пересел или потратил деньги: ответы могли смениться
+	elif driven() and not _tired and far <= ASK_CAR and _speed() < SLOW and not _yes().is_empty() and life.window_free(self):
+		_ask_now()
+	return ""
+
+
+## одна строка внизу, пока игрок едет мимо или не может помочь отсюда; "" ничего
+func hint() -> String:
+	if over or answered or not _begun or _now.get("do") != "choice" or _open or _tired:
+		return ""
+	var far := _to_asker()
+	var rides := driven() != null or on_bike() != null
+	if far > SEEN or not rides or _closest < LEAVE and far > LEAVE:
+		return ""
+	if far <= ASK_CAR and _speed() < SLOW:
+		return _why_not()
+	return both("Остановись рядом: человеку нужна помощь", "Yonida to'xtang: odamga yordam kerak")
+
+
+func _ask_now() -> void:
+	_window = WINDOW
+	_show()
 
 
 func _show() -> void:
-	_open = true
 	var hud := game.sys("hud")
-	if hud and hud.has_method("choose"):
-		hud.choose(self, text(str(_now.get("text", ""))), options().map(func(o: Dictionary) -> String: return text(str(o.get("text", "")))), pick)
+	if hud == null or not hud.has_method("choose"):
+		return
+	_open = true
+	hud.choose(self, text(str(_now.get("text", ""))), options().map(func(o: Dictionary) -> String:
+		var line := _priced(text(str(o.get("text", ""))), str(o.get("need", "")))
+		return line if o.why == "" else "%s · %s" % [line, o.why]), pick)
+
+
+## знакомому дешевле: в ответе та цена, которую возьмут
+func _priced(line: String, need: String) -> String:
+	var economy := game.sys("economy")
+	for one: String in need.split(",", false):
+		if one.begins_with("money:") and economy:
+			var sum := int(one.get_slice(":", 1))
+			line = line.replace(economy.format_sum(sum), economy.format_sum(price(sum)))
+	return line
 
 
 func _shut() -> void:
@@ -789,35 +887,86 @@ func _shut() -> void:
 		hud.choose_off(self)
 
 
+func window_open() -> bool:
+	return _open
+
+
 ## нажали ответ i из показанных
 func pick(i: int) -> void:
 	var list := options()
 	if _now.get("do") != "choice" or i < 0 or i >= list.size():
 		return
-	answered = true
 	var o: Dictionary = list[i]
+	if o.why != "": # серый ответ: окно остаётся
+		var hud := game.sys("hud")
+		if hud:
+			hud.toast(o.why.left(1).to_upper() + o.why.substr(1), 2.0)
+		return
+	answered = true
+	agreed = agreed or not is_no(o)
+	_tired = false
+	_closest = INF
 	_shut()
 	if o.has("say"):
 		say("player", str(o.say))
 	go(str(o.get("goto", "end")))
 
 
+## подошёл и нажал E: одно «да» сразу делается, из нескольких выбирают в окне
+func _act() -> void:
+	var yes := _yes()
+	if yes.size() != 1:
+		_ask_now()
+		return
+	pick(options().find(yes[0]))
+
+
+## подпись у E говорит действие: act шага, единственный ответ или вопрос
+func _act_text() -> String:
+	var yes := _yes()
+	if yes.size() == 1 and (agreed or not _now.has("act")):
+		return _priced(text(str(yes[0].get("text", ""))), str(yes[0].get("need", "")))
+	return text(str(_now.get("act", _now.get("text", ""))))
+
+
 ## подсказка E: {dist, at, text, call}
 func ask(pos: Vector3) -> Dictionary:
-	if over:
+	if over or not answered and life.taken_by_other(self):
 		return {}
 	if _begun and _now.get("do") == "choice" and not _open:
 		var who := str(_now.get("who", ""))
 		var best := {}
+		var why := _why_not()
 		for one: String in ([who] if who != "" else _people.keys() + _cars.keys() + ["spot"]):
 			var at := point(one)
 			var d := at.distance_to(pos)
 			if d < ASK_FOOT and (best.is_empty() or d < best.dist):
-				best = {dist = d, at = at, text = text(str(_now.get("text", ""))), call = _show}
+				best = {dist = d, at = at, text = _act_text(), call = _act, case = true}
+				if why != "":
+					best.merge({text = why, wait = true, call = func() -> void: pass}, true)
 		return best
 	if _begun and _modules.has(_now.get("do")) and _modules[_now.do].has_method("ask"):
 		return _modules[_now.do].ask(pos)
 	return {}
+
+
+## игрок согласился, и дело ещё идёт
+func helping() -> bool:
+	return agreed and not over
+
+
+## случай сняли, но человек ещё в машине: на ходу не высаживаем, при погоне довозим, для миссии и работы сначала остановка
+func rides_on() -> bool:
+	var player := game.sys("player")
+	var enter := game.sys("enter")
+	if not carrying() or player == null or player.hp <= 0 or driven() == null or enter.heli_of_player() != null:
+		return false
+	return not life.on_duty() or _speed() > 1.0
+
+
+## человек случая сидит в машине игрока или уже садится
+func carrying() -> bool:
+	return not over and _all.any(func(m: Object) -> bool: return m.has_method("carrying") and m.carrying())
 
 
 ## где висит значок: над первым человеком, иначе над местом

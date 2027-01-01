@@ -157,7 +157,7 @@
     ],
     "take": "take_wood",
     "put": "put_wood",
-    "fail": "leave"
+    "fail": "gone"
    },
    {
     "do": "say",
@@ -288,6 +288,19 @@
    {
     "do": "remember",
     "fact": "passed_by",
+    "who": "oshpaz",
+    "good": false
+   }
+  ],
+  "gone": [
+   {
+    "do": "say",
+    "who": "oshpaz",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "left_halfway",
     "who": "oshpaz",
     "good": false
    }

@@ -147,7 +147,7 @@
      0,
      9
     ],
-    "fail": "leave"
+    "fail": "tired"
    }
   ],
   "goal": [
@@ -251,6 +251,19 @@
     "fact": "passed_by",
     "who": "kid_1",
     "good": false
+   }
+  ],
+  "tired": [
+   {
+    "do": "say",
+    "who": "kid_1",
+    "line": "invite_1"
+   },
+   {
+    "do": "remember",
+    "fact": "helped",
+    "who": "kid_1",
+    "good": true
    }
   ]
  },

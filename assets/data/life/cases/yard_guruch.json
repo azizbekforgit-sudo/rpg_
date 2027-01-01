@@ -100,7 +100,7 @@
     ],
     "take": "take",
     "put": "put",
-    "fail": "leave"
+    "fail": "gone"
    },
    {
     "do": "walk_to",
@@ -156,6 +156,19 @@
    {
     "do": "remember",
     "fact": "passed_by",
+    "who": "bola",
+    "good": false
+   }
+  ],
+  "gone": [
+   {
+    "do": "say",
+    "who": "bola",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "left_halfway",
     "who": "bola",
     "good": false
    }

@@ -9,7 +9,7 @@ extends RefCounted
 ## drive_off {who машина, driver человек, with [пассажиры]}: садятся и уезжают в поток
 ## convoy {cars 6}: свадебная колонна поехала (дальше едет сама). follow_convoy {cheer, overtake: реплики, quiet: без подсказок}: до двора, fail: отстал. feast: праздник
 ## herd {who хозяин}: вещь sheep бегает. "ok": у хозяина или пойман. fail: долго
-## stop_here {who, passed 45}: ждёт, пока игрок встанет рядом. fail: проехал мимо
+## stop_here {who, passed 45}: ждёт, пока игрок встанет рядом. fail: видел инспектора впереди, был ближе 25 м и уехал
 ## wet {who машина | "mine" | человек, sec 4, wait false: течёт дальше}, shine {who "mine", min 10}, car_gift {what "melon", min 10}
 ## kick {who мяч, kid человек, gate [вправо, вперёд]}: ворота поперёк дороги; ветки "goal" и "pass", fail: ушёл
 ## tip {who вещь, deg 80}: опрокинута на бок
@@ -48,6 +48,10 @@ const SHEEP_HOME := 4.0 ## м до хозяина
 const SHEEP_TIME := 150.0 ## с
 const BALL := 9.0 ## м/с
 const GATE := 1.3 ## м в обе стороны от середины ворот
+const COP_SEES := 60.0 ## м: инспектора видно
+const COP_NEAR := 25.0 ## м: ближе этого игрок точно его видел
+const COP_AHEAD := 2.0 ## с: столько инспектор был впереди по ходу
+const COP_ROAD := 14.0 ## м вбок: дальше это уже другая улица
 # ==============================
 
 var run: Variant
@@ -85,6 +89,7 @@ var _call := 0.0
 # stop_here, kick
 var _was_near := false
 var _stood := 0.0
+var _ahead := 0.0 ## с, сколько инспектор был впереди
 var _vel := Vector3.ZERO
 var _kicked := false
 var _party := false
@@ -102,6 +107,7 @@ func start(step: Dictionary) -> void:
 	_done = 0.0
 	_still = 0.0
 	_stood = 0.0
+	_ahead = 0.0
 	_was_near = false
 	_kicked = false
 	_vel = Vector3.ZERO
@@ -147,10 +153,12 @@ func always(dt: float) -> void:
 	if mine:
 		_last = mine
 	var over: Dictionary = run.book.get("over", {})
-	if mine and not run.answered and not over.is_empty() and mine.linear_velocity.length() > 1.0 and under(mine, run.spot, float(over.get("r", 2.0))):
+	if mine and run.asked and not run.answered and not over.is_empty() and mine.linear_velocity.length() > 1.0 and under(mine, run.spot, float(over.get("r", 2.0))):
 		run.answered = true
 		run.go(str(over.goto))
 	if convoy and not _party:
+		if not run.answered: # стоят у обочины и ждут опоздавшего, пока игрок решает
+			convoy.wait_for = true
 		convoy.move(dt)
 
 
@@ -698,22 +706,34 @@ func _stop_here(dt: float) -> String:
 	var mine := _mine()
 	var far := _flat(_me(), n.pos)
 	people.face(id, _me())
-	if mine == null:
-		_was_near = false # пешего не останавливает
+	# та же улица и то же направление: сзади от поста, едет к нему или уже проехал. Соседняя и встречная не считаются
+	var at: Vector3 = Basis(Vector3.UP, -run.yaw) * (_me() - run.spot) if mine else Vector3.ZERO
+	var same: bool = mine != null and absf(at.x) < COP_ROAD and (-mine.global_basis.z).dot(Vector3(-sin(run.yaw), 0, -cos(run.yaw))) > 0.6
+	if mine == null or far > COP_SEES: # пешего не останавливает
+		_was_near = false
+		_ahead = 0.0
+		_info("", "")
 		return ""
-	if far < 40.0:
-		if not _was_near:
-			_sound("block", n.pos)
-		_was_near = true
+	if same and at.z > 0.0:
+		_ahead += dt
 		_call -= dt
 		if _call <= 0.0:
 			_call = 2.5
 			people.play(id, "wave")
-	_info("Остановись рядом с инспектором", "Inspektor yonida to'xtang")
+		_info("Остановись рядом с инспектором", "Inspektor yonida to'xtang")
+		if far < COP_NEAR and not _was_near:
+			_sound("block", n.pos)
+			_was_near = true
 	_stood = _stood + dt if far < 16.0 and mine.linear_velocity.length() < 0.8 else 0.0
 	if _stood > 0.8:
 		return "ok"
-	return "fail" if _was_near and far > float(_step.get("passed", 45)) else ""
+	if at.z < 0.0 and far > float(_step.get("passed", 45)):
+		var seen := _was_near and _ahead >= COP_AHEAD
+		_was_near = false
+		_ahead = 0.0
+		_info("", "")
+		return "fail" if seen else "" # не успел увидеть: это не побег
+	return ""
 
 
 # ===== вода и блеск =====

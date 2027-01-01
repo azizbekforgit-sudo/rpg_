@@ -102,7 +102,7 @@
     ],
     "text": "shoot",
     "ok": "good",
-    "fail": "leave"
+    "fail": "gone"
    }
   ],
   "good": [
@@ -141,6 +141,19 @@
    {
     "do": "remember",
     "fact": "passed_by",
+    "who": "yigit",
+    "good": false
+   }
+  ],
+  "gone": [
+   {
+    "do": "say",
+    "who": "yigit",
+    "line": "sad_1"
+   },
+   {
+    "do": "remember",
+    "fact": "left_halfway",
     "who": "yigit",
     "good": false
    }

@@ -28,6 +28,7 @@ const SIGN_FAR := 80.0 ## м: с этого расстояния виден зн
 const SIGN_NEAR := 4.0 ## м: ближе значок мешает
 const FRONT := 0.2 ## за рулём место ищем впереди: косинус угла
 const MOVING := 2.0 ## м/с
+const MARK := Color("ff9a2e") ## знак «!» на карте
 # ==============================
 ## имена машин в случаях -> модель игры
 const MODELS := {nexia = "eski_sedan", damas = "furgoncha", labo = "pickup", matiz = "tiny_car", spark = "kichik_xetchbek", gentra = "gentra",
@@ -106,17 +107,22 @@ func unknown(book: Dictionary) -> Array:
 
 ## сейчас случаям не место: миссия, погоня, курьер, заказ такси, меню, игрок упал
 func busy() -> bool:
-	var story := game.sys("story")
 	var wanted := game.sys("wanted")
-	var jobs := game.sys("jobs")
 	var taxi := game.sys("taxi")
 	var player := game.sys("player")
-	var work := game.sys("work")
 	var enter := game.sys("enter")
 	if enter != null and enter.has_method("heli_of_player") and enter.heli_of_player() != null: # с воздуха случаев нет
 		return true
-	return work != null and work.busy() or story != null and story.busy() or wanted != null and wanted.stars > 0 or jobs != null and not jobs.job.is_empty() \
+	return on_duty() or wanted != null and wanted.stars > 0 \
 		or taxi != null and taxi.state not in ["off", "line"] or player == null or player.hp <= 0
+
+
+## миссия, смена или курьер: случай уступает
+func on_duty() -> bool:
+	var story := game.sys("story")
+	var jobs := game.sys("jobs")
+	var work := game.sys("work")
+	return work != null and work.busy() or story != null and story.busy() or jobs != null and not jobs.job.is_empty()
 
 
 ## можно показать этот случай. since: с после прошлого раза, here: то же в этом районе (INF: не было)
@@ -173,12 +179,12 @@ func _physics_process(dt: float) -> void:
 	after.step(dt)
 	var stop := busy()
 	for r: Run in runs.duplicate():
-		if stop:
-			r.cancel(false)
+		if stop and not r.rides_on():
+			r.cancel()
 		else:
 			r.step(dt)
 			if not r.over and r.nearest() > GONE:
-				r.cancel(true)
+				r.cancel()
 		if r.over:
 			runs.erase(r)
 			_ending.append(r)
@@ -187,7 +193,8 @@ func _physics_process(dt: float) -> void:
 		if r.sweep():
 			r.wipe()
 			_ending.erase(r)
-	if stop:
+	_hint()
+	if stop or helping(): # помогает одному: нового не зовём
 		return
 	_wait -= dt
 	if _wait <= 0.0 and runs.size() < MOST:
@@ -398,7 +405,71 @@ func price(sum: int, case_ := "") -> int:
 	return after.price(sum, case_)
 
 
-# ---------- для экрана ----------
+# ---------- для экрана и соседей ----------
+
+## игрок согласился помочь и ещё не закончил
+func helping() -> bool:
+	return runs.any(func(r: Run) -> bool: return r.helping())
+
+
+## человек из случая едет в машине игрока: заказов не давать, никого не высаживать
+func carrying() -> bool:
+	return runs.any(func(r: Run) -> bool: return r.carrying())
+
+
+## игрок занят другим случаем: помогает или уже открыл его окно
+func taken_by_other(run: Run) -> bool:
+	return runs.any(func(r: Run) -> bool: return r != run and not r.over and (r.helping() or r.window_open()))
+
+
+## на экране нет чужого окна ответов: второе ждёт
+func window_free(run: Run) -> bool:
+	var hud := game.sys("hud")
+	var talk := game.sys("ride_talk")
+	var pick: Variant = hud.get("_pick") if hud else null
+	return (not pick is Dictionary or pick.is_empty() or pick.get("owner") == run) and not (talk and talk._shown())
+
+
+## строка «остановись рядом» ближайшего случая; пусто: нечего сказать
+func hint() -> String:
+	var best := INF
+	var out := ""
+	for r: Run in runs:
+		if taken_by_other(r):
+			continue
+		var line := r.hint()
+		var far := r.nearest()
+		if line != "" and far < best:
+			best = far
+			out = line
+	return out
+
+
+var _hinted := false ## на телефоне строка стоит вместо цели
+
+
+## ПК: строка внизу, если enter.gd её не занял. На телефоне строки внизу нет: пишем в цель случая
+func _hint() -> void:
+	var hud := game.sys("hud")
+	if hud == null:
+		return
+	var line := "" if busy() or helping() else hint()
+	if hud._phone():
+		if line != "" or _hinted:
+			hud.goal(line, "case")
+		_hinted = line != ""
+	elif line != "" and hud._prompt == "":
+		hud.prompt(line)
+
+
+## знаки «!» на карте: кому ещё нужна помощь
+func map_marks() -> Array:
+	var out := []
+	for r: Run in runs:
+		if not r.answered and not r.over and not taken_by_other(r):
+			out.append({icon = "case", text = "!", pos = r.sign_at(), color = MARK, name = r.both("Нужна помощь", "Yordam kerak")})
+	return out
+
 
 func ask(pos: Vector3) -> Dictionary:
 	var best := {}
@@ -413,7 +484,7 @@ func ask(pos: Vector3) -> Dictionary:
 func signs() -> Array:
 	var out := []
 	for r: Run in runs:
-		if r.answered or r.over:
+		if r.answered or r.over or taken_by_other(r):
 			continue
 		var at := r.sign_at()
 		var far := r.near_player(at)

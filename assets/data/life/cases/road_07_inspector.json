@@ -71,7 +71,8 @@
      "goto": "fled",
      "pass": true
     }
-   ]
+   ],
+   "left": "warned"
   }
  ],
  "branches": {
@@ -126,6 +127,19 @@
    {
     "do": "star"
    }
+  ],
+  "warned": [
+   {
+    "do": "say",
+    "who": "cop",
+    "line": "warn_1"
+   },
+   {
+    "do": "remember",
+    "fact": "warned",
+    "who": "cop",
+    "good": true
+   }
   ]
  },
  "later": [
@@ -177,6 +191,10 @@
   "later_1": {
    "uz": "O'sha halol haydovchi! O'tavering, aka!",
    "ru": "Тот самый честный водитель! Проезжайте, ака!"
+  },
+  "warn_1": {
+   "uz": "Hoy, hali ruxsat bermadim! Mayli, bu safar ogohlantirish.",
+   "ru": "Эй, я ещё не отпускал! Ладно, на первый раз предупреждение."
   }
  }
 }
