@@ -10,7 +10,7 @@ const ROUND := 1000
 const REPLAY := 0.3
 const GOOD_CITIZEN := 50000
 const DEATH := {part = 0.10, max = 200000, keep = 100000}
-const BUSTED := {per_star = 50000, max = 250000, keep = 100000}
+const BUSTED := {per_star = 50000, max = 250000, keep = 100000} ## keep тут только для старого счёта: арест берёт, сколько есть
 const FINE_GAP := 10.0
 const SHOP_RANGE := 14 * U.STUD
 ## дом (inbox/story/economy): вилла из places.json, покупается после главы 1
@@ -198,7 +198,7 @@ func start() -> void:
 	if player and player.has_signal("died"):
 		player.died.connect(func() -> void:
 			if not has_home(): # свой дом: больница бесплатна
-				_fine(DEATH, "death", 1))
+				_fine(DEATH, "death", 1, "Лечение %s сум"))
 	var ui: Node = preload("res://scripts/game/shop_ui.gd").new()
 	ui.economy = self
 	add_child(ui)
@@ -344,23 +344,39 @@ func chapter_done(id: String) -> bool:
 	return m is Dictionary and m.get("done") == true
 
 
-## арест: зовёт wanted
-func busted(stars: int) -> void:
-	_fine(BUSTED, "busted", stars)
+## арест: зовёт wanted. what: за что. Денег меньше штрафа: берут сколько есть
+func busted(stars: int, what := "") -> void:
+	_fine(BUSTED.merged({keep = 0}, true), "busted", stars, "Штраф %s сум: %s", what)
+
+
+## штраф со строкой «за что»; денег меньше: сколько есть
+func fine(amount: int, why: String, what: String) -> void:
+	var n := mini(amount, money)
+	if n > 0 and spend(n, why):
+		_say("Штраф %s сум: %s", n, what)
+
+
+func _say(text: String, n: int, what := "") -> void:
+	var hud := game.sys("hud")
+	if hud:
+		var sum := format_sum(n)
+		hud.toast(Words.f(text, [sum, Words.t(what)]) if text.count("%s") > 1 else Words.f(text, [sum]), 4.0)
 
 
 ## зовёт тот, кто засчитал помощь полиции
 func good_citizen() -> void:
 	add(GOOD_CITIZEN, "goodCitizen")
+	_say("Вор пойман. Награда %s сум", GOOD_CITIZEN)
 
 
-func _fine(rule: Dictionary, reason: String, stars: int) -> void:
+func _fine(rule: Dictionary, reason: String, stars: int, text: String, what := "") -> void:
 	var story := game.sys("story")
 	if (story and story.busy()) or _clock - _fined < FINE_GAP:
 		return
 	var amount := penalty(money, rule, stars)
 	if amount > 0 and spend(amount, reason):
 		_fined = _clock
+		_say(text, amount, what if what != "" else "нарушение порядка")
 
 
 ## игрок жив, пешком и рядом с одной из точек

@@ -346,10 +346,6 @@ func report(n: Variant, d: Dictionary) -> void:
 	var enemy: Dictionary = d.get("enemy", {})
 	var call: String = d.get("call", "102") if d.get("call", "") != "" else "102"
 	wanted.call_service(call, d.pos, enemy.id if enemy.get("kind") == "npc" else (0 if enemy.get("kind") == "player" else -1)) # 0: игрок, wanted.PLAYER
-	if enemy.get("kind") == "player":
-		var s: Dictionary = d.get("stimulus", {})
-		var victim: Variant = people.get_npc(s.victim.id) if s.get("victim", {}).get("kind") == "npc" else null
-		wanted.crime(d.get("crime", "hit"), victim.stat if victim != null else "", d.pos, d.get("crime_key", ""))
 
 
 func end_report(n: Variant, d: Dictionary) -> void:
@@ -798,6 +794,8 @@ func aims_at(a: Dictionary, n: Variant) -> bool:
 		return true
 	var guns: Variant = combat.get("weapons") if combat else null
 	if guns and not guns._raised(): # опустил ствол
+		return false
+	if combat and combat.weapons and not combat.weapons._raised(): # опустил ствол: больше не целится
 		return false
 	var to: Vector3 = n.pos - player.global_position
 	to.y = 0
