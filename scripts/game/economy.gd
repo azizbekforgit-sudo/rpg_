@@ -100,12 +100,12 @@ static func penalty(cash: int, rule: Dictionary, stars: int = 1) -> int:
 	return maxi(0, int(floor(minf(want, minf(rule.max, cash - rule.keep)))))
 
 
-## награда главы: первый раз вся, повтор 30 %. Возвращает выплаченное
+## награда главы: первый раз вся, повтор 30 %. Возвращает выплаченное. Пройдена и без денег: добрый поступок стоит 0
 static func chapter_to(profile: Dictionary, id: String, reward: int) -> int:
 	var old: Variant = profile.missions.get(id)
 	var again: bool = old is Dictionary and old.get("done") == true
 	var amount := round_sum(reward * REPLAY) if again else reward
-	if not add_to(profile, amount, "chapter"):
+	if amount != 0 and not add_to(profile, amount, "chapter"):
 		return 0
 	var mission: Dictionary = (old as Dictionary).duplicate() if old is Dictionary else {}
 	mission.done = true
@@ -329,7 +329,7 @@ func _use_home() -> void:
 func chapter(id: String, reward: int) -> int:
 	var first := not chapter_done(id)
 	var paid := chapter_to(_profile(), id, reward)
-	if paid > 0:
+	if chapter_done(id):
 		if first:
 			rate(MISSION_POINTS)
 		_tell()
