@@ -17,8 +17,11 @@ const BASE := 10000 ## сум за посадку
 const PER_METRE := 25 ## сум за метр поездки; 1 км = 35 000
 const FAR_FROM := 2000.0 ## м: дальше этого метр дороже, поездка «далеко»
 const PER_FAR := 32 ## сум за метр после FAR_FROM
-const TIPS := {5: 0.30, 4: 0.10} ## звёзды -> доля сверху
+const TIPS := {5: 0.30, 4: 0.10, 2: -0.20, 1: -0.40} ## звёзды -> доля сверху; за плохую поездку часть не отдают
 const STREAK := [1.0, 1.2, 1.5, 2.0] ## множитель: 0, 1, 2, 3 и больше поездок подряд без ударов
+## класс машины: множитель платы за заказ, чего нет в списке, то как такси (таблица в docs/plan22/NOT.md)
+const CAR_K := {gentra = 1.1, xetchbek = 1.1, miniven = 1.2, krossover = 1.2, biznes_sedan = 1.35, beach = 1.35, oila_jipi = 1.4,
+	kupe_krossover = 1.45, elektro = 1.5, coupe = 1.6, sport_sedan = 1.7, supercar = 2.0}
 # ===== поездка =====
 const RIDES := [[400.0, 900.0], [900.0, 2000.0], [2000.0, 4000.0]] ## м по дороге: близко, средне, далеко
 const OFTEN := [0.4, 0.8] ## roll ниже первого: близко, ниже второго: средне, иначе далеко
@@ -33,13 +36,12 @@ const PACE := 11.0 ## м/с: с такой средней скоростью (40
 const SPARE := 25.0 ## с сверху к сроку
 const WAIT := [30.0, 60.0] ## с до предложения заказа
 const ANSWER := 120.0 ## с на ответ
-const OFF_WAIT := 600.0 ## с: не на линии телефон сам звенит с заказом
 const RATED := 50 ## поездок в средней оценке
 const GONE := 1000.0 ## м до пассажира: уехал дальше, заказ взял другой
 const TALKS := "res://assets/data/ride_talks.json"
 const NEXT_FROM := 350.0 ## м до конца поездки: предлагаем следующий заказ
 const STOP_NEAR := 9.0 ## м от метки до машины: посадка
-const DROP_NEAR := 3.0 ## м от метки до машины: высадка
+const DROP_NEAR := 8.0 ## м от метки до машины: высадка
 const CLOSER := 15.0 ## м: встал ближе этого, но не на месте: просим подъехать
 const STUCK_FOR := 6.0 ## с стоит ближе STOP_NEAR и не на месте (занято чужой машиной): выходит здесь
 const BYE_FOR := 14.0 ## с: дольше не прощаемся
@@ -63,7 +65,10 @@ const CALL_ANSWER := 25.0 ## с на ответ
 const CALL_RETRY := 20.0 ## с: места для клиента не нашлось
 const RING_EVERY := 3.0 ## с между звонками
 const HAIL_SEE := 25.0 ## м до того, кто ловит такси на улице: ближе видна карточка
-const HAIL_HOLD := 0.7 ## с стоим рядом: он садится
+const RideTalk := preload("res://scripts/people/ride_talk.gd")
+const GOALS := "res://assets/data/npc_goals.json"
+const NEAR_GOAL := 200.0 ## м от учебного места: «в институт»
+const ALARMS := {hit_person = "person", shot = "police", beat = "police", ram_police = "police", steal_car = "police", stars = "police"} ## преступление -> что кричит пассажир
 const HAIL_TIP := 1.1 ## уличный платит на 10 % больше за быстроту
 const LEVELS := {1: "Знакомый", 2: "Постоянный клиент", 3: "Друг"}
 const FROM := {student = "Мадины", grandpa = "Дедушки Равшана", accountant = "Гульноры Каримовны", groom = "Сардора",
@@ -92,6 +97,7 @@ var streak := 0 ## поездок подряд без ударов
 
 var _next := {} ## взятый до конца текущего
 var _id := 0 ## пассажир
+var _who_next := "" ## кому ищем заказ: id из ride_talks.json
 var _car: Object = null ## машина заказа
 var _rode: Object = null ## чей crashed слушаем
 var _shield: Object = null ## кому стоит least_health
@@ -134,10 +140,11 @@ var _hailing := false ## кто-то на улице ловит такси: но
 var _street := {} ## готовый заказ для него, id в нём тот же, что у жителя
 var _street_for := 0 ## кому ищет место задача; 0 не уличный заказ
 var _skip := 0 ## от кого отказались
-var _held := 0.0
 var _hail_wait := 0.0
-var _off_in := OFF_WAIT
-var _solo := false ## заказ взят не на линии: после него снова «off»
+var _fear := "" ## пассажир напуган: что он увидел
+var _ran_over := false ## сбили того, кто ждал
+var _dropped := {} ## житель, которого довезли -> id клиента: сбил, и он не позвонит
+var _study: Array = [] ## учебные места: {pos (м), name}
 var _faces: Array = [] ## пассажиры из ride_talks.json: {name, models}
 
 
@@ -154,6 +161,11 @@ static func stars(hits: int, late: bool, people: int, kind := "simple") -> int:
 
 static func bonus(rides: int) -> float:
 	return STREAK[clampi(rides, 0, STREAK.size() - 1)]
+
+
+## во сколько раз больше платят за заказ на этой машине (цены в автосалоне те же)
+static func car_k(kind: String) -> float:
+	return CAR_K.get(kind, 1.0)
 
 
 ## вся сумма за поездку
@@ -250,7 +262,7 @@ static func curbs(graph: Object, pois: Array, areas := []) -> Array:
 
 
 ## заказ рядом с from (studs). Считает дороги, поэтому живёт в другом потоке. avoid: м, кружки миссий
-static func make(stops: Array, avoid: Array, from: Vector3, kind: String, seed_: int) -> Dictionary:
+static func make(stops: Array, avoid: Array, from: Vector3, kind: String, seed_: int, goals := []) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var graph := Graph.new()
@@ -279,12 +291,19 @@ static func make(stops: Array, avoid: Array, from: Vector3, kind: String, seed_:
 				var sights := ends.filter(func(p: Dictionary) -> bool: return p.photo)
 				if not sights.is_empty():
 					ends = sights
+			if not goals.is_empty(): # студентке в институт, а не к киоску
+				ends = ends.filter(func(p: Dictionary) -> bool:
+					return goals.any(func(g: Dictionary) -> bool: return _flat(g.pos, p.stop) < NEAR_GOAL))
 			for k in mini(5, ends.size()):
 				var b: Dictionary = ends[rng.randi() % ends.size()]
 				var ride := road(graph, a.pos, b.pos)
 				if ride >= low and ride <= high:
-					return {kind = kind, from = a, to = b, ride = ride, way = way, bend = clampf(way / maxf(_flat(from, a.pos) * S, 1.0), 1.0, 2.5), title = "Памятник" if kind == "tourists" and b.photo else b.name}
-	return {}
+					var title: String = "Памятник" if kind == "tourists" and b.photo else b.name
+					for g: Dictionary in goals:
+						if _flat(g.pos, b.stop) < NEAR_GOAL:
+							title = g.name
+					return {kind = kind, from = a, to = b, ride = ride, way = way, bend = clampf(way / maxf(_flat(from, a.pos) * S, 1.0), 1.0, 2.5), title = title}
+	return {} if goals.is_empty() else make(stops, avoid, from, kind, seed_)
 
 
 # ---------- сборка ----------
@@ -301,12 +320,19 @@ func start() -> void:
 	var talks: Variant = JSON.parse_string(FileAccess.get_file_as_string(TALKS)) if FileAccess.file_exists(TALKS) else null
 	if talks is Dictionary and talks.get("passengers") is Array:
 		_faces = talks.passengers
+	var places: Variant = JSON.parse_string(FileAccess.get_file_as_string(GOALS)) if FileAccess.file_exists(GOALS) else null
+	if places is Array:
+		for p: Dictionary in places:
+			if p.get("kind") == "study":
+				_study.append({pos = Vector3(p.x, 0.0, p.z), name = str(p.get("uz" if Words.uz else "ru", ""))})
 	var player := game.sys("player")
 	if player:
-		player.died.connect(drop)
+		player.died.connect(func() -> void: _broke_off("Поездка сорвана: вы пострадали"))
 	var wanted := game.sys("wanted")
 	if wanted:
-		wanted.busted.connect(func(_n: int) -> void: drop())
+		wanted.busted.connect(func(_n: int) -> void: _broke_off("Поездка сорвана: вас задержали"))
+		if wanted.has_signal("crime"): # пассажир видит, что натворил водитель
+			wanted.crime.connect(func(kind: String, _at: Vector3) -> void: _alarm(ALARMS.get(kind, "police")))
 	var people := game.sys("people")
 	if people:
 		people.stimulus.connect(_on_people)
@@ -346,7 +372,9 @@ func profile() -> Dictionary:
 
 ## сколько заплатят за заказ без чаевых и серии; got.k: прибавка клиента
 func price(got: Dictionary) -> int:
-	return int(roundf(fare(got.ride, got.kind) * price_k(profile().avg) * float(got.get("k", 1.0)) / 1000.0)) * 1000
+	var car: Object = _car if _car != null and is_instance_valid(_car) else (_driven() if game else null)
+	var class_k := car_k(car.kind) if car else 1.0
+	return int(roundf(fare(got.ride, got.kind) * price_k(profile().avg) * class_k * float(got.get("k", 1.0)) / 1000.0)) * 1000
 
 
 ## 0..1: сколько осталось подумать над предложенным заказом
@@ -405,7 +433,7 @@ func card() -> Dictionary:
 	if offer.is_empty():
 		return _hail_card() if _hail_near() else {}
 	var sum := price(offer)
-	var head := "%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")]
+	var head := _sum_text(sum)
 	var title := Words.t(KINDS[offer.kind].title)
 	if offer.kind != "follow": # за той машиной расстояние заранее не известно
 		head += " · " + Words.far(offer.ride)
@@ -430,7 +458,7 @@ func card() -> Dictionary:
 
 ## рядом тот, кто ловит такси, и место для него уже найдено
 func _hail_near() -> bool:
-	return offer.is_empty() and state in ["off", "line"] and not _street.is_empty() and _driven() != null \
+	return offer.is_empty() and state == "line" and not _street.is_empty() and _driven() != null \
 		and _flat(_driven().global_position, _street.from.stop) < HAIL_SEE
 
 
@@ -438,11 +466,18 @@ func _hail_card() -> Dictionary:
 	var title := Words.t("Ловит такси")
 	if _street.who != "":
 		title += ": " + name_of(_street)
-	return {head = "%s %s · %s" % [preload("res://scripts/game/economy.gd").format_sum(price(_street)), Words.t("сум"), Words.far(_street.ride)], k = 1.0, lines = [
+	return {head = "%s · %s" % [_sum_text(price(_street)), Words.far(_street.ride)], k = 1.0, lines = [
 		title,
 		Words.f("Забрать: %s", [Words.far(_flat(_driven().global_position, _street.from.stop))]),
 		Words.f("Везти: %s, %s", [Words.far(_street.ride), Words.t(_street.title)]),
-		Words.f("Остановись рядом, %s не брать", [Keys.label("taxi_no")])]}
+		Words.f("Остановись рядом: %s посадить, %s не брать", [Keys.label("taxi_yes"), Keys.label("taxi_no")])]}
+
+
+## «45 000 сум, с чаевыми и серией до 59 000»: сколько можно получить на самом деле
+func _sum_text(sum: int) -> String:
+	var Economy := preload("res://scripts/game/economy.gd")
+	var most := int(roundf(sum * bonus(streak) * (1.0 + TIPS[5]) / 1000.0)) * 1000
+	return "%s %s · %s" % [Economy.format_sum(sum), Words.t("сум"), Words.f("до %s", [Economy.format_sum(most)])]
 
 
 ## подписи кнопок телефона: {taxi_yes, taxi_no}; нет подписи: нет кнопки
@@ -450,7 +485,7 @@ func buttons() -> Dictionary:
 	if not offer.is_empty():
 		return {taxi_yes = "ОТВЕТ", taxi_no = "СБРОС"} if offer.get("call", false) else {taxi_yes = "ВЗЯТЬ", taxi_no = "НЕТ"}
 	if _hail_near():
-		return {taxi_no = "НЕТ"}
+		return {taxi_yes = "ВЗЯТЬ", taxi_no = "НЕТ"}
 	match state:
 		"off":
 			return {taxi_yes = "ТАКСИ"} if _why_not() == "" else {}
@@ -484,6 +519,10 @@ func _why_not() -> String:
 		return "Для такси нужна своя машина"
 	if _driven().health <= 0.0:
 		return "Машина разбита"
+	if _on_shift():
+		return "На смене такси закрыто"
+	if _carrying():
+		return "Сначала довези человека"
 	if wanted and wanted.stars > 0:
 		return "Сначала уйди от полиции"
 	return ""
@@ -492,6 +531,12 @@ func _why_not() -> String:
 func press_yes() -> void:
 	if not offer.is_empty():
 		_take()
+	elif _hail_near():
+		var car := _driven()
+		if _flat(car.global_position, _street.from.stop) <= STOP_NEAR and car.linear_velocity.length() <= SLOW:
+			_pick_up(game.sys("street_fare"))
+		else:
+			_toast("Остановись рядом с ним")
 	elif state == "off":
 		var why := _why_not()
 		if why != "":
@@ -649,10 +694,6 @@ func _rest() -> void:
 
 
 func _to_line() -> void:
-	if _solo: # заказ был вне линии: после него такси снова свободно
-		state = "line"
-		drop()
-		return
 	_pending = Callable()
 	state = "line"
 	order = {}
@@ -673,13 +714,15 @@ func _clear_offer() -> void:
 
 func _take() -> void:
 	var got := offer
+	if state == "line" and _driven() == null: # из телефона пешком: заказ ждёт, пока сядет
+		_toast("Сядь в такси, чтобы принять")
+		return
 	_clear_offer()
 	if got.get("call", false):
 		var talk := game.sys("ride_talk")
 		if talk and talk.has_method("phone_call"):
 			talk.phone_call(got.who)
-	if state in ["line", "off"]:
-		_solo = state == "off"
+	if state == "line":
 		_begin(got)
 	else:
 		_next = got
@@ -695,6 +738,8 @@ func _begin(got: Dictionary) -> void:
 		_car = _driven()
 	_away = 0.0
 	_sure = 0.0
+	_fear = ""
+	_ran_over = false
 	_protect(_car)
 	state = "pickup"
 	_left = way_now(order) / PACE + PATIENCE
@@ -746,11 +791,8 @@ func _arrived() -> void:
 	_ran = false
 	_listen(null)
 	_protect(null)
-	if _verdict != "fail":
-		if int(_talked().get("stars", _stars())) < 4: # как оценит, так и прощается
-			_say("bad")
-		elif not _parted:
-			_say("thanks")
+	if _verdict != "fail" and not _parted: # после своего «пока» второй раз не прощается
+		_say("bad" if rating() < 4 else "thanks") # как оценит, так и прощается
 	_screen("Пассажир выходит", null)
 	var crew := _crew()
 	if crew and _id > 0:
@@ -761,6 +803,8 @@ func _arrived() -> void:
 
 ## пассажир вышел: деньги, оценка и рейтинг
 func _result() -> void:
+	if str(order.get("who", "")) != "" and _id > 0:
+		_dropped[_id] = str(order.who)
 	_id = 0
 	state = "done"
 	_left = RESULT_FOR
@@ -768,7 +812,9 @@ func _result() -> void:
 		_excuse_done.call_deferred()
 	var hud := game.sys("hud")
 	var clean := _hits == 0 and _people == 0
-	if _ran:
+	if _verdict == "scared": # деньги и оценка уже посчитаны в _flee
+		clean = false
+	elif _ran:
 		if hud:
 			hud.title("Пассажир убежал, не заплатив", RESULT_FOR)
 	elif _verdict == "fail":
@@ -776,8 +822,8 @@ func _result() -> void:
 			hud.title("Упустили", RESULT_FOR, Words.t("Без оплаты"))
 	else:
 		var verdict_ := _talked()
-		var got := clampi(int(verdict_.get("stars", _stars())), 1, 5)
-		var sum := int(roundf(pay(order.ride, order.kind, got, streak if clean else 0) * price_k(profile().avg) * float(order.get("k", 1.0)) / 1000.0)) * 1000
+		var got := rating()
+		var sum := int(roundf(price(order) * bonus(streak if clean else 0) * (1.0 + TIPS.get(got, 0.0)) / 1000.0)) * 1000
 		_record(got, sum, verdict_)
 		var economy := game.sys("economy")
 		if economy:
@@ -789,7 +835,8 @@ func _result() -> void:
 		if hud:
 			var note := Words.f("Оценка %d из 5", [got])
 			if TIPS.has(got):
-				note += ", " + Words.f("чаевые %d %%", [int(roundf(TIPS[got] * 100.0))])
+				var part := int(roundf(TIPS[got] * 100.0))
+				note += ", " + (Words.f("чаевые %d %%", [part]) if part > 0 else Words.f("удержано %d %%", [-part]))
 			if clean and bonus(streak) > 1.0:
 				note += ", " + Words.f("серия x%s", [_times(streak)])
 			hud.title("+%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")], RESULT_FOR, note)
@@ -883,8 +930,8 @@ func _let_go() -> void:
 
 ## убрать всё и уйти с линии
 func drop() -> void:
-	_solo = false
 	_pending = Callable()
+	_fear = ""
 	if state == "off":
 		_clear_offer()
 		return
@@ -906,6 +953,67 @@ func _stars() -> int:
 	return maxi(1, stars(_hits, _late, _people, order.kind) - _sick)
 
 
+## одна оценка: её видит игрок и её же ставит пассажир
+func rating() -> int:
+	return clampi(int(_talked().get("stars", _stars())) - _sick, 1, 5)
+
+
+## арест, смерть: заказ не пропадает молча
+func _broke_off(why: String) -> void:
+	var had := state in ["pickup", "board", "drive", "bye"]
+	drop()
+	if had:
+		_toast(why)
+
+
+## пассажир увидел беду: кричит и требует остановить
+func _alarm(reason: String) -> void:
+	if state not in ["drive", "bye"] or _fear != "" or _id <= 0:
+		return
+	_fear = reason
+	_say.call_deferred(reason)
+	var talk := game.sys("ride_talk")
+	if talk:
+		talk.hush.call_deferred() # разговор про внука кончился
+
+
+## остановились: напуганный выходит. Из дыма платит за то, что проехали, от милиции и крови не платит
+func _flee() -> void:
+	var smoke := _fear == "smoke"
+	var got := 2 if smoke else 1
+	if smoke:
+		_pay_part()
+	else:
+		var hud := game.sys("hud")
+		if hud:
+			hud.title("Пассажир вышел и не заплатил", RESULT_FOR)
+	_record(got, 0, {})
+	_remember(got, "" if smoke else "rude")
+	var economy := game.sys("economy")
+	if economy:
+		economy.rate(points(got))
+	streak = 0
+	_verdict = "scared"
+	state = "out"
+	_left = OUT_FOR
+	_ran = false
+	_listen(null)
+	_protect(null)
+	_screen("", null)
+	var crew := _crew()
+	crew.leave(_id, Crew.roadside(_car.global_position).pos, true)
+
+
+func _on_shift() -> bool:
+	var work := game.sys("work")
+	return work != null and work.has_method("on_shift") and work.on_shift()
+
+
+func _carrying() -> bool:
+	var life := game.sys("life")
+	return life != null and life.has_method("carrying") and life.carrying()
+
+
 func _on_crash(_who: Object, _other: Object, _zone: String, dv: float) -> void:
 	if state != "drive" or dv < HIT_FROM or _hit_ago < HIT_GAP:
 		return
@@ -915,9 +1023,21 @@ func _on_crash(_who: Object, _other: Object, _zone: String, dv: float) -> void:
 
 
 func _on_people(kind: String, _pos: Vector3, data: Dictionary) -> void:
-	if state == "drive" and kind == "carHit" and data.get("source", {}).get("kind") == "player":
+	if data.get("source", {}).get("kind") != "player" or kind not in ["hit", "carHit"]:
+		return
+	var victim: int = data.get("victim", {}).get("id", 0)
+	if _dropped.has(victim): # сбил того, кого довёз: больше не позвонит
+		var clients := _clients()
+		if clients:
+			clients.hurt(_dropped[victim])
+		_dropped.erase(victim)
+	if kind != "carHit":
+		return
+	if state in ["pickup", "board"] and victim == _id and _id > 0:
+		_ran_over = true
+	elif state == "drive":
 		_people += 1
-		_say("person", true)
+		_alarm("person")
 
 
 func _on_seated(id: int) -> void:
@@ -946,6 +1066,14 @@ func _on_lost(id: int) -> void:
 		_id = 0
 		if _pending.is_valid():
 			_excuse_done()
+		elif _ran_over:
+			_record(1, 0, {})
+			_remember(1, "rude")
+			var economy := game.sys("economy")
+			if economy:
+				economy.rate(points(1))
+			streak = 0
+			_cancel("Вы сбили пассажира")
 		else:
 			_cancel("Пассажир ушёл")
 
@@ -987,11 +1115,13 @@ func _times(rides: int) -> String:
 func _info() -> String:
 	match state:
 		"line":
+			if _driven() and _driven().health <= 0.0:
+				return Words.t("Почини машину: заказов не будет")
 			return Words.t("Такси: жду заказ") if _driven() else Words.t("Такси: сядь в свою машину")
 		"pickup":
 			return Words.f("Пассажир ждёт %s", [_clock_text(_left)])
 		"drive", "bye":
-			var text := Words.f("Оценка %d", [_stars()])
+			var text := Words.f("Оценка %d", [rating()])
 			if order.kind != "follow":
 				text += " · " + (Words.t("опаздываем") if _late else _clock_text(_left))
 			return text + (" · x" + _times(streak) if streak > 0 and _hits + _people == 0 else "")
@@ -1009,9 +1139,11 @@ func _physics_process(dt: float) -> void:
 	if game == null or not game.is_ready:
 		return
 	var work := game.sys("work")
-	if work and work.busy() and state in ["off", "line"]: # рабочая задача: заказы не приходят
+	if work and (work.busy() or _on_shift()) and state in ["off", "line"]: # на смене заказы не приходят
 		if not offer.is_empty():
 			_clear_offer()
+		if state == "line" and _on_shift():
+			drop()
 		return
 	var state_ := game.sys("state")
 	var enter := game.sys("enter")
@@ -1023,34 +1155,24 @@ func _physics_process(dt: float) -> void:
 	_hail(dt)
 	if state != "off":
 		step(dt)
-	else:
-		_idle(dt)
+	else: # не на линии тихо
+		_clear_offer()
 
 
-## пассажир с улицы: место считаем заранее, остановился рядом: садится сразу, без Y
+## пассажир с улицы: место считаем заранее, садится по кнопке согласия, когда остановились рядом
 func _hail(dt: float) -> void:
 	_hail_wait -= dt
 	var street := game.sys("street_fare")
-	var got: Dictionary = street.waiting() if state in ["off", "line"] and street and street.has_method("waiting") else {}
+	var got: Dictionary = street.waiting() if state == "line" and street and street.has_method("waiting") else {}
 	var id: int = got.get("id", 0)
 	_hailing = id != 0 and id != _skip and _why_not() == ""
 	if not _hailing:
 		_street = {}
-		_held = 0.0
 		return
 	if _street.get("id", 0) != id:
 		_street = {}
-		_held = 0.0
 		if _task < 0 and _hail_wait <= 0.0:
 			_search_for(got)
-		return
-	var car := _driven()
-	if offer.is_empty() and _flat(car.global_position, _street.from.stop) <= STOP_NEAR and car.linear_velocity.length() <= SLOW:
-		_held += dt
-	else:
-		_held = 0.0
-	if _held >= HAIL_HOLD:
-		_pick_up(street)
 
 
 func _search_for(got: Dictionary) -> void:
@@ -1083,11 +1205,19 @@ func _street_ready(id: int) -> void:
 	_street = _found
 	_street.merge({id = id, who = who, model = int(got.model), street = true, k = HAIL_TIP}, true)
 	var face := _face(who)
+	if face.is_empty(): # прохожий: тот же человек, которым его потом узнает разговор
+		var n: Variant = game.sys("people").get_npc(id)
+		if n:
+			face = RideTalk.persona(_faces, n.model, n.stat)
+			_street.who = str(face.get("id", ""))
 	if not face.is_empty():
 		_street.name = face.get("name")
 		var clients := _clients()
 		if clients:
-			_street.k = HAIL_TIP * clients.price_k(who)
+			_street.k = HAIL_TIP * clients.price_k(_street.who)
+		var crew := _crew()
+		if crew:
+			crew.name_ride(id, first_name(_street))
 
 
 func _pick_up(street: Node) -> void:
@@ -1096,9 +1226,7 @@ func _pick_up(street: Node) -> void:
 		return
 	var ride := _street
 	_street = {}
-	_held = 0.0
 	_hailing = false
-	_solo = state == "off"
 	_begin(ride)
 	_id = got.id
 	var crew := _crew()
@@ -1112,18 +1240,6 @@ func _pick_up(street: Node) -> void:
 	_screen(Words.t("Подожди, пассажир садится"), order.from.stop)
 	if not crew.board(_id, _car):
 		_cancel("В машине нет места")
-
-
-## не на линии: раз в OFF_WAIT телефон сам звенит, если сейчас можно взять заказ
-func _idle(dt: float) -> void:
-	_off_in -= dt
-	_call_wait -= dt
-	if offer.is_empty() and _task < 0 and _off_in > 0.0 and _due() == "":
-		return
-	if _why_not() == "":
-		_offer(dt)
-	else:
-		_clear_offer()
 
 
 ## кто из клиентов сейчас хочет позвонить; "" никто или ещё рано пробовать
@@ -1202,7 +1318,7 @@ func _offer(dt: float) -> void:
 		if _calling != "":
 			_call(_calling)
 			return
-		if _found.is_empty() or state in ["line", "off"] and _flat(game.focus().global_position, _found.from.stop) > DRIVE_MAX:
+		if _found.is_empty() or state == "line" and _flat(game.focus().global_position, _found.from.stop) > DRIVE_MAX:
 			_wait = 2.0 # рядом ничего или искали с прежнего места: спросим с другого места
 		elif _can_offer() and _next.is_empty():
 			offer = _found
@@ -1210,15 +1326,14 @@ func _offer(dt: float) -> void:
 			offer.now = way_now(offer)
 			_fresh = 1.0
 			_answer = ANSWER
-			_off_in = OFF_WAIT
 			_ring()
 		return
 	if _hailing or not _can_offer() or not _next.is_empty():
 		return
-	var who := _due() if state in ["line", "off"] else ""
+	var who := _due() if state == "line" else ""
 	if who == "":
 		_wait -= dt
-		if _wait > 0.0 or (state == "off" and _off_in > 0.0):
+		if _wait > 0.0:
 			return
 	var from: Vector3 = (order.to.stop if state in ["drive", "bye"] else game.focus().global_position) / S
 	var marks: Array = game.sys("story").map_marks().map(func(m: Dictionary) -> Vector3: return m.pos)
@@ -1234,10 +1349,12 @@ func _offer(dt: float) -> void:
 		kind = "simple"
 	else:
 		_rest()
+	_who_next = who if who != "" else _pick_face(kind)
+	var goals := _study if _who_next == "student" else []
 	_task = WorkerThreadPool.add_task(func() -> void:
 		if _stops.is_empty():
 			_stops = curbs(Graph.new(), _pois, _areas)
-		_found = make(_stops, marks, from, kind, seed_))
+		_found = make(_stops, marks, from, kind, seed_, goals))
 
 
 ## место для клиента нашлось: телефон звонит
@@ -1245,7 +1362,7 @@ func _call(who: String) -> void:
 	_calling = ""
 	var clients := _clients()
 	var face := _face(who)
-	if _found.is_empty() or clients == null or face.is_empty() or not _can_offer() or state not in ["line", "off"] \
+	if _found.is_empty() or clients == null or face.is_empty() or not _can_offer() or state != "line" \
 			or _flat(game.focus().global_position, _found.from.stop) > DRIVE_MAX:
 		_call_wait = CALL_RETRY
 		return
@@ -1257,21 +1374,13 @@ func _call(who: String) -> void:
 	_fresh = 1.0
 	_answer = CALL_ANSWER
 	_ring_in = 0.0
-	_off_in = OFF_WAIT
 	clients.called(who)
 
 
 ## имя и внешность пассажира из ride_talks.json: по модели ride_talk узнаёт, кто сел
 func _dress(got: Dictionary) -> void:
-	if got.kind not in ["simple", "hurry"] or _faces.is_empty():
-		return
+	var face := _face(_who_next)
 	var clients := _clients()
-	var list := []
-	for f: Dictionary in _faces: # кого ещё не возил, вдвое чаще
-		list.append(f)
-		if clients and clients.rides(str(f.get("id", ""))) == 0:
-			list.append(f)
-	var face: Dictionary = list.pick_random()
 	var models: Array = face.get("models", [])
 	if models.is_empty():
 		return
@@ -1282,6 +1391,19 @@ func _dress(got: Dictionary) -> void:
 		if clients.look(got.who) > 0:
 			got.model = clients.look(got.who)
 		got.k = clients.price_k(got.who)
+
+
+## кто сядет в этот заказ: решаем до поиска, чтобы место подошло человеку
+func _pick_face(kind: String) -> String:
+	if kind not in ["simple", "hurry"] or _faces.is_empty():
+		return ""
+	var clients := _clients()
+	var list := []
+	for f: Dictionary in _faces: # кого ещё не возил, вдвое чаще
+		list.append(str(f.get("id", "")))
+		if clients and clients.rides(str(f.get("id", ""))) == 0:
+			list.append(str(f.get("id", "")))
+	return list.pick_random()
 
 
 func _ring() -> void:
@@ -1297,11 +1419,13 @@ func _ring() -> void:
 func _can_offer() -> bool:
 	if _driven() == null or _driven().health <= 0.0: # на разбитой новый заказ сорвался бы сразу
 		return false
-	if state in ["line", "off"]:
+	if _carrying() or _on_shift():
+		return false
+	if state == "line":
 		var wanted := game.sys("wanted")
 		return wanted == null or wanted.stars == 0
 	# «за той машиной» кончается неизвестно где
-	return state in ["drive", "bye"] and not _solo and order.kind != "follow" and _flat(game.focus().global_position, order.to.stop) < NEXT_FROM
+	return state in ["drive", "bye"] and order.kind != "follow" and _flat(game.focus().global_position, order.to.stop) < NEXT_FROM
 
 
 ## машина заказа на месте и игрок за рулём
@@ -1342,6 +1466,10 @@ func _pickup() -> void:
 		_call_in = 1.0
 		_id = crew.call_at(order.from.walk, order.kind, order.get("model", 0))
 		if _id > 0: # он сам нашёл край дороги: метка на полосе напротив него
+			var n: Variant = game.sys("people").get_npc(_id)
+			if not order.has("name") and n:
+				order.name = str(PersonMesh.data(n.model).name).get_slice(" ", 0)
+			crew.name_ride(_id, first_name(order))
 			if _level(str(order.get("who", ""))) > 0:
 				crew.befriend(_id)
 			order.from = {stop = crew.stop_at(_id), walk = crew.spot(_id)}
@@ -1377,6 +1505,16 @@ func _drive(dt: float) -> void:
 		return
 	var speed: float = _car.linear_velocity.length()
 	_driven_m += speed * dt
+	var wanted := game.sys("wanted")
+	if wanted and wanted.stars > 0:
+		_alarm("police")
+	elif _car.health <= Car.BLACK_FROM:
+		_alarm("smoke")
+	if _fear != "":
+		_screen(Words.t("Остановись: пассажир хочет выйти"), null)
+		if speed <= SLOW:
+			_flee()
+		return
 	if speed > FAST:
 		_say("fast")
 	if order.kind == "follow":
@@ -1395,9 +1533,9 @@ func _drive(dt: float) -> void:
 		_short = 0.0
 		return
 	if far > DROP_NEAR:
-		_screen(Words.f("Подъезжай ближе, осталось %d м", [ceili(far)]), order.to.stop)
+		_screen(Words.f("Подъезжай ближе, осталось %d м", [ceili(far - DROP_NEAR)]), order.to.stop)
 		_short += dt
-		if _short < STUCK_FOR or far >= STOP_NEAR:
+		if _short < STUCK_FOR:
 			return
 	_say_bye()
 

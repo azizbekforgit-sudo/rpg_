@@ -96,9 +96,10 @@ func can_open() -> bool:
 	return state != null and state.playing() and not (combat and combat.fighting())
 
 
+## P убирает телефон с первого раза; назад по приложению: кнопка «‹»
 func toggle() -> void:
 	if _open:
-		back()
+		close_window()
 	else:
 		open()
 

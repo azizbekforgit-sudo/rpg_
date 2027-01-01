@@ -27,7 +27,8 @@ const PATIENT := 2 ## столько раз стерпит, что толкну�
 const SHAKEN_FOR := 3.0 ## с: приходит в себя; столько же ждём запоздалый испуг от того же случая
 const SCARED := ["Fall", "Flee", "Cower", "HandsUp", "Fight", "Report"]
 const HURT := ["Fall", "Fight"] ## задели его самого; остальной испуг (чужая авария, гудок) проходит молча
-const OUT_GAP := 0.8 ## с между двумя выходящими
+const OUT_GAP := 0.1 ## с между двумя выходящими: оба выходят, пока водитель не тронулся
+const GET_IN := 0.6 ## с у открытой двери, прежде чем сесть
 const CHAT := [16.0, 30.0] ## с между фразами в пути
 const SAY_GAP := 4.0 ## с: чаще не говорит
 const HONEST := 3 ## первые поездки за игру никто не убегает
@@ -45,7 +46,7 @@ const LEAD_TRY := 20.0 ## с: столько ищем ей место на до�
 ## кто заказывает; пусто: любой прохожий этого места. Туристы: пары
 const MODELS := {hurry = [86, 17, 23, 55, 62, 113], drunk = [42, 46, 67, 72, 77, 121], tourists = [[33, 34], [104, 82], [61, 52]], follow = [18, 45, 62, 109, 113]}
 const NOT_RIDERS := ["police", "guard", "medic", "fireman", "taxi", "criminal", "story"]
-const ALWAYS := ["bumped", "hello", "cancel", "thanks", "bad", "run", "sick", "missed", "noticed", "arrived", "here_stop"] ## говорит, даже если только что говорил
+const ALWAYS := ["person", "police", "smoke", "bumped", "hello", "cancel", "thanks", "bad", "run", "sick", "missed", "noticed", "arrived", "here_stop"] ## говорит, даже если только что говорил
 ## повод -> [по-русски, по-узбекски]. Список для чтения: docs/plan7/TEXTS.md
 const LINES := {
 	simple = {
@@ -54,7 +55,9 @@ const LINES := {
 		chat = [["Хорошо едете, спокойно.", "Давно таксуете?", "Навои с каждым годом всё зеленее.", "Музыку можно потише? А, её и нет.", "На базаре дыни уже сладкие.", "Обычно я на автобусе, а сегодня захотелось с комфортом."],
 			["Yaxshi haydaysiz, shoshmasdan.", "Anchadan beri taksidamisiz?", "Navoiy yildan-yilga yashil bo'lyapti.", "Musiqani pasaytirsangiz? E, o'zi yo'q ekan.", "Bozorda qovunlar shirin bo'libdi.", "Odatda avtobusda yuraman, bugun bir maza qilay dedim."]],
 		hit = [["Осторожнее!", "Ой! Я же не дрова!", "Вы на дорогу смотрите?", "Пристегнусь-ка я."], ["Ehtiyot bo'ling!", "Voy! Men o'tin emasman-ku!", "Yo'lga qarayapsizmi?", "Kamarni taqib olay."]],
-		person = [["Вы человека сбили!", "Стойте, там человек!"], ["Odamni urib yubordingiz!", "To'xtang, u yerda odam bor!"]],
+		person = [["Вы человека сбили! Остановите, я выйду!", "Стойте, там человек! Выпустите меня!"], ["Odamni urib yubordingiz! To'xtating, tushaman!", "To'xtang, u yerda odam bor! Meni tushiring!"]],
+		police = [["Что вы натворили? Остановите, я выйду!", "За вами милиция! Выпустите меня!"], ["Nima qilib qo'ydingiz? To'xtating, tushaman!", "Orqangizda militsiya! Meni tushiring!"]],
+		smoke = [["Мы горим! Остановите!", "Из машины дым! Выпустите меня!"], ["Yonyapmiz! To'xtating!", "Mashinadan tutun chiqyapti! Meni tushiring!"]],
 		fast = [["Куда так гоните?", "Потише, я ещё пожить хочу!", "Мы взлетаем?"], ["Qayoqqa shoshyapsiz?", "Sekinroq, hali yashagim bor!", "Uchib ketyapmizmi?"]],
 		late = [["Опоздали. Меня уже ждут.", "Долго едем.", "Пешком было бы быстрее."], ["Kechikdik. Meni kutib qolishdi.", "Uzoq ketyapmiz.", "Piyoda tezroq bo'lardi."]],
 		bumped = [["Осторожнее! Я же тут стою!"], ["Ehtiyot bo'ling! Men shu yerdaman!"]],
@@ -133,6 +136,7 @@ class Ride extends RefCounted:
 	var bothered := 0 ## сколько раз задели или напугали, пока ждал и садился
 	var shaken_until := -INF
 	var friend := false ## знакомый клиент: зовёт по имени и без оплаты не убегает
+	var name := "" ## имя из заказа: под ним говорит от посадки до высадки
 	# пьяный
 	var vel := Vector3.ZERO
 	var sick := 0.0
@@ -192,6 +196,12 @@ func call_at(pos: Vector3, kind := "simple", model := 0) -> int:
 	r.id = r.members[0].id
 	_rides[r.id] = r
 	return r.id
+
+
+## имя из заказа (зовёт taxi.gd): один пассажир, одно имя
+func name_ride(id: int, text: String) -> void:
+	if _rides.has(id):
+		_rides[id].name = text
 
 
 func spot(id: int) -> Vector3:
@@ -289,7 +299,7 @@ func say(id: int, reason: String) -> void:
 		i = (i + 1) % texts.size()
 	r.last[reason] = i
 	r.said_at = _clock
-	hud.say(str(PersonMesh.data(n.model).name).get_slice(" ", 0), texts[i])
+	hud.say(r.name if r.name != "" else str(PersonMesh.data(n.model).name).get_slice(" ", 0), texts[i])
 
 
 ## где машина, за которой едем; null: заказ не такой, она ещё не появилась или уже не нужна
@@ -513,6 +523,7 @@ func _board(r: Ride, dt: float) -> void:
 		if r.walking: # тронулась из-под носа
 			r.walking = false
 			for m: Dictionary in r.members:
+				m.erase("opened")
 				if people.get_npc(m.id).seat < 0:
 					people.stop(m.id)
 		r.wave -= dt
@@ -530,10 +541,16 @@ func _board(r: Ride, dt: float) -> void:
 		if n.seat >= 0:
 			sat += 1
 			continue
-		if _flat(n.pos, m.door) < 0.8 or r.time <= 0.0:
+		if m.has("opened"): # дверь открыта: наклонился и садится
+			if _clock - float(m.opened) >= GET_IN:
+				people.ride(m.id, r.car, m.seat)
+				sat += 1
+		elif _flat(n.pos, m.door) < 0.8 or r.time <= 0.0:
 			_open(r.car, m.seat, r.side)
-			people.ride(m.id, r.car, m.seat)
-			sat += 1
+			m.opened = _clock
+			people.stop(m.id)
+			people.face(m.id, r.car.global_position)
+			people.play(m.id, "sit")
 		elif _calm(n) and not people.moving(m.id): # отвлёкся или застрял: идёт прямо
 			people.move_to(m.id, [m.door], _pace(r))
 	if sat == r.members.size():

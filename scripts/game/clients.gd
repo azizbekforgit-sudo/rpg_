@@ -129,6 +129,17 @@ func ride_done(id: String, stars: int, reason: String, model: int) -> Dictionary
 	return {level = now, up = now > was, lost = was > 0 and now == 0, gift = gift}
 
 
+## клиента сбили: обиделся, больше не звонит
+func hurt(id: String) -> void:
+	var all := _all()
+	if not all.has(id):
+		return
+	all[id].love = 0
+	_keep(all)
+	if _due == id:
+		_due = ""
+
+
 ## кому пора звонить; "" никому. Ничего не меняет
 func due() -> String:
 	return _due if _due != "" and _may(_due) else ""

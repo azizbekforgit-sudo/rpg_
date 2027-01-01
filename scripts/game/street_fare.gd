@@ -92,7 +92,7 @@ func _physics_process(dt: float) -> void:
 		_stand(dt)
 		return
 	var taxi := game.sys("taxi")
-	if taxi and (taxi.state not in ["off", "line"] or not taxi.offer.is_empty()) or not Clients.free_driving(game):
+	if taxi and (taxi.state != "line" or not taxi.offer.is_empty()) or not Clients.free_driving(game):
 		return
 	var car: Object = game.sys("story").driven()
 	if car.linear_velocity.length() < MOVING:
@@ -133,7 +133,7 @@ func _busy() -> bool:
 	var wanted := game.sys("wanted")
 	var jobs := game.sys("jobs")
 	var taxi := game.sys("taxi")
-	return story != null and story.busy() or wanted != null and wanted.stars > 0 or jobs != null and not jobs.job.is_empty() or taxi != null and taxi.state not in ["off", "line"]
+	return story != null and story.busy() or wanted != null and wanted.stars > 0 or jobs != null and not jobs.job.is_empty() or taxi != null and taxi.state != "line"
 
 
 func _spawn(car: Object) -> bool:

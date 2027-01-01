@@ -3,7 +3,7 @@ extends RefCounted
 
 const Words := preload("res://scripts/game/words.gd")
 const Album := preload("res://scripts/life/album.gd")
-const TITLE := "Камера"
+const TITLE := "Камера (скоро)"
 const COLOR := Color(0.35, 0.37, 0.42)
 ## трещина из правого верхнего угла: ломаные в точках поля 332x380
 const CRACKS := [
@@ -45,7 +45,7 @@ func build(phone: Node, box: VBoxContainer) -> void:
 			view.draw_polyline(PackedVector2Array(line), Color(0.85, 0.9, 1.0, 0.75), 2.0, true))
 	box.add_child(view)
 	var column: VBoxContainer = phone.card(box)
-	phone.label(column, Words.t("Камера не работает. Вчера вы разбили телефон"), 22, Color(1.0, 0.45, 0.4), true)
+	phone.label(column, Words.t("Камера: скоро"), 22, Color(1.0, 0.45, 0.4), true)
 	var files := Album.files()
 	if files.is_empty():
 		return

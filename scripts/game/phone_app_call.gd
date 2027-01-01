@@ -17,6 +17,7 @@ var _state := "" ## ring, talk, none
 var _left := 0.0
 var _text := ""
 var _voice: AudioStreamPlayer
+var _last := {} ## кому -> номер прошлого ответа: два раза подряд не повторяется
 
 
 func icon(c: Control) -> void:
@@ -97,7 +98,9 @@ func _answer(phone: Node) -> void:
 		_left = NO_ANSWER
 		phone.refresh()
 		return
-	var pick: int = have.pick_random()
+	var fit := have.filter(func(n: int) -> bool: return n != _last.get(_who, 0))
+	var pick: int = (have if fit.is_empty() else fit).pick_random()
+	_last[_who] = pick
 	if not is_instance_valid(_voice):
 		_voice = AudioStreamPlayer.new()
 		_voice.bus = &"Voice" if AudioServer.get_bus_index(&"Voice") >= 0 else &"Master"

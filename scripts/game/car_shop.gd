@@ -33,6 +33,7 @@ const COLORS := [["Белый", "f2f2f0"], ["Чёрный", "17181b"], ["Сер�
 const PAGES := [["buy", "КУПИТЬ"], ["tune", "УЛУЧШИТЬ"], ["garage", "ГАРАЖ"]]
 const FAR := 26.0 ## м от середины салона: ушёл, окно закрылось
 const Words := preload("res://scripts/game/words.gd")
+const Taxi := preload("res://scripts/game/taxi.gd")
 
 var game: Game
 var _page := "buy"
@@ -159,7 +160,7 @@ func _show(page: String) -> void:
 		_list.remove_child(c)
 		c.queue_free()
 	var economy: Node = game.sys("economy")
-	_head.text = Words.f("Наличные %s · Рейтинг %d", [_sum(economy.money), economy.level()])
+	_head.text = Words.f("Наличные %s · Уровень %d", [_sum(economy.money), economy.level()])
 	for p: Array in PAGES:
 		(_tabs[p[0]] as Button).text = Words.t(p[1])
 	_close.text = Words.t("ЗАКРЫТЬ")
@@ -191,8 +192,8 @@ func _page_buy(economy: Node) -> void:
 		if s.kind in have:
 			right = Words.t("уже ваша")
 		elif economy.level() < s.level:
-			right = Words.f("%s · с рейтинга %d", [_sum(s.price), s.level])
-		var b := _button("%s · %s" % [Words.t(s.title), right], _buy.bind(s))
+			right = Words.f("%s · с уровня %d", [_sum(s.price), s.level])
+		var b := _button("%s · %s · %s" % [Words.t(s.title), right, Words.f("заказы такси ×%s", [str(Taxi.car_k(s.kind)).replace(".", ",")])], _buy.bind(s))
 		b.disabled = s.kind in have or economy.level() < s.level
 		_list.add_child(b)
 

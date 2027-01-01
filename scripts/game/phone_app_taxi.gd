@@ -103,7 +103,7 @@ func _orders(phone: Node, box: VBoxContainer, taxi: Node) -> void:
 		box.add_child(phone.button(Words.t("На линии"), func() -> void:
 			taxi.press_yes()
 			phone.refresh(), GREEN))
-		phone.label(box, Words.t("Не на линии: заказы приходят редко"), 18, GREY, true)
+		phone.label(box, Words.t("Не на линии: заказы не приходят"), 18, GREY, true)
 	elif taxi.state == "line" and taxi.offer.is_empty():
 		phone.label(box, Words.t("Ты на линии: жди заказ"), 22, phone.ACCENT, true)
 		box.add_child(phone.button(Words.t("Уйти с линии"), func() -> void:
@@ -247,7 +247,7 @@ func _profile(phone: Node, box: VBoxContainer, taxi: Node) -> void:
 	if p.list.is_empty():
 		phone.label(column, Words.t("Пока нет оценок"), 22, GREY)
 		return
-	phone.label(column, "★ %.1f" % p.avg, 40, phone.ACCENT)
+	phone.label(column, Words.f("Оценка %s ★", ["%.1f" % p.avg]), 40, phone.ACCENT)
 	phone.label(column, Words.f("Поездок: %d", [p.count]), 20)
 	phone.label(column, Words.f("Заработано: %s сум", [Economy.format_sum(p.earned)]), 20)
 	for i in range(p.list.size() - 1, maxi(-1, p.list.size() - 1 - SHOWN), -1):

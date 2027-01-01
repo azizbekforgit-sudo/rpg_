@@ -1,13 +1,14 @@
 extends RefCounted
-## «Контакты»: два из assets/data/phone.json. Настоящий звонок и ссылки не открываем.
+## «Контакты» из assets/data/phone.json: отвечает сам контакт, подписью. Настоящий звонок не открываем.
 
 const Words := preload("res://scripts/game/words.gd")
 const TITLE := "Контакты"
 const COLOR := Color(0.2, 0.45, 0.85)
 const FILE := "res://assets/data/phone.json"
-const SOON := "Обновление скоро, ждите! Есть идеи? Пишите в Instagram: navoiy.rpg"
+const ANSWERS := ["Алло, Азиз! Я сейчас занят, наберу вечером.", "Привет! Всё нормально. Как такси?", "Слушаю! Заезжай как-нибудь, посидим."]
 
 var _picked := ""
+var _answer := -1
 
 
 func icon(c: Control) -> void:
@@ -44,6 +45,7 @@ func build(phone: Node, box: VBoxContainer) -> void:
 		phone.label(column, str(c.phone), 20, Color(0.66, 0.70, 0.78))
 		column.add_child(phone.button(Words.t("Позвонить"), func() -> void:
 			_picked = str(c.name)
+			_answer = (_answer + 1) % ANSWERS.size()
 			phone.refresh(), Color(0.18, 0.62, 0.32)))
 		if _picked == str(c.name):
-			phone.label(column, Words.t(SOON), 20, phone.ACCENT)
+			phone.label(column, "%s: %s" % [str(c.name), Words.t(ANSWERS[_answer])], 20, phone.ACCENT)

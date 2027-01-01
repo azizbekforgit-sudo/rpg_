@@ -20,7 +20,7 @@ var _own := {} ## пока нет save
 # ---------- чистые функции ----------
 
 static func record(kind: String, color := "") -> Dictionary:
-	return {kind = kind, color = color, horn = 0, up = {engine = 0, brakes = 0, tyres = 0}}
+	return {kind = kind, color = color, horn = 0, up = {engine = 0, brakes = 0, tyres = 0}, health = 100}
 
 
 static func _int(x: Variant, most: int) -> int:
@@ -37,6 +37,7 @@ static func clean(raw: Variant) -> Dictionary:
 		var color: Variant = one.get("color")
 		var r := record(one.kind, color if color is String and Color.html_is_valid(color) else "")
 		r.horn = _int(one.get("horn"), 99)
+		r.health = _int(one.get("health", 100), 100)
 		var up: Variant = one.get("up")
 		if up is Dictionary:
 			for part: String in PARTS:
@@ -103,10 +104,13 @@ func pick(i: int, pos: Vector3, yaw: float) -> Car:
 		old.place(Transform3D(Basis(Vector3.UP, yaw), pos + Vector3(0, old.height, 0)))
 		return old
 	if old:
+		list[now].health = ceili(old.health) # поломки остаются с машиной, гараж не чинит
 		story.own = null
 		cars.remove(old)
 	_data().now = i
 	story.own = make(pos, yaw)
+	if int(list[i].get("health", 100)) < 100:
+		story.own._set_health(float(list[i].health))
 	_keep()
 	return story.own
 
