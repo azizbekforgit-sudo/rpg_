@@ -20,8 +20,8 @@ const CAN_JACK := 15.0
 const BAIL_HOLD := 0.3
 const OUT_TIME := 0.3 ## с: с сиденья на землю
 ## фигура крупнее салона: сидя уменьшаем, иначе локоть торчит сквозь дверь
-const SLIDE_FROM := 7.0 ## м/с: медленнее пробел всегда просто тормоз
-const SLIDE_HOLD := 0.3 ## с: столько занос живёт, пока руль идёт с A на D
+const SLIDE_FROM := 1.0 ## м/с: медленнее (и без газа) пробел просто тормоз. До 25 км/ч это разворот на месте, быстрее занос
+const SLIDE_HOLD := 0.3 ## больше нуля: занос идёт
 const SIT_SCALE := 0.85
 ## Gentra уже и ниже остальных: фигура меньше, ниже и ближе к середине [рост, к середине, вниз] studs
 const SIT_GENTRA := [0.72, 0.5, 0.35]
@@ -744,11 +744,11 @@ func _dark() -> bool:
 
 
 ## пробел: едешь прямо, это резкий стоп; держишь ещё и A или D, это занос.
-## Возвращает, сколько с ещё длится занос: руль переложили через середину, и он не обрывается стопом
-static func slide_time(left: float, hand: bool, turn: float, ms: float, dt: float) -> float:
+## Занос идёт (больше нуля), пока держат пробел: руль прямо уменьшает угол, а не обрывает его стопом
+static func slide_time(left: float, hand: bool, turn: float, ms: float, _dt: float) -> float:
 	if not hand or ms < SLIDE_FROM:
 		return 0.0
-	return SLIDE_HOLD if absf(turn) > 0.25 else maxf(0.0, left - dt)
+	return SLIDE_HOLD if absf(turn) > CarPhysics.DRIFT_STEER or left > 0.0 else 0.0
 
 
 func _drive(p: Node, dt: float) -> void:
@@ -766,11 +766,15 @@ func _drive(p: Node, dt: float) -> void:
 		turn += t.x
 		gas += t.y
 	var hand := Input.is_action_pressed("handbrake")
-	_slide = slide_time(_slide, hand, turn, -_car.global_basis.z.dot(_car.linear_velocity), dt) if Car.INFO[_car.kind].get("drift", false) else 0.0
+	# задом пробел только тормозит; в развороте на месте нос чуть пятится, это не в счёт
+	var fast := _car.linear_velocity.length() if _car.speed > (-SLIDE_FROM if _slide > 0.0 else 0.0) else 0.0
+	if gas > 0.3 and _car.speed > -SLIDE_FROM: # с места: газ крутит машину вокруг передка
+		fast = maxf(fast, SLIDE_FROM)
+	_slide = slide_time(_slide, hand, turn, fast, dt) if Car.INFO[_car.kind].get("drift", false) else 0.0
 	_car.control(gas, turn, hand and _slide <= 0.0)
-	_car.drift = Input.is_action_pressed("drift") or _slide > 0.0
+	_car.drift = _slide > 0.0 or Input.is_action_pressed("drift") and _car.linear_velocity.length() > CarPhysics.DRIFT_FROM * S
 	_car.boosting_wanted = Input.is_action_pressed("boost")
-	if absf(_car.speed) > 2.0:
+	if absf(_car.speed) > 2.0 or _slide > 0.0: # крутится на месте: не застрял
 		_jam = 0.0
 	elif absf(gas) > 0.3:
 		_jam += dt

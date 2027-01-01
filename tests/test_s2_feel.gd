@@ -57,6 +57,34 @@ func test_drift(t: Object) -> void:
 		w[1].free()
 
 
+## план 25: занос поворачивает путь круче, чем руль, и на 70 км/ч держит скорость
+func test_drift_path(t: Object) -> void:
+	var w := await _world()
+	var car := _car(w[1], "taxi", 0.0, 70.0)
+	for i in 60:
+		car.control(1, 1, false)
+		car.drift = true
+		await w[0].physics_frame
+	var v := car.linear_velocity
+	var path := absf(rad_to_deg(atan2(-v.x, -v.z)))
+	t.ok(path > 50.0, "за 1 с путь повернул на %d°" % path)
+	t.ok(v.length() * 3.6 > 60.0, "скорость %d км/ч" % (v.length() * 3.6))
+	w[1].free()
+
+
+## медленно: разворот вокруг передка, машина почти не уезжает
+func test_pivot(t: Object) -> void:
+	var w := await _world()
+	var car := _car(w[1], "taxi", 0.0, 20.0)
+	for i in 90:
+		car.control(1, 1, false)
+		car.drift = true
+		await w[0].physics_frame
+	t.ok(absf(rad_to_deg(car.global_rotation.y)) > 130.0, "за 1,5 с развернулась: %d°" % rad_to_deg(car.global_rotation.y))
+	t.ok(car.global_position.length() < 6.0, "осталась на месте: %.1f м" % car.global_position.length())
+	w[1].free()
+
+
 func test_wall(t: Object) -> void:
 	var w := await _world()
 	_box(w[1], Vector3(1, 6, 300), Transform3D(Basis(), Vector3(8, 3, -100)))

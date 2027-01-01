@@ -81,7 +81,7 @@ func _physics_process(dt: float) -> void:
 		if registry and _hit_cars(car, v, registry, dt):
 			continue
 		var samples: Array = _samples.get_or_add(id, [])
-		samples.append([_clock, v])
+		samples.append([_clock, v - car.physics.drifted / S]) # дуга заноса меняет скорость нарочно: это не удар
 		while _clock - samples[0][0] > 0.8:
 			samples.pop_front()
 		if _clock >= _wall_at.get(id, 0.0):

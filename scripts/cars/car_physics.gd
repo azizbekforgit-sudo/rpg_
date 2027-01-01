@@ -34,14 +34,23 @@ const TURN_GRIP := 0.95 ## какую долю сцепления просит �
 const QUICK := 1.8 ## во сколько раз быстрее руль на месте, чем на QUICK_TO
 const QUICK_TO := 100.0 ## studs/с, около 100 км/ч
 const STRAIGHT := 3.0 ## 1/с: без руля так быстро гаснет случайный поворот кузова
-# ===== занос (Shift): что можно крутить =====
-const DRIFT := 0.72 ## доля сцепления задних колёс: меньше, и зад срывает резче
-const DRIFT_ANGLE := deg_to_rad(38.0) ## на столько нос уходит внутрь поворота при полном руле
-const DRIFT_HOLD := 4.0 ## 1/с: как быстро кузов доворачивается до этого угла
+# ===== занос (пробел + руль, Shift), план 25: что можно крутить =====
+const DRIFT_FOLLOW := 2.2 ## 1/с: путь доворачивается к носу. Больше: круче дуга (при угле 40° это 88° в секунду)
+const DRIFT_ANGLE := deg_to_rad(40.0) ## на столько нос уходит внутрь поворота при полном руле
+const DRIFT_LOW := deg_to_rad(15.0) ## такой угол остаётся, если в заносе поставить руль прямо
+const DRIFT_LOSS := 0.06 ## доля скорости, которая теряется за секунду с полным газом
+const DRIFT_LAZY := 0.2 ## то же без газа
+const DRIFT_BACK := 0.4 ## с: отпустил пробел, за столько путь сходится с носом
+const DRIFT_PULL := 38.0 ## м/с²: сильнее вбок не тянет, поэтому на 100 км/ч и быстрее дуга шире
+const DRIFT_HOLD := 6.0 ## 1/с: как быстро кузов доворачивается до своего угла
 const DRIFT_TURN := 14.0 ## рад/с²: резче этого не доворачивает
 const DRIFT_RATE := 2.6 ## рад/с: быстрее этого в заносе не крутит
-const DRIFT_FROM := 25.0 ## studs/с, около 25 км/ч: медленнее обычная езда
-const DRIFT_KEEP := 0.7 ## при полном газе такая доля потерянной в заносе скорости возвращается
+const DRIFT_FROM := 25.0 ## studs/с, около 25 км/ч: медленнее вместо заноса разворот на месте
+const DRIFT_STEER := 0.25 ## руль отклонён сильнее: это поворот, а не случайность
+const DRIFT_DONE := deg_to_rad(4.0) ## угол меньше: выход закончен
+const PIVOT_RATE := 2.6 ## рад/с: разворот на месте вокруг передка, 180° за 1,3 с
+const PIVOT_STOP := 20.0 ## м/с²: с такой силой передок при этом встаёт
+const DRIFT := 0.72 ## доля сцепления задних колёс, пока машина в заносе не стоит на трёх колёсах
 # ===== полёт с трамплина: что можно крутить =====
 const AIR_G := 12.0 ## м/с²: тяжесть в полёте. На земле остаётся обычная
 const AIR_RISE := 2.0 ## м/с вверх: с такой скоростью оторвалась, значит трамплин. Слабее: кочка или бордюр
@@ -84,6 +93,9 @@ const SOFT := {
 	hill_suv = [1.1, 2.5, 0.30, 0.50], pickup = [1.1, 2.5, 0.30, 0.50],
 }
 
+## кто ведёт машину в этом шаге: колёса; занос целиком; занос вбок, а колёса только вдоль (газ и тормоз)
+enum {LED_NO, LED_ALL, LED_SIDE}
+
 static var _cfg := {}
 
 var car: Car
@@ -102,6 +114,10 @@ var spin := 0.0
 var air := 0.0 ## с: столько передние колёса в воздухе
 var _ramp := false ## в воздух бросил трамплин
 var tossed := false ## подбросили нарочно (прыжок монстра, сюжет): летит с обычной тяжестью
+var drifted := Vector3.ZERO ## м/с: сколько скорости за всё время сменил занос. По ней crash.gd не путает дугу с ударом
+var _side := 0.0 ## занос: 1 вправо, -1 влево, 0 нет
+var _back := 0.0 ## с: до конца выхода из заноса
+var _led := LED_NO
 var _along := 0.0 ## сглаженные ускорения для клевка и крена
 var _across := 0.0
 var _road := {}
@@ -333,6 +349,8 @@ func forget() -> void:
 	_along = 0.0
 	_across = 0.0
 	steer = 0.0
+	_side = 0.0
+	_back = 0.0
 	for tag: String in comp:
 		comp[tag] = 0.0
 
@@ -353,6 +371,17 @@ func road_normal() -> Vector3:
 	for tag: String in hit:
 		sum += hit[tag].normal
 	return sum.normalized() if sum.length() > 0.1 else Vector3.UP
+
+
+## угол между носом и движением, рад: влево больше нуля. Медленнее 2 м/с: 0
+func slip_angle() -> float:
+	var v := car.linear_velocity
+	return angle_difference(atan2(-v.x, -v.z), car.global_rotation.y) if Vector2(v.x, v.z).length() > 2.0 else 0.0
+
+
+## занос, выход из него или разворот на месте
+func drifting() -> bool:
+	return _side != 0.0
 
 
 ## на сколько кузов ниже обычного над дорогой, м
@@ -418,7 +447,7 @@ func cast(dt: float, exclude: Array[RID], round_wheel := true) -> void:
 func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 	dt = minf(dt, 1.0 / 30.0)
 	var easy: bool = input.get("easy", false)
-	var c := _for_player() if easy and not input.get("drift", false) else cfg
+	var c := _for_player() if easy else cfg
 	var up := car.global_basis.y
 	var look := -car.global_basis.z
 	var mass := car.mass
@@ -436,8 +465,8 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 	if input.get("steer", 0.0) == 0.0 and grounded() >= 3 and calm_left <= 0.0 and not input.get("drift", false):
 		car.angular_velocity.y *= exp(-(EASY_STRAIGHT if easy else STRAIGHT) * dt)
 
-	if input.get("drift", false):
-		_drift(input.get("steer", 0.0), dt)
+	var pull := _drift(input, forward, dt)
+	drifted += pull * dt
 
 	cast(dt, exclude, true)
 	_fly(dt)
@@ -468,26 +497,26 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 		var right := ahead.cross(normal)
 		var v := _velocity_at(origin) / U.STUD
 		var hold := load_hold(force / (mass * G / 4.0))
-		var a := wheel_accel(c, front, input, forward, v.dot(ahead), v.dot(right), dt, hold, soft)
+		var a := [0.0, 0.0]
+		if _led != LED_ALL:
+			a = wheel_accel(c, front, input, forward, v.dot(ahead), v.dot(right) if _led == LED_NO else 0.0, dt, hold, soft)
 		along += a[0] / 4.0
 		across += a[1] / 4.0
 		on_ground += 1
 		var contact: Vector3 = origin - up * (c.rest * U.STUD + car.wheels[tag].radius - comp[tag] * U.STUD)
 		var height := (com - contact).dot(up)
-		car.apply_impulse((right * a[1] + ahead * a[0]) * U.STUD * mass / 4.0 * dt, contact + up * height * 0.75 - car.global_position)
+		var shove: Vector3 = (right * a[1] + ahead * a[0]) * U.STUD * mass / 4.0
+		if _led != LED_NO: # боковую силу даёт занос: по колёсам поровну, поэтому кузов кренится как от шин
+			shove += pull * mass / grounded()
+			along += pull.dot(look) / U.STUD / grounded()
+			across += pull.dot(car.global_basis.x) / U.STUD / grounded()
+		car.apply_impulse(shove * dt, contact + up * height * 0.75 - car.global_position)
 		lowest = height / U.STUD
-
-	# в заносе колёса едут боком и съедают скорость: газ возвращает её вдоль движения
-	if input.get("drift", false) and on_ground >= 3:
-		var way := car.linear_velocity.slide(road_normal())
-		if way.length() > DRIFT_FROM * U.STUD:
-			var lost := maxf(0.0, -(car.global_basis.x * across).dot(way.normalized()))
-			car.apply_central_impulse(way.normalized() * lost * DRIFT_KEEP * maxf(0.0, input.get("throttle", 0.0)) * U.STUD * mass * dt)
 
 	# клевок и крен: добавляем момент до нужного наклона
 	var k := 1.0 - exp(-dt / LEAN_TIME)
 	_along = lerpf(_along, clampf(along, -c.brake, c.brake), k)
-	_across = lerpf(_across, across, k)
+	_across = lerpf(_across, clampf(across, -c.gripFront, c.gripFront) if _led != LED_NO else across, k)
 	if on_ground >= 3:
 		var arm := lowest * 0.25
 		var pitch := lean_arm(c, _wheelbase / 2.0, c.brake, DIVE, G, 1.0) - arm
@@ -496,16 +525,70 @@ func step(input: Dictionary, dt: float, exclude: Array[RID]) -> void:
 		car.apply_torque_impulse((-up).cross(push) * mass * dt * U.STUD * U.STUD)
 
 
-## занос: руль задаёт угол между носом и движением, кузов сам доворачивается до него и дальше не уходит
-func _drift(input_steer: float, dt: float) -> void:
-	var v := car.linear_velocity
-	if grounded() < 3 or Vector2(v.x, v.z).length() < DRIFT_FROM * U.STUD or v.dot(-car.global_basis.z) < 0.0:
-		return
-	var nose := angle_difference(atan2(-v.x, -v.z), car.global_rotation.y) # влево больше нуля
-	# сама скорость тоже поворачивает: боковая сила колёс, делённая на скорость. Без этого угол отставал бы
-	var turning := -_across * cos(nose) * U.STUD / v.length()
-	var want := clampf(turning + (-input_steer * DRIFT_ANGLE - nose) * DRIFT_HOLD, -DRIFT_RATE, DRIFT_RATE)
+## угол носа к движению, который просит руль: в сторону заноса до DRIFT_ANGLE, прямо DRIFT_LOW. Влево больше нуля
+static func drift_goal(side: float, input_steer: float) -> float:
+	return -side * lerpf(DRIFT_LOW, DRIFT_ANGLE, clampf(input_steer * side, 0.0, 1.0))
+
+
+## занос как в Most Wanted: нос уходит внутрь поворота, путь доворачивается за носом, скорость почти не теряется.
+## Отпустил пробел: за DRIFT_BACK путь сходится с носом. Возвращает, как занос меняет скорость (м/с²);
+## шины в это время вбок не тянут, иначе они съедали треть скорости, а путь почти не поворачивали
+func _drift(input: Dictionary, forward: float, dt: float) -> Vector3:
+	_led = LED_NO
+	var turn: float = input.get("steer", 0.0)
+	var on: bool = input.get("drift", false)
+	if on:
+		if absf(turn) > DRIFT_STEER: # переложил руль: занос идёт в другую сторону
+			_side = signf(turn)
+		_back = DRIFT_BACK
+	else:
+		_back -= dt
+		if _back < -DRIFT_BACK:
+			_side = 0.0
+	if _side == 0.0 or grounded() < 3:
+		return Vector3.ZERO
+	var road := road_normal()
+	var v := car.linear_velocity.slide(road)
+	var speed := v.length()
+	var gas: float = input.get("throttle", 0.0)
+	if speed < DRIFT_FROM * U.STUD:
+		if on:
+			return _pivot(v, turn, gas, dt)
+		_side = 0.0 # медленно шины справятся сами
+		return Vector3.ZERO
+	if forward < 0.0: # уже едет задом: нос за движением не догнать
+		return Vector3.ZERO
+	var nose := slip_angle()
+	var most := DRIFT_PULL / speed
+	var rate := 0.0 # рад/с: как быстро поворачивает путь
+	if on:
+		_led = LED_SIDE if gas < 0.0 else LED_ALL
+		rate = clampf(nose * DRIFT_FOLLOW, -most, most)
+		var want := clampf(rate + (drift_goal(_side, turn) - nose) * DRIFT_HOLD, -DRIFT_RATE, DRIFT_RATE)
+		car.angular_velocity.y = move_toward(car.angular_velocity.y, want, DRIFT_TURN * dt)
+	else:
+		if _back <= 0.0 and absf(nose) < DRIFT_DONE:
+			_side = 0.0
+			return Vector3.ZERO
+		_led = LED_SIDE
+		rate = clampf(nose / maxf(_back, dt), -most, most)
+		if turn != 0.0: # руль ещё держат: дальше обычный поворот. Прямо: вращение уже гасит EASY_STRAIGHT
+			car.angular_velocity.y = move_toward(car.angular_velocity.y, -forward * tan(steer) / _wheelbase, DRIFT_TURN * dt)
+	var lost := 0.0
+	if on and input.get("boost", 0.0) <= 0.0:
+		lost = lerpf(DRIFT_LAZY, DRIFT_LOSS, clampf(gas, 0.0, 1.0))
+	return (v.rotated(road, rate * dt) * (1.0 - lost * dt) - v) / dt
+
+
+## медленно: передок встаёт, зад обходит вокруг него. Без газа только пока машина катится
+func _pivot(v: Vector3, turn: float, gas: float, dt: float) -> Vector3:
+	_led = LED_ALL
+	var from_nose: Vector3 = car.global_basis.z * absf(car.wheels.FL.base.z) # от передней оси к середине машины
+	var rolls := (v - (Vector3.UP * car.angular_velocity.y).cross(from_nose)).length() > 1.0
+	var want := -turn * PIVOT_RATE if gas > 0.0 and _share > 0.0 or rolls else 0.0
 	car.angular_velocity.y = move_toward(car.angular_velocity.y, want, DRIFT_TURN * dt)
+	var goal := (Vector3.UP * car.angular_velocity.y).cross(from_nose)
+	return (goal - v).limit_length(PIVOT_STOP * dt) / dt
 
 
 ## полёт: тяжесть игры большая ради езды и прыжка, с ней с трамплина падаешь камнем.

@@ -94,6 +94,7 @@ const WEAK := 0.7 ## доля разгона при чёрном дыме
 const LIMP := 0.45 ## доля разгона у разбитой, если за рулём игрок: доехать до ремонта
 const LIMP_SPEED := 45.0 / 3.6 ## м/с: быстрее разбитая не едет
 # ====================================
+const DRIFT_SMOKE := deg_to_rad(12.0) ## занос на такой угол и больше: дым из-под задних колёс
 const ANIM_DIST := 34.0 ## м: дальше колёса не считаем (AnimDist 120 studs)
 
 static var _parts := {}
@@ -114,6 +115,7 @@ var only_player := false ## машина сюжета: вредят ей тол�
 var ram := 0.0 ## км/ч: столько прибавляется к удару по машине сюжета (в погоне едут рядом, и таран сам по себе слабый)
 var moved := false ## скорость или место сменили нарочно: crash.gd не примет рывок за удар о стену
 var _steady := 0.0 ## с: ещё держим пределы SPIN, TILT, HOP
+var _tyre_smoke: Array = [] ## дым задних колёс, делается при первом заносе
 var _asked_smoke := 0 ## дым по сюжету: 0 нет, 1 белый, 2 чёрный
 var speed: float: ## м/с вперёд
 	get: return linear_velocity.dot(-global_basis.z) if is_inside_tree() else 0.0
@@ -547,6 +549,7 @@ func launch(kmh: float) -> void:
 ## встать на месте как вкопанная. Оживает от wake, launch или удара
 func halt() -> void:
 	_still()
+	_smoke_tyres(false)
 	freeze = true
 
 
@@ -691,10 +694,24 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	if freeze:
 		return
+	_smoke_tyres(driver == "player" and physics.drifting() and physics.grounded() >= 3 and absf(physics.slip_angle()) > DRIFT_SMOKE)
 	var cam := get_viewport().get_camera_3d()
 	if cam and driver != "player" and cam.global_position.distance_to(global_position) > ANIM_DIST:
 		return
 	physics.animate(steer_now if driver != "" else 0.0, dt)
+
+
+func _smoke_tyres(on: bool) -> void:
+	if on and _tyre_smoke.is_empty():
+		for tag: String in ["RL", "RR"]:
+			var w: Dictionary = wheels[tag]
+			var p := CarExtras.puffs(Color(0.9, 0.9, 0.9, 0.3), 14, 0.9, 0.28, 1.2, false)
+			p.position = w.base + Vector3(0, -w.radius * 0.7, w.radius)
+			add_child(p)
+			_tyre_smoke.append(p)
+	for p: CPUParticles3D in _tyre_smoke:
+		if p.emitting != on:
+			p.emitting = on
 
 
 ## R: поставить на колёса
