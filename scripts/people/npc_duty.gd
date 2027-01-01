@@ -6,7 +6,11 @@ const SIGHT := 40.0
 const LOOK_EVERY := 0.3
 const ARREST_DIST := 2.0
 const ARREST_TIME := 1.5
-const ARREST_SPEED := 4.0 * U.STUD
+const ARREST_SPEED := 4.0 * U.STUD ## м/с: машина медленнее этого
+const WALK_SPEED := 5.0 ## м/с: пешего догнал и держит, даже если тот идёт шагом; бегом вырвется
+const HOLD_DIST := 3.0 ## м: схватил и не отпускает, пока цель не дальше
+const SHOUT_EVERY := 6.0 ## с между выкриками в погоне
+const SHOUT_DIST := 25.0
 const CAR_AFTER := 5.0 ## с пешей погони за машиной, потом вызываем машину
 const SEARCH_POINTS := 3
 const NEW_PLACE := 15.0 ## м
@@ -84,7 +88,13 @@ static func _police(b: Object, n: Variant, d: Dictionary, dt: float, task: Dicti
 			b.finish_task(n)
 			return "done"
 		return ""
-	if (after_player and b.stars() == 0) or (not after_player and b.actor_down(target)):
+	if task.has("back"): # игрок уехал: к своей машине, дальше погонит она
+		if _flat(n.pos, task.back) > 3.0 and not b.moving(n):
+			_go(b, n, task.back, b.run_speed(n))
+		return ""
+	# warn: на игрока жалуются, но розыска нет: подойдёт и предупредит
+	var warn: bool = task.get("warn", false) and b.stars() == 0
+	if (after_player and b.stars() == 0 and not warn) or b.actor_down(target) or (warn and b.now() - n.state_since > 90):
 		b.finish_task(n)
 		return "done"
 	var pos: Variant = b.actor_pos(target)
@@ -100,6 +110,9 @@ static func _police(b: Object, n: Variant, d: Dictionary, dt: float, task: Dicti
 			d.prev_at = b.now()
 			if after_player and b.wanted:
 				b.wanted.seen(pos)
+			if not warn and b.now() >= d.get("shout_at", 0.0) and _flat(n.pos, pos) <= SHOUT_DIST:
+				d.shout_at = b.now() + SHOUT_EVERY
+				b.say(n, "stop") # «Стой! Милиция!»
 	if d.visible and pos != null:
 		var ride: Dictionary = b.car_of(target, n) if after_player else {}
 		var goal: Vector3 = ride.door if not ride.is_empty() else pos
@@ -113,10 +126,21 @@ static func _police(b: Object, n: Variant, d: Dictionary, dt: float, task: Dicti
 					b.wanted.car(pos)
 		else:
 			d.in_car = 0.0
-		if gap <= ARREST_DIST:
-			b.stop(n)
-			var speed: float = ride.speed if not ride.is_empty() else d.get("speed", INF)
-			d.still = d.still + dt if speed < ARREST_SPEED else 0.0
+		if gap <= (ARREST_DIST if d.still <= 0.0 else HOLD_DIST):
+			var on_foot: bool = ride.is_empty()
+			var speed: float = d.get("speed", INF) if on_foot else ride.speed
+			if warn:
+				b.stop(n)
+				if on_foot or speed < ARREST_SPEED:
+					b.warn(n)
+					b.finish_task(n)
+					return "done"
+				return ""
+			if on_foot and speed > ARREST_SPEED and gap > 1.0: # идёт: держится рядом
+				b.move(n, [goal], b.run_speed(n))
+			else:
+				b.stop(n)
+			d.still = d.still + dt if speed < (WALK_SPEED if on_foot else ARREST_SPEED) else 0.0
 			if d.still >= ARREST_TIME:
 				if not ride.is_empty():
 					b.eject(ride.car)
@@ -133,7 +157,7 @@ static func _police(b: Object, n: Variant, d: Dictionary, dt: float, task: Dicti
 		return ""
 	# не видит: к последнему виденному месту и три точки рядом
 	d.still = 0.0
-	var last: Variant = b.wanted.last_seen() if after_player and b.wanted else d.get("prev", task.pos)
+	var last: Variant = b.wanted.last_seen() if after_player and b.wanted and not warn else d.get("prev", task.pos)
 	if last == null:
 		b.finish_task(n)
 		return "done"

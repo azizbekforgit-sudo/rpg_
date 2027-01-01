@@ -16,7 +16,10 @@ const SIGHT := 40.0
 const CAR_SIGHT := 60.0 ## м: патрульная машина видит дальше
 const CAR_MOVED := 8.0 ## м: цель сдвинулась на столько, путь строим заново
 const CAR_SEARCH := [30.0, 60.0] ## м: потеряла и ищет вокруг последнего места
-const CREW_OUT := 25.0 ## м: ближе экипаж выходит, если игрок пеший или почти стоит
+const CAR_STOP := 15.0 ## м: ближе патруль встаёт, если игрок пеший или почти стоит
+const CAR_PASS := 40.0 ## м: ближе дороги не подводят: встаёт, как только начала удаляться
+const CREW_OUT := 60.0 ## м: ближе экипаж выходит из вставшей машины, если видит игрока
+const CREW_IN := 6.0 ## м от машины: экипаж уже может сесть
 const CREW_OUT_SPEED := 4.0 ## м/с
 const CREW_BACK := 40.0 ## м: игрок уехал дальше, машина снова гонится
 const MAX_CHASERS := 6 ## пеших полицейских разом
@@ -31,6 +34,8 @@ const CAR_GAP := 15.0
 const STORY_GAP := 3.0
 const RETARGET := 3.0
 const FREE := ["Walk", "Job", "Duty", "Watch"]
+const PLAYER := 0 ## «кого искать» в вызове: игрок. Номера жителей с единицы, -1 неизвестно кто
+const DOOR_SIDE := 1.9 ## м от середины машины: выходят к тротуару, а не на дорогу
 
 var game: Game
 var stars: int:
@@ -45,6 +50,8 @@ var _slow := 0.0
 var _tasks := {} ## npc id -> {type, player, npc, pos}
 var _cars := {} ## id машины потока -> вышли ли
 var _goals := {} ## id машины -> последнее известное место, к которому едет
+var _near := {} ## id машины -> сколько было до игрока секунду назад
+var _crews := {} ## id машины -> [номера вышедших]
 var _calls: Array = []
 var _medics := {} ## npc id лежачего -> {pos, at, sent, car (номер машины скорой, -1 нет, -2 не звали), car_at}
 var _dangers: Array = []
@@ -207,6 +214,7 @@ func witness(npc_id: int, stat: String, s: Dictionary) -> void:
 		_assign(npc_id, {type = "police", player = false, npc = int(s.get("source", -1)), pos = s.pos})
 
 
+## offender: кого описал свидетель: номер жителя, PLAYER или -1
 func call_service(service: String, pos: Vector3, offender: int = -1) -> bool:
 	if service == "102":
 		var chapter := game.sys("story")
@@ -291,7 +299,7 @@ func map_marks() -> Array:
 		for id: Variant in _cars:
 			var info: Dictionary = traffic.get_car(id)
 			if not info.is_empty():
-				out.append({text = "П", pos = info.pos, color = Color(0.35, 0.59, 1.0)})
+				out.append({icon = "police", text = "П", pos = info.pos, color = Color(0.35, 0.59, 1.0)})
 	return out
 
 
@@ -354,15 +362,12 @@ func _dismiss_cars() -> void:
 			traffic.dismiss(id)
 	_cars.clear()
 	_goals.clear()
+	_near.clear()
+	_crews.clear()
 
 
 func _end_story() -> void:
-	var traffic := game.sys("traffic") if game else null
-	if traffic:
-		for id: Variant in _cars:
-			traffic.remove(id)
-	_cars.clear()
-	_goals.clear()
+	_dismiss_cars()
 	_plan = {}
 	if game:
 		_drop_tasks()
@@ -473,6 +478,46 @@ func _story_police() -> void:
 		_dispatch_car(pos)
 
 
+func _forget_car(id: int) -> void:
+	_cars.erase(id)
+	_goals.erase(id)
+	_near.erase(id)
+	_crews.erase(id)
+
+
+## экипаж на улице. Игрок уехал: бегут к машине, садятся и гонятся снова. true: машина пока стоит
+func _crew_waits(id: int, info: Dictionary, here: Vector3) -> bool:
+	var crew: Array = _crews.get(id, []).filter(func(npc: int) -> bool: return _tasks.has(npc))
+	_crews[id] = crew
+	if crew.is_empty(): # садиться некому
+		game.sys("traffic").dismiss(id)
+		_forget_car(id)
+		return true
+	var gone: bool = not _catchable() and info.pos.distance_to(here) > CREW_BACK
+	for npc: int in crew:
+		if gone:
+			_tasks[npc].back = info.pos
+		else:
+			_tasks[npc].erase("back")
+	if not gone or not crew.all(func(npc: int) -> bool: return _npc(npc).get("pos", Vector3.INF).distance_to(info.pos) < CREW_IN):
+		return true
+	for npc: int in crew:
+		game.sys("people").despawn(npc)
+	_crews.erase(id)
+	_cars[id] = false
+	_goals.erase(id)
+	return false
+
+
+## где встают вышедшие: у правого борта, со стороны тротуара
+static func _doors(info: Dictionary) -> Array:
+	var look: Vector3 = info.get("look", Vector3.FORWARD)
+	look.y = 0.0
+	look = look.normalized()
+	var side: Vector3 = info.pos + look.cross(Vector3.UP) * DOOR_SIDE
+	return [side + look * 0.8, side - look * 0.8]
+
+
 ## патрули вне миссий, раз в секунду: видят игрока, едут за ним; потеряли, едут к последнему месту и ищут вокруг
 func _patrol() -> void:
 	var traffic := game.sys("traffic")
@@ -488,11 +533,14 @@ func _patrol() -> void:
 			seen(here)
 		if info.arrived:
 			_on_spot()
-		if _cars[id]: # экипаж вышел
-			if info.pos.distance_to(here) < CREW_BACK:
-				continue
-			_cars[id] = false
-			_goals.erase(id)
+		if _cars[id] and _crew_waits(id, info, here): # экипаж вышел
+			continue
+		var dist: float = info.pos.distance_to(here)
+		var away: bool = dist > _near.get(id, INF)
+		_near[id] = dist
+		if sees and not info.arrived and _catchable() and (dist < CAR_STOP or (dist < CAR_PASS and away)):
+			traffic.halt(id) # мимо не проезжает: дальше выйдет экипаж
+			continue
 		if _rec.last_seen == null:
 			continue
 		var last: Vector3 = _rec.last_seen
@@ -503,8 +551,7 @@ func _patrol() -> void:
 			goal += Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(CAR_SEARCH[0], CAR_SEARCH[1])
 		_goals[id] = last
 		if not traffic.retarget(id, goal) and goal == last: # вызов у потока кончился: пришлём другую
-			_cars.erase(id)
-			_goals.erase(id)
+			_forget_car(id)
 
 
 ## игрок пеший или почти остановился: полиции есть смысл выходить из машины
@@ -542,18 +589,19 @@ func _unload() -> void:
 	for id: int in _cars.keys():
 		var info: Dictionary = traffic.get_car(id)
 		if info.is_empty():
-			_cars.erase(id)
-			_goals.erase(id)
+			_forget_car(id)
 		elif info.arrived and not _cars[id]:
 			if _plan.is_empty() and not (_catchable() and info.pos.distance_to(game.focus().global_position) < CREW_OUT and _sees(info.pos)):
 				continue
-			_cars[id] = true
 			if stars == 0 or _chasers() >= MAX_CHASERS:
 				continue
+			_cars[id] = true
+			_crews[id] = []
 			var pos: Vector3 = _rec.last_seen if _rec.last_seen != null else info.pos
-			for side: int in [-1, 1]:
-				var npc := _spawn_service("police", info.pos + Vector3(side * 7 * U.STUD, 0, 0))
+			for at: Vector3 in _doors(info):
+				var npc := _spawn_service("police", at)
 				if npc >= 0:
+					_crews[id].append(npc)
 					_assign(npc, {type = "police", player = true, npc = -1, pos = pos})
 
 
@@ -591,9 +639,12 @@ func _step() -> void:
 	_want_police()
 	for i in range(_calls.size() - 1, -1, -1):
 		var c: Dictionary = _calls[i]
+		if c.npc == PLAYER and stars > 0: # за ним уже гонятся
+			_calls.remove_at(i)
+			continue
 		var list := _units("cop", "police", c.pos, 1)
 		if not list.is_empty():
-			_assign(list[0], {type = "police", player = false, npc = c.npc, pos = c.pos})
+			_assign(list[0], {type = "police", player = c.npc == PLAYER, npc = c.npc, pos = c.pos, warn = c.npc == PLAYER})
 			_calls.remove_at(i)
 		elif _clock - c.at > CALL_TIME:
 			_calls.remove_at(i)
