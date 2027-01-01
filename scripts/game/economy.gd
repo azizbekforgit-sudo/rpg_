@@ -174,7 +174,7 @@ static func shop_check(id: String, near: bool, cash: int, health: float, max_hea
 		return "Сейчас нельзя"
 	if not near:
 		return "Магазин далеко"
-	if health >= max_health:
+	if health >= max_health and id != "water": # воду берут и сытыми
 		return "Вы не голодны"
 	if cash < item.price:
 		return "Не хватает денег"
