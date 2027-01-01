@@ -6,6 +6,10 @@ const SOUND := "res://assets/sounds/npc2/%s_%s_%d.ogg"
 const KEEP := 5 ## столько последних фраз голоса не повторяются
 const Sounds := preload("res://scripts/game/sounds.gd")
 
+## фразы small_talk по голосам: чем отвечают и чем кончают разговор; остальными начинают
+const REPLY := {m1 = [4, 8, 9], m2 = [6, 8], m3 = [4, 9], m4 = [8], m5 = [9], f1 = [5, 8], f2 = [4], f3 = [9]}
+const LAST := {f3 = 8}
+
 static var _data := {}
 static var _last := {} ## голос -> ["повод_n", ...]
 static var _marks: RegEx
@@ -30,6 +34,20 @@ static func clean(text: String) -> String:
 	if _marks == null:
 		_marks = RegEx.create_from_string("\\[[^\\]]*\\]\\s*")
 	return _marks.sub(text, "", true).strip_edges()
+
+
+## номер фразы беседы: part "open", "reply" или "last"
+static func small(voice: String, part: String) -> int:
+	var last: int = LAST.get(voice, 10)
+	var replies: Array = REPLY.get(voice, [])
+	match part:
+		"last":
+			return last
+		"reply":
+			return replies.pick_random() if not replies.is_empty() else 0
+	var recent: Array = _last.get(voice, [])
+	var fit := range(1, 11).filter(func(i: int) -> bool: return i != last and i != 10 and i not in replies and "small_talk_%d" % i not in recent)
+	return fit.pick_random() if not fit.is_empty() else 1
 
 
 ## {uz, ru, file, n, reason, voice, sec}; {} если фраз нет. n > 0: именно эта фраза (погода по времени суток)

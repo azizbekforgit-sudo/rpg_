@@ -1,5 +1,10 @@
 {
 "go": {
+  "brother": [["Uyi shu yoqda. Mo'ljal: {near}.", "Брат живёт вон там. Ориентир: {near}."], ["Akam shu yaqinda turadi, besh daqiqalik yo'l.", "Брат живёт недалеко, минут пять ходу."]],
+  "parents": [["Ota-onam shu yoqda turishadi. Mo'ljal: {near}.", "Родители живут в той стороне. Ориентир: {near}."], ["Ota-onam shu mahallada turishadi, yaqin.", "Родители живут в этой махалле, близко."]],
+  "grandkids": [["O'g'limning uyi shu yoqda. Mo'ljal: {near}.", "Дом сына вон там. Ориентир: {near}."], ["O'g'lim shu yaqinda turadi, sekin yetib olaman.", "Сын живёт рядом, потихоньку дойду."]],
+  "birthday": [["Do'stimning uyi shu yoqda. Mo'ljal: {near}.", "Друг живёт вон там. Ориентир: {near}."], ["Do'stim shu yaqinda turadi, musiqa eshitilib turibdi.", "Друг живёт рядом, уже музыку слышно."]],
+  "letters": [["Keyingi xat shu tomonga. Mo'ljal: {near}.", "Следующее письмо в ту сторону. Ориентир: {near}."], ["Keyingi uy shu yerda, ikki qadam.", "Следующий дом тут, два шага."]],
   "home": [["{place} shu yoqda, ozgina qoldi.", "{place}. Вон в той стороне, чуть-чуть осталось."], ["{place} tomonga ketyapman, oyoqqina yetsa bo'ldi.", "{place}. Туда и иду, лишь бы ноги дошли."], ["{place} uzoq emas, piyoda yaxshi.", "{place}. Недалеко, пешком в самый раз."], ["Hozir boraman-u, choy qo'yaman.", "Сейчас приду и чай поставлю."]],
   "work": [["{place}. O'sha yerda ishim bor.", "{place}. Там у меня работа."], ["{place} tomonga ketyapman, kutib turishibdi.", "{place}. Туда иду, меня уже ждут."], ["{place}ni bilasanmi? Shu yaqinda.", "{place}. Знаешь такое место? Тут рядом."], ["Ish ko'p, kun qisqa, aka!", "Работы много, а день короткий!"]],
   "study": [["{place}. O'sha yerda o'qishadi.", "{place}. Вот там и учатся."], ["{place} tomonga ketyapman.", "{place}. Туда и иду."], ["{place} shu yerdan yaqin, piyoda boraman.", "{place}. Отсюда близко, пешком дойду."], ["O'qigan yutadi, deyishadi-ku!", "Кто учится, тот и выигрывает!"]],
@@ -73,13 +78,19 @@
   "football": [["Futbolga ketyapman, bitta odam yetmayapti!", "На футбол иду, одного игрока не хватает!"], ["Stadionga ketyapman, bugun o'yin bor.", "На стадион иду, сегодня игра."]],
   "swim": [["Basseynga ketyapman, suzib kelay.", "В бассейн иду, поплавать."], ["Suzishga ketyapman, belga foydasi bor.", "На плавание иду, для спины полезно."]],
   "new_car": [["Avtosalonga ketyapman, mashina tanlayman.", "В автосалон иду, машину выбирать."], ["Kredit berishsa, bugun mashina olaman.", "Если кредит дадут, сегодня машину куплю."]],
-  "bus": [["Bekatga ketyapman, avtobus kelib qoladi.", "На остановку иду, скоро автобус."], ["Avtobusga ketyapman, uyim uzoqda.", "На автобус иду, живу далеко."]],
+  "bus": [["Bekatga ketyapman, zora avtobus kelsa.", "На остановку иду, вдруг автобус придёт."], ["Avtobusga ketyapman, uyim uzoqda.", "На автобус иду, живу далеко."]],
   "bus_late": [["Avtobusim ketib qolyapti, kechir!", "Мой автобус уходит, извини!"], ["Bekatga yuguryapman, keyingisi yarim soatdan keyin!", "На остановку бегу, следующий через полчаса!"]],
   "hotel_room": [["Mehmonxonaga ketyapman, dam olay.", "В гостиницу иду, отдохнуть."], ["Kun bo'yi shahar aylandim, endi mehmonxonaga.", "Весь день по городу хожу, теперь в гостиницу."]],
   "letters": [["Xat tarqatyapman, shu uyga ham bor.", "Письма разношу, в этот дом тоже есть."], ["Uylarga ketyapman, sumka to'la xat.", "По домам иду, полная сумка писем."]],
   "home_work": [["Ishdan uyga ketyapman, charchadim.", "С работы домой иду, сил уже нет."], ["Uyga ketyapman, bugungi ish tamom.", "Домой иду, на сегодня работа кончилась."]],
   "home_study": [["O'qishdan uyga ketyapman, dars tugadi.", "С учёбы домой иду, уроки кончились."], ["Uyga ketyapman, uy vazifasi ko'p yana.", "Домой иду, опять уроков много задали."]],
-  "home": [["Uyga ketyapman, ishlarim bitdi.", "Домой иду, дела закончены."], ["Qayerga bo'lardi, uyga!", "Куда ж ещё, домой!"]],
+  "home": [["Uyga ketyapman, ishlarim bitdi.", "Домой иду, дела закончены."], ["Qayerga bo'lardi, uyga!", "Куда ж ещё, домой!"], ["Uyga, bugun ko'p yurdim.", "Домой, находился за сегодня."], ["Uydagilar kutib qolishdi.", "Домашние заждались уже."], ["Uyga boray, serialim boshlanadi.", "Домой, сериал скоро начнётся."], ["Uyga, bir piyola choy ichsam deyman.", "Домой, чаю хочется."]],
+  "home_shift": [["Ikkinchi smenadan uyga ketyapman.", "Со второй смены домой иду."], ["Kombinatdan chiqdim, endi uxlash kerak.", "С комбината вышел, теперь спать."], ["Smena tugadi, oyoqda zo'rg'a turibman.", "Смена кончилась, еле на ногах стою."]],
+  "home_guests": [["Mehmondan qaytyapman, rosa o'tirdik.", "Из гостей иду, хорошо посидели."], ["To'ydan kelyapman, o'yindan charchadim.", "Со свадьбы иду, наплясался."], ["Do'stimnikida o'tirib qolibman, soatga qaramabman.", "У друга засиделся, на часы не смотрел."]],
+  "home_train": [["Poyezddan tushdim, uyga ketyapman.", "С поезда иду, домой."], ["Toshkentdan keldim, yuk og'ir.", "Из Ташкента приехал, сумки тяжёлые."]],
+  "home_drugs": [["Dorixona yopiq ekan, uyga qaytyapman.", "Аптека закрыта, домой возвращаюсь."], ["Dori qidirib chiqdim, kechasi hammasi yopiq.", "За лекарством выходил, ночью всё закрыто."]],
+  "home_taxi": [["Mashinani qo'ydim, uyga piyoda ketyapman.", "Машину поставил, домой пешком."], ["Kun bo'yi rulda edim, oyoqni yozib olay.", "Весь день за рулём, хоть ноги разомну."]],
+  "night_train": [["Tungi poyezdga ketyapman.", "На ночной поезд иду."], ["Poyezdim yarim kechasi, vokzalda kutaman.", "Поезд за полночь, на вокзале подожду."]],
   "home_dinner": [["Uyga ketyapman, ovqat sovib qoladi.", "Домой иду, ужин остынет."], ["Kechki ovqatga shoshyapman, non ham oldim.", "На ужин спешу, вот и хлеб несу."]],
   "home_kid": [["Uyga ketyapmiz, bola charchadi.", "Домой идём, ребёнок устал."], ["Uyga, uxlash vaqti bo'lyapti kichkintoyga.", "Домой, малышу скоро спать."]],
   "brother": [["Akamnikiga ketyapman, ko'rmaganimga bir oy bo'ldi.", "К брату иду, месяц не виделись."], ["Ukam chaqirdi, uyiga ketyapman.", "Братишка позвал, иду к нему домой."]],
@@ -105,5 +116,6 @@
   "stop": [["Avtobusdan tushdim, tiqilinch ekan.", "Прямо с автобуса, тесно там."], ["Bekatdan kelyapman, avtobus kech qoldi.", "С остановки иду, автобус опоздал."]],
   "hotel": [["Mehmonxonadan chiqdim, shaharni ko'ray dedim.", "Из гостиницы иду, хочу город посмотреть."], ["Mehmonxonadaman, uch kunga keldim.", "Живу в гостинице, я тут на три дня."]]
 },
+"cold": [["Sovuq bugun, issiq choy bo'lsa edi.", "Холодно сегодня, горячего чаю бы."], ["Qalin kiyin, shamol suyakdan o'tadi.", "Одевайся теплее, ветер до костей."], ["Qish-da, nima qilardik.", "Зима, что поделаешь."], ["Yangi yil yaqin, archa chiroyli-a?", "Ёлку на площади видел? Красивая!"]],
 "bye": [["Mayli, ko'rishguncha!", "Ладно, до встречи!"], ["Xo'p, men ketdim, sog' bo'l!", "Ну всё, я пойду, будь здоров!"], ["Bo'pti, yo'limdan qolmay.", "Ладно, пойду, а то задержусь."], ["Yaxshi, keyin gaplashamiz!", "Хорошо, потом поговорим!"], ["Omon bo'l, ishlaring o'ngidan kelsin!", "Будь здоров, удачи в делах!"], ["Xayr, uydagilarga salom ayt!", "Пока, домашним привет!"]]
 }

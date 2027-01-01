@@ -234,7 +234,7 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 			d.t += dt
 			if d.t >= d.said * TURN * 2 + d.turn * TURN and d.said < d.lines:
 				d.said += 1
-				b.small_talk(n)
+				b.small_talk(n, "open" if d.turn == 0 else ("last" if d.said >= 2 else "reply"))
 			return "done" if d.t >= d.lines * TURN * 2 else ""
 		"Watch":
 			if _leaving(b, n, d):
@@ -445,6 +445,9 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			finished = d.t >= s.get("time", 3)
 		"say":
 			b.say(n, s.get("line", "hello"))
+			finished = true
+		"tell":
+			b.people.tell(n.id, s.uz, s.ru)
 			finished = true
 		"wait": # ждёт и оглядывается, а не стоит столбом
 			if int(d.t / GLANCE) != int((d.t - dt) / GLANCE):

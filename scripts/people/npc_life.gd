@@ -20,7 +20,7 @@ const WHY := {
 	papers = {kind = "work", tags = ["paper"], hours = [9, 17], who = {official = 2, any = 1.2}, pace = 1.0, item = "case"},
 	repair = {kind = "work", tags = ["craft"], hours = [9, 18], who = {builder = 3, any = 0.8}, pace = 1.0, item = "bag"},
 	lesson = {kind = "study", tags = ["school", "college", "uni"], hours = [7, 15], who = {student = 9}, pace = 1.0, item = "pack"},
-	late_lesson = {kind = "study", tags = ["school", "college", "uni"], hours = [7, 11], who = {student = 6}, pace = 1.3, item = "pack"},
+	late_lesson = {kind = "study", tags = ["school", "college", "uni"], hours = [7, 11], who = {student = 6}, pace = 2.2, item = "pack"},
 	exam = {kind = "study", tags = ["college", "uni"], hours = [8, 15], who = {student = 3}, pace = 1.15, item = "pack"},
 	course = {kind = "study", tags = ["course"], hours = [9, 19], who = {student = 5, official = 0.6, any = 0.5}, pace = 1.05, item = "pack"},
 	fetch_school = {kind = "study", tags = ["school"], hours = [11, 18], who = {pensioner = 1.5, buyer = 1.5, official = 0.8}, pace = 1.1, item = ""},
@@ -51,7 +51,7 @@ const WHY := {
 	date = {kind = "cafe", tags = ["cafe"], hours = [16, 22], who = {pensioner = 0, student = 1.5, any = 0.8}, pace = 1.15, item = "flowers"},
 	stroll = {kind = "park", tags = [], hours = [7, 23], who = {pensioner = 4, tourist = 3, any = 2.5}, pace = 0.8, item = ""},
 	walk_kid = {kind = "park", tags = [], hours = [8, 22], who = {any = 8}, pace = 0.8, item = "", kid = true},
-	jog = {kind = "park", tags = [], hours = [6, 22], who = {athlete = 7, any = 0.1}, pace = 1.3, item = ""},
+	jog = {kind = "park", tags = [], hours = [6, 22], who = {athlete = 7, any = 0.1}, pace = 2.2, item = ""},
 	chess = {kind = "park", tags = [], hours = [9, 21], who = {pensioner = 4, any = 0}, pace = 0.85, item = ""},
 	photo = {kind = "park", tags = [], hours = [8, 21], who = {tourist = 8, student = 0.8, any = 0}, pace = 0.85, item = "pack"},
 	concert = {kind = "park", tags = [], hours = [15, 23], who = {musician = 12, any = 0}, pace = 1.0, item = "case"},
@@ -70,12 +70,18 @@ const WHY := {
 	swim = {kind = "sport", tags = ["pool"], hours = [7, 21], who = {athlete = 4, student = 2, any = 1.5}, pace = 1.05, item = "pack"},
 	new_car = {kind = "salon", tags = [], hours = [9, 19], who = {taxi = 6, student = 0.5, any = 3}, pace = 1.0, item = ""},
 	bus = {kind = "stop", tags = [], hours = [5, 23], who = {any = 1.6}, pace = 1.1, item = ""},
-	bus_late = {kind = "stop", tags = [], hours = [6, 23], who = {student = 1, official = 1, any = 0.6}, pace = 1.3, item = ""},
+	bus_late = {kind = "stop", tags = [], hours = [6, 23], who = {student = 1, official = 1, any = 0.6}, pace = 2.2, item = ""},
 	hotel_room = {kind = "hotel", tags = [], hours = [0, 24], who = {tourist = 9, any = 0.3}, pace = 0.95, item = "pack"},
 	letters = {kind = "home", tags = [], hours = [8, 18], who = {postman = 16, any = 0}, pace = 1.1, item = "pack"},
 	home_work = {kind = "home", tags = [], hours = [16, 23], who = {official = 6, builder = 6, pensioner = 0, student = 0, any = 3}, pace = 1.0, item = "case"},
 	home_study = {kind = "home", tags = [], hours = [12, 20], who = {student = 5, any = 0}, pace = 1.0, item = "pack"},
 	home = {kind = "home", tags = [], hours = [0, 24], who = {any = 2.5}, pace = 0.95, item = ""},
+	home_shift = {kind = "home", tags = [], hours = [22, 6], who = {builder = 4, official = 1, any = 2}, pace = 0.95, item = "case"},
+	home_guests = {kind = "home", tags = [], hours = [21, 4], who = {any = 2}, pace = 0.9, item = ""},
+	home_train = {kind = "home", tags = [], hours = [21, 7], who = {any = 1.2}, pace = 1.0, item = "bags"},
+	home_drugs = {kind = "home", tags = [], hours = [22, 6], who = {pensioner = 2, any = 0.8}, pace = 1.15, item = ""},
+	home_taxi = {kind = "home", tags = [], hours = [22, 6], who = {taxi = 8, any = 0.7}, pace = 1.0, item = ""},
+	night_train = {kind = "station", tags = [], hours = [22, 5], who = {tourist = 4, any = 6}, pace = 1.2, item = "bags"},
 	home_dinner = {kind = "home", tags = [], hours = [18, 22], who = {any = 3}, pace = 1.2, item = "bread"},
 	home_kid = {kind = "home", tags = [], hours = [11, 22], who = {any = 5}, pace = 0.9, item = "", kid = true},
 	brother = {kind = "home", tags = [], hours = [10, 22], who = {any = 1.8}, pace = 1.0, item = "bag"},
@@ -83,6 +89,12 @@ const WHY := {
 	grandkids = {kind = "home", tags = [], hours = [9, 20], who = {pensioner = 3, any = 0}, pace = 0.95, item = "bag"},
 	birthday = {kind = "home", tags = [], hours = [15, 22], who = {any = 1}, pace = 1.1, item = "flowers"},
 }
+## что бывает у приезжего; остальное ему не подходит
+const TOURIST := ["plov", "fruit", "food", "clothes", "medicine", "lunch", "somsa", "tea", "friends", "stroll", "photo", "namoz", "take_train", "night_train", "hotel_room"]
+## чего у этих людей не бывает
+const NOT_FOR := {pensioner = ["late_work", "to_work", "course", "football", "home_shift"], student = ["late_work", "to_work", "home_shift", "home_taxi"]}
+## откуда эти люди не идут: [чем заменить, виды мест]
+const NOT_FROM := {tourist = ["hotel", ["home", "work", "study", "kinder", "bank"]], pensioner = ["home", ["work", "study"]], student = ["study", ["work"]]}
 ## во сколько раз чаще идут сюда утром 6–9, днём 9–17, вечером 17–21, ночью
 const TIME := {
 	work = [4.0, 1.0, 0.2, 0.2], study = [4.0, 1.0, 0.4, 0.0], kinder = [4.0, 1.0, 3.0, 0.0], bazaar = [1.0, 2.0, 0.3, 0.0], shop = [0.6, 1.6, 1.0, 0.3],
@@ -186,6 +198,8 @@ static func weight(why: String, role: String, hour: float, kid := false) -> floa
 	var w: Dictionary = WHY[why]
 	if w.get("kid", false) != kid or not NpcRoles.in_hours(w.hours, hour):
 		return 0.0
+	if (role == "tourist" and why not in TOURIST) or why in NOT_FOR.get(role, []):
+		return 0.0
 	return float(w.who.get(role, w.who.get("any", 0.0))) * TIME[w.kind][period(hour)]
 
 
@@ -195,7 +209,7 @@ static func key(card_: Dictionary) -> String:
 
 
 ## карточка; {} если идти некуда. opts: from: откуда (по умолчанию ближний дом или магазин), taken: {key: true} занятое соседями,
-## least, most: м до цели, toward: точка, мимо которой лучше пройти, show: точка, рядом с которой лучше закончить путь, kid: взрослый с ребёнком, skip: {id цели: true} куда уже не вышло
+## least, most: м до цели, toward: точка, мимо которой лучше пройти, show: точка, рядом с которой лучше закончить путь, kid: взрослый с ребёнком, only: цели одного вида, skip: {id цели: true} куда уже не вышло
 static func card(role: String, stat: String, pos: Vector3, hour: float, rng: RandomNumberGenerator, opts := {}) -> Dictionary:
 	if not ensure():
 		return {}
@@ -203,9 +217,14 @@ static func card(role: String, stat: String, pos: Vector3, hour: float, rng: Ran
 	var from: Dictionary = opts.get("from", {})
 	if from.is_empty():
 		from = _origin(pos, hour, rng)
+	if NOT_FROM.has(role) and from.get("kind", "") in NOT_FROM[role][1]:
+		from = from.duplicate()
+		from.kind = NOT_FROM[role][0]
 	var left := {}
 	var total := 0.0
 	for why: String in WHY:
+		if opts.has("only") and WHY[why].kind != opts.only:
+			continue
 		var w := weight(why, role, hour, kid)
 		if from.get("kind") == WHY[why].kind and WHY[why].kind != "home": # из магазина не идут в магазин
 			w *= 0.1
@@ -272,7 +291,7 @@ static func _pick(w: Dictionary, why: String, from: Dictionary, pos: Vector3, ho
 static func _origin(pos: Vector3, hour: float, rng: RandomNumberGenerator) -> Dictionary:
 	var kinds := ["home", "home", "shop"] if period(hour) != 2 else ["work", "shop", "home"]
 	var first: String = kinds[rng.randi() % kinds.size()]
-	for kind: String in [first, "home", "shop", "stop"]:
+	for kind: String in [first, "home", "shop"]:
 		var got := find(kind, [], pos, AWAY)
 		if not got.is_empty():
 			return got[rng.randi() % mini(got.size(), 4)]
@@ -282,29 +301,48 @@ static func _origin(pos: Vector3, hour: float, rng: RandomNumberGenerator) -> Di
 # ---------------------------------------------------------------- слова по карточке (assets/data/npc_goal_talk.json)
 
 const TALK := "res://assets/data/npc_goal_talk.json"
+const MARK := 150.0 ## м: ориентир у дома, куда идёт
 static var _talk := {}
 
 
-## [uz, ru] с названием места или [], если сказать нечего. part: why, go, from, bye
+## известное место рядом с домом: по нему и объясняют дорогу; {} если нет
+static func landmark(pos: Vector3) -> Dictionary:
+	var best := {}
+	var near := MARK
+	for kind: String in ["shop", "cafe", "park", "study", "clinic", "mosque", "sport"]:
+		var got := find(kind, [], pos, near)
+		if not got.is_empty():
+			best = got[0]
+			near = _flat(best.pos, pos)
+	return best
+
+
+## [uz, ru] с названием места или [], если сказать нечего. part: why, go, from, bye, cold
 static func words(card_: Dictionary, part: String) -> Array:
 	if _talk.is_empty():
 		var got: Variant = JSON.parse_string(FileAccess.get_file_as_string(TALK)) if FileAccess.file_exists(TALK) else null
 		_talk = got if got is Dictionary else {go = {}, why = {}, from = {}, bye = []}
 	var place: Dictionary = card_.get("goal", {})
 	var rows: Array = []
+	var near := {}
 	match part:
 		"why":
 			rows = _talk.why.get(card_.get("why", ""), [])
 		"go": # тут важно название места
-			rows = _talk.go.get(place.get("kind", ""), []).filter(func(r: Array) -> bool: return "{place}" in r[0])
+			var why: String = card_.get("why", "")
+			if why != place.get("kind", "") and _talk.go.has(why): # к родне и с письмами: чей дом и где он
+				near = landmark(place.pos)
+				rows = _talk.go[why].filter(func(r: Array) -> bool: return ("{near}" in r[0]) != near.is_empty())
+			else:
+				rows = _talk.go.get(place.get("kind", ""), []).filter(func(r: Array) -> bool: return "{place}" in r[0])
 		"from":
 			if card_.from.kind == place.kind: # из дома домой: лучше про погоду
 				return []
 			place = card_.from
 			rows = _talk.from.get(place.get("kind", ""), [])
-		"bye":
-			rows = _talk.bye
+		"bye", "cold":
+			rows = _talk.get(part, [])
 	if rows.is_empty():
 		return []
 	var row: Array = rows.pick_random()
-	return [str(row[0]).replace("{place}", place.get("uz", "")), str(row[1]).replace("{place}", place.get("ru", ""))]
+	return [str(row[0]).replace("{place}", place.get("uz", "")).replace("{near}", near.get("uz", "")), str(row[1]).replace("{place}", place.get("ru", "")).replace("{near}", near.get("ru", ""))]

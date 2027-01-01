@@ -17,6 +17,9 @@ const CRASH_DV := 4.0 ## м/с: слабее не авария
 
 var game: Game
 var people: Node
+const HORN_FAR := 25.0 ## м: дальше гудок не про них
+const HORN_NEAR := 14.0
+
 var _queue: Array = [] ## [{at, fn}]
 var _next := {} ## повод -> не раньше этого времени
 var _phoned := {} ## id -> когда можно снова
@@ -67,7 +70,7 @@ func _on_car_crashed(car: Car, _other: Object, _zone: String, dv: float) -> void
 func _around(pos: Vector3, r: float) -> Array:
 	var brain: Node = game.sys("brain")
 	return people.near(pos, r).filter(func(n: Variant) -> bool:
-		return n.seat < 0 and not n.story and n.hp > 0 and n.state in CALM and not (brain and brain.is_held(n)))
+		return n.seat < 0 and not n.story and n.hp > 0 and n.state in CALM and not _on_duty(n) and not (brain and brain.is_held(n)))
 
 
 func _later(sec: float, fn: Callable) -> void:
@@ -94,7 +97,12 @@ func _see(reason: String, pos: Vector3) -> void:
 
 func _calm(id: int) -> bool:
 	var n: Variant = people.get_npc(id)
-	return n != null and n.seat < 0 and n.hp > 0 and n.state in CALM
+	return n != null and n.seat < 0 and n.hp > 0 and n.state in CALM and not _on_duty(n)
+
+
+## милиционер только что гнался или задерживал: не до разговоров
+func _on_duty(n: Variant) -> bool:
+	return n.stat == "cop" and n.afraid_until > people.now()
 
 
 ## авария: поворачиваются, каждый третий снимает на телефон, через 10 с расходятся
@@ -131,6 +139,8 @@ func _physics_process(dt: float) -> void:
 			car.crashed.connect(_on_car_crashed)
 	if car:
 		_red_run(car)
+		if InputMap.has_action("horn") and Input.is_action_just_pressed("horn"):
+			_horn(car)
 	_tick += dt
 	if _tick < 0.5:
 		return
@@ -149,6 +159,22 @@ func _physics_process(dt: float) -> void:
 	_taxi(car, passed, now)
 
 
+## гудок: кто на дороге перед машиной, убегает на тротуар и ругается; кто рядом, оборачивается
+func _horn(car: Car) -> void:
+	var brain: Node = game.sys("brain")
+	var at := car.global_position
+	var look := -car.global_basis.z
+	for n: Variant in _around(at, HORN_FAR):
+		var to: Vector3 = n.pos - at
+		if FootGraph.on_road(n.pos) and to.dot(look) > 0.0:
+			if brain and not n.follows:
+				brain.force(n.id, "Argue", {pos = at, enemy = {kind = "player", id = 1}, duration = 2.0})
+		elif to.length() < HORN_NEAR and n.bench == null:
+			var id: int = n.id
+			people.look_at_point(id, at)
+			_later(2.0, func() -> void: people.look_at_point(id))
+
+
 ## кто достал телефон без дела, тот по нему говорит
 func _on_phone(pos: Vector3, now: float) -> void:
 	for n: Variant in _around(pos, SEE):
@@ -158,8 +184,10 @@ func _on_phone(pos: Vector3, now: float) -> void:
 			return
 
 
-## n фразы по времени суток: 1 жара, 2 вечер, 3 ночь, 4 утро
+## n фразы по времени суток: 1 жара, 2 вечер, 3 ночь, 4 утро; 0: зимой днём и ночью такой фразы нет
 static func sky(hour: float) -> int:
+	if WorldLook.winter() and not (hour >= 5.0 and hour < 10.0) and not (hour >= 17.0 and hour < 21.0):
+		return 0
 	if hour >= 5.0 and hour < 10.0:
 		return 4
 	if hour >= 10.0 and hour < 17.0:
@@ -168,7 +196,7 @@ static func sky(hour: float) -> int:
 
 
 func _weather(pos: Vector3, now: float) -> void:
-	if now < _next.weather:
+	if now < _next.weather or sky(people.hour()) == 0:
 		return
 	var list := _around(pos, 15.0).filter(func(n: Variant) -> bool: return n.state != "Talk")
 	if list.is_empty():
@@ -186,7 +214,9 @@ func _taxi(car: Car, dt: float, now: float) -> void:
 	_stood = _stood + dt if absf(car.speed) < 0.5 else 0.0
 	if _greeted or _stood < TAXI_WAIT or now < _next.get("hello_taxi", 0.0):
 		return
-	var list := _around(car.global_position, TAXI_REACH)
+	var fare: Node = game.sys("street_fare") # просит отвезти только тот, кого можно посадить
+	var who: int = fare.waiting().get("id", 0) if fare else 0
+	var list := _around(car.global_position, TAXI_REACH).filter(func(n: Variant) -> bool: return n.id == who)
 	if list.is_empty():
 		return
 	if people.speak(list[0].id, "hello_taxi"):

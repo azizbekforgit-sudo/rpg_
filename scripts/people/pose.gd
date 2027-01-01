@@ -79,6 +79,9 @@ static func _act(f: Dictionary, anim: String, t: float) -> float:
 			_arms(f, 45 + sin(t * 3) * 18, 60 + sin(t * 3) * 18, 30, 45)
 		"phone":
 			f.RightShoulder = Vector3(45, 0, 8); f.RightElbow = Vector3(130, 0, 0); f.Neck = Vector3(-4, 0, -10)
+		"listen": # слушает и кивает
+			_arms(f, 4, 4, 12, 12)
+			f.Neck = Vector3(-4 + maxf(0.0, sin(t * 1.7)) * sin(t * 6) * 6, 0, 0)
 		"watch": # смотрит на часы
 			f.LeftShoulder = Vector3(48, 0, -14); f.LeftElbow = Vector3(88, 0, 0); f.Neck = Vector3(-22, 8, 0)
 		"look": # посмотрел в телефон и убрал

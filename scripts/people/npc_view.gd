@@ -297,7 +297,10 @@ func _carry(s: Shown, item: String, tint: int) -> void:
 
 func _animate(s: Shown, npc: Variant, speed: float, dt: float, now: float) -> void:
 	var sk := s.skeleton
-	var got := Pose.compute(npc.state, speed, s.phase, now, npc.shown_anim(now))
+	var anim: String = npc.shown_anim(now)
+	if anim == "" and npc.state == "Talk" and people.talking_left(npc.id) <= 0.0: # машет руками тот, кто говорит
+		anim = "listen"
+	var got := Pose.compute(npc.state, speed, s.phase, now + npc.id * 1.37, anim) # у каждого свой такт
 	var frame: Dictionary = got[0]
 	if s.item != "":
 		NpcItems.hold(frame, s.item, s.model)

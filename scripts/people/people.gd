@@ -78,6 +78,8 @@ const VIEW_COS := 0.5735764 ## половина обзора камеры с з�
 const SIDE_MAX := 1.0 ## м: дальше от своей дороги не отходят
 const SEAT_LIFT := [0.1, 0.35] ## м: на столько сидящий выше земли, если сиденье не нашли, и самое большее
 const SEAT_LOW := 0.3 ## м: сиденье такой высоты по росту, ступни на земле
+const STROLL_ZONES := ["gov", "culture"] ## площадь и парк
+const STROLL := 0.6 ## доля тех, кто там гуляет, а не проходит мимо
 const SIDE_SHOP := 0.25 ## м: то же в магазине
 const APART_SIDE := 0.75 ## м между серединами тел, когда расходятся
 const LOOK_AHEAD := 3.5 ## м: с такого расстояния начинают расходиться
@@ -1117,8 +1119,9 @@ static func street_count(pos: Vector3) -> int:
 			most = ON_ROAD
 		elif Road.links[got.link].w * S >= STREET_LANE - 0.01:
 			most = ON_STREET
-	if NpcZones.zone_at(pos) not in ["yard", "dacha"]:
-		most = maxi(most, IN_PUBLIC)
+	var zone := NpcZones.zone_at(pos)
+	if zone not in ["yard", "dacha"]:
+		most = maxi(most, ON_AVENUE if zone in STROLL_ZONES else IN_PUBLIC)
 	return most
 
 
@@ -1299,7 +1302,12 @@ func give_life(n: Npc, viewer: Vector3, from := {}) -> bool:
 	opts["show" if see else "toward"] = viewer
 	var pair := randf() < PAIR and _street() < int(Quality.value("people")) and count() < CAP
 	opts.kid = pair and randf() < PAIR_KID and n.role not in NOT_PARENT and hour() >= KID_HOURS[0] and hour() < KID_HOURS[1]
-	n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, opts)
+	if from.is_empty() and NpcZones.zone_at(viewer) in STROLL_ZONES and randf() < STROLL: # на площади и в парке гуляют рядом с героем
+		var near := opts.duplicate()
+		near.merge({only = "park", least = 15.0, most = SEE_GOAL[1], show = viewer}, true)
+		n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, near)
+	if n.life.is_empty():
+		n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, opts)
 	if n.life.is_empty() and opts.kid:
 		opts.kid = false
 		n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, opts)
@@ -1313,7 +1321,7 @@ func give_life(n: Npc, viewer: Vector3, from := {}) -> bool:
 
 ## руки пусты: в жару кто-то под зонтом
 func _sun_or_phone(n: Npc) -> String:
-	if n.life.item == "" and hour() >= 11.0 and hour() < 17.0 and n.role in ["pensioner", "buyer", "tourist"] and randf() < 0.2:
+	if n.life.item == "" and not WorldLook.winter() and hour() >= 11.0 and hour() < 17.0 and n.role in ["pensioner", "buyer", "tourist"] and randf() < 0.2:
 		return "umbrella"
 	return n.life.item
 

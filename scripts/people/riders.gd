@@ -31,6 +31,8 @@ const THIGH := 0.95 ## единицы PersonMesh.RIG: бедро, голень, 
 const SHIN := 0.73
 const SOLE := 0.32
 const STOP_NEAR := 4.0 ## м: ребёнок тормозит перед игроком
+const HALT := 6.0 ## с: столько ждёт, пока герой попросит
+const GOAL := [90.0, 260.0] ## м: так далеко едут к цели
 const ASK_NEAR := 3.0
 const HOP_TIME := 1.3 ## с до машины: ребёнок отскакивает
 const HOP := 4.0 ## м/с вбок
@@ -61,6 +63,8 @@ class Rider extends RefCounted:
 	var wait := 0.0
 	var answer := "" ## give, careful, no; бросается один раз
 	var refused := false
+	var way: Array = [] ## узлы впереди до цели
+	var halted := 0.0 ## с стоит перед героем
 
 
 var game: Game
@@ -191,7 +195,10 @@ func _step(r: Rider, dt: float, people: Node, focus: Node3D) -> void:
 		_halt(r, dt)
 		_talk(r, dt, people, focus)
 		return
-	if r.child and not r.refused and on_foot and away < STOP_NEAR:
+	if away > STOP_NEAR * 2.0:
+		r.halted = 0.0
+	if r.child and not r.refused and on_foot and away < STOP_NEAR and r.halted < HALT: # не спросили: едет дальше
+		r.halted += dt
 		_halt(r, dt)
 		return
 	_drive(r, dt, people, focus if on_foot else null)
@@ -212,7 +219,9 @@ func _drive(r: Rider, dt: float, people: Node, walker: Node3D) -> void:
 	fwd = fwd.normalized()
 	var err := angle_difference(atan2(-fwd.x, -fwd.z), atan2(-to.x, -to.z))
 	if to.length() < 2.0 or (to.length() < 3.5 and absf(err) > 1.5):
-		var next := _onward(r.next, r.node, r.child)
+		if r.way.is_empty():
+			r.way = _plan(r.next, r.node, r.child, people.hour())
+		var next: int = r.way.pop_front() if not r.way.is_empty() else _onward(r.next, r.node, r.child)
 		r.node = r.next
 		r.next = next
 		r.crossing = false
@@ -249,6 +258,7 @@ func _drive(r: Rider, dt: float, people: Node, walker: Node3D) -> void:
 		var back := r.node
 		r.node = r.next
 		r.next = back
+		r.way = []
 	if absf(bike.speed) < 0.6 and absf(err) > 1.2:
 		bike.rotate_y(clampf(err, -2.0 * dt, 2.0 * dt))
 
@@ -260,6 +270,30 @@ func _may_cross(r: Rider, link: int, people: Node) -> bool:
 	if signals and not light.is_empty():
 		return signals.walk_left(light[0], light[1]) >= FootGraph.cross_width(link, r.node, r.next) / (r.kmh / 3.6) + 1.0
 	return people._walk_allowed("", r.bike.global_position)
+
+
+## путь до парка, магазина или школы поблизости: узлы после at; [] если по широким тротуарам не доехать
+static func _plan(at: int, from: int, child: bool, hour: float) -> Array:
+	if not NpcLife.ensure():
+		return []
+	var kind: String = (["park", "study", "shop"] if child else ["park", "shop", "work", "home", "sport"]).pick_random()
+	var fit := NpcLife.find(kind, [], FootGraph.pos[at], GOAL[1]).filter(func(g: Dictionary) -> bool:
+		return g.pos.distance_to(FootGraph.pos[at]) > GOAL[0] and NpcLife.open(g, hour))
+	if fit.is_empty():
+		return []
+	var way := FootGraph.path(at, FootGraph.nearest(fit.pick_random().pos))
+	if not way.is_empty() and way[0] == at:
+		way.remove_at(0)
+	if way.is_empty() or way[0] == from: # сразу назад не разворачивается
+		return []
+	var out := []
+	var last := at
+	for i: int in way:
+		if FootGraph.width[i] < WIDE or (child and FootGraph.is_crossing(FootGraph.link_between(last, i))):
+			break
+		out.append(i)
+		last = i
+	return out
 
 
 ## следующий узел: широкие связи, не назад и без переходов через дорогу; некуда: обратно
