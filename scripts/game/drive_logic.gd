@@ -124,11 +124,12 @@ static func roads_at(graph: Variant, pos: Vector3, space: PhysicsDirectSpaceStat
 
 
 ## точки по полосам от from до to (кратчайший путь по связям); последняя = to.
-## ends: [roads_at(from), roads_at(to)], если стены проверены заранее
-static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3, ends := []) -> Array:
+## ends: [roads_at(from), roads_at(to)], если стены проверены заранее.
+## only: {связь: true}, путь только по этим дорогам (навигатор игрока). Тогда последняя точка - обочина у цели, а нет пути - []
+static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3, ends := [], only := {}) -> Array:
 	var first: Dictionary = graph.nearest_link(from)
 	var goal: Dictionary = graph.nearest_link(to)
-	if first.is_empty() or goal.is_empty() or first.link == goal.link:
+	if only.is_empty() and (first.is_empty() or goal.is_empty() or first.link == goal.link):
 		return [to]
 	var starts: Dictionary = ends[0] if ends.size() == 2 else roads_at(graph, from)
 	var goals: Dictionary = ends[1] if ends.size() == 2 else roads_at(graph, to)
@@ -161,7 +162,11 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3, end
 				if n > 0:
 					points.append(pair[0])
 				points.append(pair[1])
-			points.append(to)
+			if only.is_empty():
+				points.append(to)
+			else:
+				var last: Dictionary = path[path.size() - 1]
+				points.append(curb(graph, last.link, last.dir, to))
 			return points
 		if cur.d > cost[cur.link * cur.dir]:
 			continue
@@ -174,6 +179,8 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3, end
 		if exits.is_empty():
 			exits = graph.exits(node, 0) # тупик: разворот
 		for e: Dictionary in exits:
+			if not only.is_empty() and not only.has(e.link):
+				continue
 			var flags: Variant = graph.links[e.link].get("flags")
 			if flags != null and int(flags) & 16 and not goals.has(e.link): # дорогу перекрыло здание; ошибочные пометки снимает tools/port/city_life.py open_streets()
 				continue
@@ -188,7 +195,18 @@ static func route(graph: Variant, from: Vector3, look: Vector3, to: Vector3, end
 				var far: Vector3 = graph.nodes[far_node(graph, e.link, e.dir)].pos
 				var next := {link = e.link, dir = e.dir, d = d, f = d + far.distance_to(to), up = cur, end = false}
 				open.insert(open.bsearch_custom(next, _farther), next)
-	return [to]
+	return [to] if only.is_empty() else []
+
+
+## обочина связи напротив to
+static func curb(graph: Variant, link: int, dir: int, to: Vector3) -> Vector3:
+	var l: Variant = graph.links[link]
+	var a: Vector3 = graph.nodes[l.a if dir > 0 else l.b].pos
+	var b: Vector3 = graph.nodes[l.b if dir > 0 else l.a].pos
+	var way := Vector2(b.x - a.x, b.z - a.z)
+	var t := clampf(Vector2(to.x - a.x, to.z - a.z).dot(way) / maxf(way.length_squared(), 0.01), 0.0, 1.0)
+	var at: Array = graph.lane_point(link, dir * maxi(1, graph.lane_count(link, dir)), t)
+	return at[0] + Vector3(-at[1].z, 0, at[1].x) * l.w * 0.4
 
 
 static func narrow(graph: Variant, link: int) -> bool:
