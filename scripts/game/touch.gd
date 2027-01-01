@@ -9,28 +9,29 @@ const STICK := 60.0
 const SIDES := 250.0 ## dp: столько по бокам занимают кнопки, как SAY_SIDES в hud.gd
 ## имя: [ax, ay, dx, dy, размер, действие, подпись, режим]. Середина экрана (30 % ширины) всегда свободна,
 ## поэтому часть мест сдвинута к краям против старой таблицы.
+## Верх экрана занят (план 23): слева мини-карта с полосками до y 134, справа деньги и одна карточка ленты до y 126.
 const ITEMS := {
 	left = [0, 1, 62, -70, 84, "move_left", "◄", "car"], right = [0, 1, 160, -70, 84, "move_right", "►", "car"],
 	gas = [1, 1, -62, -74, 92, "move_forward", "ГАЗ", "car"], brake = [1, 1, -160, -60, 80, "move_back", "ТОРМ", "car"],
 	hand = [1, 1, -62, -168, 68, "handbrake", "СТОП", "car"], camera = [1, 1, -140, -150, 64, "camera", "КАМЕРА", "car"],
 	exit = [1, 1, -140, -222, 64, "interact", "ВЫЙТИ", "car"], nitro = [1, 1, -212, -136, 68, "boost", "НИТРО", "car"],
-	drift = [0, 1, 111, -164, 68, "drift", "ЗАНОС", "car"], hop = [1, 1, -212, -214, 64, "hop", "ПРЫЖОК", "car"],
-	lights = [0, 1, 96, -232, 56, "lights", "ФАРЫ", "car"], roof = [0, 1, 156, -232, 56, "roof", "КРЫША", "car"],
-	siren = [0, 1, 216, -232, 56, "siren", "СИРЕНА", "car"], flip = [1, 1, -212, -292, 72, "flip", "НА КОЛЁСА", "car"],
+	drift = [0, 1, 112, -132, 60, "drift", "ЗАНОС", "car"], hop = [1, 1, -212, -214, 64, "hop", "ПРЫЖОК", "car"],
+	lights = [0, 1, 96, -236, 52, "lights", "ФАРЫ", "car"], roof = [0, 1, 152, -236, 52, "roof", "КРЫША", "car"],
+	siren = [0, 1, 210, -236, 52, "siren", "СИРЕНА", "car"], flip = [0, 1, 214, -186, 56, "flip", "НА КОЛЁСА", "car"],
 	jump = [1, 1, -62, -74, 92, "jump", "ПРЫЖОК", "foot"], punch = [1, 1, -158, -68, 68, "attack", "УДАР", "foot"],
-	dodge = [1, 1, -158, -152, 64, "dodge", "УКЛОН", "foot"], block = [1, 1, -62, -246, 64, "block", "БЛОК", "foot"],
+	dodge = [1, 1, -158, -152, 64, "dodge", "УКЛОН", "foot"], block = [1, 1, -62, -236, 64, "block", "БЛОК", "foot"],
 	steal = [1, 1, -62, -168, 72, "interact", "ОК", "foot"], talk = [1, 1, -218, -152, 56, "talk", "ГОВОРИТЬ", "foot"], # над steal строка: что она сделает
-	ride = [0, 1, 172, -296, 60, "passenger", "РЯДОМ", "foot"], # сесть пассажиром
+	ride = [0, 1, 154, -186, 56, "passenger", "РЯДОМ", "foot"], # сесть пассажиром
 	run = [0, 1, 206, -70, 64, "sprint", "БЕГ", "foot"],
 	gun = [1, 1, -220, -68, 52, "gun", "ОРУЖИЕ", "foot"], # в руке: удар, блок и уклон становятся огнём, прицелом и зарядом
 	water = [1, 1, -62, -238, 64, "attack", "ВОДА", "car"], # пушка пожарной: только когда просит этап
-	taxi_yes = [0, 1, 100, -296, 64, "taxi_yes", "ТАКСИ", "car"], # подписи и показ решает taxi.gd, buttons(); согласие на миссию и пешком
-	taxi_no = [0, 1, 172, -296, 60, "taxi_no", "ОТМЕНА", "car"],
-	radio = [1, 1, -140, -292, 56, "radio_next", "РАДИО", "car"],
-	pedal = [0, 1, 188, -164, 64, "sprint", "СПРИНТ", "car"], bell = [0, 1, 44, -164, 64, "horn", "ЗВОНОК", "car"], # в машине и на скутере гудок
+	taxi_yes = [0, 1, 94, -186, 56, "taxi_yes", "ТАКСИ", "car"], # подписи и показ решает taxi.gd, buttons(); согласие на миссию и пешком
+	taxi_no = [0, 1, 154, -186, 56, "taxi_no", "ОТМЕНА", "car"],
+	radio = [1, 1, -220, -28, 56, "radio_next", "РАДИО", "car"],
+	pedal = [0, 1, 194, -132, 60, "sprint", "СПРИНТ", "car"], bell = [0, 1, 40, -134, 56, "horn", "ЗВОНОК", "car"], # в машине и на скутере гудок
 	up = [1, 1, -62, -168, 68, "handbrake", "ВВЕРХ", "heli"], down = [1, 1, -212, -136, 68, "sprint", "ВНИЗ", "heli"], # только вертолёт
-	pause = [0, 0, 36, 108, 48, "pause", "II", "any"], # под целью слева: на телефоне нет клавиши Esc
-	phone = [0, 0, 36, 164, 48, "phone", "ТЕЛ", "any"],
+	pause = [0, 0, 36, 162, 48, "pause", "II", "any"], # под мини-картой: на телефоне нет клавиши Esc
+	phone = [0, 0, 36, 214, 48, "phone", "ТЕЛ", "any"],
 }
 
 var game: Game
@@ -323,6 +324,6 @@ func _paint_prompt(size: Vector2) -> void:
 		var right := rect("block", size).position.x - 4.0 if _shown.has("block") else size.x - 10.0
 		box.position = Vector2(right - box.size.x, rect("steal", size).position.y - 4.0 - box.size.y)
 	else:
-		box.position = Vector2((size.x - box.size.x) / 2.0, minf(hud.pick_low(), size.y - 8.0) - box.size.y)
-	_ui.draw_rect(box, Color(0.055, 0.063, 0.078, 0.8))
+		box.position = Vector2((size.x - box.size.x) / 2.0, minf(hud.pick_low(), size.y - 56.0) - box.size.y) # под строкой число скорости
+	_ui.draw_rect(box, UiColors.PLATE)
 	_ui.draw_multiline_string(_font, box.position + Vector2(8, 5 + _font.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_CENTER, block.x + 1.0, fs)
