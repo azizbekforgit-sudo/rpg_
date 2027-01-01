@@ -9,6 +9,8 @@ const DISTRICT := 400.0 ## м: сторона района (клетка кар�
 var clock := 0.0
 var rows: Array = [] ## {what: случай, fact, where: район, at: с, who: {key, model, name}, good}
 var due: Array = [] ## последствия, которые ждут своего часа (after.gd)
+var shown := {} ## случай -> когда показывали
+var here := {} ## "случай|район" -> когда
 var save: Node
 
 
@@ -51,7 +53,7 @@ func has(what: String, fact: String) -> bool:
 
 func store() -> void:
 	if save:
-		save.store(KEY, {clock = clock, rows = rows, due = due})
+		save.store(KEY, {clock = clock, rows = rows, due = due, shown = shown, here = here})
 
 
 ## из сохранения: битые записи пропускаем
@@ -59,6 +61,8 @@ func read(raw: Variant) -> void:
 	clock = 0.0
 	rows = []
 	due = []
+	shown = {}
+	here = {}
 	if not raw is Dictionary:
 		return
 	var at: Variant = raw.get("clock")
@@ -70,3 +74,14 @@ func read(raw: Variant) -> void:
 	rows = rows.slice(-MOST)
 	if raw.get("due") is Array:
 		due = raw.due.filter(func(d: Variant) -> bool: return d is Dictionary and d.get("do") is String and (d.get("at") is float or d.get("at") is int))
+	shown = _times(raw.get("shown"))
+	here = _times(raw.get("here"))
+
+
+static func _times(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is Dictionary:
+		for k: Variant in raw:
+			if k is String and (raw[k] is float or raw[k] is int):
+				out[k] = float(raw[k])
+	return out

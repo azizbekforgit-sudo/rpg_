@@ -21,6 +21,7 @@ const WALKED := 9.0 ## м: отошёл пешком, окно гаснет
 const WINDOW := 15.0 ## с: не ответил, окно гаснет само
 const LEFT_IT := 45.0 ## м: остановился, не ответил и уехал (ветка left у выбора)
 const WALK_MOST := 20.0 ## с: дольше никто не идёт
+const STEP_UP := 0.8 ## м: выше земли случая это уже крыша или стена
 const STAY := 8.0 ## с после конца: люди ещё стоят
 const CAR_GONE := 70.0 ## м: машину и вещи случая убираем, когда игрок дальше
 const VOICE_REACH := 45.0 ## м
@@ -30,6 +31,7 @@ const AMBER := Color(1.0, 0.55, 0.05)
 ## жест из файла -> поза из pose.gd; "stand": просто стоит
 const POSES := {scratch_head = "phone", dance = "clap", cry = "photo", bow = "sweep", point = "wave", call = "wave", stir = "sweep",
 	push = "pull", cook = "arrange", lie = "heal", repair = "hammer", shrug = "stretch"}
+const SOLID_PROPS := {daraxt = Vector3(0.42, 3.0, 0.42), osh_qozoni = Vector3(0.9, 0.9, 0.9), xontaxta = Vector3(0.9, 0.4, 0.6)} ## м
 const KNOWN := ["sit", "sweep", "phone", "arrange", "eat", "wave", "knock", "photo", "stretch", "music", "clap", "hammer", "pull", "heal"]
 
 var game: Game
@@ -61,6 +63,8 @@ var _left := 0.0
 var _clock := 0.0
 var _ground := 0.0
 var _over_at := 0.0
+var _friend := "" ## кто здесь уже знает игрока
+var _friend_line := ""
 var _open := false ## окно ответов на экране
 var _window := 0.0 ## с, сколько окну ещё гореть
 var _tired := false ## окно погасло без ответа: само снова не откроется, пока игрок не тронется
@@ -367,6 +371,16 @@ func cancel() -> void:
 	_over_at = -INF
 
 
+## можно убрать: далеко и не в кадре
+func _gone(at: Vector3) -> bool:
+	return near_player(at) > CAR_GONE and not life.seen(at)
+
+
+## вещи на земле: не в руках и не в багажнике
+func lying() -> Array:
+	return _props.values().filter(func(p: Variant) -> bool: return is_instance_valid(p) and p.visible and p.get_parent() == life)
+
+
 ## убирать своих понемногу. true: никого не осталось
 func sweep() -> bool:
 	if _clock - _over_at < STAY and flat() < CAR_GONE:
@@ -378,14 +392,14 @@ func sweep() -> bool:
 		var n: int = _people[who]
 		_people.erase(who)
 		let_go(n)
-		if people.get_npc(n) != null and near_player(people.get_npc(n).pos) > CAR_GONE:
+		if people.get_npc(n) != null and _gone(people.get_npc(n).pos):
 			people.despawn(n)
 	for who: String in _cars.keys():
 		var c := car(who)
-		if c == null or near_player(c.global_position) > CAR_GONE:
+		if c == null or _gone(c.global_position):
 			_drop_car(who)
 	for who: String in _props.keys():
-		if prop(who) == null or near_player(prop(who).global_position) > CAR_GONE:
+		if prop(who) == null or _gone(prop(who).global_position):
 			_drop_prop(who)
 	return _people.is_empty() and _cars.is_empty() and _props.is_empty()
 
@@ -470,6 +484,9 @@ func _settle(dt: float) -> void:
 		var y := ground(at)
 		if is_nan(y):
 			continue
+		if not car(who):
+			at = _safe(at, y)
+			y = at.y
 		if person(who) != 0:
 			var n: Variant = people.get_npc(person(who))
 			if n.seat < 0 and not people.moving(n.id):
@@ -479,8 +496,25 @@ func _settle(dt: float) -> void:
 			c.place(Transform3D(c.global_basis, Vector3(at.x, y + c.height, at.z)))
 			c.wake() # сама встанет на колёса и замрёт
 		elif prop(who):
-			prop(who).global_position.y = y + float(_flat[who])
+			prop(who).global_position = Vector3(at.x, y + float(_flat[who]), at.z)
 		_flat.erase(who)
+
+
+## за стеной, за забором или на крыше ларька: сдвинуть к середине случая. y: земля под точкой
+func _safe(at: Vector3, y: float) -> Vector3:
+	var middle := ground(spot)
+	if is_nan(middle) or Vector2(at.x - spot.x, at.z - spot.z).length() < 0.3:
+		return Vector3(at.x, y, at.z)
+	var space := (game.sys("cars") as Node3D).get_world_3d().direct_space_state
+	for k: float in [1.0, 0.75, 0.5, 0.25]:
+		var p := spot.lerp(at, k)
+		var low := y if k == 1.0 else ground(p)
+		if is_nan(low) or absf(low - middle) > STEP_UP:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(Vector3(spot.x, middle + 1.0, spot.z), Vector3(p.x, low + 1.0, p.z), Layers.CITY)
+		if space.intersect_ray(q).is_empty():
+			return Vector3(p.x, low, p.z)
+	return Vector3(at.x, y, at.z)
 
 
 # ---------- свои кирпичики ----------
@@ -493,7 +527,7 @@ func _start(s: Dictionary) -> void:
 		"put_car": _put_car(who, s)
 		"put_prop": _put_prop(who, s)
 		"say":
-			var sec := say(who, str(s.get("line", "")))
+			var sec := say(who, _friend_line if _friend_line != "" and who == _friend and str(s.line).begins_with("ask") else str(s.get("line", "")))
 			_left = 0.0 if s.get("wait") == false else sec + 0.3
 			if str(s.get("line", "")).begins_with("ask") and flat() < SEEN:
 				_see()
@@ -560,8 +594,10 @@ func _put_person(who: String, s: Dictionary) -> void:
 	var at := point(str(s.get("at", "spot")), s.get("offset", []))
 	var look: Dictionary = life.look_of(str(c.get("look", "")), _models.values())
 	var friend: int = life.after.friend(id, who)
-	if friend != 0:
+	if friend != 0: # тот самый человек: узнаёт игрока и зовёт по-своему
 		look.model = friend
+		_friend = who
+		_friend_line = life.after.friend_line(id, who)
 	var opts := {keep = true, story = true, safe = true, scale = float(c.get("scale", look.scale))}
 	if look.child:
 		opts.role = "child"
@@ -651,6 +687,17 @@ func _put_prop(who: String, s: Dictionary) -> void:
 	node.global_position = point(str(s.get("at", "spot")), s.get("offset", []))
 	node.global_rotation.y = yaw + deg_to_rad(float(s.get("yaw", 0.0)))
 	_props[who] = node
+	if SOLID_PROPS.has(model): # сквозь дерево и казан не ходят
+		var body := StaticBody3D.new()
+		body.collision_layer = Layers.PROPS
+		body.collision_mask = 0
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = SOLID_PROPS[model]
+		shape.shape = box
+		shape.position.y = box.size.y / 2.0
+		body.add_child(shape)
+		node.add_child(body)
 	if str(s.get("at", "spot")) == "spot":
 		var offset: Array = s.get("offset", [])
 		_flat[who] = float(offset[2]) if offset.size() > 2 else 0.0

@@ -92,6 +92,19 @@ func friend(case_: String, who: String) -> int:
 	return 0
 
 
+## что он говорит при новой встрече; "" ничего особенного
+func friend_line(case_: String, who: String) -> String:
+	for d: Dictionary in ripe("discount"):
+		if d.get("case") == case_ and d.get("who") == who and not _line(d).is_empty():
+			return str(d.line)
+	return ""
+
+
+## реплику говорит тот, кому она подходит: слова ребёнка только ребёнок, взрослого только взрослый
+func _child_line(d: Dictionary) -> bool:
+	return str(life.books.get(d.get("case"), {}).get("cast", {}).get(d.get("who"), {}).get("look", "")) in ["boy", "girl"]
+
+
 func cold_at(pos: Vector3) -> bool:
 	return chronicle.passed_row(Chronicle.district(pos)) >= COLD
 
@@ -199,10 +212,12 @@ func _yard() -> void:
 	for n: Variant in people.near(me.global_position, HELLO):
 		if n.seat >= 0 or n.story or n.hp <= 0 or n.state not in ["Walk", "Job"] or _greeted.has(n.id) or n.role in ["police", "guard", "criminal"] or brain and brain.is_held(n):
 			continue
+		var kid: bool = n.role == "child"
+		var own := fit.filter(func(d: Dictionary) -> bool: return not _line(d).is_empty() and _child_line(d) == kid)
 		_greeted[n.id] = chronicle.clock
 		_hello_at = chronicle.clock
-		var l := _line(fit[0])
-		var said: Array = HELLOS.pick_random() if l.is_empty() or _greeted.size() % 2 == 0 else [str(l.get("uz", "")), str(l.get("ru", ""))]
+		var l := {} if own.is_empty() else _line(own.pick_random())
+		var said: Array = (HELLOS.slice(0, 2) if kid else HELLOS).pick_random() if l.is_empty() or _greeted.size() % 2 == 0 else [str(l.get("uz", "")), str(l.get("ru", ""))]
 		if not people.moving(n.id):
 			people.face(n.id, me.global_position)
 			people.play(n.id, "wave")

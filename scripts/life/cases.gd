@@ -15,6 +15,11 @@ const NEXT_IN := [25.0, 60.0] ## с после прошлого случая
 const RETRY := 3.0 ## с: места не нашлось
 const RING := [80.0, 200.0] ## м: так далеко впереди появляется
 const NOT_CLOSER := 60.0 ## м по прямой: ближе только на глазах
+const VIEW := 170.0 ## м: дальше человека в кадре уже не разглядеть
+const BEND := 0.5 ## как часто ищем место за поворотом, а не прямо по улице
+const LOOKS := 8 ## точек на один случай за раз
+const TRIES := 4 ## случаев за раз
+const SIDEWALK := 1.0 ## м от края дороги: дворовый случай ближе не ставим
 const MOST := 2 ## случаев сразу
 const MOST_CAST := 12 ## людей и машин в них
 const GONE := 220.0 ## м: игрок уехал
@@ -50,8 +55,7 @@ var after: After ## последствия
 var _ending: Array = [] ## кончились, убирают своих
 var _scripts: Array = [] ## файлы кирпичиков
 var _wait := 30.0
-var _shown := {} ## id -> когда показывали
-var _here := {} ## "id|район" -> когда
+var _tried := {} ## id -> когда искали место и не нашли
 var _mood := ""
 var _only := "" ## --life: только этот
 
@@ -160,9 +164,10 @@ func choose() -> Array:
 		if _only != "":
 			return b.id == _only
 		return crew_of(b) <= room and not runs.any(func(r: Run) -> bool: return r.id == b.id) \
-			and fits(b, hour, now - _shown.get(b.id, -INF), now - _here.get(b.id + "|" + here, -INF)))
+			and fits(b, hour, now - chronicle.shown.get(b.id, -INF), now - chronicle.here.get(b.id + "|" + here, -INF)))
 	list.shuffle()
-	var rank := func(b: Dictionary) -> float: return _shown.get(b.id, -1.0) + (1e9 if b.get("mood", "") == _mood else 0.0)
+	var rank := func(b: Dictionary) -> float: return chronicle.shown.get(b.id, -1.0) + (1e9 if b.get("mood", "") == _mood else 0.0) \
+			+ 1e10 * (1.0 + _tried[b.id] if _tried.has(b.id) else 0.0) # места не было: пусть попробуют остальные
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return rank.call(a) < rank.call(b))
 	return list
 
@@ -203,11 +208,13 @@ func _physics_process(dt: float) -> void:
 
 func _spawn() -> bool:
 	var list := choose()
-	for i in mini(3, list.size()): # поиск места стоит времени: не все сразу
+	for i in mini(TRIES, list.size()): # поиск места стоит времени: не все сразу
 		var at := find(list[i])
 		if not at.is_empty():
+			_tried.clear()
 			begin(list[i], at.pos, at.yaw)
 			return true
+		_tried[list[i].id] = chronicle.clock
 	return false
 
 
@@ -215,8 +222,9 @@ func begin(book: Dictionary, pos: Vector3, yaw: float) -> Run:
 	var r := Run.new(self, book, pos, yaw)
 	r.setup(_scripts)
 	runs.append(r)
-	_shown[book.id] = chronicle.clock
-	_here[book.id + "|" + Chronicle.district(pos)] = chronicle.clock
+	chronicle.shown[book.id] = chronicle.clock
+	chronicle.here[book.id + "|" + Chronicle.district(pos)] = chronicle.clock
+	chronicle.store() # после выхода и входа тот же случай не повторится
 	_mood = str(book.get("mood", ""))
 	return r
 
@@ -242,15 +250,15 @@ func find(book: Dictionary) -> Dictionary:
 	var type := str(where.get("type", "road_big"))
 	var me: Node3D = game.focus()
 	var look := _look(me)
-	for i in 5:
+	for i in LOOKS:
 		var at := {}
 		if where.has("near"):
 			at = _by_thing(str(where.near), me.global_position, look, false)
 		elif PLACES.has(type):
 			at = _by_place(type, me.global_position, look)
 		else:
-			at = road(me.global_position, look, randf_range(RING[0], RING[1]), type, str(where.get("side", "kerb")))
-		if not at.is_empty() and hidden(me.global_position, at.pos) and _free(at.pos, type):
+			at = road(me.global_position, look, randf_range(RING[0], RING[1]), type, str(where.get("side", "kerb")), BEND)
+		if not at.is_empty() and hidden(me.global_position, at.pos) and not seen(at.pos) and _free(at.pos, type) and _fits_in(book, at, type):
 			return at
 	return {}
 
@@ -261,6 +269,50 @@ func _look(me: Node3D) -> Vector3:
 	var look := -me.global_basis.z if me is Car or cam == null else -cam.global_basis.z
 	look.y = 0.0
 	return look.normalized() if look.length() > 0.01 else Vector3.FORWARD
+
+
+## точку видно на экране: в кадре, не слишком далеко и дом не загораживает
+func seen(at: Vector3) -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return false
+	var eye := cam.global_position
+	var far := eye.distance_to(at)
+	if far > VIEW or not cam.is_position_in_frustum(at + Vector3.UP):
+		return false
+	var city := game.sys("city") as Node3D
+	if city:
+		var q := PhysicsRayQueryParameters3D.create(eye, at + Vector3.UP * 1.5, Layers.SIGHT_MASK)
+		if not city.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return false
+	for i in range(1, int(far / 6.0)): # дальше 90 м стены ещё не твёрдые: спрашиваем контуры домов
+		if _in_house(eye.lerp(at + Vector3.UP * 1.5, i * 6.0 / far)):
+			return false
+	return true
+
+
+func _in_house(at: Vector3) -> bool:
+	var city := game.sys("city") as Node
+	var blocks := city.get_node_or_null("Blocks") as Blocks if city else null
+	return blocks != null and blocks.inside(at)
+
+
+## люди и вещи случая не попадут в дом, а дворовые ещё и на проезжую часть
+func _fits_in(book: Dictionary, at: Dictionary, type: String) -> bool:
+	var turn := Basis(Vector3.UP, at.yaw)
+	for s: Dictionary in book.get("steps", []):
+		if str(s.get("do", "")) not in ["put_person", "put_car", "put_prop"] or str(s.get("at", "spot")) != "spot":
+			continue
+		var o: Array = s.get("offset", [0, 0])
+		var p: Vector3 = at.pos + turn * Vector3(o[0], 0.5, -o[1])
+		if _in_house(p) or not type.begins_with("road") and type != "crossing" and on_road(p):
+			return false
+	return true
+
+
+static func on_road(p: Vector3) -> bool:
+	var got: Dictionary = G.nearest_link(p / S)
+	return not got.is_empty() and got.dist * S < G.links[got.link].w * S / 2.0 + SIDEWALK
 
 
 func _free(at: Vector3, type: String) -> bool:
@@ -277,8 +329,8 @@ func _free(at: Vector3, type: String) -> bool:
 	return registry == null or not registry.near(at, 7.0).any(func(e: Dictionary) -> bool: return e.vel.length() < 0.5)
 
 
-## дорога впереди в metres от from: правая полоса у бордюра, лицом по ходу. crossing: перед первым же перекрёстком
-static func road(from: Vector3, look: Vector3, metres: float, type: String, side := "kerb") -> Dictionary:
+## дорога впереди в metres от from: правая полоса у бордюра, лицом по ходу. bend: как часто сворачиваем. crossing: перед первым же перекрёстком
+static func road(from: Vector3, look: Vector3, metres: float, type: String, side := "kerb", bend := 0.0) -> Dictionary:
 	var found: Dictionary = G.nearest_link(from / S)
 	if found.is_empty():
 		return {}
@@ -294,7 +346,12 @@ static func road(from: Vector3, look: Vector3, metres: float, type: String, side
 		var u: Vector3 = (G.nodes[l.b].pos - G.nodes[l.a].pos) / l.len * dir
 		var best := {}
 		var straight := 0.3
-		for e: Dictionary in G.open_exits(l.b if dir > 0 else l.a, link):
+		var exits: Array = G.open_exits(l.b if dir > 0 else l.a, link)
+		if bend > 0.0 and randf() < bend: # место за углом: его не видно из машины
+			exits.shuffle()
+			exits = exits.slice(0, 1)
+			straight = -0.5
+		for e: Dictionary in exits:
 			var o: Dictionary = G.links[e.link]
 			var d: float = u.dot((G.nodes[o.b].pos - G.nodes[o.a].pos) / o.len * int(e.dir))
 			if d > straight:
@@ -460,6 +517,16 @@ func _hint() -> void:
 		_hinted = line != ""
 	elif line != "" and hud._prompt == "":
 		hud.prompt(line)
+
+
+## вещи случаев на дороге, которые поток объезжает: [{pos, r}] в метрах. Люди и машины случая поток видит сам
+func blocks() -> Array:
+	var out := []
+	for r: Run in runs + _ending:
+		if str(r.book.get("kind", "")) == "road":
+			for p: Node3D in r.lying():
+				out.append({pos = p.global_position, r = 0.6})
+	return out
 
 
 ## знаки «!» на карте: кому ещё нужна помощь
