@@ -360,7 +360,7 @@ func _stations(room: Dictionary) -> void:
 		if near and car:
 			var seen: Dictionary = _washes.get_or_add(room.place.id, {})
 			if seen.is_empty() and car.health < 100.0:
-				say(car.global_position, Words.f("Ремонт %s сум. Не нужно: выезжайте назад.", [_money(RoomLogic.WASH_PRICE)]), 5.0)
+				say(car.global_position, Words.f("Ремонт %s сум. Не нужно: выезжайте назад.", [_money(_wash_price())]), 5.0)
 			if RoomLogic.wash_step(seen, station.name):
 				_wash(car)
 	if car == null or car.global_position.distance_to(room.node.global_position) > 60.0 * U.STUD:
@@ -374,16 +374,22 @@ static func in_station(station: Node3D, at: Vector3) -> bool:
 	return absf(p.z) < float(station.get_meta("Station")) and absf(p.x) < 11.0 and absf(p.y) < 10.0
 
 
+## знакомый мастер берёт дешевле (life)
+func _wash_price() -> int:
+	var life: Node = rooms.game.sys("life")
+	return life.price(RoomLogic.WASH_PRICE, "repair") if life and life.has_method("price") else RoomLogic.WASH_PRICE
+
+
 func _wash(car: Node3D) -> void:
 	var dents := int(car.health < 100.0)
-	var result := RoomLogic.wash(dents, _spend.bind(null, RoomLogic.WASH_PRICE))
+	var result := RoomLogic.wash(dents, _spend.bind(null, _wash_price()))
 	if result == "clean":
 		say(car.global_position, "Машина чистая!")
 	elif result == "fixed":
 		car.repair()
-		say(car.global_position, Words.f("Чисто и починено. %s сум.", [_money(RoomLogic.WASH_PRICE)]), 4.0)
+		say(car.global_position, Words.f("Чисто и починено. %s сум.", [_money(_wash_price())]), 4.0)
 	else:
-		say(car.global_position, Words.f("Помыли бесплатно. Ремонт: %s сум.", [_money(RoomLogic.WASH_PRICE)]), 4.0)
+		say(car.global_position, Words.f("Помыли бесплатно. Ремонт: %s сум.", [_money(_wash_price())]), 4.0)
 
 
 func _light(group: Node3D, color: Color) -> void:

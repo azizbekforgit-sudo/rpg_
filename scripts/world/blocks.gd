@@ -756,6 +756,8 @@ func _std_floor(f: int, h: Dictionary) -> Node3D:
 
 func _door(e: Dictionary, p: Vector3, dt: float) -> void:
 	var near: bool = absf(p.y - e.door.y) < 2.0 and Vector2(p.x - e.door.x, p.z - e.door.z).length() < DOOR_OPEN
+	var folk: Node = (city.get_parent() as Game).sys("people") if city.get_parent() is Game else null
+	near = near or (folk != null and folk.door_open(e.door)) # и перед прохожим
 	var k := move_toward(e.open, 1.0 if near else 0.0, dt / DOOR_TIME)
 	if k != e.open:
 		_swing(e, k)
