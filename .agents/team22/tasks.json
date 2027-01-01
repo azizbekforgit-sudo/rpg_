@@ -1,0 +1,374 @@
+{
+ "phase": 1,
+ "names": {
+  "1": "Починка по итогам проверки 11 игроками"
+ },
+ "tasks": [
+  {
+   "id": 1,
+   "who": "F1",
+   "phase": 1,
+   "text": "E за рулём это всегда выход. Подробно: docs/plan22/PLAN.md, задача 1",
+   "status": "todo"
+  },
+  {
+   "id": 2,
+   "who": "F1",
+   "phase": 1,
+   "text": "Кто главнее на кнопке E пешком. Подробно: docs/plan22/PLAN.md, задача 2",
+   "status": "todo"
+  },
+  {
+   "id": 3,
+   "who": "F1",
+   "phase": 1,
+   "text": "Первая минута. Подробно: docs/plan22/PLAN.md, задача 3",
+   "status": "todo"
+  },
+  {
+   "id": 4,
+   "who": "F1",
+   "phase": 1,
+   "text": "Пробел не пропускает ролик и не выбирает ответ. Подробно: docs/plan22/PLAN.md, задача 4",
+   "status": "todo"
+  },
+  {
+   "id": 5,
+   "who": "F1",
+   "phase": 1,
+   "text": "Меню. Подробно: docs/plan22/PLAN.md, задача 5",
+   "status": "todo"
+  },
+  {
+   "id": 6,
+   "who": "F1",
+   "phase": 1,
+   "text": "Телефон (сенсорный экран). Подробно: docs/plan22/PLAN.md, задача 6",
+   "status": "todo"
+  },
+  {
+   "id": 7,
+   "who": "F2",
+   "phase": 1,
+   "text": "Окно уличного случая не открывается само. Подробно: docs/plan22/PLAN.md, задача 7",
+   "status": "todo"
+  },
+  {
+   "id": 8,
+   "who": "F2",
+   "phase": 1,
+   "text": "Проезд мимо не отказ. Подробно: docs/plan22/PLAN.md, задача 8",
+   "status": "todo"
+  },
+  {
+   "id": 9,
+   "who": "F2",
+   "phase": 1,
+   "text": "Правила любого окна выбора. Подробно: docs/plan22/PLAN.md, задача 9",
+   "status": "todo"
+  },
+  {
+   "id": 10,
+   "who": "F2",
+   "phase": 1,
+   "text": "Пассажир такси. Подробно: docs/plan22/PLAN.md, задача 10",
+   "status": "todo"
+  },
+  {
+   "id": 11,
+   "who": "F2",
+   "phase": 1,
+   "text": "После согласия понятно, что делать. Подробно: docs/plan22/PLAN.md, задача 11",
+   "status": "todo"
+  },
+  {
+   "id": 12,
+   "who": "F2",
+   "phase": 1,
+   "text": "Человек из случая в машине. Подробно: docs/plan22/PLAN.md, задача 12",
+   "status": "todo"
+  },
+  {
+   "id": 13,
+   "who": "F2",
+   "phase": 1,
+   "text": "Случай в мире. Подробно: docs/plan22/PLAN.md, задача 13",
+   "status": "todo"
+  },
+  {
+   "id": 14,
+   "who": "F2",
+   "phase": 1,
+   "text": "Обещанное выполняется. Подробно: docs/plan22/PLAN.md, задача 14",
+   "status": "todo"
+  },
+  {
+   "id": 15,
+   "who": "F3",
+   "phase": 1,
+   "text": "Навигатор ведёт только туда, куда игрок сам решил. Подробно: docs/plan22/PLAN.md, задача 15",
+   "status": "todo"
+  },
+  {
+   "id": 16,
+   "who": "F3",
+   "phase": 1,
+   "text": "Своя точка. Подробно: docs/plan22/PLAN.md, задача 16",
+   "status": "todo"
+  },
+  {
+   "id": 17,
+   "who": "F3",
+   "phase": 1,
+   "text": "Значки рисунками. Подробно: docs/plan22/PLAN.md, задача 17",
+   "status": "todo"
+  },
+  {
+   "id": 18,
+   "who": "F3",
+   "phase": 1,
+   "text": "Карта читается. Подробно: docs/plan22/PLAN.md, задача 18",
+   "status": "todo"
+  },
+  {
+   "id": 19,
+   "who": "F3",
+   "phase": 1,
+   "text": "Мини-карта. Подробно: docs/plan22/PLAN.md, задача 19",
+   "status": "todo"
+  },
+  {
+   "id": 20,
+   "who": "F3",
+   "phase": 1,
+   "text": "Путь. Подробно: docs/plan22/PLAN.md, задача 20",
+   "status": "todo"
+  },
+  {
+   "id": 21,
+   "who": "F3",
+   "phase": 1,
+   "text": "Плашки. Подробно: docs/plan22/PLAN.md, задача 21",
+   "status": "todo"
+  },
+  {
+   "id": 22,
+   "who": "F4",
+   "phase": 1,
+   "text": "Добрая концовка гонки засчитывается. Подробно: docs/plan22/PLAN.md, задача 22",
+   "status": "todo"
+  },
+  {
+   "id": 23,
+   "who": "F4",
+   "phase": 1,
+   "text": "Сценки: люди живые. Подробно: docs/plan22/PLAN.md, задача 23",
+   "status": "todo"
+  },
+  {
+   "id": 24,
+   "who": "F4",
+   "phase": 1,
+   "text": "Последствия миссий. Подробно: docs/plan22/PLAN.md, задача 24",
+   "status": "todo"
+  },
+  {
+   "id": 25,
+   "who": "F4",
+   "phase": 1,
+   "text": "Места миссий настоящие. Подробно: docs/plan22/PLAN.md, задача 25",
+   "status": "todo"
+  },
+  {
+   "id": 26,
+   "who": "F4",
+   "phase": 1,
+   "text": "Миссия и остальной мир. Подробно: docs/plan22/PLAN.md, задача 26",
+   "status": "todo"
+  },
+  {
+   "id": 27,
+   "who": "F4",
+   "phase": 1,
+   "text": "Глава 1 без роликов. Подробно: docs/plan22/PLAN.md, задача 27",
+   "status": "todo"
+  },
+  {
+   "id": 28,
+   "who": "F5",
+   "phase": 1,
+   "text": "Милиция умеет ловить. Подробно: docs/plan22/PLAN.md, задача 28",
+   "status": "todo"
+  },
+  {
+   "id": 29,
+   "who": "F5",
+   "phase": 1,
+   "text": "Милиционер отвечает. Подробно: docs/plan22/PLAN.md, задача 29",
+   "status": "todo"
+  },
+  {
+   "id": 30,
+   "who": "F5",
+   "phase": 1,
+   "text": "Город замечает. Подробно: docs/plan22/PLAN.md, задача 30",
+   "status": "todo"
+  },
+  {
+   "id": 31,
+   "who": "F5",
+   "phase": 1,
+   "text": "Арест и смерть с последствиями. Подробно: docs/plan22/PLAN.md, задача 31",
+   "status": "todo"
+  },
+  {
+   "id": 32,
+   "who": "F5",
+   "phase": 1,
+   "text": "Урон по правде. Подробно: docs/plan22/PLAN.md, задача 32",
+   "status": "todo"
+  },
+  {
+   "id": 33,
+   "who": "F5",
+   "phase": 1,
+   "text": "Вода. Подробно: docs/plan22/PLAN.md, задача 33",
+   "status": "todo"
+  },
+  {
+   "id": 34,
+   "who": "F6",
+   "phase": 1,
+   "text": "Люди доходят. Подробно: docs/plan22/PLAN.md, задача 34",
+   "status": "todo"
+  },
+  {
+   "id": 35,
+   "who": "F6",
+   "phase": 1,
+   "text": "Поза и путь. Подробно: docs/plan22/PLAN.md, задача 35",
+   "status": "todo"
+  },
+  {
+   "id": 36,
+   "who": "F6",
+   "phase": 1,
+   "text": "Тела. Подробно: docs/plan22/PLAN.md, задача 36",
+   "status": "todo"
+  },
+  {
+   "id": 37,
+   "who": "F6",
+   "phase": 1,
+   "text": "Лавки и вещи. Подробно: docs/plan22/PLAN.md, задача 37",
+   "status": "todo"
+  },
+  {
+   "id": 38,
+   "who": "F6",
+   "phase": 1,
+   "text": "Слова по делу. Подробно: docs/plan22/PLAN.md, задача 38",
+   "status": "todo"
+  },
+  {
+   "id": 39,
+   "who": "F7",
+   "phase": 1,
+   "text": "Один пассажир это один человек. Подробно: docs/plan22/PLAN.md, задача 39",
+   "status": "todo"
+  },
+  {
+   "id": 40,
+   "who": "F7",
+   "phase": 1,
+   "text": "Пассажир видит дорогу. Подробно: docs/plan22/PLAN.md, задача 40",
+   "status": "todo"
+  },
+  {
+   "id": 41,
+   "who": "F7",
+   "phase": 1,
+   "text": "Оценка одна. Подробно: docs/plan22/PLAN.md, задача 41",
+   "status": "todo"
+  },
+  {
+   "id": 42,
+   "who": "F7",
+   "phase": 1,
+   "text": "Заказы. Подробно: docs/plan22/PLAN.md, задача 42",
+   "status": "todo"
+  },
+  {
+   "id": 43,
+   "who": "F7",
+   "phase": 1,
+   "text": "Машины автосалона. Подробно: docs/plan22/PLAN.md, задача 43",
+   "status": "todo"
+  },
+  {
+   "id": 44,
+   "who": "F7",
+   "phase": 1,
+   "text": "Телефон. Подробно: docs/plan22/PLAN.md, задача 44",
+   "status": "todo"
+  },
+  {
+   "id": 45,
+   "who": "F7",
+   "phase": 1,
+   "text": "Работа: конец задачи. Подробно: docs/plan22/PLAN.md, задача 45",
+   "status": "todo"
+  },
+  {
+   "id": 46,
+   "who": "F7",
+   "phase": 1,
+   "text": "Работа: честные часы и свои. Подробно: docs/plan22/PLAN.md, задача 46",
+   "status": "todo"
+  },
+  {
+   "id": 47,
+   "who": "F8",
+   "phase": 1,
+   "text": "Ночью светло под каждым фонарём. Подробно: docs/plan22/PLAN.md, задача 47",
+   "status": "todo"
+  },
+  {
+   "id": 48,
+   "who": "F8",
+   "phase": 1,
+   "text": "Деревья и вещи на земле. Подробно: docs/plan22/PLAN.md, задача 48",
+   "status": "todo"
+  },
+  {
+   "id": 49,
+   "who": "F8",
+   "phase": 1,
+   "text": "Солнце и листья. Подробно: docs/plan22/PLAN.md, задача 49",
+   "status": "todo"
+  },
+  {
+   "id": 50,
+   "who": "F8",
+   "phase": 1,
+   "text": "Места друг в друге. Подробно: docs/plan22/PLAN.md, задача 50",
+   "status": "todo"
+  },
+  {
+   "id": 51,
+   "who": "F8",
+   "phase": 1,
+   "text": "Тексты. Подробно: docs/plan22/PLAN.md, задача 51",
+   "status": "todo"
+  },
+  {
+   "id": 52,
+   "who": "F8",
+   "phase": 1,
+   "text": "Подсказки магазина. Подробно: docs/plan22/PLAN.md, задача 52",
+   "status": "todo"
+  }
+ ],
+ "alive": {},
+ "seen": {}
+}

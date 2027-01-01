@@ -13,7 +13,15 @@ for s in (sys.stdout, sys.stderr):
 ROOT = pathlib.Path(os.environ.get("TEAM_ROOT") or pathlib.Path(__file__).resolve().parents[1])
 DIR = ROOT / ".agents" / "common"
 OLD, FRESH, WAIT = 1200, 180, 90  # с: замок брошен; файл правят прямо сейчас; сколько ждать в take
-OWN = {"H": r"^scripts/cars/helis?\.gd",
+OWN = {"F1": r"^scripts/(cars/(enter|game_camera)\.gd|game/(keys|menu|touch|jobs)\.gd|core/game\.gd)",
+       "F2": r"^scripts/(life/|people/ride_talk\.gd|game/stages/choice\.gd)",
+       "F3": r"^scripts/(game/(hud|bigmap|guide)\.gd|game/stages/go_to\.gd|cars/road_graph\.gd)",
+       "F4": r"^scripts/(game/(story|story_cars|mission_props)\.gd|game/stages/(?!go_to|choice)|world/film_street\.gd)",
+       "F5": r"^scripts/(game/(wanted|crew|crew_logic)\.gd|people/(player|combat|combat_rules|fight_model|feel|npc_duty|npc_decide|crime_director|stimulus_bus)\.gd|weapons/|cars/crash)",
+       "F6": r"^scripts/people/(people|npc_states|npc_life|npc_items|npc_view|npc_talk|npc_chatter|npc_roles|npc_zones|pose|foot_graph|poi|riders|room_people)\.gd",
+       "F7": r"^scripts/(game/(taxi|passengers|clients|street_fare|phone[a-z_]*|garage|car_shop|shop_ui)\.gd|work/)",
+       "F8": r"^scripts/(world/(?!film_street)|game/(words|sounds)\.gd|shop/)",
+       "H": r"^scripts/cars/helis?\.gd",
        "W": r"^(scripts/work/|tests/test_(work|build|police|fire))",
        "R": r"^(scripts/work/|scripts/world/school|tools/play_bot|tools/check_doors|tests/test_(work|build|police|fire|school))",
        "D": r"^(scripts/world/(blocks|house_|own_)|scripts/people/|scripts/work/build/|tests/test_(own|goal|life|ramp|porter))"}
@@ -115,7 +123,7 @@ def code(who):
     f = DIR / f"{who}.json"
     hooks = set(json.loads(f.read_text(encoding="utf-8"))) if f.exists() else set()
     hooks |= {h[1] for l in DIR.glob("*.lock") if (h := holder(l)) and h[0] == who}
-    own = OWN.get(who[0], r"$^")
+    own = OWN.get(who, OWN.get(who[0], r"$^"))  # команда 22: у каждого агента свои файлы
     mine, other = [], []
     for line in r.stdout.splitlines():
         m = re.match(r"([^:\s]+\.gd):", line)
