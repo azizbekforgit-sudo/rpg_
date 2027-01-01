@@ -306,20 +306,20 @@ func _use_home() -> void:
 	var note := ""
 	if has_home():
 		player.heal(FightModel.HP)
-		note = "Dam oldingiz" if Words.uz else "Вы отдохнули"
+		note = "Dam oldingiz" if Words.uz else "Ты отдохнул"
 	elif not chapter_done(HOUSE.after):
 		note = "Avval 1-bobni tugating" if Words.uz else "Дом продают после главы 1"
 	elif money < HOUSE.price:
 		note = "Pul yetmaydi" if Words.uz else "Не хватает денег"
 	elif _clock - _asked > HOUSE.confirm:
 		_asked = _clock
-		note = "Sotib olish uchun yana bosing" if Words.uz else "Нажмите ещё раз, чтобы купить дом"
+		note = "Sotib olish uchun yana bosing" if Words.uz else "Нажми ещё раз, чтобы купить дом"
 	elif spend(HOUSE.price, "house"):
 		_profile().home = true
 		var save := game.sys("save")
 		if save:
 			save.flush()
-		note = "Uy sizniki" if Words.uz else "Дом ваш. Здесь можно отдыхать и просыпаться после больницы"
+		note = "Uy sizniki" if Words.uz else "Дом твой. Здесь можно отдыхать и просыпаться после больницы"
 	var hud := game.sys("hud")
 	if hud:
 		hud.toast(note)
