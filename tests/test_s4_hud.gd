@@ -13,30 +13,35 @@ func test_layout(t: Object) -> void:
 	t.near(Hud.say_time("а".repeat(200)), 5.0, 0.001, "длинная")
 
 
-func test_clip(t: Object) -> void:
-	var p: PackedVector2Array = Hud.clip(Vector2(-20, 0), Vector2(20, 0), 10.0)
-	t.ok(p.size() == 2 and p[0].is_equal_approx(Vector2(-10, 0)) and p[1].is_equal_approx(Vector2(10, 0)), "обрезка по кругу")
-	t.ok(Hud.clip(Vector2(-20, 30), Vector2(20, 30), 10.0).is_empty(), "мимо круга")
-
-
 func test_letters(t: Object) -> void:
 	var f := ThemeDB.fallback_font
 	for ch: String in ["ў", "қ", "ғ", "ҳ", "Ж"]:
 		t.ok(f.has_char(ch.unicode_at(0)), "нет буквы " + ch)
 
 
-## стрелка поворота не закрывает цель: ПК от 5:4 до 21:9, телефоны
-func test_goal_and_guide(t: Object) -> void:
-	for phone: bool in [false, true]:
-		for v: Vector2 in ([Vector2(640, 360), Vector2(740, 360), Vector2(800, 360), Vector2(915, 412)] if phone else [Vector2(1152, 648), Vector2(1152, 720), Vector2(1152, 922), Vector2(1512, 648)]):
-			var goal := Rect2(Hud.GOAL_LEFT, 16, Hud.goal_width(v, phone) + 28.0, v.y)
-			t.ok(not goal.intersects(Hud.guide_rect(v, phone)), "стрелка на цели: экран %s, цель до %d" % [v, goal.end.x])
-			t.ok(Hud.goal_width(v, phone) >= 150.0, "цель слишком узкая: %s" % v)
+## от цели остаётся действие, счёт и место не теряются
+func test_short_goal(t: Object) -> void:
+	for row: Array in [["Подъедь к профессору и остановись", "Подъедь к профессору"], ["Сядь в жёлтое такси: подойди и нажми E", "Сядь в жёлтое такси"],
+			["Отвези пассажира: ЦУМ", "Отвези пассажира: ЦУМ"], ["Купи мясо и рис", "Купи мясо и рис"], ["Тяни до точки и остановись. Не гони: трос порвётся", "Тяни до точки"],
+			["Положи кирпичи: 3 из 10", "Положи кирпичи: 3 из 10"], ["Туши дом из пушки: осталось 5", "Туши дом из пушки: осталось 5"], ["Уходи от полиции! Дворы отмечены на карте", "Уходи от полиции"], ["Держись! Тарань чёрные машины", "Держись! Тарань чёрные машины"], ["", ""]]:
+		t.ok(Hud.short_goal(row[0]) == row[1], "%s -> %s" % [row[0], Hud.short_goal(row[0])])
 
 
-func test_speed_scale(t: Object) -> void:
-	for kind: String in Car.KINDS:
-		var fastest: float = CarPhysics.config(kind).maxSpeed * U.STUD * 3.6
-		var top: float = Hud.speed_top(fastest)
-		t.ok(top >= fastest and top - fastest < 20.0, "%s: едет %d, шкала до %d" % [kind, fastest, top])
-	t.near(Hud.speed_top(206.6), 220.0, 0.1, "суперкар: стрелка не упирается")
+## цветом дела горит место или человек
+func test_key_word(t: Object) -> void:
+	for row: Array in [["Подъедь к профессору", "профессору"], ["Отвези профессора на встречу", "встречу"], ["Сядь в жёлтое такси", "жёлтое такси"],
+			["Отвези пассажира: ЦУМ", "ЦУМ"], ["Отвези страницу Кариму-бобо", "Кариму-бобо"], ["Подбери страницу «Хамсы»", "«Хамсы»"],
+			["Разбей их или оторвись на 70 м", ""], ["Приди первым", ""]]:
+		var key: Vector2i = Hud.key_word(row[0], ["Профессор Азиз", "Карим-бобо"])
+		t.ok(row[0].substr(key.x, key.y) == row[1], "%s -> %s" % [row[0], row[0].substr(key.x, key.y)])
+
+
+## строка цели на телефоне, поворот и мини-карта не лежат друг на друге
+func test_places(t: Object) -> void:
+	for v: Vector2 in [Vector2(711, 400), Vector2(889, 400)]:
+		var goal := Rect2(Hud.SIDE, 14, v.x - Hud.SIDE * 2.0, 24)
+		for r: Rect2 in [Hud.map_rect(v, true), Hud.guide_rect(v, true)]:
+			t.ok(not goal.intersects(r), "цель на %s, экран %s" % [r, v])
+		t.ok(not Hud.map_rect(v, true).intersects(Hud.guide_rect(v, true)), "поворот на карте %s" % v)
+	var wide := Vector2(1280, 720)
+	t.ok(not Hud.map_rect(wide, false).intersects(Hud.guide_rect(wide, false)), "поворот на карте ПК")

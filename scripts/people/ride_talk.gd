@@ -34,7 +34,7 @@ const TALKERS := ["simple", "hurry"] ## с кем говорим
 const SLIDE := 0.25 ## с: блок выезжает и уезжает
 const FLASH := 0.15 ## с: выбранная строка горит жёлтым
 const Touch := preload("res://scripts/game/touch.gd")
-const YELLOW := Color(1.0, 0.77, 0.18)
+const YELLOW := UiColors.GOAL
 # ==============================
 
 ## один выбор за поездку: [подпись, слова героя, ответ пассажира]
@@ -611,9 +611,9 @@ func _phone_layout() -> bool:
 	return Hud.phone_layout(game.quality, touch != null and touch.on)
 
 
-## на телефоне рисуем в тех же dp, что и hud
+## те же единицы, что у hud
 func _scale() -> float:
-	return Touch.dp_scale(_ui.size) if _phone_layout() else 1.0
+	return Hud.ui_scale(_ui.size, _phone_layout())
 
 
 ## строки ответов (dp) там же, где у всех окон игры: внизу по центру, одна колонка
@@ -648,7 +648,10 @@ func _paint() -> void:
 		var box: Rect2 = rects[i]
 		bottom = maxf(bottom, box.end.y)
 		var lit: bool = _pick == "" and _out.hit == i
-		_ui.draw_rect(box, Color(YELLOW, k) if lit else Color(0.055, 0.067, 0.086, 0.88 * k))
+		var plate := StyleBoxFlat.new() # как карточки hud
+		plate.bg_color = Color(YELLOW, k) if lit else Color(UiColors.PLATE, UiColors.PLATE.a * k)
+		plate.set_corner_radius_all(10)
+		_ui.draw_style_box(plate, box)
 		var text := Words.t(list[i][0])
 		var fs := 17
 		var room := box.size.x - 42.0

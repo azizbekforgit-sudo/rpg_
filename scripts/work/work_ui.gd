@@ -1,5 +1,5 @@
 extends Node
-## Панель смены слева сверху: значок, цель, счётчик, время, «Отказаться». Рисует hud.gd своими кистями: зовёт paint.
+## Смена на экране: строка задачи и время для hud.gd, «Отказаться», кольцо удержания. hud.gd зовёт paint и paint_ring.
 ## Отказ: палец по кнопке; на ПК та же клавиша, что отказ от заказа такси (taxi_no), держать 1 с.
 ## Задачи нет: та же кнопка уводит со смены, откуда угодно.
 
@@ -95,48 +95,23 @@ static func time_text(sec: float) -> String:
 	return "%d:%02d" % [s / 60, s % 60]
 
 
-## top: где кончилась плашка цели сюжета. Возвращает свой низ
-func paint(hud: CanvasLayer, v: Vector2, phone: bool, top: float) -> float:
+## «Отказаться». Строку задачи и время рисует hud.gd. На телефоне кнопка под полосками справа от мини-карты, top: её верх;
+## на ПК мелко под строкой цели, пока та видна или клавишу держат
+func paint(hud: CanvasLayer, v: Vector2, phone: bool, top: float) -> void:
 	_button = Rect2()
-	if work.job == "":
-		return top
-	var ui: Control = hud._ui
-	var fs := 13 if phone else 17
-	var line := text()
-	var room: float = hud.goal_width(v, phone) - 26.0
-	var h: float = hud._font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, room, fs).y
-	var wide: float = minf(room, hud._font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-	var x: float = hud.GOAL_LEFT
-	var y := maxf(16.0, top + 6.0)
-	if phone and y + h + 14.0 > hud.PAUSE_AREA.position.y and y < hud.PAUSE_AREA.end.y: # не под кнопкой паузы
-		x = hud.PAUSE_AREA.end.x
-	var color: Color = COLORS.get(work.job, hud.ACCENT)
-	hud._box(Rect2(x, y, wide + 54.0, h + 14.0))
-	_icon(ui, Vector2(x + 20.0, y + 7.0 + h / 2.0), 9.0, work.job, color)
-	ui.draw_multiline_string(hud._font, Vector2(x + 40.0, y + 7.0 + hud._font.get_ascent(fs)), line, HORIZONTAL_ALIGNMENT_LEFT, room, fs)
-	y += h + 18.0
-	if work.clock_left > 0.0:
-		var t := time_text(work.clock_left)
-		hud._box(Rect2(x, y, 78, fs + 12))
-		hud._text(Vector2(x + 39, y + fs + 3), t, fs + 2, hud.RED if work.clock_left < 15.0 else Color.WHITE, 0)
-	if work.job != "":
-		var no := W.t("Отказаться") if phone else W.f("%s держать: отказаться", [Keys.label("taxi_no")])
-		if not work.busy():
-			no = W.t("Уйти со смены") if phone else W.f("%s держать: уйти со смены", [Keys.label("taxi_no")])
-		var small := fs - 3
-		var w: float = hud._font.get_string_size(no, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + 20.0
-		var nx := x + (86.0 if work.clock_left > 0.0 else 0.0)
-		_button = Rect2(nx, y, w, fs + 12)
-		if phone: # кнопка под строкой: внизу там руки
-			hud._box(_button, hud.BG)
-		else: # мелко в самом низу, под подсказкой E
-			_button = Rect2(v.x / 2.0 - w / 2.0, v.y - 22.0, w, 20.0)
-		if _held > 0.0:
-			hud._box(Rect2(_button.position, Vector2(w * clampf(_held / HOLD, 0.05, 1.0), _button.size.y)), Color(hud.RED, 0.6))
-		hud._text(_button.position + Vector2(10, fs + 1 if phone else 15), no, small, hud.DIM)
-		if not phone:
-			return y + fs + 14.0 if work.clock_left > 0.0 else y - 4.0
-	return y + fs + 14.0
+	if work.job == "" or not phone and _held <= 0.0 and hud.goal_shown() <= 0.0:
+		return
+	var size := 11 if phone else 13
+	var what := W.t("Отказаться") if work.busy() else W.t("Уйти со смены")
+	if not phone:
+		what = W.f("%s держать: отказаться" if work.busy() else "%s держать: уйти со смены", [Keys.label("taxi_no")])
+	var w: float = hud._width(what, size) + 20.0
+	_button = Rect2(hud.SIDE, top, w, 26) if phone else Rect2((v.x - w) / 2.0, v.y - 34.0, w, 20)
+	if phone:
+		hud._box(_button)
+	if _held > 0.0:
+		hud._box(Rect2(_button.position, Vector2(w * clampf(_held / HOLD, 0.05, 1.0), _button.size.y)), Color(hud.RED, 0.6), 6)
+	hud._text(Vector2(_button.get_center().x, _button.get_center().y + 5.0), what, size, hud.DIM, 0, not phone)
 
 
 ## каска, звезда, пламя: рисуем сами, в шрифте их нет
