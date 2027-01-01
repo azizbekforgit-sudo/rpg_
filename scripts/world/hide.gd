@@ -5,6 +5,7 @@ class_name Hide
 const FILE := "res://assets/districts/hide.json"
 const BLOCKS := "res://assets/data/road_blocks.json" ## tools/road_audit.py; здесь нужны posts
 const LIGHTS := "res://assets/data/signals_hide.json" ## [[x, y, z]]: центры деталей всех светофоров старой карты
+const OLD_CARS := "res://assets/data/old_cars_hide.json" ## [[x, y, z]]: центры деталей машин-коробок старой карты (Parked_*)
 const SHOP := "res://assets/korzinka/hide.json" ## старая коробка супермаркета: {parts: центры деталей, signs: центры вывесок}
 const SHOP_DATA := "res://assets/korzinka/shop.json" ## place: где стоит новый магазин
 ## земля под новым магазином в его осях, м: зал, крыльцо, кафе, ступень сзади. Тут не растёт трава (meadow.gd)
@@ -15,6 +16,9 @@ const WORK := "res://assets/work/" ## здания профессий: <рабо
 const SCHOOLS := "res://assets/blocks/schools.json" ## {schools, parts: центры деталей, signs: центры вывесок}
 const SIGN_SAME := 0.3 ## м
 const SAME := 0.06 ## м: деталь с центром ближе к такой точке это она и есть
+## столкновение машины-коробки это одна коробка на всю машину, а не её детали: такой размер, центр на CAR_LIFT выше кузова
+const CAR_SOLID := Vector3(1.8, 1.4, 4.4) ## м
+const CAR_LIFT := 0.1 ## м
 const ON_ROAD := 1.2 ## м: деталь ближе к столбу или дереву с полосы это он сам
 const POST_WIDE := 3.0 ## м: шире этого уже не столб (асфальт под ним остаётся)
 const SLAB_THIN := 0.6 ## м: тоньше этого и шире SLAB_WIDE с обеих сторон это земля, под ней дыра
@@ -29,7 +33,7 @@ static var _boxes := {}
 static var _keep := {}
 ## клетка -> точки Vector2 столбов и деревьев на полосах
 static var _posts := {}
-## клетка -> точки Vector3 деталей старых светофоров
+## клетка -> точки Vector3 деталей, спрятанных по центрам: старые светофоры, машины-коробки, корпуса под новыми зданиями
 static var _lights := {}
 static var _shop_signs: Array[Vector3] = []
 static var _shop_ground: Array[PackedVector2Array] = []
@@ -42,16 +46,12 @@ static func open() -> void:
 	_keep = {}
 	_posts = {}
 	_lights = {}
-	var lights: Variant = JSON.parse_string(FileAccess.get_file_as_string(LIGHTS)) if FileAccess.file_exists(LIGHTS) else null
-	if lights is Array:
+	for file: String in [LIGHTS, OLD_CARS]:
+		var lights: Variant = _json(file)
+		if not lights is Array:
+			continue
 		for q: Array in lights:
-			var p := Vector3(q[0], q[1], q[2])
-			var flat := Vector2(p.x, p.z)
-			var from := Vector2i(((flat - Vector2.ONE * SAME) / CELL).floor())
-			var to := Vector2i(((flat + Vector2.ONE * SAME) / CELL).floor())
-			for x in range(from.x, to.x + 1):
-				for y in range(from.y, to.y + 1):
-					_lights.get_or_add(Vector2i(x, y), []).append(p)
+			_hide_part(Vector3(q[0], q[1], q[2]))
 	_open_shop()
 	_open_work()
 	_open_schools()
@@ -277,6 +277,8 @@ static func cut(rows: PackedFloat32Array, corner: Vector3, solid: bool, whole: b
 			gone = covers(Rect2(x - wide / 2, z - deep / 2, wide, deep)) if whole else point(x, z)
 		if not gone and wide <= POST_WIDE and deep <= POST_WIDE and (high > 0.9 or rows[o + 7] - high / 2 > 0.5):
 			gone = on_road(x, z)
+		if not gone and solid and size.distance_squared_to(CAR_SOLID) < SAME * SAME:
+			gone = light_part(Vector3(x, rows[o + 7] - CAR_LIFT, z))
 		if not gone and not light_part(Vector3(x, rows[o + 7], z)):
 			out.append_array(rows.slice(o, o + 16))
 	return out
