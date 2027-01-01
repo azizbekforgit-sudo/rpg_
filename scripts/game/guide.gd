@@ -10,6 +10,8 @@ const OFF_FOR := 0.8 ## с
 const AGAIN := 1.5 ## с между пересчётами
 const MOVED := 30.0 ## м: цель уехала
 const SPAN := 16.0 ## м: по стольку до и после смотрим на изгиб
+const ROAD_FAR := 300.0 ## м: дорога дальше этого от игрока или цели не в счёт
+const LOST_MOVE := 60.0 ## м: пути не было, отъехал на столько - ищем снова
 const TURN := 0.65 ## рад
 const SLIGHT := 0.35 ## рад: «левее» и «правее»
 
@@ -18,6 +20,8 @@ var path := PackedVector2Array() ## (x, z) м, начинается у игро�
 var left := 0.0 ## м до цели по пути
 var turn := {} ## {kind: left right slight_left slight_right back, dist, at}; пусто: прямо
 var direct := true ## пути нет или цель рядом: смотреть прямо на неё
+var lost := false ## дороги до цели нет
+var rest := 0.0 ## м от обочины, где кончается линия, до самой цели
 
 var _graph: Object = Graph.new()
 var _made_for := Vector3.INF
@@ -26,11 +30,17 @@ var _result: Array = []
 var _off := 0.0
 var _age := 0.0
 var _least := INF
+var _lost_at := Vector2.ZERO
+
+
+func _ready() -> void:
+	Graph.main_part() # считается один раз и здесь: дальше её читает другой поток
 
 
 func aim(to: Variant) -> void:
 	if to == null:
 		target = null
+		lost = false
 		path = PackedVector2Array()
 		_made_for = Vector3.INF
 		turn = {}
@@ -38,8 +48,8 @@ func aim(to: Variant) -> void:
 	target = to
 
 
-## me, look: м; зовёт hud.gd каждый кадр
-func step(dt: float, me: Vector3, look: Vector3) -> void:
+## me, look: м; зовёт hud.gd каждый кадр. driving: пешком вблизи идут напрямик, на машине по дороге до самой обочины
+func step(dt: float, me: Vector3, look: Vector3, driving := true) -> void:
 	_age += dt
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
@@ -51,28 +61,61 @@ func step(dt: float, me: Vector3, look: Vector3) -> void:
 	var straight := here.distance_to(Vector2(target.x, target.z))
 	if not path.is_empty():
 		_follow(dt, here)
-	var need: bool = _made_for.distance_to(target) > MOVED or _off > OFF_FOR or left > _least + 40.0
-	if need and _task < 0 and _age > (0.0 if _made_for == Vector3.INF else AGAIN) and straight > DIRECT:
+	var close := straight < maxf(DIRECT, rest + 10.0 if not path.is_empty() else 0.0)
+	var need: bool = _made_for.distance_to(target) > MOVED or _off > OFF_FOR or left > _least + 40.0 or lost and here.distance_to(_lost_at) > LOST_MOVE
+	if need and _task < 0 and _age > (0.0 if _made_for == Vector3.INF else AGAIN) and not close:
 		_age = 0.0
 		_off = 0.0
 		_made_for = target
 		var goal: Vector3 = target
 		# стены между машиной и соседними дорогами меряем здесь: в другом потоке лучи пускать нельзя
 		var space: PhysicsDirectSpaceState3D = get_viewport().find_world_3d().direct_space_state if is_inside_tree() else null
-		var ends := [Logic.roads_at(_graph, me / U.STUD, space), Logic.roads_at(_graph, goal / U.STUD, space)]
-		_task = WorkerThreadPool.add_task(func() -> void: _result = Logic.route(_graph, me / U.STUD, look, goal / U.STUD, ends))
-	direct = straight < DIRECT or path.size() < 2
+		var ends := [_ends(me / U.STUD, space), _ends(goal / U.STUD, space)]
+		_task = WorkerThreadPool.add_task(func() -> void: _result = Logic.route(_graph, me / U.STUD, look, goal / U.STUD, ends, Graph.main_part()))
+	# рядом с целью смотрим прямо на неё, если только до неё не надо ещё объехать дом
+	direct = path.size() < 2 or close and (not driving or left < DIRECT * 1.6 or straight < rest + 10.0)
 	if direct:
 		left = straight
 		turn = {}
 
 
+## с каких дорог начать или на каких кончить: только открытые; рядом таких нет, значит ближайшая
+func _ends(at: Vector3, space: PhysicsDirectSpaceState3D) -> Dictionary:
+	var open := Graph.main_part()
+	var near := Logic.roads_at(_graph, at, space)
+	for id: int in near.keys():
+		if not open.has(id):
+			near.erase(id)
+	if not near.is_empty():
+		return near
+	var p := Vector2(at.x, at.z)
+	var best := 0
+	var least := ROAD_FAR / U.STUD
+	for id: int in open:
+		var a: Vector3 = Graph.nodes[Graph.links[id].a].pos
+		var b: Vector3 = Graph.nodes[Graph.links[id].b].pos
+		var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(a.x, a.z), Vector2(b.x, b.z)))
+		if d < least:
+			least = d
+			best = id
+	return {best: least} if best > 0 else {}
+
+
 func _take(points: Array, me: Vector3) -> void:
+	lost = points.is_empty()
+	_lost_at = Vector2(me.x, me.z)
+	_off = 0.0
+	if lost:
+		path = PackedVector2Array()
+		rest = 0.0
+		_least = INF
+		return
 	path = PackedVector2Array([Vector2(me.x, me.z)])
 	for p: Vector3 in points:
 		var at := Vector2(p.x, p.z) * U.STUD
 		if at.distance_to(path[path.size() - 1]) > 1.0:
 			path.append(at)
+	rest = path[path.size() - 1].distance_to(Vector2(_made_for.x, _made_for.z))
 	_least = INF
 
 
@@ -90,7 +133,7 @@ func _follow(dt: float, here: Vector2) -> void:
 	_off = _off + dt if best > OFF else 0.0
 	path = path.slice(seg)
 	path[0] = on
-	left = length(path)
+	left = length(path) + rest
 	_least = minf(_least, left)
 	turn = next_turn(path)
 

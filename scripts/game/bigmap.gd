@@ -545,7 +545,11 @@ func _paint_top() -> void:
 		var line := PackedVector2Array()
 		for p: Vector2 in path:
 			line.append(_screen(p))
-		_top.draw_polyline(line, hud.OWN if hud.own_goal() else hud.LINE, 5.0 * u, true)
+		var line_color: Color = hud.OWN if hud.own_goal() else hud.LINE
+		_top.draw_polyline(line, line_color, 5.0 * u, true)
+		var goal: Variant = hud._where()
+		if goal != null and hud._guide.rest > 5.0: # от обочины пешком
+			_top.draw_dashed_line(line[line.size() - 1], _screen(Vector2(goal.x, goal.z)), line_color, 2.5 * u, 7.0 * u)
 	var frame := Rect2(Vector2.ZERO, _size()).grow(20.0)
 	_spread()
 	var lang := int(Words.uz)

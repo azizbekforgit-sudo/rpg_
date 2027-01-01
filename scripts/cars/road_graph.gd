@@ -11,6 +11,7 @@ static var nodes: Array = [null] ## {pos, cross, light, links}
 static var links: Array = [null] ## {a, b, fwd, back, w, median, speed, spawn, flags, len}
 static var _grid := {}
 static var walled := {} ## id связи -> true: на полосе дом или забор (road_blocks.json), поток сюда не едет
+static var _main := {} ## ответ main_part()
 
 
 static func _static_init() -> void:
@@ -29,6 +30,7 @@ static func load_data(data: Dictionary) -> void:
 	links = [null]
 	_grid = {}
 	walled = {}
+	_main = {}
 	for n: Array in data.nodes:
 		nodes.append({pos = Vector3(n[0], y, n[1]), cross = n[2] > 0, light = n[3] > 0, links = []})
 	for l: Array in data.links:
@@ -129,6 +131,57 @@ static func exits(node: int, from_link := 0) -> Array:
 ## выходы для потока: без связей, где на полосе стена
 static func open_exits(node: int, from_link := 0) -> Array:
 	return exits(node, from_link).filter(func(e: Dictionary) -> bool: return not walled.has(e.link))
+
+
+## связи, по которым можно вести игрока: не перекрыты (флаг 16, walled), и по ним отовсюду можно доехать всюду.
+## Остальное: тупики за домами и куски, отрезанные от города. Первый раз звать из главного потока
+static func main_part() -> Dictionary:
+	if not _main.is_empty():
+		return _main
+	var next := {} # узел -> куда можно
+	var prev := {}
+	for id in range(1, links.size()):
+		var l: Dictionary = links[id]
+		if int(l.flags) & 16 or walled.has(id):
+			continue
+		if l.fwd > 0:
+			next.get_or_add(l.a, []).append(l.b)
+			prev.get_or_add(l.b, []).append(l.a)
+		if l.back > 0:
+			next.get_or_add(l.b, []).append(l.a)
+			prev.get_or_add(l.a, []).append(l.b)
+	var best := {}
+	var tried := {}
+	for from: int in next:
+		if tried.has(from):
+			continue
+		var out := _reach(next, from)
+		var back := _reach(prev, from)
+		var both := {}
+		for n: int in out:
+			if back.has(n):
+				both[n] = true
+				tried[n] = true
+		if both.size() > best.size():
+			best = both
+		if best.size() * 2 > next.size(): # больше половины: крупнее уже не найти
+			break
+	for id in range(1, links.size()):
+		var l: Dictionary = links[id]
+		if not int(l.flags) & 16 and not walled.has(id) and best.has(l.a) and best.has(l.b):
+			_main[id] = true
+	return _main
+
+
+static func _reach(ways: Dictionary, from: int) -> Dictionary:
+	var seen := {from: true}
+	var queue := [from]
+	while not queue.is_empty():
+		for n: int in ways.get(queue.pop_back(), []):
+			if not seen.has(n):
+				seen[n] = true
+				queue.append(n)
+	return seen
 
 
 ## по какой фазе светофора въезжают в узел в конце связи: "NS" | "EW" | "" (светофора нет)

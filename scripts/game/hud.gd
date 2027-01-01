@@ -730,7 +730,7 @@ func _lead(dt: float) -> void:
 	if me == null or not me.is_inside_tree():
 		return
 	_guide.aim(_where())
-	_guide.step(dt, me.global_position, -me.global_basis.z)
+	_guide.step(dt, me.global_position, -me.global_basis.z, _driving())
 
 
 # ---------- рисование ----------
@@ -875,7 +875,7 @@ func _guide_info() -> Dictionary:
 		if here and work and work.busy() or _at_first_taxi(): # дальше ведут круг на земле и строка шага
 			return {}
 		return {angle = atan2(local.x, -local.z), big = Words.t("Вы на месте") if here else _far(_guide.left),
-			small = Words.t("Цель рядом") if _guide.left < Guide.DIRECT else total, here = here}
+			small = Words.t("Цель рядом") if _guide.left < Guide.DIRECT else total, here = here, lost = _guide.lost and _guide.left >= Guide.DIRECT}
 	var turn: Dictionary = _guide.turn
 	if turn.is_empty():
 		return {angle = 0.0, big = Words.t("Прямо"), small = total, here = false}
@@ -929,6 +929,11 @@ func _paint_guide(v: Vector2, phone: bool) -> void:
 	var fs := 19 if phone else 22
 	while fs > 12 and _font.get_string_size(info.big, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room: # по-узбекски длиннее
 		fs -= 1
+	if info.get("lost", false): # молча вести сквозь дома нельзя
+		_text(Vector2(x, box.position.y + box.size.y * 0.34), info.big, 15 if phone else 18)
+		var fine := 10 if phone else 12
+		_ui.draw_multiline_string(_font, Vector2(x, box.position.y + box.size.y * 0.4 + _font.get_ascent(fine)), Words.t("Дороги туда нет, держи направление"), HORIZONTAL_ALIGNMENT_LEFT, room, fine, 2, Color("a9b2bf"))
+		return
 	_text(Vector2(x, box.position.y + box.size.y * 0.48), info.big, fs)
 	_text(Vector2(x, box.position.y + box.size.y * 0.82), info.small, 12 if phone else 13, Color("a9b2bf"))
 
