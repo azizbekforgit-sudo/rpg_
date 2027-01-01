@@ -48,6 +48,10 @@ static func bring(game: Game, pos: Vector3, yaw: float) -> void:
 	var player := game.sys("player")
 	var size: Vector3
 	var skip: Array[RID] = [(car as CollisionObject3D).get_rid(), (player as CollisionObject3D).get_rid()]
+	var enter := game.sys("enter")
+	if enter and enter.car_of_player() == car: # арестовали, не высадив
+		enter.eject()
+		player.teleport(pos, yaw) # eject ставит героя у двери, а машина ещё на месте ареста
 	if car is Car:
 		if car.driver != "": # уже увели
 			return
