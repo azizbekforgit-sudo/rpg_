@@ -6,6 +6,10 @@ static var uz := false ## ставит menu.gd из настроек
 
 const UZ := {
 	# план 22: просьбы соседей и недостающие
+	"Ты бросил такси": "Taksini tashlab ketding",
+	"Тебя сбила машина": "Seni mashina urib ketdi",
+	"Ты разбился на машине": "Mashinada halokatga uchrading",
+	"Ты упал с высоты": "Balanddan yiqilding",
 	"Оружие изъято": "Qurol olib qo'yildi",
 	"Краденое вернули в магазин": "O'g'irlangan narsa do'konga qaytarildi",
 	"букет": "guldasta",
