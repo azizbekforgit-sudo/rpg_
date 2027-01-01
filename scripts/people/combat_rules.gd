@@ -68,7 +68,7 @@ func aim(key: String, near_reach := 4.5 * S + STEP) -> Dictionary:
 	var best_score := INF
 	for other: String in world.near(body.pos, AIM):
 		var b: Dictionary = world.body(other)
-		if other == key or b.is_empty() or b.hp <= 0 or b.seated or absf(b.pos.y - body.pos.y) > HIGH:
+		if other == key or b.is_empty() or b.hp <= 0 or b.seated or b.get("child", false) or absf(b.pos.y - body.pos.y) > HIGH:
 			continue
 		if recs.has(other) and now < recs[other].f.safe_until: # лежит или встаёт: бить нельзя
 			continue

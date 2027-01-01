@@ -23,6 +23,7 @@ var _people: Node
 var _pressed_at := -1.0
 var _blocking := false
 var _guard := false ## блок игрока виден
+var _shame_at := 0.0
 var _fight_until := 0.0
 var _down_until := 0.0
 var _slide := Vector3.ZERO
@@ -116,7 +117,7 @@ func body(key: String) -> Dictionary:
 			return {}
 		var stat: Dictionary = NpcStats.LIST.get(n.stat, {})
 		return {pos = n.pos + Vector3.UP * 3.0 * U.STUD, look = Vector3(-sin(n.yaw), 0, -cos(n.yaw)), hp = 0.0 if n.state == "Down" else n.hp,
-			seated = n.seat >= 0, running = false, hostile = _hostile(n), weakness = stat.get("weakness", 1.0), stat = n.stat}
+			seated = n.seat >= 0, child = n.role == "child", running = false, hostile = _hostile(n), weakness = stat.get("weakness", 1.0), stat = n.stat}
 	if not _player:
 		return {}
 	return {pos = _player.global_position + Vector3.UP * 3.0 * U.STUD, look = Vector3(-sin(_player.yaw), 0, -cos(_player.yaw)), hp = _player.hp,
@@ -186,12 +187,37 @@ func emit(fx: Dictionary) -> void:
 	if fx.what == "react" and fx.get("damage", 0.0) > 0 and (fx.key == "p1" or fx.get("by", "") == "p1"):
 		ClipPlayer.hit_stop()
 	if fx.key == "p1":
+		if fx.what == "swing" and fx.target == "":
+			_shame()
 		_play_mine(fx)
 	elif _people and _people.view:
 		_people.view.fx(_npc_id(fx.key), fx)
 	if fx.get("by", "") == "p1":
 		_fight_until = now() + FIGHT_HOLD
 	effect.emit(fx)
+
+
+## замахнулся на ребёнка: удара нет, а взрослый рядом кричит
+func _shame() -> void:
+	if _people == null or now() < _shame_at:
+		return
+	var me := body("p1")
+	var kid: Variant = null
+	var adult: Variant = null
+	for n: Variant in _people.near(_player.global_position, 20.0):
+		if n.hp <= 0 or n.state == "Down" or n.seat >= 0:
+			continue
+		if n.role == "child":
+			var d := CombatRules.flat(n.pos - _player.global_position)
+			if d.length() < 2.2 and d.normalized().dot(me.look) > 0.3:
+				kid = n
+		elif adult == null or n.pos.distance_to(_player.global_position) < adult.pos.distance_to(_player.global_position):
+			adult = n
+	if kid == null or adult == null:
+		return
+	_shame_at = now() + 6.0
+	_people.face(adult.id, _player.global_position)
+	_people.tell(adult.id, "Hoy! Bolaga tegma, uyat emasmi!", "Эй! Ребёнка не трогай, не стыдно?!")
 
 
 # ---------- игрок ----------

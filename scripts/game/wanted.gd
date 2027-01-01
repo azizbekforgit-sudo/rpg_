@@ -4,8 +4,26 @@ extends Node
 
 signal changed(n: int)
 signal busted(stars: int)
+signal crime(kind: String, at: Vector3) ## что сделал игрок: hit_person, shot, beat, ram_police, steal_car; stars: прибавилась звезда
 
-const POINTS := {"hit": 10, "theft": 20, "carjack": 20, "runOver": 25, "weapon": 30, "knockout": 40, "hitCop": 60, "downCop": 100}
+const Words := preload("res://scripts/game/words.gd")
+const POINTS := {"hit": 10, "theft": 20, "carjack": 20, "beat": 20, "armed": 20, "weapon": 30, "shot": 30, "knockout": 40,
+	"beatStaff": 60, "runOver": 60, "ram": 60, "hitCop": 60, "downCop": 100}
+const WHY := {"hit": "удар", "theft": "кража в магазине", "carjack": "угон машины", "beat": "избиение", "armed": "оружие в руках",
+	"weapon": "угроза оружием", "shot": "стрельба в городе", "knockout": "избиение", "beatStaff": "избиение продавца",
+	"runOver": "сбил человека", "ram": "таран патрульной машины", "hitCop": "нападение на милиционера", "downCop": "избил милиционера"}
+const IN_MISSION := ["beat", "beatStaff", "runOver", "hitCop", "downCop", "ram"] ## остальное в миссии бывает по заданию
+const CHASES := ["chase", "police", "race", "escape", "fight"] ## этапы, где дерутся и таранят по заданию
+const WITNESS := 60.0 ## м
+const HEARD := {"shot": 60.0} ## м: слышно тем, кто не видел; остальное на HEARD_LESS
+const HEARD_LESS := 20.0
+const SEEN_WAIT := 2.0 ## с: очевидец набирает 102
+const HEARD_WAIT := [8.0, 15.0] ## с: услышал, убежал, позвонил
+const BEATEN := 2 ## ударов: это уже избиение
+const DEFENCE := 60.0 ## с: кто ударил первым, того бить можно
+const RED_FINE := 50000
+const GUN_SEE := 15.0 ## м: милиционер замечает оружие в руке
+const GUN_TIME := 6 ## с на то, чтобы убрать
 const STARS := [20, 60, 140, 260, 420]
 const STAR_HIDE := 10.0 ## с: полиция не видит столько, и гаснет одна звезда, потом следующая
 const HUNT_WAIT := 25.0 ## с: отсчёт не идёт, пока первый экипаж едет к месту, но не дольше этого
@@ -60,6 +78,14 @@ var _dangers: Array = []
 var _spawned := {} ## роль -> когда
 var _guards := {}
 var _last_car := -INF
+var _pending := {} ## преступление -> {name, pos, at, who}: свидетель звонит
+var _blows := {} ## житель -> сколько раз игрок его ударил
+var _attackers := {} ## житель -> когда первым ударил игрока
+var _ran := {} ## житель -> когда игрок его сбил
+var _gun_for := 0 ## с: милиционер видит оружие в руке
+var _stared := {}
+var _red_at := -INF
+var _why := "" ## за что последняя звезда
 var _plan := {} ## этап police: {cars, retarget_at}
 var _freeze := 0.0
 
@@ -153,6 +179,7 @@ func last_seen() -> Variant:
 
 func clear() -> void:
 	_rec = new_record()
+	_pending.clear()
 	_publish()
 
 
@@ -173,8 +200,7 @@ func story(rules: Dictionary, pos: Variant = null) -> void:
 
 
 func report(crime_name: String, pos: Variant = null, crime_id: String = "") -> bool:
-	var chapter := game.sys("story") if game else null
-	if not _rec.story.is_empty() or (chapter and chapter.busy()):
+	if _muted(crime_name):
 		return false
 	var before := stars
 	var added := add_record(_rec, crime_name, crime_id, _clock, pos)
@@ -182,13 +208,176 @@ func report(crime_name: String, pos: Variant = null, crime_id: String = "") -> b
 		if before == 0 and stars > 0:
 			_rec.hunt_from = _clock + HUNT_WAIT
 		_publish()
+		if stars > before:
+			_why = WHY.get(crime_name, "")
+			var hud := game.sys("hud") if game else null
+			if hud and _why != "":
+				hud.toast(Words.f("Розыск: %s", [Words.t(_why)]), 3.0)
+			crime.emit("stars", pos if pos != null else Vector3.ZERO)
 	return added
 
 
-## преступление игрока, увиденное свидетелем
-func crime(kind: String, victim_stat: String, pos: Vector3, crime_id: String = "") -> bool:
-	var what := crime_of(kind, victim_stat)
-	return what != "" and report(what, pos, crime_id)
+## сейчас это не считаем: погоня по сюжету или так велит задание
+func _muted(crime_name: String) -> bool:
+	if not _rec.story.is_empty():
+		return true
+	var chapter := game.sys("story") if game else null
+	return chapter != null and chapter.busy() and (crime_name not in IN_MISSION or chapter.stage_type() in CHASES)
+
+
+## всё, что случилось в городе (people.stimulus): выбираем дела игрока
+func _on_act(kind: String, pos: Vector3, data: Dictionary) -> void:
+	var s := {kind = kind, pos = pos, source = data.get("source", {}), victim = data.get("victim", {})}
+	var people := game.sys("people")
+	var n: Variant = people.get_npc(s.victim.id) if s.victim.get("kind") == "npc" else null
+	if s.source.get("kind") == "npc":
+		if s.kind == "hit" and s.victim.get("kind") == "player" and not _blows.has(s.source.get("id")):
+			_attackers[s.source.get("id")] = _clock
+		return
+	if s.source.get("kind") != "player":
+		return
+	var id: int = n.id if n != null else 0
+	var work := game.sys("work")
+	if n != null and work and work.busy() and work.is_mine(id): # людей задачи считает сама работа
+		return
+	match s.kind:
+		"shot":
+			crime.emit("shot", s.pos)
+			_offence("shot", s.pos, 0, "shot/%d" % int(_clock / 30.0))
+		"aim":
+			_offence("weapon", s.pos, id, "aim/%d" % id)
+		"carjack":
+			crime.emit("steal_car", s.pos)
+			_offence("carjack", s.pos, id, "jack/%d" % id)
+		"carHit":
+			if n == null or n.stat == "criminal":
+				return
+			_ran[id] = _clock
+			crime.emit("hit_person", s.pos)
+			_offence("runOver", s.pos, id, "run/%d" % id)
+		"hit", "down":
+			if n == null or n.stat == "criminal" or _clock - _attackers.get(id, -INF) < DEFENCE or _clock - _ran.get(id, -INF) < 2.0:
+				return
+			_blows[id] = _blows.get(id, 0) + 1
+			if s.kind == "hit":
+				crime.emit("hit_person", s.pos)
+			if n.stat == "cop":
+				_offence("hitCop" if s.kind == "hit" else "downCop", s.pos, 0, "%sCop/%d" % [s.kind, id])
+			elif _blows[id] >= BEATEN or s.kind == "down":
+				crime.emit("beat", s.pos)
+				_offence("beatStaff" if n.role == "seller" or n.stat == "guard" else "beat", s.pos, id, "beat/%d" % id)
+
+
+## нарушение: звезда, если видел милиционер, или после звонка свидетеля. Никто не видел и не слышал: сошло с рук
+func _offence(name_: String, pos: Vector3, victim: int, id: String) -> void:
+	if _muted(name_) or _pending.has(id) or _clock - _rec.ids.get(id, -INF) < ID_TIME:
+		return
+	if _police_sees(pos):
+		report(name_, pos, id)
+		seen(game.focus().global_position)
+		return
+	var w := _who_saw(pos, victim, HEARD.get(name_, HEARD_LESS))
+	if not w.is_empty():
+		_pending[id] = {name = name_, pos = pos, at = _clock + w.wait, who = w.id}
+
+
+## милиционер или патруль в WITNESS м, и между ними нет стены
+func _police_sees(pos: Vector3) -> bool:
+	var people := game.sys("people")
+	var brain := game.sys("brain")
+	if people == null or brain == null:
+		return false
+	for n: Variant in people.near(pos, WITNESS):
+		if n.stat == "cop" and n.hp > 0 and n.state != "Down" and brain.can_see(n.pos, pos):
+			return true
+	var registry := game.sys("registry")
+	return registry != null and registry.near(pos, WITNESS).any(func(e: Dictionary) -> bool:
+		return e.kind == "police" and e.driver not in ["", "player"] and brain.can_see(e.pos, pos))
+
+
+## {id, wait}: кто видел; нет таких, кто слышал (или сам пострадавший): убегает и звонит
+func _who_saw(pos: Vector3, victim: int, heard: float) -> Dictionary:
+	var people := game.sys("people")
+	var brain := game.sys("brain")
+	var ear := 0
+	for n: Variant in people.near(pos, WITNESS):
+		if n.hp <= 0 or n.state == "Down" or n.seat >= 0 or n.story or n.role == "child" or n.stat == "criminal" or brain.is_held(n):
+			continue
+		if n.id != victim and brain.can_see(n.pos, pos):
+			return {id = n.id, wait = SEEN_WAIT}
+		if ear == 0 and n.pos.distance_to(pos) <= heard:
+			ear = n.id
+	if ear == 0:
+		return {}
+	var who: Variant = people.get_npc(ear)
+	if who.state in ["Walk", "Job", "Talk", "Watch"]:
+		brain.force(who, "Flee", {pos = pos, enemy = {kind = "player", id = 1}})
+	return {id = ear, wait = randf_range(HEARD_WAIT[0], HEARD_WAIT[1])}
+
+
+## дозвонились. Свидетеля успели вырубить: звонка нет
+func _dial() -> void:
+	for id: String in _pending.keys():
+		var c: Dictionary = _pending[id]
+		if _clock < c.at:
+			continue
+		_pending.erase(id)
+		var d := _npc(c.who)
+		if not d.is_empty() and d.state != "Down":
+			report(c.name, c.pos, id)
+
+
+## игрок протаранил патрульную машину (crash.gd)
+func ram(pos: Vector3) -> void:
+	crime.emit("ram_police", pos)
+	if report("ram", pos, "ram/%d" % int(_clock / 30.0)):
+		seen(game.focus().global_position)
+
+
+## игрок проехал на красный (npc_chatter.gd): штраф, если это видит милиция
+func red_light(pos: Vector3) -> void:
+	if _clock - _red_at < 20.0 or _muted("runOver") or not _police_sees(pos):
+		return
+	_red_at = _clock
+	var economy := game.sys("economy")
+	if economy:
+		economy.fine(RED_FINE, "redLight", "проезд на красный")
+
+
+## оружие в руке, раз в секунду: в магазине и школе сразу нарушение, на улице милиционер сначала просит убрать
+func _watch_gun() -> void:
+	var combat := game.sys("combat")
+	if combat == null or combat.weapons == null or not combat.weapons.armed or _muted("armed"):
+		_gun_for = 0
+		return
+	var people := game.sys("people")
+	var brain := game.sys("brain")
+	var pos: Vector3 = game.sys("player").global_position
+	var shop := game.sys("shop")
+	var blocks := game.sys("blocks")
+	var house: int = blocks.house_at(pos) if blocks else -1
+	if (shop and shop.inside(pos)) or (house >= 0 and blocks.houses[house].type in ["S", "T"]):
+		_offence("armed", pos, 0, "armed/%d" % int(_clock / 60.0))
+		return
+	var cop: Variant = null
+	for n: Variant in people.near(pos, GUN_SEE):
+		if not brain.can_see(n.pos, pos):
+			continue
+		if n.stat == "cop" and n.hp > 0 and not _tasks.has(n.id):
+			cop = n if cop == null else cop
+		elif n.state in ["Walk", "Job"] and not n.story and not brain.is_held(n) and _clock - _stared.get(n.id, -INF) > 60.0:
+			_stared[n.id] = _clock
+			brain.force(n, "Watch", {pos = pos, enemy = {kind = "player", id = 1}, duration = 4.0})
+	if cop == null or stars > 0:
+		_gun_for = 0
+		return
+	_gun_for += 1
+	people.face(cop.id, pos)
+	if _gun_for == 1:
+		people.tell(cop.id, "Qurolni yashiring! Darhol!", "Уберите оружие! Немедленно!")
+	elif _gun_for > GUN_TIME:
+		_gun_for = 0
+		_offence("armed", pos, 0, "armed/%d" % int(_clock / 60.0))
 
 
 ## что увидел сам полицейский или охранник
@@ -196,20 +385,16 @@ func witness(npc_id: int, stat: String, s: Dictionary) -> void:
 	if stat != "cop" and stat != "guard":
 		return
 	var by_player: bool = s.get("player", true)
-	var id := "%s/%s/%s" % [s.kind, s.get("victim", 0), s.get("time", 0)]
 	if stat == "guard":
 		if (s.kind == "fight" or s.kind == "hit") and _clock - _guards.get(npc_id, -INF) > 30.0:
 			_guards[npc_id] = _clock
-			call_service("102", s.pos)
-			if by_player:
-				crime(s.kind, str(s.get("victim_stat", "")), s.pos, id)
+			call_service("102", s.pos, PLAYER if by_player else -1)
 		return
 	var me: bool = int(s.get("victim", 0)) == npc_id and not s.get("victim_player", false) # ударили его самого: видеть не надо
 	if not me and (not s.get("seen", false) or float(s.get("dist", 0.0)) > SIGHT):
 		return
 	if by_player:
-		crime(s.kind, str(s.get("victim_stat", "")), s.pos, id)
-		if stars > 0:
+		if stars > 0: # звезду дал _on_act
 			seen(s.pos)
 			if (not _tasks.has(npc_id) and _chasers() < 2) or (me and not _tasks.get(npc_id, {}).get("player", false)):
 				_assign(npc_id, {type = "police", player = true, npc = -1, pos = s.pos})
@@ -224,8 +409,7 @@ func witness(npc_id: int, stat: String, s: Dictionary) -> void:
 ## offender: кого описал свидетель: номер жителя, PLAYER или -1
 func call_service(service: String, pos: Vector3, offender: int = -1) -> bool:
 	if service == "102":
-		var chapter := game.sys("story")
-		if chapter and chapter.busy() and game.focus().global_position.distance_to(pos) < 300 * U.STUD:
+		if _muted("beat"):
 			return true
 		_calls.append({pos = pos, npc = offender, at = _clock})
 		return true
@@ -330,6 +514,9 @@ func start() -> void:
 	var player := game.sys("player")
 	if player and player.has_signal("died"):
 		player.died.connect(clear)
+	var people := game.sys("people")
+	if people:
+		people.stimulus.connect(_on_act)
 
 
 # ---------- наряды ----------
@@ -691,9 +878,14 @@ func _physics_process(dt: float) -> void:
 	_tick += dt
 	if _tick >= 0.5:
 		_tick = 0.0
+		_dial()
 		decay(_rec, _clock)
 		_publish()
 	_slow += dt
 	if _slow >= 1.0:
 		_slow = 0.0
 		_step()
+		_watch_gun()
+		for list: Dictionary in [_blows, _attackers, _ran, _stared]: # номера ушедших не копим
+			if list.size() > 200:
+				list.clear()

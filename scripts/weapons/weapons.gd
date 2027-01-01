@@ -1,7 +1,7 @@
 extends Node3D
 ## Оружие игрока (inbox/guns_info/WEAPONS.md): 10 видов, патроны в сохранении ("guns"), магазин в gun_shop.gd.
 ## Узел создаёт combat.gd: он идёт после игрока, поэтому поза рук ложится поверх ходьбы.
-## 1–9 и колесо выбрать, та же цифра убрать, ЛКМ огонь, ПКМ прицел, G перезарядка. Жители, полиция, медики и животные урон не получают.
+## 1–9 и колесо выбрать, та же цифра убрать, ЛКМ огонь, ПКМ прицел, G перезарядка. На прохожих действует как кулак; детям и людям сюжета урона нет.
 
 const Words := preload("res://scripts/game/words.gd")
 const LIST := ["burgut", "boron", "qoplon", "lochin", "chaqmoq", "sher", "yulduz", "ajdar", "mushak", "momaqaldiroq"]
@@ -15,6 +15,9 @@ const DIR := "res://assets/weapons/"
 const UPPER := ["Waist", "Neck", "LeftShoulder", "LeftElbow", "LeftWrist", "RightShoulder", "RightElbow", "RightWrist"]
 const KICK_TIME := 0.22
 const RAISED := 1.5 ## с после выстрела руки ещё подняты
+const Touch := preload("res://scripts/game/touch.gd")
+const LIKE_FIST := 32.0 ## урон прохожему за выстрел не больше сильного удара кулаком
+const AT_CAR := 0.4 ## доля урона, что достаётся машине
 const PERSON_R := 0.35
 const HEAD_FROM := 1.35 ## м от ступней: выше голова
 const PARTS_MAX := 60
@@ -185,6 +188,7 @@ func select(id: String) -> void:
 		draw_gun(false)
 		return
 	if not _allowed():
+		_refuse()
 		return
 	draw_gun(false)
 	if id != cur:
@@ -305,6 +309,14 @@ func _allowed() -> bool:
 		return false
 	var rooms := game.sys("rooms")
 	return rooms == null or rooms.at(_player.global_position) == ""
+
+
+## в помещении: почему не достаётся
+func _refuse() -> void:
+	var rooms := game.sys("rooms")
+	var hud := game.sys("hud")
+	if hud and rooms and _player.hp > 0 and not _player.seated() and rooms.at(_player.global_position) != "":
+		hud.toast(Words.t("Здесь с оружием нельзя"))
 
 
 func draw_gun(on: bool) -> void:
@@ -444,6 +456,7 @@ func _look(spread_deg: float) -> Dictionary:
 		best = from.distance_to(got.position)
 		out.point = got.position
 		out.wall = true
+		out.body = got.collider
 	if _people:
 		for n: Variant in _people.near(_player.global_position, float(data.range_m)):
 			if n.seat >= 0 or n.state == "Down":
@@ -452,8 +465,18 @@ func _look(spread_deg: float) -> Dictionary:
 			if hit.is_empty() or hit.t < skip or hit.t >= best:
 				continue
 			best = hit.t
-			out = {point = from + dir * best, npc = n, enemy = _enemy(n), head = hit.head, wall = false}
+			out = {point = from + dir * best, npc = n, enemy = _can_hurt(n), head = hit.head, wall = false}
 	return out
+
+
+## по кому пуля проходит: враг сюжета или любой взрослый прохожий
+func _can_hurt(n: Variant) -> bool:
+	return _enemy(n) or not (n.story or n.safe or n.role == "child")
+
+
+## урон: прохожему не больше сильного удара кулаком
+func _damage(id: int, amount: float) -> void:
+	_people.hit(id, amount if _people.is_story(id) else minf(amount, LIKE_FIST), {kind = "player", id = 1})
 
 
 ## только враг сюжета, который дерётся с игроком
@@ -518,16 +541,18 @@ func _bullets(start_: Vector3, spread: float) -> void:
 		# второй луч от ствола: стена на пути забирает пулю
 		var got := _wall(start_, start_.lerp(aim.point, 0.995))
 		if not got.is_empty():
-			aim = {point = got.position, npc = null, enemy = false, head = false, wall = true}
+			aim = {point = got.position, npc = null, enemy = false, head = false, wall = true, body = got.collider}
 		_tracer(start_, aim.point)
 		if aim.npc != null and aim.enemy:
 			var had: Array = hurt.get(aim.npc.id, [0.0, false])
 			hurt[aim.npc.id] = [had[0] + data.damage * (data.head_multiplier if aim.head else 1.0), had[1] or aim.head]
 			_burst(aim.point, [Color(0.95, 0.95, 0.93), Color(0.97, 0.78, 0.27)])
 		elif aim.wall:
+			if aim.get("body") is Car:
+				(aim.body as Car).hurt(data.damage * AT_CAR)
 			_burst(aim.point, [Color(0.6, 0.6, 0.62)])
 	for id: int in hurt:
-		_people.hit(id, hurt[id][0], {kind = "player", id = 1})
+		_damage(id, hurt[id][0])
 		_hit_at = _clock
 		_hit_head = hurt[id][1]
 	if not hurt.is_empty() and float(data.hit_stop_seconds) > 0.0:
@@ -584,8 +609,8 @@ func _blast(at: Vector3, def_: Dictionary) -> void:
 		for n: Variant in _people.near(at, radius + 1.0):
 			var chest: Vector3 = n.pos + Vector3.UP
 			var d := at.distance_to(chest)
-			if d < radius and _enemy(n) and _wall(at, chest).is_empty():
-				_people.hit(n.id, float(def_.damage) * (1.0 - d / radius), {kind = "player", id = 1})
+			if d < radius and _can_hurt(n) and n.seat < 0 and _wall(at, chest).is_empty():
+				_damage(n.id, float(def_.damage) * (1.0 - d / radius))
 				_hit_at = _clock
 				_hit_head = false
 		_people.stimulus.emit("shot", at, {source = {kind = "player", id = 1}})
@@ -725,6 +750,7 @@ func _physics_process(dt: float) -> void:
 	if _player == null or data.is_empty():
 		return
 	if armed and not _allowed():
+		_refuse()
 		draw_gun(false)
 	if _reloading and _clock - _reload_at >= float(data.reload_seconds):
 		_reloading = false
@@ -883,7 +909,13 @@ func _paint() -> void:
 	var text := "%s  %d / %d" % [data.name_uz if Words.uz else data.name_ru, mag, spare]
 	if _reloading:
 		text += "  …"
-	var at := Vector2(_ui.size.x / 2.0, _ui.size.y - 40.0)
-	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	_ui.draw_string_outline(_font, at - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.7))
-	_ui.draw_string(_font, at - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
+	# справа внизу: по середине стоят субтитры. На телефоне над кнопками
+	var size_ := 22
+	var at := Vector2(_ui.size.x - 24.0, _ui.size.y - 40.0)
+	if game.quality == "phone":
+		var dp := Touch.dp_scale(_ui.size)
+		size_ = int(13.0 * dp)
+		at.y -= 250.0 * dp
+	at.x -= _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
+	_ui.draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, 6, Color(0, 0, 0, 0.7))
+	_ui.draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, Color.WHITE)

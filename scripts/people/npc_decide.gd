@@ -5,9 +5,9 @@ const M := 3.571428 ## studs в метре
 ## слышно и видно (м), угроза, обида жертве
 const KINDS := {
 	bump = {hear = 0, see = 2, threat = 5, insult = 25},
-	hit = {hear = 8, see = 25, threat = 30, insult = 45},
+	hit = {hear = 20, see = 25, threat = 30, insult = 45},
 	carjack = {hear = 10, see = 35, threat = 25, insult = 40},
-	fight = {hear = 12, see = 30, threat = 30, insult = 0},
+	fight = {hear = 20, see = 30, threat = 30, insult = 0},
 	aim = {hear = 0, see = 25, threat = 75, insult = 0},
 	shot = {hear = 60, see = 80, threat = 65, insult = 0},
 	explosion = {hear = 120, see = 150, threat = 90, insult = 0},

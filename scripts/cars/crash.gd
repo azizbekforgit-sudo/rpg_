@@ -5,6 +5,7 @@ extends Node3D
 const R := preload("res://scripts/cars/crash_rules.gd")
 const S := U.STUD
 const HARD := 9.0 ## studs/с: слабее машины просто упираются
+const RAM := 20.0 ## studs/с (20 км/ч): быстрее этого удар по патрульной уже таран
 const PAIR_WAIT := 0.5 ## с: столько та же пара машин (и машина со стеной) второй раз не считается
 const SCARE := 30.0 ## км/ч: слабее этого удара поток вокруг не пугается
 const KEEP := 10.0 ## с: раз в столько забываем старые удары
@@ -177,6 +178,8 @@ func _hit_cars(car: Car, v: Vector3, registry: Node, dt: float) -> bool:
 			other = registry.make_real(e.id)
 			if other == null:
 				continue
+		_ram(car, v, other, theirs)
+		_ram(other, theirs, car, v)
 		_pair[key] = _clock
 		# доезжают до касания, и только потом скорости меняются: иначе между машинами щель
 		car.slide(Vector3(v.x, 0, v.z) * when * S)
@@ -192,6 +195,17 @@ func _hit_cars(car: Car, v: Vector3, registry: Node, dt: float) -> bool:
 			crash(other, car, r[1].zone, r[1].dv, Vector3(r[1].at.x, -lift, r[1].at.z))
 		return true
 	return false
+
+
+## игрок сам въехал в патрульную машину с водителем: розыск. Скорости до удара, studs/с
+func _ram(mine: Car, v: Vector3, other: Car, theirs: Vector3) -> void:
+	if mine.driver != "player" or other.kind != "police" or other.driver in ["", "player"]:
+		return
+	var to := (other.global_position - mine.global_position).normalized()
+	var push := v.dot(to)
+	var wanted := game.sys("wanted")
+	if wanted and push > RAM and push > -theirs.dot(to): # виноват тот, кто ехал навстречу быстрее
+		wanted.ram(other.global_position)
 
 
 # ===== урон =====
