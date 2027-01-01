@@ -3,10 +3,16 @@ extends Node3D
 ## Старое: CarFeel (predict, onReport), DamageService, Crash.client. Правила в crash_rules.gd.
 
 const R := preload("res://scripts/cars/crash_rules.gd")
+const Hero := preload("res://scripts/people/player.gd")
+const Words := preload("res://scripts/game/words.gd")
 const S := U.STUD
 const HARD := 9.0 ## studs/с: слабее машины просто упираются
 const RAM := 20.0 ## studs/с (20 км/ч): быстрее этого удар по патрульной уже таран
 const PAIR_WAIT := 0.5 ## с: столько та же пара машин (и машина со стеной) второй раз не считается
+const HURT_FROM := 40.0 ## км/ч: с такого удара больно и водителю
+const HURT_PER_KMH := 1.0 ## здоровья за км/ч сверх того: 97 км/ч это больше половины
+const POST_HARM := 0.25 ## здоровья машины за км/ч о столб в POST_KG кг
+const POST_KG := 150.0
 const SCARE := 30.0 ## км/ч: слабее этого удара поток вокруг не пугается
 const KEEP := 10.0 ## с: раз в столько забываем старые удары
 const FEEL_FULL := 85.0 ## studs/с: удар, от которого искры, звук и тряска полные
@@ -88,6 +94,10 @@ func _physics_process(dt: float) -> void:
 				samples.clear()
 		if v.length() > 5.0:
 			_hit_props(car)
+		if (car.driver == "player" or car.sunk > 0.0) and car.wade(Hero.water_at(car.global_position), dt) and car.driver == "player":
+			var hud := game.sys("hud")
+			if hud:
+				hud.toast(Words.t("Мотор залило водой. Выбирайся на берег"), 4.0)
 
 
 ## номера убранных машин больше не придут: без уборки списки росли бы всю игру
@@ -131,13 +141,21 @@ func _hit_props(car: Car) -> void:
 	if rest >= 0.0:
 		var flat := Vector3(v.x, 0, v.z)
 		car.hit(flat.normalized() * rest - flat, car.global_position)
-	# сбил столб или дерево: урон только за ту скорость, что на них ушла
+	# сбил столб или дерево: урон по скорости и весу сбитого
 	if rest >= 0.0 and not props.struck.is_empty():
 		var lost := (Vector2(v.x, v.z).length() - rest) / S
-		if lost > HARD:
+		var kg := 0.0
+		for one: Dictionary in props.struck:
+			kg += one.kg
+		var harm: float = v.length() * 3.6 * POST_HARM * minf(kg / POST_KG, 2.0) / Car.MASS[car.kind]
+		if kg < POST_KG * 0.5 and lost <= HARD: # урна, знак: без искр
+			if not car.only_player:
+				car.hurt(harm)
+		else:
+			lost = maxf(lost, HARD)
 			var at := car.to_local(props.struck[0].pos) / S
 			at = Vector3(clampf(at.x, -car.half.x / S, car.half.x / S), 0.0, clampf(at.z, -car.half.z / S, car.half.z / S))
-			crash(car, null, R.zone_at(at, car.half.x / S, car.half.z / S), lost, at)
+			crash(car, null, R.zone_at(at, car.half.x / S, car.half.z / S), lost, at, harm)
 	props.struck.clear()
 
 
@@ -211,11 +229,15 @@ func _ram(mine: Car, v: Vector3, other: Car, theirs: Vector3) -> void:
 # ===== урон =====
 
 ## удар по машине: dv в studs/с, at: точка касания в осях машины (studs). Кузов не мнётся, меняется только здоровье.
-## Сигнал car.crashed несёт dv в м/с
-func crash(car: Car, other: Object, zone: String, dv: float, at: Vector3) -> void:
+## Сигнал car.crashed несёт dv в м/с. harm: готовый урон машине, -1: по силе удара
+func crash(car: Car, other: Object, zone: String, dv: float, at: Vector3, harm := -1.0) -> void:
 	car.crashed.emit(car, other, zone, dv * S)
 	if not car.only_player or (other is Car and (other as Car).driver == "player"):
-		car.hurt(R.damage(dv * S * 3.6 + car.ram))
+		car.hurt(harm if harm >= 0.0 else R.damage(dv * S * 3.6 + car.ram))
+	var over := dv * S * 3.6 - HURT_FROM
+	var hero := game.sys("player") if car.driver == "player" else null
+	if hero and over > 0.0:
+		hero.hurt(over * HURT_PER_KMH, car)
 	var traffic := game.sys("traffic")
 	if traffic and dv * S * 3.6 > SCARE:
 		traffic.panic_near(car.global_position) # поток пугается удара рядом
