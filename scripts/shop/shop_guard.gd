@@ -10,6 +10,8 @@ const LEFT := Vector2(-9.3, 7.9) ## левее этого x и ближе к д�
 const LOOK := 0.1
 const ALARM := 2.2 ## с между повторами тревоги
 const COPS := 25.0 ## м: полиция уже тут, прощать поздно
+const HUNT := 15.0 ## с охранник гонится за вором
+const HUNT_FAR := 40.0 ## м: дальше отстаёт
 # ==============================
 
 var shop: Node
@@ -21,6 +23,7 @@ var _wait := 0.0
 var _alarm := 0.0
 var _told := false ## уже сообщили в полицию, пока вещи не оплачены
 var _was_in := false
+var _hunt := 0.0
 
 
 ## за кассами, но ещё в магазине. p: в осях магазина
@@ -38,7 +41,10 @@ func unpaid() -> int:
 	var cart: Variant = _hero_cart()
 	if cart == null or not is_instance_valid(cart):
 		return 0
-	if cart.is_inside_tree() and cart.global_position.distance_to(game.sys("player").global_position) > 2.2:
+	var at: Vector3 = game.sys("player").global_position
+	if cart.is_inside_tree() and cart.global_position.distance_to(at) > 2.2:
+		return 0
+	if cart.kind == "basket" and not shop.inside(at): # корзинка остаётся в магазине (shop_hero)
 		return 0
 	return cart.items.size()
 
@@ -47,6 +53,7 @@ func _physics_process(dt: float) -> void:
 	if game == null or not game.is_ready:
 		return
 	_wait -= dt
+	_hunt -= dt
 	if _on:
 		_left -= dt
 		_alarm -= dt
@@ -112,11 +119,17 @@ func _calm() -> void:
 func _report(pos: Vector3) -> void:
 	_calm()
 	_told = true
+	_hunt = HUNT
 	_ring()
 	_say(1)
 	var wanted := game.sys("wanted")
 	if wanted:
 		wanted.report("theft", pos)
+
+
+## гнаться ли ещё за вором (shop_staff)
+func chasing(from: Vector3) -> bool:
+	return _told and _hunt > 0.0 and unpaid() > 0 and from.distance_to(game.sys("player").global_position) < HUNT_FAR
 
 
 ## товар оплачен или отдан: одну кражу прощают, если полиция ещё не приехала

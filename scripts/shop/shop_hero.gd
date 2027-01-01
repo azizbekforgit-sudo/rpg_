@@ -29,6 +29,7 @@ var _spots := {cart = [], basket = []} ## места в ряду, последн
 var _rows := {} ## вид -> MultiMeshInstance3D
 var _solid: StaticBody3D
 var _was := Vector3.ZERO ## где герой стоял в прошлый шаг
+var _inside := Vector3.INF ## где с корзинкой в последний раз был в зале
 var _yaw := 0.0
 var _ease := 1.0
 var _from := Transform3D.IDENTITY
@@ -532,6 +533,7 @@ func _physics_process(dt: float) -> void:
 		if _busy() or _armed():
 			_cancel()
 			leave()
+	_keep_basket(p)
 	if shop.built():
 		_run_ahead() # и для «вернуть»
 	else:
@@ -551,6 +553,25 @@ func _physics_process(dt: float) -> void:
 			second()
 	_was = p.global_position
 	_show_ui()
+
+
+## корзинку на улицу не вынести: остаётся у выхода, пустая встаёт в стопку
+func _keep_basket(p: Node) -> void:
+	if not is_instance_valid(mine) or mine.kind != "basket":
+		_inside = Vector3.INF
+		return
+	if shop.inside(p.global_position):
+		_inside = p.global_position
+	elif _inside != Vector3.INF and _act.is_empty():
+		var c := mine
+		if c.items.is_empty():
+			restore_mine()
+		else:
+			leave()
+			c.global_position = _inside
+		var hud: Node = game.sys("hud")
+		if hud:
+			hud.toast(ShopWords.t("basket_stays"))
 
 
 ## герой стоит, доворачивается к вещи и подходит на длину руки. Пошёл сам: всё отменяется

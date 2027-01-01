@@ -182,6 +182,10 @@ func _butcher(dt: float) -> void:
 
 
 func _guard(n: Variant, dt: float) -> void:
+	var law: Node = folk.shop.till.guard if folk.shop.till else null
+	if law and law.chasing(n.pos):
+		_chase(n)
+		return
 	if not _at_post(dt):
 		return
 	var hero: Vector3 = folk.hero_pos()
@@ -192,6 +196,23 @@ func _guard(n: Variant, dt: float) -> void:
 	if folk.hero_speed() > RUNNER and folk.clock - _said > 30.0 and flat(hero, n.pos) < 14.0:
 		_said = folk.clock
 		folk.talk.say(id, "g_guard", "m1", STOP_RUN)
+
+
+## бежит за вором; из зала сначала к дверям
+func _chase(n: Variant) -> void:
+	var hero: Vector3 = folk.hero_pos()
+	if flat(hero, n.pos) < 1.2:
+		points = []
+		folk.people.stop(id)
+		turn(hero - n.pos)
+		return
+	if not points.is_empty() and flat(points[-1], hero) < 1.5:
+		return
+	var way: Array = [hero]
+	if folk.shop.inside(n.pos) and not folk.shop.inside(hero):
+		var door: Array = folk.shop.data.entrance.at
+		way.push_front(folk.shop.at([door[0], 0, door[1]]))
+	go(way, folk.people.RUN)
 
 
 ## ходит с коробкой, у пустой полки ставит её и выкладывает

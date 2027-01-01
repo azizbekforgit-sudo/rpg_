@@ -17,6 +17,7 @@ const W := {
 	basket_grab = ["Savatni ko'tarish", "Поднять корзинку"],
 	basket_leave = ["Savatni yerga qo'yish", "Поставить корзинку"],
 	basket_back = ["Savatni joyiga qo'yish", "Вернуть корзинку"],
+	basket_stays = ["Savat do'konda qoldi", "Корзинка осталась в магазине"],
 	take = ["Olish: %s", "Взять: %s"],
 	put_back = ["Qaytarish", "Вернуть"],
 	in_cart = ["Aravada", "В тележке"],

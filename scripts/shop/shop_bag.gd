@@ -9,6 +9,8 @@ const FOODS := 3 ## строк еды на странице
 const TRUNK := 1.5 ## м до багажника
 const EAT_TIME := 1.6
 const FAR := 50.0 ## расстояние подсказки пакета: любая другая подсказка важнее
+const BY_CAR := 6.0 ## м: «Пакет» предлагаем только рядом со своей машиной или домом
+const BY_HOME := 12.0
 const LOOK := 0.2 ## с между проверками руки
 const REST := 0.6 ## с после чужого движения рука снова держит пакет
 # ==============================
@@ -259,9 +261,19 @@ func ask(pos: Vector3) -> Dictionary:
 					out.text = ShopWords.t("bag_get_car", [kept.size()])
 					out.call = move.bind("car", "hand")
 				return out
-	if items().is_empty() or _open or _eat > 0.0 or not till.hero_bill().is_empty():
+	if items().is_empty() or _open or _eat > 0.0 or not till.hero_bill().is_empty() or not _at_home(pos):
 		return {}
 	return {dist = FAR, text = ShopWords.t("bag_open", [items().size()]), call = open}
+
+
+## рядом своя машина или дом
+func _at_home(pos: Vector3) -> bool:
+	var garage := game.sys("garage")
+	var car: Car = garage.car() if garage else null
+	if is_instance_valid(car) and car.is_inside_tree() and car.global_position.distance_to(pos) < BY_CAR:
+		return true
+	var economy := game.sys("economy")
+	return economy != null and economy.home_spot() != Vector3.INF and economy.home_spot().distance_to(pos) < BY_HOME
 
 
 func move(from: String, to: String) -> void:

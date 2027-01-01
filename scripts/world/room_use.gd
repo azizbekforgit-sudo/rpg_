@@ -101,13 +101,13 @@ func use(room: Dictionary, p: Dictionary) -> void:
 			_heal(goods.heal)
 			say(at, Words.f("%s, %s сум. Пожалуйста!", [Words.t(goods.name), _money(goods.price)]))
 		"take":
-			say(at, Words.f("В корзине: %d", [RoomLogic.take(baskets, "me")]), 2.0)
+			say(at, Words.f("В корзине: %d", [RoomLogic.take(baskets, room.place.id)]), 2.0)
 		"pay":
 			if _fighting():
 				return
-			var result := RoomLogic.pay(baskets, "me", _spend)
+			var result := RoomLogic.pay(baskets, room.place.id, _spend)
 			if result[0] == "empty":
-				say(at, "Корзина пустая. Сначала возьми товар.")
+				say(at, "Корзина пустая. Сначала возьми товар." if baskets.is_empty() else "Этот товар из другого магазина. Плати там.")
 			elif result[0] == "paid":
 				_heal(RoomLogic.PRODUCT_HEAL)
 				say(at, Words.f("С вас %s сум. Спасибо, заходите ещё!", [_money(result[1])]), 4.0)

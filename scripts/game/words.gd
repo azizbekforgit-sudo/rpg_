@@ -6,6 +6,7 @@ static var uz := false ## ставит menu.gd из настроек
 
 const UZ := {
 	# план 22: просьбы соседей и недостающие
+	"Этот товар из другого магазина. Плати там.": "Bu mahsulot boshqa do'kondan. O'sha yerda to'lang.",
 	"Миссия пройдена": "Missiya bajarildi",
 	"сесть в такси": "taksiga o'tirish",
 	"Остановись, чтобы выйти": "Chiqish uchun to'xtang",
