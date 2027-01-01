@@ -134,7 +134,7 @@ func test_street_cars(t: Object) -> void:
 	t.ok(traffic.cars_for(0, INF) == [0, 1], "вдали от дорог")
 
 
-## дорогу перегородили: через 12 с машина разворачивается или объезжает, но не стоит вечно
+## дорогу перегородили: через 15 с машина разворачивается или объезжает, но не стоит вечно
 func test_closed_road(t: Object) -> void:
 	for id in range(1, G.links.size()):
 		var l: Dictionary = G.links[id]
@@ -277,6 +277,41 @@ func test_meet_left(t: Object) -> void:
 	t.ok(left < -4.0, "обошла слева: %.1f" % left)
 	t.ok(slow > own * 0.8, "не встала: %.1f из %.1f" % [slow, own])
 	t.ok(side > T.SIDE_RATE and side <= T.MEET_RATE + 0.01, "вбок уверенно: %.1f" % side)
+
+
+## служебная стоит на полосе: через 4 с она помеха, следующая мигает влево и объезжает
+func test_round_parked(t: Object) -> void:
+	var core := T.new()
+	var id := _long_link()
+	var still: T.Rec = core.add(id, 1, G.links[id].len * 0.5)
+	still.hold = true
+	var c: T.Rec = core.add(id, 1, G.links[id].len * 0.5 - 60.0)
+	var wink := false
+	var early := false
+	for n in 500:
+		core.step(0.05, n * 0.05)
+		wink = wink or c.wink < 0
+		early = early or c.shift < -1.0 and not wink
+	t.ok(wink and not early, "сначала поворотник, потом вбок")
+	t.ok(c.lane.link != id or c.s > still.s + T.LEN, "объехала")
+
+
+## авария закрыла обе полосы: улица помечена, убрали машины: снова открыта
+func test_shut(t: Object) -> void:
+	var core := T.new()
+	var id := _long_link()
+	var wall := []
+	for dir: int in [1, -1]:
+		var p: Array = G.lane_point(id, dir, 0.6 if dir > 0 else 0.4)
+		wall.append_array(_body(p[0], p[1]))
+	core.add(id, 1, G.links[id].len * 0.2)
+	var was := false
+	for n in 800:
+		core.step(0.05, n * 0.05, wall)
+		was = was or core.shut.has(id)
+	t.ok(was, "улица закрыта")
+	core.step(0.05, 41.0)
+	t.ok(not core.shut.has(id), "и снова открыта")
 
 
 ## задетая машина возвращается на полосу под своим номером
