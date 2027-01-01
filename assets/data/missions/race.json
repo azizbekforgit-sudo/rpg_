@@ -795,17 +795,17 @@
      -14
     ]
    },
-   "smoke": "lola_car"
+   "smoke": "lola_car",
+   "board": [
+    "lola",
+    "hero"
+   ]
   },
   {
    "id": "win",
    "type": "scene",
    "place": "race_start",
    "actors": {
-    "lola": [
-     19.5,
-     -4
-    ],
     "hero": [
      17.5,
      4
@@ -830,10 +830,6 @@
      6.25,
      16
     ],
-    "lola_car": [
-     6.25,
-     0
-    ],
     "temur_car": [
      -6.25,
      0
@@ -847,7 +843,10 @@
     "temur",
     "jasmina"
    ],
-   "film": "end"
+   "film": "end",
+   "phone": [
+    "lola"
+   ]
   }
  ],
  "cars": {
@@ -890,7 +889,8 @@
   "Start_1": {
    "who": "lola",
    "text": "Ой, такси! И счётчик есть?",
-   "uz": "Voy, taksi! Hisoblagichi ham bormi?"
+   "uz": "Voy, taksi! Hisoblagichi ham bormi?",
+   "gesture": "wave"
   },
   "Start_2": {
    "who": "player",
@@ -900,7 +900,8 @@
   "Start_3": {
    "who": "lola",
    "text": "Слышали? Таксист нас обгонит!",
-   "uz": "Eshitdinglarmi? Taksichi bizni yutarmish!"
+   "uz": "Eshitdinglarmi? Taksichi bizni yutarmish!",
+   "gesture": "wave"
   },
   "Start_4": {
    "who": "player",
@@ -945,7 +946,8 @@
   "Help_4": {
    "who": "player",
    "text": "Знаю. Садись быстрее, полиция едет.",
-   "uz": "Bilaman. O'tir tezroq, politsiya kelyapti."
+   "uz": "Bilaman. O'tir tezroq, politsiya kelyapti.",
+   "gesture": "wave"
   },
   "Help_5": {
    "who": "lola",
@@ -960,9 +962,10 @@
   "Win_2": {
    "who": "player",
    "text": "Счётчик тикает. Кто платит?",
-   "uz": "Hisoblagich ishlab turibdi. Kim to'laydi?"
+   "uz": "Hisoblagich ishlab turibdi. Kim to'laydi?",
+   "gesture": "phone"
   }
  },
- "mark": "4",
+ "mark": "race",
  "level": 3
 }

@@ -4,6 +4,7 @@ extends Node
 
 const Places := preload("res://scripts/game/places.gd")
 const KINDS := {Taxi = "taxi", HillSUV = "hill_suv", CityCar = "city", SportsCoupe = "coupe", PoliceCar = "police", FireEngine = "fire"}
+const HERE := 3.0 ## м: машина уже стоит там, куда её ставят
 const PARK_BACK := 60.0 ## studs: на столько позади пожарной ждёт своё такси
 
 ## враги в данных крепкие по-старому (120, 200, 420). Прочность машины: число / 100 * ENEMY_TOUGH
@@ -80,8 +81,10 @@ func _put(car: Object, place: Dictionary) -> void:
 
 ## та же машина на новом месте, целая. Игрок выходит, как раньше при замене машины
 func _shift(car: Object, place: Dictionary) -> void:
-	_leave_seat(car)
-	_put(car, place)
+	var enter := game.sys("enter")
+	if not (enter and enter.car_of_player() == car and car.global_position.distance_to(place.pos * U.STUD) < HERE): # уже сидит в ней на этом месте: не дёргаем
+		_leave_seat(car)
+		_put(car, place)
 	_list("taxi", car)
 	burn("taxi", "")
 	repair("taxi")

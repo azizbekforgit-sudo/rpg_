@@ -36,7 +36,22 @@ static func splice(ctx: Object) -> Object:
 	if taxi and ctx.crew:
 		if ctx.stage.has("passenger"):
 			ctx.crew.seat(ctx.stage.passenger, taxi)
+			if ctx.stage.get("front", false): # сзади едет груз
+				ctx.game.sys("people").ride(ctx.crew.npc_id(ctx.stage.passenger), taxi, seat_of(taxi, true))
 	return taxi
+
+
+## место пассажира: сзади справа, front: рядом с водителем; -1: мест нет
+static func seat_of(car: Object, front := false, taken := []) -> int:
+	var best := -1
+	var score := -INF
+	for i in car.seats.size():
+		var at: Vector3 = car.seats[i].pos
+		var n := (-at.z if front else at.z) * 10.0 + at.x
+		if not car.seats[i].driver and i not in taken and n > score:
+			score = n
+			best = i
+	return best
 
 
 static func go(ctx: Object) -> void:

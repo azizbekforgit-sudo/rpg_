@@ -90,6 +90,28 @@ static func build(kind: String, text := "", what := "") -> Node3D:
 			for i in 7:
 				d.box(Vector3(sin(i * 0.9) * 0.1, 0.1 + 0.03 * (i % 3), cos(i * 0.9) * 0.1), Vector3(0.09, 0.12, 0.09), [Color8(226, 50, 70), Color8(250, 200, 60), Color8(240, 120, 160)][i % 3])
 			d.box(Vector3(0, -0.08, 0), Vector3(0.1, 0.3, 0.1), Color8(70, 140, 60))
+		"cake": # what: номер выбранного: шоколадный, фруктовый, медовый
+			var n := clampi(int(what), 0, 2)
+			d.box(Vector3(0, 0.02, 0), Vector3(0.44, 0.03, 0.44), WHITE)
+			for i in 4:
+				d.box(Vector3(0, 0.12, 0), Vector3(0.38, 0.18, 0.16), [Color8(92, 54, 34), Color8(248, 226, 196), Color8(224, 160, 62)][n], Basis(Vector3.UP, i * PI / 4))
+				d.box(Vector3(0, 0.225, 0), Vector3(0.39, 0.04, 0.17), [Color8(60, 34, 24), Color8(236, 90, 110), Color8(250, 204, 96)][n], Basis(Vector3.UP, i * PI / 4))
+			for i in 5:
+				d.box(Vector3(sin(i * TAU / 5) * 0.12, 0.3, cos(i * TAU / 5) * 0.12), Vector3(0.02, 0.12, 0.02), Color8(240, 90, 90) if i % 2 else Color8(90, 150, 230))
+		"gift": # синий платок, красная сумка, золотые часы
+			match clampi(int(what), 0, 2):
+				0:
+					for i in 3:
+						d.box(Vector3(0, 0.02 + i * 0.03, 0), Vector3(0.36 - i * 0.05, 0.03, 0.3 - i * 0.04), Color8(40, 90, 200) if i % 2 == 0 else Color8(78, 130, 230))
+					d.box(Vector3(0.12, 0.05, 0.2), Vector3(0.12, 0.02, 0.16), Color8(40, 90, 200), Basis(Vector3.UP, 0.4))
+				1:
+					d.box(Vector3(0, 0.14, 0), Vector3(0.34, 0.26, 0.14), Color8(206, 40, 44))
+					d.box(Vector3(0, 0.34, 0), Vector3(0.2, 0.03, 0.03), Color8(120, 20, 26))
+					for s: float in [-1.0, 1.0]:
+						d.box(Vector3(s * 0.09, 0.3, 0), Vector3(0.03, 0.1, 0.03), Color8(120, 20, 26))
+				2:
+					d.box(Vector3(0, 0.05, 0), Vector3(0.24, 0.1, 0.2), Color8(70, 30, 40))
+					d.box(Vector3(0, 0.12, 0), Vector3(0.1, 0.04, 0.1), Color8(246, 200, 70))
 		"home":
 			_home(root, d)
 		"dog", "puppy", "cat":

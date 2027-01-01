@@ -6,7 +6,7 @@ const Words := preload("res://scripts/game/words.gd")
 const LOAD_WAIT := 8.0 ## с: не открылось, показываем текст
 const EARLY := 0.15 ## с до конца раздела
 const EXTRA := 15.0 ## с сверх длины: считаем, что кончилось
-const SKIP_AFTER := 1.0
+const SKIP_AFTER := 1.5
 const FILM_MAX := 180.0 ## с: длину целого ролика узнать не удалось, дольше не ждём
 
 var _ctx: RefCounted
@@ -115,6 +115,7 @@ func run(ctx: RefCounted, film := "") -> void:
 	_skip.custom_minimum_size = Vector2(170, 56)
 	_skip.add_theme_font_size_override("font_size", 20)
 	_skip.visible = false
+	_skip.focus_mode = Control.FOCUS_NONE # пробел кнопку не нажимает
 	_skip.pressed.connect(func() -> void: _skipped = true)
 	_skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	_skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -173,7 +174,6 @@ func step(dt: float) -> void:
 	if _time >= SKIP_AFTER:
 		if not _skip.visible:
 			_skip.visible = true
-			_skip.grab_focus()
 		if down and not _skip_was:
 			_skipped = true
 	_skip_was = down

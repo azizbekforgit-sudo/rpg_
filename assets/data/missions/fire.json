@@ -192,7 +192,8 @@
   "Start_1": {
    "who": "komil",
    "text": "Эй, таксист! Машину водить умеешь?",
-   "uz": "Hoy, taksichi! Mashina hayday olasanmi?"
+   "uz": "Hoy, taksichi! Mashina hayday olasanmi?",
+   "gesture": "wave"
   },
   "Start_2": {
    "who": "player",
@@ -202,7 +203,8 @@
   "Start_3": {
    "who": "komil",
    "text": "Тогда надевай каску! Горит старый дом, а у меня не хватает человека.",
-   "uz": "Unda dubulg'ani kiy! Eski uy yonyapti, menga bitta odam yetmayapti."
+   "uz": "Unda dubulg'ani kiy! Eski uy yonyapti, menga bitta odam yetmayapti.",
+   "gesture": "wave"
   },
   "Start_4": {
    "who": "player",
@@ -217,7 +219,8 @@
   "End_1": {
    "who": "zulfiya",
    "text": "Спасибо, сынок! Мои книги уцелели.",
-   "uz": "Rahmat, bolam! Kitoblarim omon qoldi."
+   "uz": "Rahmat, bolam! Kitoblarim omon qoldi.",
+   "gesture": "clap"
   },
   "End_2": {
    "who": "player",
@@ -226,13 +229,14 @@
   },
   "End_3": {
    "who": "zulfiya",
-   "text": "Пришли парни в чёрных шарфах. Просили старую книгу. Я отказал, а потом пошёл дым.",
+   "text": "Пришли парни в чёрных шарфах. Просили старую книгу. Я отказала, а потом пошёл дым.",
    "uz": "Qora sharfli yigitlar keldi. Eski kitob so'rashdi. Yo'q dedim, keyin tutun chiqdi."
   },
   "End_4": {
    "who": "rustam",
    "text": "Да ты герой, пожарный! Дай руку.",
-   "uz": "Qahramon ekansan, o't o'chiruvchi! Qo'lingni ber."
+   "uz": "Qahramon ekansan, o't o'chiruvchi! Qo'lingni ber.",
+   "gesture": "wave"
   },
   "End_5": {
    "who": "rustam",
@@ -245,7 +249,7 @@
    "uz": "Yo'q... Dubulg'ada yaxshi ko'rinmaydi-da."
   }
  },
- "mark": "5",
+ "mark": "fire",
  "props": [
   [
    "home",

@@ -82,10 +82,13 @@
     ]
    ],
    "board": [
+    "tolqin",
     "hero"
    ],
    "reset": true,
-   "film": "start"
+   "film": "start",
+   "front": true,
+   "load": "kazan"
   },
   {
    "id": "drive",
@@ -134,7 +137,9 @@
    "stop_within": 43,
    "how": "Полоска «ПЛОВ»: сколько осталось. Тормози заранее ({brake}), в повороте не быстрее 35 км/ч, но не ползи: догонят собаки",
    "how_uz": "«OSH» chizig'i: qancha qoldi. Oldindan tormoz bering ({brake}), burilishda 35 km/soatdan oshmang, lekin sudralmang: itlar yetib oladi",
-   "arrive_kmh": 25
+   "arrive_kmh": 25,
+   "passenger": "tolqin",
+   "front": true
   },
   {
    "id": "arrive",
@@ -148,6 +153,10 @@
     "hero": [
      21.5,
      3
+    ],
+    "tolqin": [
+     26.5,
+     2
     ]
    },
    "lines": [],
@@ -222,7 +231,8 @@
   "Start_1": {
    "who": "tolqin",
    "text": "Брат, такси свободно? Моя машина сломалась, а плов готов!",
-   "uz": "Aka, taksi bo'shmi? Mashinam buzilib qoldi, osh esa tayyor!"
+   "uz": "Aka, taksi bo'shmi? Mashinam buzilib qoldi, osh esa tayyor!",
+   "gesture": "wave"
   },
   "Start_2": {
    "who": "player",
@@ -242,7 +252,8 @@
   "Start_5": {
    "who": "tolqin",
    "text": "Поворачивайте мягко. Но и не ползите, собаки учуют!",
-   "uz": "Sekin burilasiz. Lekin sudralmang ham, itlar hidini oladi!"
+   "uz": "Sekin burilasiz. Lekin sudralmang ham, itlar hidini oladi!",
+   "gesture": "wave"
   },
   "Way_1": {
    "who": "nilufar",
@@ -262,12 +273,14 @@
   "Full_1": {
    "who": "host",
    "text": "Плов доехал весь! Золотые у вас руки.",
-   "uz": "Osh to'liq yetib kelibdi! Qo'lingiz oltin ekan."
+   "uz": "Osh to'liq yetib kelibdi! Qo'lingiz oltin ekan.",
+   "gesture": "clap"
   },
   "Less_1": {
    "who": "host",
    "text": "Плов приехал! Стало чуть меньше, но хватит.",
-   "uz": "Osh keldi! Sal kamaygan-u, mayli, yetadi."
+   "uz": "Osh keldi! Sal kamaygan-u, mayli, yetadi.",
+   "gesture": "clap"
   },
   "End_1": {
    "who": "player",
@@ -285,7 +298,7 @@
    "uz": "Mayli, chiq. Lekin haqini to'laysan."
   }
  },
- "mark": "3",
+ "mark": "osh",
  "props": [
   [
    "stall",

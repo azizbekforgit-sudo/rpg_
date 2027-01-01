@@ -258,13 +258,11 @@ func ask(pos: Vector3) -> Dictionary:
 	if busy():
 		var module: Object = _attempt.get("module")
 		return module.ask(pos) if module and module.has_method("ask") else {}
-	else:
+	else: # издалека миссию принимает кнопка согласия: её читает enter.gd
 		for s: Object in _stands:
 			var a: Dictionary = s.ask(pos) if s.has_method("ask") else {}
 			if not a.is_empty() and (best.is_empty() or a.dist < best.dist):
 				best = a
-		if best.is_empty() and invite() != "": # издалека: всё, что рядом под рукой, важнее
-			best = {dist = INVITE_NEAR, text = invite(), call = accept}
 	return best
 
 
@@ -279,7 +277,7 @@ func invite() -> String:
 	return _invite.text if not _invite.is_empty() and not _starting and not excusing() else ""
 
 
-## E на предложение: экран темнеет, миссия начинается, доезжать до кружка не надо
+## кнопка согласия на предложение: экран темнеет, миссия начинается, доезжать до кружка не надо
 func accept() -> void:
 	if invite() == "":
 		return
@@ -311,7 +309,8 @@ func _look_invite() -> void:
 	var next := next_chapter()
 	if next.is_empty() or _invite.get("id", next.get("id", "")) != next.get("id", ""):
 		_invite = {}
-	if next.is_empty():
+	if next.is_empty() or not next.has("after"): # новичок сначала садится в такси, предложения ему нет
+		_invite = {}
 		return
 	for s: Object in _stands:
 		if s._data.id != next.id or not s.has_method("spot"):
@@ -320,7 +319,7 @@ func _look_invite() -> void:
 		var wanted := game.sys("wanted")
 		var taxi := game.sys("taxi")
 		# не до миссии: предложим, когда освободится
-		if far > INVITE_AGAIN or wanted and wanted.stars > 0 or taxi and not taxi.order.is_empty():
+		if far > INVITE_AGAIN or wanted and wanted.stars > 0 or taxi and not (taxi.order.is_empty() and taxi.offer.is_empty()):
 			_invite = {}
 		elif far <= INVITE_NEAR:
 			_invite = {id = next.id, text = Words.f("Начать миссию «%s»?", [title_of(next)])}
@@ -818,6 +817,7 @@ func _advance(attempt: Dictionary) -> void:
 			_shade(1.0, 0.0)
 		_run.errors = 0
 		_run.try = 1
+		_picked(attempt)
 		var next: String = attempt.get("next", _by_id[stage_id].next)
 		if not _by_id.has(next):
 			_complete()
@@ -832,6 +832,20 @@ func _advance(attempt: Dictionary) -> void:
 		hud.goal(Words.t("Сейчас повторим этот этап"))
 	_run.try += 1
 	_after(RETRY, _play)
+
+
+## игрок выбрал и купил: что именно, видно в финальной сценке; платит он сам, не хватило: сколько есть
+func _picked(attempt: Dictionary) -> void:
+	var stage: Dictionary = _by_id[stage_id]
+	if stage.type != "choice" or attempt.module == null:
+		return
+	facts.get_or_add("picked", {})[stage_id] = attempt.module._picked
+	var economy := game.sys("economy")
+	var price: int = mini(int(stage.get("price", 0)), economy.money) if economy else 0
+	if price > 0 and economy.spend(price, "chapter"):
+		var hud := game.sys("hud")
+		if hud:
+			hud.toast(Words.f("%s: %s сум", [Words.of(stage.options[attempt.module._picked], "uz" if Words.uz else "text"), economy.format_sum(price)]))
 
 
 func _free() -> Dictionary:

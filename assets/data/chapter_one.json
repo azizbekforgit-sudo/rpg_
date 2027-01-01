@@ -111,7 +111,7 @@
    "goal_uz": "Professor yoniga borib to'xtang",
    "waits_x": 14,
    "waits_z": 0,
-   "arrive_kmh": 25,
+   "arrive_kmh": 5,
    "launch": {
     "place": "taxi",
     "x": 0,
@@ -4273,5 +4273,5 @@
    "voice": "Ending_7.mp3"
   }
  },
- "mark": "1"
+ "mark": "story"
 }

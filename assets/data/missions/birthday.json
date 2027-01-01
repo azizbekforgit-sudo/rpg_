@@ -125,7 +125,8 @@
      "right": false
     }
    ],
-   "next": "cakes"
+   "next": "cakes",
+   "price": 20000
   },
   {
    "id": "cakes",
@@ -175,7 +176,8 @@
      "right": true
     }
    ],
-   "next": "gifts"
+   "next": "gifts",
+   "price": 60000
   },
   {
    "id": "gifts",
@@ -224,7 +226,8 @@
      "right": false
     }
    ],
-   "next": "radio"
+   "next": "radio",
+   "price": 40000
   },
   {
    "id": "radio",
@@ -313,6 +316,16 @@
     [
      "bouquet",
      "otabek"
+    ],
+    [
+     "cake",
+     "taxi",
+     "choose_cakes"
+    ],
+    [
+     "gift",
+     "taxi",
+     "choose_gifts"
     ]
    ],
    "film": "end"
@@ -340,7 +353,8 @@
   "Start_1": {
    "who": "otabek",
    "text": "Такси! Брат, спасайте!",
-   "uz": "Taksi! Aka, qutqaring meni!"
+   "uz": "Taksi! Aka, qutqaring meni!",
+   "gesture": "wave"
   },
   "Start_2": {
    "who": "player",
@@ -355,7 +369,8 @@
   "Start_4": {
    "who": "player",
    "text": "Значит, погонятся. Садитесь в машину!",
-   "uz": "Unda quvishadi. Mashinaga chiqing!"
+   "uz": "Unda quvishadi. Mashinaga chiqing!",
+   "gesture": "wave"
   },
   "Radio_1": {
    "who": "nilufar",
@@ -420,7 +435,8 @@
   "All_1": {
    "who": "nilufar",
    "text": "Тюльпаны, медовый торт, синий платок... Откуда ты узнал?",
-   "uz": "Lola, asalli tort, ko'k ro'mol... Qayerdan bilding?"
+   "uz": "Lola, asalli tort, ko'k ro'mol... Qayerdan bilding?",
+   "gesture": "clap"
   },
   "All_2": {
    "who": "player",
@@ -430,7 +446,8 @@
   "Some_1": {
    "who": "nilufar",
    "text": "Ой, ты правда помнил? Спасибо!",
-   "uz": "Voy, rostdan esingdami? Rahmat!"
+   "uz": "Voy, rostdan esingdami? Rahmat!",
+   "gesture": "clap"
   },
   "None_1": {
    "who": "nilufar",
@@ -445,10 +462,11 @@
   "End_3": {
    "who": "nilufar",
    "text": "Я! Если на дороге понадобится помощь, зовите.",
-   "uz": "Men-da! Yo'lda yordam kerak bo'lsa, chaqiring."
+   "uz": "Men-da! Yo'lda yordam kerak bo'lsa, chaqiring.",
+   "gesture": "wave"
   }
  },
- "mark": "2",
+ "mark": "birthday",
  "props": [
   [
    "stall",
