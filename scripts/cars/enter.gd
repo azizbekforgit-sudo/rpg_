@@ -26,6 +26,8 @@ const SIT_SCALE := 0.85
 ## Gentra уже и ниже остальных: фигура меньше, ниже и ближе к середине [рост, к середине, вниз] studs
 const SIT_GENTRA := [0.72, 0.5, 0.35]
 const FIND := 5.0 ## м от кузова: E за руль
+const HIJACK := 2.5 ## м от кузова: «Угнать»
+const ITEM_NEAR := 2.0 ## м: дверь или предмет ближе важнее своей машины, дальше решает расстояние
 const FREE_HOLD := 1.5 ## с: держать R, чтобы вернуться на дорогу
 const JAM := 2.0 ## с: столько жмёт газ и не едет: застрял
 const SEAT_DIST := 10.0 ## studs: F пассажиром
@@ -68,6 +70,8 @@ var _jam := 0.0 ## с: газ нажат, а машина стоит
 var _lamps_off := false ## выключил фары руками: до утра сами не включаются
 var _free_left := FREE_HOLD ## с: ещё держать R
 var _best := {} ## подсказка этого кадра
+var _second := {} ## место пассажира рядом: F
+var _board := {} ## {car, then}: сесть и сразу начать (такси главы 1)
 var _fleet := {}
 var _slide := 0.0 ## с: занос на пробеле
 var _scale := Vector3.ZERO ## рост фигуры до посадки
@@ -241,6 +245,11 @@ func _fighting() -> bool:
 	return combat != null and combat.has_method("busy") and combat.busy()
 
 
+## на боку или на крыше: сначала перевернуть
+func _upside_down(car: Node3D) -> bool:
+	return car.global_basis.y.y < 0.5
+
+
 func _speed(car: Car) -> float:
 	return car.linear_velocity.length() / S
 
@@ -302,7 +311,7 @@ func seat_top(car: Car, seat: int) -> Vector3:
 
 func enter(car: Car, seat := -1) -> void:
 	var p := _player()
-	if _car != null or _bike != null or _heli_step != "" or p == null or car == null or p.hp <= 0 or _fighting() or car.has_meta("story_locked"):
+	if _car != null or _bike != null or _heli_step != "" or p == null or car == null or p.hp <= 0 or _fighting() or car.has_meta("story_locked") or _upside_down(car):
 		return
 	if seat < 0:
 		seat = car.driver_seat()
@@ -338,6 +347,24 @@ func enter(car: Car, seat := -1) -> void:
 	_apply(machine_start(_now, jack, climb))
 	if spot == null: # у дверей стены, пройти негде
 		_apply(machine_step(_state, "rush", _now))
+
+
+## сесть обычной посадкой в машину сюжета, потом then. Передумал по дороге: машина снова заперта
+func board(car: Car, then: Callable) -> void:
+	if car == null or not is_instance_valid(car):
+		return
+	var wanted := game.sys("wanted")
+	if wanted and wanted.stars > 0: # миссия не начнётся и сама скажет почему
+		then.call()
+		return
+	if _car != null:
+		return
+	car.set_meta("story_locked", null) # null: меты нет
+	_board = {car = car, then = then} # до enter(): у стены он сажает сразу
+	enter(car)
+	if _car != car:
+		_board = {}
+		car.set_meta("story_locked", true)
 
 
 ## сразу за руль, без пути к двери (глава: после видео игрок уже сидит)
@@ -445,6 +472,10 @@ func _sit() -> void:
 		_car.wake()
 	game.set_focus(_car)
 	entered.emit(_car, _seat)
+	if not _board.is_empty():
+		var then: Callable = _board.then
+		_board = {}
+		then.call_deferred()
 
 
 func _pose() -> void:
@@ -479,6 +510,9 @@ func _leave(at: Variant = null) -> void:
 	var car := _car
 	var p := _player()
 	var was_seated := _seated
+	if not _board.is_empty() and is_instance_valid(car):
+		car.set_meta("story_locked", true)
+	_board = {}
 	_car = null
 	_seated = false
 	_state = {}
@@ -532,7 +566,7 @@ func exit() -> void:
 		return
 	if not _seated or _exit_left > 0.0 or locked or _speed(_car) > CAN_START:
 		return
-	if _car.global_basis.y.y < 0.5: # на боку или на крыше: вылезает сразу, без двери
+	if _upside_down(_car): # на боку или на крыше: вылезает сразу, без двери
 		_leave()
 		return
 	_car.door(_side, true)
@@ -600,6 +634,8 @@ func _physics_process(dt: float) -> void:
 	if game.sys("state").playing(): # нажал, пока вылезал или вставал: помним 0,25 с
 		Keys.note("interact")
 		Keys.note("passenger")
+		Keys.note("accept")
+		_accept(p)
 	_prompts(p)
 	if _out_left > 0.0:
 		_step_out(p, dt)
@@ -800,12 +836,18 @@ func _to_road() -> void:
 		hud.toast(Words.t("Дорога занята, попробуй ещё раз"))
 
 
+## согласие на миссию: одна кнопка пешком и за рулём. На экране заказ такси: кнопка его
+func _accept(p: Node) -> void:
+	var story := game.sys("story")
+	var taxi := game.sys("taxi")
+	if story == null or not story.has_method("invite") or story.invite() == "" or taxi and not taxi.offer.is_empty():
+		return
+	if p.hp > 0 and not busy() and Keys.take("accept"):
+		story.accept()
+
+
 func _leave_keys(dt: float) -> void:
 	if _car == null or locked:
-		return
-	var story := game.sys("story")
-	if story and story.has_method("invite") and story.invite() != "" and Keys.take("interact"): # за 100 м до миссии E начинает её
-		story.accept()
 		return
 	if Keys.take("interact"):
 		if _speed(_car) <= CAN_START:
@@ -815,6 +857,7 @@ func _leave_keys(dt: float) -> void:
 	elif _hold >= 0.0:
 		if not Input.is_action_pressed("interact"):
 			_hold = -1.0
+			_say(Words.t("Остановись, чтобы выйти"))
 		else:
 			_hold += dt
 			if _hold >= BAIL_HOLD:
@@ -824,7 +867,7 @@ func _leave_keys(dt: float) -> void:
 
 # ===== велик, скутер, самокат, скейт (bike.gd) =====
 
-## {dist, at, text, call}: свободный, или чужой велосипед и скутер со взрослым. Самокат и скейт у ребёнка просят (riders.gd)
+## {dist, at, text, call, row}: свободный, или чужой велосипед и скутер со взрослым. Самокат и скейт у ребёнка просят (riders.gd)
 func ask_bike(pos: Vector3) -> Dictionary:
 	if not is_inside_tree():
 		return {}
@@ -840,7 +883,7 @@ func ask_bike(pos: Vector3) -> Dictionary:
 		if not taken and not b.can_ride():
 			continue
 		var what := "Угнать" if taken else "Сесть"
-		best = {dist = far, at = b.global_position, call = ride.bind(b), text = "%s · %s" % [Words.t(what), Words.t(Bike.NAMES[b.kind])]}
+		best = {dist = far, at = b.global_position, row = 5 if taken else (2 if b.has_meta("mine") else 3), call = ride.bind(b), text = "%s · %s" % [Words.t(what), Words.t(Bike.NAMES[b.kind])]}
 	return best
 
 
@@ -1003,10 +1046,10 @@ func ask_heli(pos: Vector3) -> Dictionary:
 		return {}
 	var story := game.sys("story")
 	var work := game.sys("work")
-	if story and story.busy() or work and work.busy(): # дальше прочих подсказок: миссия важнее
+	if story and story.busy() or work and work.busy():
 		var why: String = Words.t("Сначала закончи миссию")
-		return {dist = far + HELI_FIND, at = pos + d, wait = true, text = why, call = _say.bind(why)}
-	return {dist = far, at = pos + d, call = fly.bind(heli), text = "%s · %s" % [Words.t("Сесть"), Words.t("Вертолёт")]}
+		return {dist = far, at = pos + d, row = 2, wait = true, text = why, call = _say.bind(why)}
+	return {dist = far, at = pos + d, row = 2, call = fly.bind(heli), text = "%s · %s" % [Words.t("Сесть"), Words.t("Вертолёт")]}
 
 
 func _say(text: String) -> void:
@@ -1231,7 +1274,7 @@ func _heli_end() -> void:
 
 # ===== подсказка «нажми E», одна на всех =====
 
-## {dist, text, call} ближайшей машины из общего списка: поток, стоящие, полиция
+## {dist, text, call, row, id} машины из общего списка: поток, стоящие, полиция. Своя и служебная важнее чужой, угон последний
 func ask_car(pos: Vector3) -> Dictionary:
 	var registry := game.sys("registry")
 	if registry == null:
@@ -1242,16 +1285,34 @@ func ask_car(pos: Vector3) -> Dictionary:
 		if e.car.has_meta("story_locked") or e.driver == "player" or not can_start(e.vel.length() / S, e.driver != ""):
 			continue
 		var gap := hull_distance(e.car.global_transform, e.half, pos)
-		if gap <= FIND:
-			found.append([gap + Keys.aside(pos, e.pos, look), e])
+		if gap <= (FIND if e.driver == "" else HIJACK):
+			var row := 5 if e.driver != "" else (2 if _is_mine(e.car) else 3)
+			found.append([row * 100.0 + gap + Keys.aside(pos, e.pos, look), e, row])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for pair: Array in found:
-		var e: Dictionary = pair[1]
+	for one: Array in found:
+		var e: Dictionary = one[1]
 		if not _in_sight(pos, e.pos):
 			continue
-		var what := "Угнать" if e.driver != "" else "Сесть за руль"
-		return {dist = e.car.seat_position(e.car.driver_seat()).distance_to(pos), at = e.pos, call = _take.bind(e.id), text = "%s · %s" % [what, title(e.car)]}
+		var out := {dist = e.car.seat_position(e.car.driver_seat()).distance_to(pos), at = e.pos, row = one[2], id = e.id}
+		if _upside_down(e.car):
+			out.merge({call = _upright.bind(e.id), text = Words.t("Перевернуть машину")})
+		else:
+			out.merge({call = _take.bind(e.id), text = "%s · %s" % ["Угнать" if e.driver != "" else "Сесть за руль", title(e.car)]})
+		return out
 	return {}
+
+
+## своё такси или машина смены
+func _is_mine(car: Object) -> bool:
+	var story := game.sys("story")
+	var work := game.sys("work")
+	return story != null and car == story.own_car() or work != null and car == work.car()
+
+
+func _upright(id: int) -> void:
+	var car: Car = game.sys("registry").make_real(id)
+	if car:
+		car.flip()
 
 
 ## куда смотрит камера
@@ -1282,57 +1343,85 @@ func _ask_seat(pos: Vector3) -> Dictionary:
 	for car: Car in cars.all:
 		if car.global_position.distance_to(pos) > car.half.z + SEAT_DIST * S:
 			continue
-		if car.has_meta("story_locked"):
+		if car.has_meta("story_locked") or _upside_down(car):
 			continue
 		for i in car.seats.size():
 			var d := car.seat_position(i).distance_to(pos)
 			if not car.seats[i].driver and d <= SEAT_DIST * S and (best.is_empty() or d < best.dist):
-				best = {dist = d, call = enter.bind(car, i)}
+				best = {dist = d, id = car.get_instance_id(), call = enter.bind(car, i)}
 	return best
 
 
-## что показать: задача первая. Но «подвинь машину» нажать нельзя: такая строка видна, только когда больше нажимать нечего
-static func first(best: Dictionary, job: Dictionary) -> Dictionary:
-	return job if not job.is_empty() and (best.is_empty() or not job.get("wait", false)) else best
+## ряд ответа ask() другой системы (Keys.order)
+static func row_of(system: String, found: Dictionary, busy_story: bool) -> int:
+	if found.dist < 0.0: # «встать» с лавки
+		return 0
+	match system:
+		"life":
+			return 0
+		"work":
+			if found.get("task", false):
+				return 0
+		"story":
+			return 0 if busy_story else 2 # кружок миссии и своя машина в нём: что ближе
+		"things":
+			return 2 # лавка у машины не мешает сесть в машину
+		"jobs":
+			return 4
+	return 1 if found.dist <= ITEM_NEAR else 2
 
 
 func _prompts(p: Node) -> void:
 	_best = {}
-	var free: bool = _car == null and _bike == null and _heli_step == "" and p.active and p.hp > 0 and not _fighting()
-	var passenger := {}
-	if free:
+	_second = {}
+	var hud := game.sys("hud")
+	if _car == null and _bike == null and _heli_step == "" and p.active and p.hp > 0 and not _fighting():
 		var pos: Vector3 = p.global_position
 		var look := _look()
-		var job := {}
-		_best = ask_car(pos)
-		var two := ask_bike(pos)
-		if not two.is_empty() and (_best.is_empty() or Keys.rank(two, pos, look) < Keys.rank(_best, pos, look)):
-			_best = two
-		var up := ask_heli(pos)
-		if not up.is_empty() and (_best.is_empty() or Keys.rank(up, pos, look) < Keys.rank(_best, pos, look)):
-			_best = up
+		var story := game.sys("story")
+		var busy_story: bool = story != null and story.busy()
+		var all := [ask_car(pos), ask_bike(pos), ask_heli(pos)]
 		for n: String in Game.SYSTEMS:
 			var system := game.sys(n)
 			if system == null or system == self or not system.has_method("ask"):
 				continue
 			var a: Dictionary = system.ask(pos)
-			if n == "work" and a.get("task", false): # идёт задача: её подсказка главнее «сесть», велика, магазина и разговора
-				job = a
-				continue
-			if not a.is_empty() and (_best.is_empty() or Keys.rank(a, pos, look) < Keys.rank(_best, pos, look)):
+			if not a.is_empty():
+				# багажник в одном ряду со своей машиной: дверь или багажник, решает расстояние
+				a.row = all[0].get("row", 3) if n == "cars" else row_of(n, a, busy_story)
+				all.append(a)
+		var least := INF
+		for a: Dictionary in all:
+			var k := Keys.order(a.get("row", 3), a, pos, look) if not a.is_empty() else INF
+			if k < least:
+				least = k
 				_best = a
-		_best = first(_best, job)
-		passenger = _ask_seat(pos)
-	var hud := game.sys("hud")
+		_second = _ask_seat(pos)
 	if hud:
-		var story := game.sys("story")
-		if _car and story and story.has_method("invite") and story.invite() != "":
-			hud.prompt(Keys.ask({text = story.invite()}))
-		elif jammed():
-			hud.prompt(Keys.ask({text = Words.t("Застрял? Держи: вернёт на дорогу")}, "flip"))
-		else:
-			hud.prompt(Keys.ask(_best))
+		hud.prompt(_prompt_text())
 	if not _best.is_empty() and Keys.take("interact"):
 		_best.call.call()
-	elif not passenger.is_empty() and Keys.take("passenger"):
-		passenger.call.call()
+	elif not _second.is_empty() and Keys.take("passenger"):
+		_second.call.call()
+
+
+func _prompt_text() -> String:
+	if _car and _seated and _car.seats[_seat].driver:
+		if _upside_down(_car):
+			return Keys.ask({text = Words.t("Поставить машину на колёса")}, "flip")
+		if jammed():
+			return Keys.ask({text = Words.t("Застрял? Держи: вернёт на дорогу")}, "flip")
+	var text := Keys.ask(_best)
+	if can_ride() and _best.get("id", 0) == _second.id and Keys.buttons.is_empty():
+		text = "%s · %s" % [Words.t(text), Keys.ask({text = Words.t("пассажиром")}, "passenger")]
+	return text
+
+
+## рядом есть свободное место пассажира: кнопка телефона
+func can_ride() -> bool:
+	return not _second.is_empty()
+
+
+## показана строка, которую нажать нельзя: «Сначала закончи смену»
+func waiting() -> bool:
+	return _best.get("wait", false)

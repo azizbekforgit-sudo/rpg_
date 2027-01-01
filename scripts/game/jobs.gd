@@ -4,7 +4,9 @@ extends Node
 const Words := preload("res://scripts/game/words.gd")
 const MyRide := preload("res://scripts/game/my_ride.gd")
 const REACH := 14.0
-const PROMPT := 10.0 ## с такой дали берут заказ
+const PROMPT := 2.0 / U.STUD ## с такой дали берут заказ: 2 м, у самой двери
+## где есть что везти: еда и лекарства. У банка, мечети, школы и хокимията заказов не берут, туда только привозят
+const SENDERS := ["Кафе", "Ресторан", "Аптека", "Маркет", "Магазин", "Нон"]
 const COOLDOWN := 10.0
 const MIN_DISTANCE := 600.0
 const MAX_DISTANCE := 4000.0
@@ -16,7 +18,8 @@ const WHY_TIME := 5.0 ## с: причина срыва видна и после 
 var game: Game
 var job := {} ## {from, target, distance, started, until, speed, last}
 
-var _doors: Array = [] ## {id, pos (studs), name}
+var _doors: Array = [] ## где берут заказ: {id, pos (studs), name}
+var _drops: Array = [] ## куда везут: все двери
 var _clock := 0.0
 var _rested := -INF
 var _tick := 0.0
@@ -27,6 +30,10 @@ var _demo := false
 
 static func flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+static func sends(title: String) -> bool:
+	return SENDERS.any(func(word: String) -> bool: return title.begins_with(word))
 
 
 ## случайная дверь в нужной дали; таких нет — самая дальняя
@@ -72,7 +79,10 @@ func start() -> void:
 	Poi.ensure() # без дверей, оказавшихся внутри новых стен
 	for p: Dictionary in Poi.points:
 		if p.kind == "door" and not economy.is_shop(p.kind, p.name):
-			_doors.append({id = p.id, pos = p.pos / U.STUD, name = p.name if p.name else "Курьер"})
+			var door := {id = p.id, pos = p.pos / U.STUD, name = p.name if p.name else "Курьер"}
+			_drops.append(door)
+			if sends(door.name):
+				_doors.append(door)
 	_demo = game.testing and OS.get_cmdline_user_args().has("--job")
 	var player := game.sys("player")
 	if player and player.has_signal("died"):
@@ -91,6 +101,10 @@ func _free() -> bool:
 	var story := game.sys("story")
 	var player := game.sys("player")
 	var taxi := game.sys("taxi")
+	var work := game.sys("work")
+	var life := game.sys("life")
+	if work and work.job != "" or life and life.has_method("carrying") and life.carrying():
+		return false
 	return job.is_empty() and not (taxi and taxi.working()) and player != null and player.hp > 0 and _clock - _rested >= COOLDOWN and not (story and story.busy())
 
 
@@ -109,7 +123,7 @@ func ask(pos: Vector3) -> Dictionary:
 func accept(door: Dictionary, roll: float = -1.0) -> bool:
 	if not _free() or flat(_at(), door.pos) > REACH:
 		return false
-	var target := pick_drop(_doors, door, randf() if roll < 0.0 else roll)
+	var target := pick_drop(_drops if not _drops.is_empty() else _doors, door, randf() if roll < 0.0 else roll)
 	if target.is_empty():
 		return false
 	var distance := flat(door.pos, target.pos)
@@ -187,7 +201,7 @@ func step(dt: float) -> void:
 func map_marks() -> Array:
 	if job.is_empty():
 		return []
-	return [{text = "К", pos = job.target * U.STUD, color = Color(0.35, 0.86, 0.47)}]
+	return [{icon = "courier", text = "К", name = Words.t("Курьер"), pos = job.target * U.STUD, color = Color(0.35, 0.86, 0.47)}]
 
 
 func _physics_process(dt: float) -> void:
