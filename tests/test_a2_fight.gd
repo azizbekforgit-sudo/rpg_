@@ -84,3 +84,59 @@ func test_shove_fades(t: Object) -> void:
 	t.ok(Fight.shove_of({react = "fall", push = 2.2}) == [Fight.KNOCK_MOST, Fight.KNOCK_TIME], "сбили: не дальше 0,6 м")
 	t.ok(Fight.shove_of({react = "step", push = 0.42})[0] == Fight.FLINCH_MOST, "отшатнулся: не дальше 0,3 м")
 	t.ok(Fight.eased(0.5) > 0.7 and is_equal_approx(Fight.eased(1.0), 1.0), "к концу затухает")
+
+
+func _wait(w: World, rules: CombatRules, seconds: float) -> void:
+	for k in int(seconds * 60.0):
+		w.time += 1.0 / 60.0
+		rules.tick()
+
+
+func test_kick_lying(t: Object) -> void:
+	var w := World.new()
+	w.bodies = {p1 = _man(0), n1 = _man(-1.1, true)}
+	w.bodies.n1.look = Vector3.BACK
+	w.bodies.p1.hp = 40.0
+	var rules := CombatRules.new(w)
+	rules.rec("n1").heavy = true
+	t.ok(not rules.npc_kick(1), "стоящего не пинает")
+	rules.npc_strike(1, 12.0)
+	var fall: Dictionary = w.events[-1]
+	t.ok(fall.react == "fall" and fall.rise == "GetUp_Slow", "сбит, побитый встаёт медленно: %s" % [fall])
+	t.near(w.bodies.p1.hp, 28, 0.01, "после удара")
+	w.bodies.p1.pos = Vector3(0, 0, 0.5) # в игре отлёт не дальше 0,6 м
+	t.ok(not rules.npc_kick(1), "пока летит, не пинает")
+	_wait(w, rules, 0.5)
+	t.ok(rules.npc_kick(1), "лежит: пинок")
+	_wait(w, rules, 0.4)
+	t.near(w.bodies.p1.hp, 20, 0.01, "пинок 8")
+	t.ok(not rules.can_kick(), "второй за то же падение уже не успеет")
+	rules.npc_strike(1, 12.0)
+	t.near(w.bodies.p1.hp, 20, 0.01, "обычным ударом лежащего не бьют")
+	_wait(w, rules, 2.0)
+	t.ok(rules.down("p1"), "ещё встаёт")
+	_wait(w, rules, 0.5)
+	t.ok(not rules.down("p1"), "встал")
+
+
+func test_kick_never_kills(t: Object) -> void:
+	var w := World.new()
+	w.bodies = {p1 = _man(0), n1 = _man(-1.1, true)}
+	w.bodies.p1.hp = 5.0
+	var rules := CombatRules.new(w)
+	var p := rules.rec("p1")
+	p.down_at = w.time - 0.5
+	p.down_until = w.time + 1.0
+	p.up_at = w.time + 2.0
+	t.ok(rules.npc_kick(1), "пинок пошёл")
+	_wait(w, rules, 0.5)
+	t.near(w.bodies.p1.hp, 1, 0.01, "единица остаётся")
+
+
+func test_fall_clips(t: Object) -> void:
+	var fx := {react = "fall", kind = "hit", with = "heavy", hp = 40.0}
+	t.ok(ReactClip.pick(fx, false) == "Fall_Back", "в голову: на спину")
+	t.ok(ReactClip.pick(fx.merged({with = "hook"}, true), false) == "Fall_Spin", "сбоку: закрутило")
+	t.ok(ReactClip.pick(fx.merged({with = "kick"}, true), false) == "Fall_Knees", "в живот: на колени")
+	t.ok(ReactClip.pick(fx.merged({hp = 20.0}, true), false) == "Fall_Knees", "еле живой: на колени")
+	t.ok(ReactClip.pick({react = "fall", with = "kick"}, false) == "Fall_Back", "машина: на спину, как раньше")

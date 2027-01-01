@@ -17,6 +17,8 @@ const WINDUP := 0.45 ## с: замах видно, можно успеть за�
 const WINDUP_QUICK := 0.4
 const SLOT_DIST := 4.0 ## м: ближе встаёт в очередь на удар
 const TURN_REST := 1.5 ## с: ударил, уступает очередь другому
+const SCARED := 0.8 ## с: стоит с поднятыми руками, потом бежит
+const KICK_DIST := 1.1 ## м: отсюда пинает лежащего
 const TURN := 6.5 ## с на одну реплику разговора: фраза и пауза
 const QUICK := ["cop", "guard", "criminal"] ## замах WINDUP_QUICK
 
@@ -508,19 +510,30 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 	var pos: Variant = b.actor_pos(enemy)
 	var fx: Object = b.combat
 	if pos == null or b.actor_down(enemy):
-		if fx and pos != null:
+		if fx and pos != null and not d.has("won"): # отдышался на месте, потом уходит
 			fx.npc_show(n.id, "Win_Breath")
-		return "done"
+			d.won = b.now() + Clips.get_clip("Win_Breath").len
+			b.free_slot(n)
+			b.stop(n)
+		return "done" if pos == null or b.now() >= d.get("won", 0.0) else ""
 	# d.story: бой главы, никто не убегает и не бросает драку
 	if n.hp < 30 and not d.get("story", false):
-		if fx and n.hp > 0:
+		if fx and n.hp > 0 and not d.has("scared"):
 			fx.npc_show(n.id, "Scared_Hands")
-		return "Flee"
+			d.scared = b.now() + SCARED
+			b.free_slot(n)
+			b.stop(n)
+		return "Flee" if b.now() >= d.get("scared", 0.0) else ""
 	if fx and not fx.npc_ready(n.id):
 		d.wind = -1.0
 		b.free_slot(n) # лежит: бьёт следующий
 		b.stop(n)
 		return "" # лежит или оглушён
+	if b.now() < d.get("hold", 0.0): # клип доигрывается: с места не сходит
+		d.pause -= dt
+		b.stop(n)
+		b.face(n, pos)
+		return ""
 	var dist: float = pos.distance_to(n.pos)
 	if dist > 15.0 and not d.get("story", false):
 		if d.get("crime") == "carjack": # угнал и уехал: ругается и звонит 102
@@ -528,7 +541,7 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			var call := {pos = pos, enemy = enemy, call = "102", crime = d.crime, stimulus = d.get("stimulus", {}), crime_key = "carjack/%d/%s" % [n.id, time]}
 			d.next = {state = "Argue", data = {pos = pos, enemy = enemy, next = {state = "Report", data = call}}}
 		return "done"
-	if d.t >= 12 and not d.get("story", false):
+	if d.t >= 12 and d.wind < 0 and not d.get("story", false):
 		return "done"
 	b.face(n, pos)
 	# враг за рулём: не бьём, а тащим из машины у двери
@@ -544,6 +557,23 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 				b.play(n, "pull")
 				b.eject(ride.car)
 		return ""
+	if d.wind >= 0: # замахнулся: бьёт с места, даже если враг отошёл
+		b.stop(n)
+		d.wind += dt
+		if d.wind >= d.get("windup", WINDUP):
+			d.wind = -1.0
+			d.pause = 0.6 + 0.6 * b.random()
+			b.damage(enemy, (12.0 if d.get("heavy", false) else 6.0) * b.stat(n).punch * b.punch_of(n), n)
+			if fx:
+				d.hold = fx.npc_free_at(n.id)
+			if b.rivals(n, enemy):
+				b.free_slot(n)
+				d.rest = b.now() + TURN_REST
+		return ""
+	if fx and enemy.get("kind") == "player":
+		if fx.hero_down():
+			return _over_lying(b, n, d, enemy, pos, fx)
+		d.erase("kicked")
 	if dist > SLOT_DIST: # издалека очередь не держит
 		b.free_slot(n)
 	var slot: bool = dist <= SLOT_DIST and b.now() >= d.get("rest", 0.0) and b.take_slot(n, enemy)
@@ -557,9 +587,13 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			var angle := atan2(from.z, from.x) + (0.6 if n.id % 2 == 0 else -0.6)
 			var spot: Vector3 = pos + Vector3(cos(angle), 0, sin(angle)) * 2.5
 			spot.y = n.pos.y
-			b.move(n, [spot], b.run_speed(n) * 0.4)
-			if fx and b.random() < 0.15:
-				fx.npc_show(n.id, "Taunt_Come" if b.random() < 0.5 else "Taunt_Neck")
+			if fx and b.random() < 0.15: # дразнит стоя
+				var taunt := "Taunt_Come" if b.random() < 0.5 else "Taunt_Neck"
+				fx.npc_show(n.id, taunt)
+				b.stop(n)
+				d.hold = b.now() + Clips.get_clip(taunt).len
+			else:
+				b.move(n, [spot], b.run_speed(n) * 0.4)
 		return ""
 	var want := 1.2 if slot else 2.5
 	if dist > want + 0.5 * S:
@@ -574,16 +608,10 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 	if not slot:
 		return ""
 	d.pause -= dt
-	if d.wind >= 0:
-		d.wind += dt
-		if d.wind >= d.get("windup", WINDUP):
-			d.wind = -1.0
-			d.pause = 0.6 + 0.6 * b.random()
-			b.damage(enemy, (12.0 if d.get("heavy", false) else 6.0) * b.stat(n).punch * b.punch_of(n), n)
-			if b.rivals(n, enemy):
-				b.free_slot(n)
-				d.rest = b.now() + TURN_REST
-	elif d.pause <= 0:
+	if d.pause <= 0:
+		if fx and enemy.get("kind") == "player" and fx.npc_taunt(n.id): # перед первой атакой
+			d.hold = b.now() + Clips.get_clip("Taunt_Neck").len
+			return ""
 		d.wind = 0.0
 		b.fighting(n) # прохожие слышат драку
 		var flags: Dictionary = b.stat(n).flags
@@ -593,6 +621,27 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			fx.npc_swing(n.id, d.heavy, d.windup)
 		else:
 			b.play(n, "kick" if flags.has("kick") and b.random() < 0.3 else "punch")
+	return ""
+
+
+## герой лежит или встаёт: пинает ближайший, потом шаг назад и ждёт. Остальные стоят
+static func _over_lying(b: Object, n: Variant, d: Dictionary, enemy: Dictionary, pos: Vector3, fx: Object) -> String:
+	d.pause = maxf(d.pause, 0.5) # встал: сразу не бьёт
+	b.free_slot(n)
+	if fx.can_kick() and b.closest(n, enemy):
+		var away := Vector3(n.pos.x - pos.x, 0, n.pos.z - pos.z)
+		if away.length() > KICK_DIST + 0.2:
+			b.move(n, [Vector3(pos.x, n.pos.y, pos.z) + away.normalized() * KICK_DIST], b.run_speed(n) * 0.5)
+			return ""
+		b.stop(n)
+		if fx.npc_kick(n.id):
+			d.kicked = true
+		return ""
+	b.stop(n)
+	if d.get("kicked", false):
+		d.kicked = false
+		fx.npc_back(n.id)
+		d.hold = b.now() + fx.BACK_TIME + Clips.get_clip("Taunt_Come").len
 	return ""
 
 

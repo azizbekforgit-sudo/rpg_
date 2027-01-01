@@ -14,7 +14,7 @@ func test_sample_like_roblox(t: Object) -> void:
 
 
 func test_count_and_reach(t: Object) -> void:
-	t.near(Clips.all().size(), 30, 0, "клипов")
+	t.near(Clips.all().size(), 32, 0, "клипов")
 	for name: String in ["Jab", "Cross", "Hook", "Heavy", "Kick", "Counter"]:
 		var d := Clips.reach(Clips.get_clip(name))
 		t.ok(d < 0.6, "%s не достаёт: %s" % [name, d])

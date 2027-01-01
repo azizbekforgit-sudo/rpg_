@@ -49,6 +49,8 @@ class Shown extends RefCounted:
 	var guard := false ## держит блок
 	var floored := false ## играет падение
 	var down_until := 0.0 ## сбит, но не нокаутирован
+	var rise := "GetUp_Fast" ## каким клипом встанет
+	var ease_at := 0.0 ## когда начать переход из подъёма в стойку
 	var hands_until := 0.0 ## держит руки «сдаюсь»
 	var car_pose := "" ## сидит в машине: поза поставлена один раз
 	var car: Node3D ## в какой машине сидит
@@ -126,6 +128,7 @@ func _release(id: int) -> void:
 	_carry(s, "", 0)
 	s.guard = false
 	s.floored = false
+	s.ease_at = 0.0
 	s.hands_until = 0.0
 	s.hidden = false
 	var spare := 0
@@ -383,10 +386,12 @@ func fx(id: int, data: Dictionary) -> void:
 	var s: Shown = _shown.get(id)
 	if not s:
 		return
+	if data.what != "block":
+		s.ease_at = 0.0
 	match data.what:
 		"swing", "show":
 			s.clips.play(data.clip, 2, data.at, 0.08, data.get("speed", 1.0))
-			s.hands_until = data.at + 1.5 if data.clip == "Scared_Hands" else 0.0
+			s.hands_until = data.at + NpcStates.SCARED if data.clip == "Scared_Hands" else 0.0
 		"block":
 			s.guard = data.on
 		"dodge":
@@ -399,6 +404,7 @@ func fx(id: int, data: Dictionary) -> void:
 				if data.react == "fall" or data.react == "down":
 					s.floored = true
 					s.down_until = data.at + FightModel.DOWN_TIME
+					s.rise = data.get("rise", "GetUp_Fast") + ("_Spin" if clip == "Fall_Spin" else "")
 
 
 ## стойка и блок под ударом; клипы пишутся поверх позы
@@ -408,7 +414,11 @@ func _fight(s: Shown, npc: Variant, speed: float) -> void:
 	var t := ClipPlayer.now()
 	if s.floored and npc.state not in LYING and t >= s.down_until:
 		s.floored = false
-		s.clips.play("GetUp_Fast", 2, -1.0, 0.2)
+		s.clips.play(s.rise, 2, -1.0, 0.0) # первая поза подъёма та же, что последняя падения
+		s.ease_at = t + Clips.get_clip(s.rise).len - 0.05
+	if s.ease_at > 0 and t >= s.ease_at:
+		s.ease_at = 0.0
+		s.clips.stop(2, 0.2)
 	if s.hands_until > 0 and t >= s.hands_until:
 		s.hands_until = 0.0
 		s.clips.stop(2, 0.2) # клип по кругу сам не кончится

@@ -18,6 +18,11 @@ const FLINCH_MOST := 0.3
 const FLINCH_TIME := 0.2
 const KNOCK_MOST := 0.6
 const KNOCK_TIME := 0.35 ## с: пока клип падения в воздухе
+const EASE_OUT := 0.05 ## с: за столько до конца подъёма начинаем переход в стойку
+const BACK_TIME := 0.5 ## с: пнул и шагнул назад
+const WIN_WAIT := 0.6 ## с: последний упал, герой переводит дух
+const WIN_LATE := 2.0 ## с: всё ещё занят, значит уже не отдыхает
+const FOE := ["Fight", "Stagger", "Dodge", "Fall", "Duty"] ## житель ещё в драке
 const STEP_PART := 0.9 ## подшаг кончается до касания: доля времени до него
 
 var game: Game
@@ -38,6 +43,12 @@ var _slide_at := 0.0 ## с от начала сдвига
 var _slide_time := 0.0
 var _shoves := {} ## id жителя -> {way, at, time}: сдвиг с затуханием
 var _lock_until := 0.0 ## до этого времени идёт приём: ноги стоят
+var _rise := "" ## каким клипом встанет
+var _ease_at := 0.0
+var _out := false ## нокаут: клип падения держится, пока не очнётся
+var _foes := {} ## id тех, кто дрался с героем
+var _win_at := 0.0
+var _win_until := 0.0
 var _touches := {}
 var aimed := {} ## кого ударит кнопка сейчас: {key, pos, hostile}; метку рисует feel.gd
 var _aim_left := 0.0
@@ -112,6 +123,43 @@ func npc_show(id: int, clip: String) -> void:
 
 func npc_guard(id: int, on: bool) -> void:
 	rules.npc_guard(id, on)
+
+
+func npc_free_at(id: int) -> float:
+	return rules.npc_free_at(id)
+
+
+func npc_taunt(id: int) -> bool:
+	return rules.npc_taunt(id)
+
+
+## житель сбит с ног и ещё не встал
+func npc_floored(id: int) -> bool:
+	return rules.down("n%d" % id)
+
+
+## герой сбит с ног и ещё не встал
+func hero_down() -> bool:
+	return rules.down("p1")
+
+
+func can_kick() -> bool:
+	return rules.can_kick()
+
+
+func npc_kick(id: int) -> bool:
+	return rules.npc_kick(id)
+
+
+## пнул: шаг назад и «вставай»
+func npc_back(id: int) -> void:
+	var n: Variant = _people.get_npc(id)
+	if n == null:
+		return
+	_people.stop(id)
+	rules.npc_show(id, "Step_B")
+	rules.npc_show(id, "Taunt_Come", BACK_TIME)
+	_shove(id, CombatRules.flat(n.pos - _player.global_position).normalized() * CombatRules.STEP_MOST, BACK_TIME)
 
 
 # ---------- мир для правил ----------
@@ -238,6 +286,12 @@ func emit(fx: Dictionary) -> void:
 			_shame()
 		_play_mine(fx)
 	elif _people:
+		var foe: Variant = _people.get_npc(_npc_id(fx.key))
+		if foe != null and _hostile(foe):
+			_foes[foe.id] = true
+			_win_at = 0.0
+		if fx.what == "react" and fx.react == "fall": # падает там, где ударили, а не на бегу
+			_people.stop(_npc_id(fx.key))
 		if fx.what == "react" and fx.get("push", 0.0) > 0:
 			var far := shove_of(fx)
 			_shove(_npc_id(fx.key), fx.dir * far[0], far[1])
@@ -277,6 +331,8 @@ func _play_mine(fx: Dictionary) -> void:
 	_fight_until = now() + FIGHT_HOLD
 	if not clips:
 		return
+	if fx.what != "block":
+		_win_until = 0.0
 	match fx.what:
 		"swing":
 			if fx.run > 0.0: # далеко: шаг к цели, за ним удар
@@ -300,7 +356,11 @@ func _play_mine(fx: Dictionary) -> void:
 				_lock_until = fx.at + maxf(fx.get("stun", 0.0), Clips.get_clip(clip).len)
 				_slide_time = 0.0 # свой подшаг сорван
 				if fx.react == "fall":
+					_rise = fx.get("rise", "GetUp_Fast") + ("_Spin" if clip == "Fall_Spin" else "")
 					_down_until = fx.at + FightModel.DOWN_TIME
+					_lock_until = _down_until + Clips.get_clip(_rise).len
+				elif fx.react == "down":
+					_out = true
 			if fx.get("push", 0.0) > 0:
 				var far := shove_of(fx)
 				slide(fx.dir * far[0], far[1])
@@ -340,13 +400,51 @@ func _want_stance() -> String:
 	return STEPS[(0 if f >= 0 else 1) if absf(f) >= absf(r) else (2 if r < 0 else 3)]
 
 
+## ничем не занят: стоит с пустыми руками и ничего не нажимает
+func _resting() -> bool:
+	return _on_foot() and _player.active and not locked() and not _armed() and not _blocking and _player.wish.length() < 0.1 \
+		and _player.is_on_floor() and _player._show == "" and not _player.phone_open()
+
+
+## последний враг упал или сбежал: герой один раз переводит дух. Пошёл или ударил: клип уходит
+func _victory() -> void:
+	var t := now()
+	if not _foes.is_empty():
+		var won := false
+		for id: int in _foes.keys():
+			var n: Variant = _people.get_npc(id)
+			if n != null and n.state in FOE:
+				continue
+			_foes.erase(id)
+			won = won or (n != null and n.state in ["Down", "Flee"])
+		if won and _foes.is_empty():
+			_win_at = t + WIN_WAIT
+	if _win_at > 0.0 and t >= _win_at:
+		if t > _win_at + WIN_LATE:
+			_win_at = 0.0
+		elif _resting():
+			_win_at = 0.0
+			_win_until = t + Clips.get_clip("Win_Breath").len
+			clips.play("Win_Breath", 2, -1.0, 0.2)
+	if _win_until > 0.0:
+		if t >= _win_until:
+			_win_until = 0.0
+		elif not _resting():
+			_win_until = 0.0
+			clips.stop(2, 0.2)
+
+
 func _on_died() -> void:
 	rules.reset("p1")
 	_guard = false
 	_blocking = false
 	_down_until = 0.0
 	_lock_until = 0.0
+	_ease_at = 0.0
 	_slide_time = 0.0
+	_foes.clear()
+	_win_at = 0.0
+	_win_until = 0.0
 	if clips:
 		clips.clear()
 	player_down.emit()
@@ -365,12 +463,20 @@ func _physics_process(dt: float) -> void:
 		_aim_left = 0.1
 		aimed = rules.aim("p1") if _player.active and not _armed() else {}
 	_slides(dt)
+	if _out and _player.hp > 0: # очнулся
+		_out = false
+		clips.clear()
+	_victory()
 	# поза драки ложится поверх ходьбы: этот узел идёт после игрока
 	if t > _fight_until and _down_until == 0 and not clips.busy():
 		return
 	if _down_until > 0 and t >= _down_until:
+		clips.play(_rise, 2, _down_until, 0.0) # первая поза подъёма та же, что последняя падения
+		_ease_at = _lock_until - EASE_OUT
 		_down_until = 0.0
-		clips.play("GetUp_Fast", 2, -1.0, 0.2)
+	if _ease_at > 0 and t >= _ease_at:
+		_ease_at = 0.0
+		clips.stop(2, 0.2)
 	var want := _want_stance()
 	if want != "":
 		clips.play(want, 1, -1.0, 0.15)

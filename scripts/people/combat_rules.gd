@@ -24,6 +24,12 @@ const CLIP := {jab = "Jab", cross = "Cross", hook = "Hook", heavy = "Heavy", kic
 const GUARD_CHANCE := {tough = 0.4, cop = 0.7, guard = 0.4}
 const BLOWS_TIME := 20.0 ## с: столько милиционер помнит, сколько раз его ударили
 const DODGE_CHANCE := {sport = 0.25}
+const SLOW_RISE := 35.0 ## здоровья меньше: встаёт медленно
+# ===== пинают лежащего игрока =====
+const KICK_DAMAGE := 8.0
+const KICK_FROM := 0.45 ## с после падения: раньше он ещё летит
+const KICK_GAP := 1.2 ## с между пинками от всех врагов вместе
+const KICK_MOST := 2 ## за одно падение
 
 var world: Object
 var recs := {}
@@ -37,7 +43,9 @@ func _init(w: Object) -> void:
 func rec(key: String) -> Dictionary:
 	if not recs.has(key):
 		recs[key] = {f = FightModel.fighter(), swing = {}, target = "", target_until = 0.0, queued = "", queued_dir = "Back", hit_by = "", hit_by_until = 0.0,
-			busy_until = 0.0, taken = 0, taken_at = 0.0, guard_until = 0.0, heavy = false, blows = 0, blows_at = -INF}
+			busy_until = 0.0, taken = 0, taken_at = 0.0, guard_until = 0.0, heavy = false, blows = 0, blows_at = -INF,
+			shown = "", swing_end = 0.0, taunted = false, kick_at = 0.0, # житель: какой удар показал, когда клип кончится, дразнил ли, когда пинок коснётся
+			down_at = -INF, down_until = -INF, up_at = -INF, kicks = 0, kicked_at = -INF} # упал, лежит до, встал; пинки за это падение
 	return recs[key]
 
 
@@ -154,7 +162,7 @@ static func _strike_name(strike: Dictionary) -> String:
 
 
 ## урон дошёл: damage до слабости жителя
-func _land(from_key: String, key: String, strike: Dictionary, damage: float, now: float) -> Dictionary:
+func _land(from_key: String, key: String, strike: Dictionary, damage: float, now: float, shown := "") -> Dictionary:
 	var from: Dictionary = world.body(from_key)
 	var to: Dictionary = world.body(key)
 	var r := rec(key)
@@ -182,6 +190,17 @@ func _land(from_key: String, key: String, strike: Dictionary, damage: float, now
 			amount += WALL_DAMAGE * to.weakness
 		world.hurt(key, amount / to.weakness, from_key)
 	var after: Dictionary = world.body(key)
+	if amount > 0 and after.get("hp", 1.0) <= 0: # добила стена
+		result.react = "down"
+	var rise := ""
+	if result.react == "fall": # пока не встал целиком, он не дерётся и его не бьют
+		rise = "GetUp_Slow" if after.get("hp", FightModel.HP) < SLOW_RISE or FightModel.stamina(r.f, now) < FightModel.TIRED else "GetUp_Fast"
+		r.down_at = now
+		r.down_until = now + FightModel.DOWN_TIME
+		r.up_at = r.down_until + Clips.get_clip(rise).len
+		r.kicks = 0
+		r.f.busy_until = r.up_at
+		r.f.safe_until = maxf(r.f.safe_until, r.up_at)
 	if result.kind == "perfect":
 		var a := rec(from_key)
 		a.f.busy_until = now + result.stun
@@ -190,7 +209,9 @@ func _land(from_key: String, key: String, strike: Dictionary, damage: float, now
 		_emit({key = from_key, what = "react", react = "stagger", at = now, stun = result.stun})
 	var fx := {key = key, what = "react", react = result.react, kind = result.kind, back = side[1], by = from_key,
 		at = now, stun = result.stun, push = push, dir = dir, damage = amount, hp = after.get("hp", 0.0)}
-	fx["with"] = _strike_name(strike)
+	fx["with"] = shown if shown != "" else _strike_name(strike)
+	if rise != "":
+		fx.rise = rise
 	_emit(fx)
 	return result
 
@@ -263,7 +284,7 @@ func npc_strike(npc_id: int, amount: float, to := "p1") -> bool:
 		return true # промах
 	if not FightModel.ready(r.f, now):
 		return true # жителя как раз качнуло
-	_land(from, to, FightModel.STRIKES.heavy if r.heavy else FightModel.STRIKES.jab, amount, now)
+	_land(from, to, FightModel.STRIKES.heavy if r.heavy else FightModel.STRIKES.jab, amount, now, r.shown)
 	return true
 
 
@@ -272,7 +293,74 @@ func npc_swing(npc_id: int, heavy: bool, windup: float) -> void:
 	var key := "n%d" % npc_id
 	rec(key).heavy = heavy
 	var n: String = "heavy" if heavy else ("jab" if random.call() < 0.5 else "cross")
-	_emit({key = key, what = "swing", clip = CLIP[n], at = world.now(), speed = FightModel.STRIKES[n].contact / windup})
+	var strike: Dictionary = FightModel.STRIKES[n]
+	rec(key).shown = n
+	rec(key).swing_end = world.now() + strike.len * windup / strike.contact
+	_emit({key = key, what = "swing", clip = CLIP[n], at = world.now(), speed = strike.contact / windup})
+
+
+## когда житель доиграет свой удар: до этого с места не сходит
+func npc_free_at(npc_id: int) -> float:
+	return rec("n%d" % npc_id).swing_end
+
+
+## перед первой атакой один раз разминает шею. true: начал сейчас
+func npc_taunt(npc_id: int) -> bool:
+	var r := rec("n%d" % npc_id)
+	if r.taunted:
+		return false
+	r.taunted = true
+	npc_show(npc_id, "Taunt_Neck")
+	return true
+
+
+# ---------- лежащий ----------
+
+## сбит с ног и ещё не встал
+func down(key: String) -> bool:
+	return recs.has(key) and world.now() < recs[key].up_at
+
+
+## успеет ли ещё один пинок, пока игрок лежит
+func can_kick() -> bool:
+	if not down("p1"):
+		return false
+	var p := rec("p1")
+	var touch: float = maxf(maxf(world.now(), p.down_at + KICK_FROM) + FightModel.STRIKES.kick.contact, p.kicked_at + KICK_GAP)
+	return p.kicks < KICK_MOST and touch < p.down_until
+
+
+## житель пинает лежащего игрока. true: пинок пошёл
+func npc_kick(npc_id: int) -> bool:
+	var key := "n%d" % npc_id
+	var r := rec(key)
+	var p := rec("p1")
+	var now: float = world.now()
+	var kick: Dictionary = FightModel.STRIKES.kick
+	if not can_kick() or not FightModel.ready(r.f, now) or now < p.down_at + KICK_FROM or now + kick.contact < p.kicked_at + KICK_GAP:
+		return false
+	r.kick_at = now + kick.contact
+	r.f.busy_until = now + kick.len
+	p.kicks += 1
+	p.kicked_at = r.kick_at
+	_emit({key = key, what = "swing", clip = CLIP.kick, at = now, speed = 1.0})
+	return true
+
+
+## касание: без толчка и нового падения, последнюю единицу здоровья не отнимает
+func _kick(key: String) -> void:
+	var from: Dictionary = world.body(key)
+	var to: Dictionary = world.body("p1")
+	if from.is_empty() or to.is_empty() or from.hp <= 0 or to.hp <= 0 or to.seated or world.now() >= rec("p1").down_until:
+		return
+	var way := flat(to.pos - from.pos)
+	if way.length() > (FightModel.STRIKES.kick.range + 1.0) * S or world.blocked(from.pos, to.pos):
+		return
+	var damage := minf(KICK_DAMAGE, to.hp - 1.0)
+	if damage > 0.0:
+		world.hurt("p1", damage, key)
+	_emit({key = "p1", what = "react", react = "", kind = "kick", back = false, by = key, at = world.now(), stun = 0.0, push = 0.0,
+		dir = way.normalized(), damage = maxf(0.0, damage), hp = world.body("p1").get("hp", 0.0), with = "kick"})
 
 
 ## житель может действовать: не лежит, не оглушён
@@ -280,9 +368,9 @@ func npc_ready(npc_id: int) -> bool:
 	return FightModel.ready(rec("n%d" % npc_id).f, world.now())
 
 
-## дразнит, сдаётся, отдыхает
-func npc_show(npc_id: int, clip: String) -> void:
-	_emit({key = "n%d" % npc_id, what = "show", clip = clip, at = world.now()})
+## дразнит, сдаётся, отдыхает; wait: через сколько секунд
+func npc_show(npc_id: int, clip: String, wait := 0.0) -> void:
+	_emit({key = "n%d" % npc_id, what = "show", clip = clip, at = world.now() + wait})
 
 
 func npc_guard(npc_id: int, on: bool) -> void:
@@ -306,6 +394,9 @@ func tick() -> void:
 			_emit({key = key, what = "block", on = false, at = now})
 		if not r.swing.is_empty() and now >= r.swing.swing.contact_at:
 			_contact(key, r, r.swing.swing.contact_at)
+		if r.kick_at > 0 and now >= r.kick_at:
+			r.kick_at = 0.0
+			_kick(key)
 		if r.queued != "" and FightModel.ready(r.f, now):
 			var want: String = r.queued
 			r.queued = ""

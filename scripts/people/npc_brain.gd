@@ -163,6 +163,15 @@ func step_npc(n: Variant, dt: float) -> void:
 	if n.hp <= 0 and n.state != "Down":
 		change(n, "Down")
 		return
+	if _floored(n): # сбит с ног в драке: лежит и встаёт на месте, решённое сделает потом
+		people.stop(n.id)
+		n.state_since += dt
+		free_slot(n)
+		if r.data.has("wind"): # замах сорван
+			r.data.wind = -1.0
+		if n.state == "Stagger":
+			r.data.t += dt
+		return
 	NpcRoles.grow(n.needs, dt, people.hour())
 	if n.state in CALM:
 		if _tasks.has(n.id): # службу перебили: возвращается к наряду
@@ -610,7 +619,14 @@ func run_speed(n: Variant) -> float:
 	return _speed(n, 22.5 * S if n.stat == "cop" and _tasks.has(n.id) else 15.0 * S) # милиционер в погоне: 6,3 м/с
 
 
+## упал от удара и ещё не встал
+func _floored(n: Variant) -> bool:
+	return combat != null and combat.npc_floored(n.id)
+
+
 func move(n: Variant, points: Array, speed: float) -> void:
+	if _floored(n):
+		return
 	people.move_to(n.id, points, speed)
 
 
@@ -923,6 +939,22 @@ func rivals(n: Variant, enemy: Dictionary) -> bool:
 			if other.get("kind") == enemy.get("kind") and other.get("id", 1) == enemy.get("id", 1):
 				return true
 	return false
+
+
+## ближе всех, кто дерётся с этим врагом и стоит на ногах
+func closest(n: Variant, enemy: Dictionary) -> bool:
+	var pos: Variant = actor_pos(enemy)
+	if pos == null:
+		return false
+	var mine: float = n.pos.distance_to(pos)
+	for r: Dictionary in _recs.values():
+		var o: Variant = r.npc
+		if r.state != "Fight" or o == n or o.hp <= 0 or r.data.get("enemy", {}).get("kind") != enemy.get("kind") or r.data.enemy.get("id", 1) != enemy.get("id", 1):
+			continue
+		var far: float = o.pos.distance_to(pos)
+		if (far < mine or (far == mine and o.id < n.id)) and not _floored(o):
+			return false
+	return true
 
 
 func free_slot(n: Variant) -> void:

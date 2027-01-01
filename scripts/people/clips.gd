@@ -178,6 +178,12 @@ static func _build() -> void:
 			[len * 0.55, _with(kneel, {Root = [-6, -18, 0, 0, -0.95, 0.1], LeftHip = [80, 0, -4], LeftKnee = [-90, 0, 0]})],
 			[len * 0.78, _with(buckle, {Root = [-4, -18, 0, 0, -0.55, 0], Waist = [-22, 0, 0]})],
 			[len, {}]])
+		# тот же подъём после Fall_Spin: там лежит на животе, сначала перекатывается на спину
+		_all[g[0] + "_Spin"] = _seq(len, ["free"], [[0, _lying(165)], [len * 0.22, _lying(40)],
+			[len * 0.36, _with(seat, {RightShoulder = [-40, 0, 20], RightElbow = [10, 0, 0]})],
+			[len * 0.58, _with(kneel, {Root = [-6, -18, 0, 0, -0.95, 0.1], LeftHip = [80, 0, -4], LeftKnee = [-90, 0, 0]})],
+			[len * 0.79, _with(buckle, {Root = [-4, -18, 0, 0, -0.55, 0], Waist = [-22, 0, 0]})],
+			[len, {}]])
 
 	var come := {Root = [0, -6, 0, 0, -0.1, 0], Waist = [4, 0, 0], Neck = [4, 6, 0], LeftShoulder = [70, 0, -6], LeftElbow = [20, 0, 0], RightShoulder = [8, 0, 14], RightElbow = [30, 0, 0]}
 	_all.Taunt_Come = _seq(1.2, [], [[0, {}], [0.25, come], [0.45, _with(come, {LeftElbow = [110, 0, 0]})], [0.65, come], [0.85, _with(come, {LeftElbow = [110, 0, 0]})], [1.2, {}]])
