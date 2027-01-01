@@ -245,6 +245,9 @@ func _red_run(car: Car) -> void:
 	var way: int = got.link * 2 + (1 if dir > 0 else 0)
 	var stop: float = signals.way_stop(got.link, dir)
 	if way == _way and stop > 0.0 and _left > stop and left <= stop and signals.way_light(got.link, dir) == "red":
+		var wanted: Node = game.sys("wanted")
+		if wanted and wanted.has_method("red_light"): # штраф, если рядом патруль
+			wanted.red_light(car.global_position)
 		_shout_red(car)
 	_way = way
 	_left = left
