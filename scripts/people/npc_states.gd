@@ -8,13 +8,21 @@ const CHAT_FAR := 6.0 ## м: игрок отошёл, разговор окон�
 const CHAT_QUIET := 8.0 ## с: игрок молчит, прощается и идёт дальше
 const GLANCE_ODDS := 0.03 ## раз в секунду с такой вероятностью гуляющий встаёт посмотреть в телефон
 const ARRIVED := 2.0 ## м: считается, что дошёл
-const DOOR_WAIT := 4.0 ## с: игрок стоит у двери, житель не входит и идёт дальше
+const DOOR_WAIT := 4.0 ## с: игрок стоит в проёме, житель не входит и идёт дальше
+const DOOR_DEEP := 1.3 ## м за дверь: тут житель уже внутри
+const DOOR_SHUT := 0.7 ## с: дверь за ним закрылась
+const DOOR_MATE := 5.0 ## с: столько ждёт за порогом ребёнка или друга
 const WINDUP := 0.45 ## с: замах видно, можно успеть закрыться
 const WINDUP_QUICK := 0.4
 const SLOT_DIST := 4.0 ## м: ближе встаёт в очередь на удар
 const TURN_REST := 1.5 ## с: ударил, уступает очередь другому
 const TURN := 6.5 ## с на одну реплику разговора: фраза и пауза
 const QUICK := ["cop", "guard", "criminal"] ## замах WINDUP_QUICK
+
+
+## точка за порогом двери at, если подходить из from
+static func beyond(from: Vector3, at: Vector3) -> Vector3:
+	return at + Vector3(at.x - from.x, 0, at.z - from.z).normalized() * DOOR_DEEP
 
 
 static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
@@ -202,6 +210,8 @@ static func exit(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 		"Job":
 			var obj: Variant = d.get("obj")
 			b.stop(n)
+			if n.get("inside") != null: # спугнули в дверях
+				n.inside = null
 			if obj != null and obj.get("poi") != null:
 				Poi.release(obj.poi, n.id)
 			# прерванное дело продолжается с того же шага
@@ -368,13 +378,7 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 				n.yaw += (b.random() - 0.5) * 1.6
 			finished = d.t >= s.get("time", 3)
 		"enter":
-			if b.player_dist(n) > 4.0:
-				n.objective = null
-				b.despawn(n)
-				return "done"
-			if d.t >= DOOR_WAIT:
-				n.objective = null
-				return "done"
+			return _enter_door(b, n, d, s)
 		"market": # дошёл до супермаркета: дальше его ведёт shop_folk.gd
 			var shop: Node = b.game.sys("shop") if b.get("game") else null
 			if shop and shop.folk and shop.folk.welcome(n.id):
@@ -386,6 +390,40 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		d.i += 1
 		d.started = false
 	return ""
+
+
+## дверь открылась, шаг за порог, следом ребёнок или друг, дверь закрылась. s: {door, pos} или пусто: двери нет, просто ушёл
+static func _enter_door(b: Object, n: Variant, d: Dictionary, s: Dictionary) -> String:
+	if not s.has("door"):
+		n.objective = null
+		if b.people.watched(n.pos): # на глазах не растворяется: идёт по другому делу
+			if n.life.has("goal"):
+				n.life.missed = true
+			return "done"
+		b.despawn(n)
+		return "done"
+	if not d.has("went"):
+		if b.people.in_doorway(s.door):
+			if d.t >= DOOR_WAIT: # не вошёл, значит и не купил
+				if n.life.has("goal"):
+					n.life.missed = true
+				n.objective = null
+				return "done"
+			return ""
+		d.went = d.t
+		n.inside = s.pos
+		b.move(n, [s.pos], b.walk_speed(n))
+	var mate: Variant = b.people.get_npc(n.mate) if n.mate else null
+	var waits: bool = mate != null and mate.follows and mate.state == "Walk" and mate.pos.distance_to(s.pos) > 0.8
+	if (b.moving(n) or waits) and d.t - d.went < DOOR_MATE:
+		b.people.open_door(s.door, 0.3)
+		d.shut = d.t
+		return ""
+	if d.t - d.get("shut", d.went) < DOOR_SHUT:
+		return ""
+	n.objective = null
+	b.despawn(n)
+	return "done"
 
 
 ## подошёл на 1,2 м, замах, удар, пауза 0,6–1,2 с; одного бьёт один, остальные ждут очереди

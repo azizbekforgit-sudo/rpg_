@@ -406,7 +406,7 @@ func ask(pos: Vector3) -> Dictionary:
 			continue
 		var d := pos.distance_to(r.bike.global_position)
 		if d <= ASK_NEAR and (best.is_empty() or d < best.dist):
-			best = {dist = d, at = r.bike.global_position, call = _start_ask.bind(r), text = Words.t("Попросить")}
+			best = {dist = d, at = r.bike.global_position, call = _start_ask.bind(r), text = "%s: %s" % [Words.t("Попросить прокатиться"), Words.t(Bike.NAMES[r.bike.kind])]}
 	return best
 
 

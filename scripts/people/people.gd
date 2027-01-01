@@ -37,7 +37,9 @@ const BY_ROAD := 20.0 ## м: на большой дороге сначала и�
 const CAP := 90 ##записей всего, вместе с водителями потока и людьми в заведениях
 const SPAWN_MIN := 45.0
 const SPAWN_MAX := 95.0
-const SPAWN_SEEN := 75.0 ## м: дальше можно появиться и в кадре, человек там ростом с точку
+const SPAWN_SEEN := 120.0 ## м: игрок едет, и дальше этого можно появиться в кадре: иначе впереди машины улица пустая
+const SPAWN_DRIVE := 140.0 ## м: докуда ставим людей, когда игрок едет
+const DRIVE := 8.0 ## м/с: быстрее этого игрок едет
 const SPAWN_GAP := 0.25 ## с между появлениями: сборка модели стоит кадра
 const FAR := 110.0
 const FPS_LOW := 45.0 ## кадров меньше этого 5 с подряд: людей на пятую часть меньше
@@ -53,13 +55,16 @@ const ON_ROAD_BY := 0.3 ## м за краем проезжей части: уж�
 const NO_WAIT := ["Flee", "Dodge", "Fight"] ## им не до светофора
 const ROW := [0.0, 0.6, -0.6, 1.2, -1.2, 1.8] ## м вдоль дороги: ждут в ряд
 const UNSEEN_DIST := 35.0
-const UNSEEN_TIME := 3.0 ## лишние и лежащие
+const UNSEEN_TIME := 3.0 ## лежащие
 const LIFE_MIN := 45.0 ## обычного жителя «за спиной» убираем не раньше
-const UNSEEN_LONG := 8.0
+const UNSEEN_LONG := 20.0 ## обернулся раньше: люди за спиной на месте
+const LOST := 150.0 ## м: дальше этого убираем, куда бы игрок ни смотрел
+const NEAR_GOAL := 120.0 ## м до цели: этому даём дойти
+const IN_DOORWAY := 1.1 ## м: игрок стоит в проёме
 const TWIN := 60.0
 const FROM_DOOR := 0.4 ## доля тех, кто выходит из двери
-const TO_SEE := 0.3 ## доля тех, чей приход к цели игрок увидит
-const SEE_GOAL := [60.0, 250.0] ## м до такой цели
+const TO_SEE := 0.5 ## доля тех, чей приход к цели игрок увидит
+const SEE_GOAL := [45.0, 170.0] ## м до такой цели
 const PAIR := 0.2 ## доля идущих вдвоём
 const PAIR_KID := 0.45 ## из них взрослый с ребёнком
 const KID_HOURS := [7.0, 21.0]
@@ -157,6 +162,7 @@ class Npc extends RefCounted:
 	var ride: Node3D = null ## сидит в машине: мозг и шаг его не трогают
 	var seat := -1
 	var afraid_until := 0.0 ## после испуга настороже (мозг)
+	var inside: Variant = null ## заходит в дверь: точка за порогом (Vector3)
 	var scare := Vector3.INF ## где была машина, которая сбила: от неё убегает
 
 	func shown_anim(now: float) -> String:
@@ -184,6 +190,8 @@ var _held := -1 ## принятое число по улицам; -1 ещё не
 var _pending := -1
 var _pending_at := 0.0
 var _rng := RandomNumberGenerator.new()
+var _eyes: Array = [] ## кто смотрит: viewers последнего шага
+var _ajar: Array = [] ## двери, в которые сейчас проходят [{at, until}]
 var _fps_time := 0.0 ## с: сколько подряд кадров мало (меньше нуля: много)
 
 
@@ -827,6 +835,8 @@ func _avoid(n: Npc, dt: float) -> void:
 				if d.length_squared() < BODY * BODY * 4 and d.dot(fwd) > 0:
 					want = SIDE_MAX
 					break
+	if n.inside != null: # в дверь идёт по прямой
+		want = 0.0
 	n.side += clampf(want - n.side, -2.0 * S * dt, 2.0 * S * dt)
 	n.pos = n.base + Vector3(-fwd.z, 0, fwd.x) * n.side
 
@@ -852,11 +862,11 @@ func walk(n: Npc) -> void:
 
 # ---------- появление и исчезновение ----------
 
-static func sees(v: Dictionary, pos: Vector3) -> bool:
+static func sees(v: Dictionary, pos: Vector3, most := FAR) -> bool:
 	var d := Vector3(pos.x - v.pos.x, 0, pos.z - v.pos.z)
 	if d.length() < 8.0 * S:
 		return true
-	if d.length() > FAR:
+	if d.length() > most:
 		return false
 	var look: Vector3 = v.get("look", Vector3.ZERO)
 	look.y = 0
@@ -941,7 +951,7 @@ func _spawn_around(viewers: Array) -> void:
 		return
 	for attempt in 12:
 		var angle := randf() * TAU
-		var r := randf_range(SPAWN_MIN, SPAWN_MAX)
+		var r := randf_range(SPAWN_MIN, _spawn_far(v))
 		var id := FootGraph.nearest(v.pos + Vector3(cos(angle) * r, 0, sin(angle) * r))
 		if not id or FootGraph.is_stub(id):
 			continue
@@ -969,11 +979,51 @@ func _spawn_around(viewers: Array) -> void:
 		return
 
 
-## тут появление не заметят: не рядом и не на глазах
+static func _spawn_far(v: Dictionary) -> float:
+	return SPAWN_DRIVE if v.get("drive", 0.0) > DRIVE else SPAWN_MAX
+
+
+## тут появление не заметят: не рядом и не на глазах (за домом можно)
 func _may_spawn(viewers: Array, pos: Vector3) -> bool:
 	return viewers.all(func(o: Dictionary) -> bool:
 		var d: float = o.pos.distance_to(pos)
-		return d >= SPAWN_MIN and d <= FAR - 5.0 and (d >= SPAWN_SEEN or not sees(o, pos)))
+		var far := _spawn_far(o)
+		return d >= SPAWN_MIN and d <= far + 10.0 and (not sees(o, pos, LOST) or (far > SPAWN_MAX and d >= SPAWN_SEEN) or _hidden(o, pos)))
+
+
+## человека в этой точке от игрока закрывает дом
+func _hidden(v: Dictionary, pos: Vector3) -> bool:
+	if not is_inside_tree():
+		return false
+	var q := PhysicsRayQueryParameters3D.create(v.get("eye", v.pos + Vector3.UP * 1.6), pos + Vector3.UP * 1.7, Layers.SIGHT_MASK)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## игрок сейчас видит это место
+func watched(pos: Vector3) -> bool:
+	return _eyes.any(func(v: Dictionary) -> bool: return sees(v, pos) and not _hidden(v, pos))
+
+
+## игрок стоит в проёме этой двери
+func in_doorway(at: Vector3) -> bool:
+	return _eyes.any(func(v: Dictionary) -> bool: return v.pos.distance_to(at) < IN_DOORWAY)
+
+
+## в эту дверь сейчас проходят: держать открытой sec секунд
+func open_door(at: Vector3, sec: float) -> void:
+	for d: Dictionary in _ajar:
+		if d.at == at:
+			d.until = maxf(d.until, _clock + sec)
+			return
+	_ajar.append({at = at, until = _clock + sec})
+
+
+## для blocks.gd: открыта ли жителем дверь в точке at
+func door_open(at: Vector3) -> bool:
+	for d: Dictionary in _ajar:
+		if absf(d.at.y - at.y) < 2.5 and Vector2(d.at.x - at.x, d.at.z - at.z).length() < 1.6:
+			return true
+	return false
 
 
 func _twin(model: int, pos: Vector3) -> bool:
@@ -983,7 +1033,7 @@ func _twin(model: int, pos: Vector3) -> bool:
 ## выходит из подъезда, магазина, школы: сначала на тротуар, потом к своей цели
 func _spawn_at_door(viewers: Array, v: Dictionary, big: bool) -> bool:
 	var tries := 8
-	for door: Dictionary in NpcLife.exits(v.pos, SPAWN_MIN, SPAWN_MAX, hour()):
+	for door: Dictionary in NpcLife.exits(v.pos, SPAWN_MIN, _spawn_far(v), hour()):
 		tries -= 1
 		if tries < 0:
 			return false
@@ -995,12 +1045,23 @@ func _spawn_at_door(viewers: Array, v: Dictionary, big: bool) -> bool:
 		var entry := PersonMesh.data(model)
 		if not NpcLife.suits(entry.role, entry.stat) or _twin(model, door.pos):
 			continue
-		var n := get_npc(spawn(model, door.at if clear_to(door.at, door.pos) else door.pos))
+		var out: bool = door.at != door.pos and clear_to(door.at, door.pos)
+		var back := NpcStates.beyond(door.pos, door.at) if out else Vector3(door.pos)
+		var n := get_npc(spawn(model, back))
 		if n == null:
 			return false
 		give_life(n, v.pos, door)
-		n.yaw = yaw_to(door.pos - door.at) if door.at != door.pos else n.yaw
-		move_to(n.id, [door.pos])
+		if out: # из-за порога на тротуар, спутник следом
+			n.yaw = yaw_to(door.pos - door.at)
+			open_door(door.at, 2.5)
+			var m := get_npc(n.mate)
+			if m:
+				place(m.id, back, n.yaw)
+				m.flank = 0.0
+				m.flank_at = _clock + 4.0
+			move_to(n.id, [door.at, door.pos])
+		else:
+			move_to(n.id, [door.pos])
 		return true
 	return false
 
@@ -1061,8 +1122,11 @@ func share_life(n: Npc) -> void:
 	if m == null or n.life.is_empty():
 		return
 	n.life["with"] = m.id
+	var own: Variant = m.life.get("item") # у друга в руках остаётся своё
 	m.life = n.life.duplicate()
 	m.life["with"] = n.id
+	if own != null:
+		m.life.item = own
 	if m.role == "child" or m.life.item != "pack":
 		m.life.item = ""
 
@@ -1078,6 +1142,8 @@ func _follow(n: Npc, lead: Npc, dt: float) -> void:
 		n.flank_at = _clock + 1.0
 		n.flank = _free_flank(n, lead, right)
 	var target := lead.pos + (right * n.flank * SHOULDER if n.flank != 0.0 else fwd * -SHOULDER)
+	if lead.inside != null: # заходят в одну дверь
+		target = lead.inside
 	var d := Vector3(target.x - n.base.x, 0, target.z - n.base.z)
 	var left := d.length()
 	if left > 0.12:
@@ -1139,7 +1205,7 @@ func _cull(viewers: Array, dt: float) -> void:
 		var seen := false
 		for v: Dictionary in viewers:
 			d = minf(d, v.pos.distance_to(n.pos))
-			seen = seen or sees(v, n.pos)
+			seen = seen or sees(v, n.pos, LOST)
 		n.unseen = 0.0 if seen else n.unseen + dt
 		# лежащего без медика убираем через 60 с, когда никто не видит
 		var held: bool = n.state in KEEP and not (n.state == "Down" and _clock - n.state_since > 60)
@@ -1147,15 +1213,30 @@ func _cull(viewers: Array, dt: float) -> void:
 		if n.objective != null and n.state != "Down" and NpcStats.LIST.get(n.stat, {}).get("flags", {}).has("duty"):
 			held = true
 		var forgotten := d > UNSEEN_DIST and _clock - n.born >= LIFE_MIN and n.unseen >= UNSEEN_LONG
-		var surplus := (extra > 0 or n.state == "Down") and n.unseen >= UNSEEN_TIME
-		if d > FAR or (not held and (forgotten or surplus)):
+		var surplus := extra > 0 and d > UNSEEN_DIST and n.unseen >= UNSEEN_LONG
+		if n.state == "Down":
+			surplus = n.unseen >= UNSEEN_TIME
+		elif _arriving(n):
+			held = true
+		if d > LOST or (d > FAR and not seen) or (not held and (forgotten or surplus)):
 			despawn(n.id)
 			extra -= 1
 
 
-## viewers: [{pos, look?, speed?}]; cars: [{key, pos, driver, half?}]
+## до цели осталось немного или уже в дверях: пусть дойдёт
+func _arriving(n: Npc) -> bool:
+	if n.inside != null:
+		return true
+	var lead := get_npc(n.mate) if n.follows else null
+	var life := lead.life if lead else n.life
+	return life.has("goal") and not life.get("done", false) and n.pos.distance_to(life.goal.pos) < NEAR_GOAL
+
+
+## viewers: [{pos, look?, speed?, eye?, drive?}]; cars: [{key, pos, driver, half?}]
 func step(dt: float, viewers: Array, cars := []) -> void:
 	_clock += dt
+	_eyes = viewers
+	_ajar = _ajar.filter(func(d: Dictionary) -> bool: return d.until > _clock)
 	for n: Npc in _npcs.values():
 		if not _npcs.has(n.id):
 			continue
@@ -1268,6 +1349,9 @@ func _viewers() -> Array:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		v.look = -cam.global_basis.z
+		v.eye = cam.global_position
+	if focus is Car:
+		v.drive = absf((focus as Car).speed)
 	var body := focus as CharacterBody3D
 	if body and not (body.has_method("seated") and body.seated()):
 		v.speed = Vector2(body.velocity.x, body.velocity.z).length()
