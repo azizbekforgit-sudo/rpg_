@@ -22,6 +22,8 @@ const LOST_MOST := 3 ## столько целей подряд не вышло: 
 const ROAM := 90.0 ## с
 const WAYS_MOST := 8 ## столько раз прокладывает путь к одной цели (сбили, испугали, застрял)
 const CHAT := ["why", "go", "from"] ## что рассказывает по кнопке «говорить», по порядку
+const AT_PLACE := ["hello", "small"] ## сидит, ждёт или работает: поздоровался, сказал о своём, попрощался
+const Talk := preload("res://scripts/people/npc_talk.gd")
 const Chatter := preload("res://scripts/people/npc_chatter.gd")
 const POSTS := ["seller", "taxi", "janitor", "musician", "builder"] ## половину времени заняты своим делом на улице
 
@@ -485,15 +487,15 @@ func talk_to(id: int) -> bool:
 		var lead: Variant = people.get_npc(n.mate)
 		if lead != null and lead.state == "Walk" and lead.afraid_until <= now():
 			n = lead
-	if n.state == "Walk" and n.role != "seller" and (lives(n) or n.follows) and n.life.has("goal") and not n.life.get("done", false):
+	if n.state == "Walk" and (lives(n) or n.follows) and n.life.has("goal") and not n.life.get("done", false):
 		change(n, "Talk", {partner = who, chat = 0})
 		var mate: Variant = people.get_npc(n.mate) if n.mate else null
 		if mate != null and mate.state == "Walk":
 			change(mate, "Talk", {partner = who, wait = n.id})
 		return _chat(n)
-	say(n, "call" if n.role == "seller" else "hello")
-	change(n, "Talk", {partner = who, turn = 0, lines = 2})
-	return true
+	var sells: bool = n.role == "seller" and n.state == "Job" and n.objective != null and Poi.get_point(str(n.objective.get("poi", ""))).get("kind") == "stall"
+	change(n, "Talk", {partner = who, chat = 0, parts = ["call", "small"] if sells else AT_PLACE}) # товар зовёт покупать только у прилавка
+	return _chat(n)
 
 
 ## следующая фраза по карточке: куда и зачем, какое место, откуда или погода, потом прощается
@@ -502,15 +504,29 @@ func _chat(n: Variant) -> bool:
 	d.t = 0.0
 	n.state_since = now() # пока игрок спрашивает, предел состояния не считаем
 	d.chat += 1
-	if d.chat > CHAT.size():
+	var parts: Array = d.get("parts", CHAT)
+	if d.chat > parts.size():
 		goodbye(n)
 		_finish(n)
 		return true
-	var line: Array = NpcLife.words(n.life, CHAT[d.chat - 1])
+	var part: String = parts[d.chat - 1]
+	if part in ["hello", "call"]:
+		if not people.say(n.id, part, randi_range(1, 100)):
+			people.tell(n.id, "Assalomu alaykum!", "Здравствуйте!")
+		return true
+	if part == "small":
+		people.hush(n.id)
+		small_talk(n)
+		return people.talking_left(n.id) > 0.0 or _chat(n)
+	var line: Array = NpcLife.words(n.life, part)
 	if not line.is_empty():
 		return people.tell(n.id, line[0], line[1])
 	people.hush(n.id)
-	if not people.speak(n.id, "weather", Chatter.sky(people.hour())):
+	var sky := Chatter.sky(people.hour())
+	if sky == 0: # зима
+		line = NpcLife.words({}, "cold")
+		return people.tell(n.id, line[0], line[1]) if not line.is_empty() else _chat(n)
+	if not people.speak(n.id, "weather", sky):
 		return _chat(n) # рядом уже говорят: не молчит, а прощается
 	return true
 
@@ -601,10 +617,10 @@ func say(n: Variant, reason: String) -> void:
 	people.say(n.id, reason, randi_range(1, 100))
 
 
-## реплика беседы
-func small_talk(n: Variant) -> void:
+## реплика беседы; part: open начинает, reply отвечает, last прощается
+func small_talk(n: Variant, part := "open") -> void:
 	if people.has_method("speak"):
-		people.speak(n.id, "small_talk")
+		people.speak(n.id, "small_talk", Talk.small(Talk.voice_of(n.model, n.stat, n.role), part))
 	else:
 		say(n, "talk")
 
@@ -726,7 +742,8 @@ func arrival(n: Variant) -> Dictionary:
 		return job
 	match goal.kind:
 		"stop":
-			steps.append({op = "wait", time = 25.0 + 25.0 * random()})
+			n.life.missed = true # автобуса нет: постоял и пошёл пешком
+			steps.append_array([{op = "wait", time = 60.0 + 120.0 * random()}, {op = "tell", uz = "Avtobus yo'q, piyoda ketaman.", ru = "Автобуса нет, пойду пешком."}])
 		"bazaar":
 			var stall: Array = Poi.find("stall", goal.pos, STALL_FAR)
 			if not stall.is_empty():
@@ -747,7 +764,7 @@ func arrival(n: Variant) -> Dictionary:
 			elif not bench.is_empty() and random() < 0.75:
 				job.poi = bench[0].id
 				steps.append_array([{op = "goto", pos = bench[0].pos, bench = true}, {op = "sit", time = 25.0 + 25.0 * random()}])
-			for i in 2: # прогуляться по дорожкам рядом
+			for i in (5 if NpcZones.zone_at(goal.pos) in people.STROLL_ZONES else 2): # прогуляться по дорожкам рядом
 				var spot := _stroll_spot(goal.pos)
 				if spot != Vector3.INF:
 					steps.append_array([{op = "goto", pos = spot}, {op = "wait", time = 5.0 + 4.0 * random()}])
@@ -966,7 +983,8 @@ func talk_target() -> Variant:
 	var work: Node = game.sys("work")
 	if work and work.busy(): # люди задачи говорят по задаче
 		near = near.filter(func(n: Variant) -> bool: return not work.is_mine(n.id))
-	return talkable(near)
+	return talkable(near.filter(func(n: Variant) -> bool: # испуганный и занятый главой не ответят: подсказки нет
+		return n.afraid_until <= now() and (not _held.has(n.id) or _held[n.id].get("talk") != null)))
 
 
 func _physics_process(_dt: float) -> void:
@@ -976,7 +994,7 @@ func _physics_process(_dt: float) -> void:
 	var target: Variant = talk_target()
 	var hud: Node = game.sys("hud") # и на плашку награды или BUSTED тоже
 	var covered: bool = hud != null and (hud._title[3] > 0.0 or hud._busted > 0.0)
-	_hint.visible = target != null and not covered and (target.state != "Talk" or (chatting(target.id) and people.talking_left(target.id) <= 0.0)) # пока говорит, не налезаем на реплику
+	_hint.visible = target != null and not covered and (target.state != "Talk" or (chatting(target.id) and people.talking_left(target.id) <= 0.0 and now() - target.state_since > 1.5)) # пока говорит, не налезаем на реплику
 	if target != null:
 		var menu: Node = game.sys("menu")
 		var russian: bool = menu != null and menu.settings.get("lang", "uz") == "ru"
