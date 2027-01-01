@@ -1,7 +1,8 @@
 class_name NpcLife
 ## Куда и зачем идёт прохожий (план 21, задача 16). Чистые функции: роль, характер, место, час и случай приходят снаружи.
 ## Цели: assets/data/npc_goals.json (tools/port/goals.py), слова: assets/data/npc_goal_talk.json, проверка: tools/port/goals_check.py.
-## Карточка: {goal: {id, kind, tag, uz, ru, pos, at, door}, from: {kind, tag, uz, ru}, why, pace, item, with}
+## День человека это plan(): одно–три дела подряд, последнее всегда с дверью: вошёл и пропал.
+## Карточка дела: {goal: {id, kind, tag, uz, ru, pos, at, door}, from: {kind, tag, uz, ru}, why, pace, item, with}
 
 const FILE := "res://assets/data/npc_goals.json"
 const CELL := 128.0 ## м
@@ -9,6 +10,13 @@ const NEAREST := 35.0 ## м: ближе идти незачем
 const FARTHEST := 550.0 ## м
 const TRIES := 7 ## столько причин пробуем, пока рядом не найдётся место
 const CHOICE := 10 ## из стольких ближних мест выбираем
+const OPEN_AIR := ["park", "bazaar", "stop"] ## дела без двери: только в начале и середине цепочки
+const MORE := 0.25 ## вероятность второго дела без двери: базар, потом парк
+const HOME_FROM := 19.0 ## ч: отсюда доля идущих домой растёт
+const HOME_ALL := 22.0 ## к этому часу домой идут все
+const NIGHT := [23.0, 6.0] ## ч: на улице только NIGHT_WHY
+const NIGHT_WHY := ["home_shift", "home_taxi", "home_guests", "night_train"]
+const BEHIND_COS := 0.5 ## цель ближе 60° к направлению назад: «туда и обратно», такую не берём
 const AWAY := 90.0 ## м: «откуда» берём из мест не дальше
 
 ## причина: вид цели, какие именно места (пусто: любые), часы, кому подходит (any: остальным), темп, что в руках.
@@ -198,6 +206,8 @@ static func weight(why: String, role: String, hour: float, kid := false) -> floa
 	var w: Dictionary = WHY[why]
 	if w.get("kid", false) != kid or not NpcRoles.in_hours(w.hours, hour):
 		return 0.0
+	if NpcRoles.in_hours(NIGHT, hour) and why not in NIGHT_WHY:
+		return 0.0
 	if (role == "tourist" and why not in TOURIST) or why in NOT_FOR.get(role, []):
 		return 0.0
 	return float(w.who.get(role, w.who.get("any", 0.0))) * TIME[w.kind][period(hour)]
@@ -209,7 +219,8 @@ static func key(card_: Dictionary) -> String:
 
 
 ## карточка; {} если идти некуда. opts: from: откуда (по умолчанию ближний дом или магазин), taken: {key: true} занятое соседями,
-## least, most: м до цели, toward: точка, мимо которой лучше пройти, show: точка, рядом с которой лучше закончить путь, kid: взрослый с ребёнком, only: цели одного вида, skip: {id цели: true} куда уже не вышло
+## least, most: м до цели, toward: точка, мимо которой лучше пройти, show: точка, рядом с которой лучше закончить путь, kid: взрослый с ребёнком, only: цели одного вида, skip: {id цели: true} куда уже не вышло,
+## back: направление, откуда пришёл, door: true с дверью, false без двери, home: из целей с дверью только дом
 static func card(role: String, stat: String, pos: Vector3, hour: float, rng: RandomNumberGenerator, opts := {}) -> Dictionary:
 	if not ensure():
 		return {}
@@ -223,7 +234,10 @@ static func card(role: String, stat: String, pos: Vector3, hour: float, rng: Ran
 	var left := {}
 	var total := 0.0
 	for why: String in WHY:
-		if opts.has("only") and WHY[why].kind != opts.only:
+		var kind: String = WHY[why].kind
+		if opts.has("only") and kind != opts.only:
+			continue
+		if (opts.has("door") and opts.door == (kind in OPEN_AIR)) or (opts.get("home", false) and kind not in OPEN_AIR and not _is_home(kind, role)):
 			continue
 		var w := weight(why, role, hour, kid)
 		if from.get("kind") == WHY[why].kind and WHY[why].kind != "home": # из магазина не идут в магазин
@@ -249,6 +263,63 @@ static func card(role: String, stat: String, pos: Vector3, hour: float, rng: Ran
 	return {}
 
 
+## дом; у приезжего это гостиница
+static func _is_home(kind: String, role: String) -> bool:
+	return kind == ("hotel" if role == "tourist" else "home")
+
+
+## доля цепочек, которые обязательно кончаются домом
+static func home_share(hour: float) -> float:
+	return 1.0 if hour < NIGHT[1] else clampf((hour - HOME_FROM) / (HOME_ALL - HOME_FROM), 0.0, 1.0)
+
+
+## цель в той стороне, откуда пришёл; back = ZERO: откуда, неизвестно
+static func behind(pos: Vector3, goal: Vector3, back: Vector3) -> bool:
+	var a := Vector2(goal.x - pos.x, goal.z - pos.z).normalized()
+	return a.dot(Vector2(back.x, back.z).normalized()) > BEHIND_COS
+
+
+## дела подряд: [карточка, ...], последнее с дверью; [] если идти некуда. opts как у card(), они про первое дело
+static func plan(role: String, stat: String, pos: Vector3, hour: float, rng: RandomNumberGenerator, opts := {}) -> Array:
+	var home := not NpcRoles.in_hours(NIGHT, hour) and rng.randf() < home_share(hour)
+	var ask := opts.duplicate()
+	ask.home = home
+	var first := card(role, stat, pos, hour, rng, ask)
+	if first.is_empty():
+		return []
+	var out := [first]
+	var start := pos
+	while not out[-1].goal.door:
+		var last: Dictionary = out[-1].goal
+		var next := {from = last, skip = opts.get("skip", {}), taken = opts.get("taken", {}), kid = opts.get("kid", false), back = start - last.pos}
+		var got := {}
+		if out.size() == 1 and hour < HOME_FROM and rng.randf() < MORE: # ещё одно дело по пути
+			got = card(role, stat, last.pos, hour, rng, next.merged({door = false}))
+			if not got.is_empty() and got.goal.kind == last.kind:
+				got = {}
+		if got.is_empty():
+			got = card(role, stat, last.pos, hour, rng, next.merged({door = true, home = home}))
+		if got.is_empty() and not home: # нужного по пути нет: домой
+			got = card(role, stat, last.pos, hour, rng, next.merged({door = true, home = true}))
+		if got.is_empty():
+			if out.size() == 1:
+				return _only_door(role, stat, pos, hour, rng, ask)
+			out.pop_back() # от второго места домой не дойти: сразу от первого
+			var back: Vector3 = pos - out[-1].goal.pos
+			got = card(role, stat, out[-1].goal.pos, hour, rng, next.merged({from = out[-1].goal, back = back, door = true, home = home}, true))
+			if got.is_empty():
+				return _only_door(role, stat, pos, hour, rng, ask)
+		start = last.pos
+		out.append(got)
+	return out
+
+
+## цепочка из одного дела с дверью
+static func _only_door(role: String, stat: String, pos: Vector3, hour: float, rng: RandomNumberGenerator, opts: Dictionary) -> Array:
+	var got := card(role, stat, pos, hour, rng, opts.merged({door = true}, true)) if not opts.has("only") else {}
+	return [] if got.is_empty() else [got]
+
+
 ## карточка из готовых частей
 static func make(goal: Dictionary, why: String, from: Dictionary, stat := "") -> Dictionary:
 	var w: Dictionary = WHY[why]
@@ -265,9 +336,10 @@ static func _pick(w: Dictionary, why: String, from: Dictionary, pos: Vector3, ho
 	var least: float = opts.get("least", NEAREST)
 	var taken: Dictionary = opts.get("taken", {})
 	var skip: Dictionary = opts.get("skip", {})
+	var back: Vector3 = opts.get("back", Vector3.ZERO)
 	var fit := []
 	for g: Dictionary in find(w.kind, w.tags, pos, opts.get("most", FARTHEST)):
-		if _flat(g.pos, pos) < least or g.id == from.get("id", "") or skip.has(g.id) or not open(g, hour) or taken.has("%s/%s" % [g.id, why]):
+		if _flat(g.pos, pos) < least or g.id == from.get("id", "") or skip.has(g.id) or not open(g, hour) or taken.has("%s/%s" % [g.id, why]) or behind(pos, g.pos, back):
 			continue
 		fit.append(g)
 		if fit.size() >= CHOICE * (4 if opts.has("toward") or opts.has("show") else 1):

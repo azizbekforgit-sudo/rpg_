@@ -25,22 +25,29 @@ const RUN := 15.0 * S
 const Road := preload("res://scripts/cars/road_graph.gd")
 const Core := preload("res://scripts/cars/traffic_core.gd")
 # прохожих вокруг игрока днём по ближайшей дороге
-const ON_AVENUE := 40
-const ON_ROAD := 24
-const IN_PUBLIC := 28 ## базар, магазины, площадь: не меньше
-const ON_STREET := 7 ## жилая улица
-const ON_YARD := 3 ## двор, проезд, переулок
+const ON_AVENUE := 18 ## и площадь с парком (STROLL_ZONES)
+const ON_ROAD := 11
+const IN_PUBLIC := 14 ## базар, магазины, площадь: не меньше
+const ON_STREET := 5 ## жилая улица
+const ON_YARD := 2 ## двор, проезд, переулок
 const STREET_LANE := 2.1 ## м: полоса у́же этой уже проезд
 const ROAD_FAR := 25.0 ## м: дальше от дороги это двор
 const HOLD := 3.0 ## с: новое число включается не сразу, чтобы на углу не скакало
 const BY_ROAD := 20.0 ## м: на большой дороге сначала ищем место у неё
-const CAP := 90 ##записей всего, вместе с водителями потока и людьми в заведениях
+const CAP := 55 ## записей всего, вместе с водителями потока и людьми в заведениях
 const SPAWN_MIN := 45.0
 const SPAWN_MAX := 95.0
 const SPAWN_SEEN := 120.0 ## м: игрок едет, и дальше этого можно появиться в кадре: иначе впереди машины улица пустая
 const SPAWN_DRIVE := 140.0 ## м: докуда ставим людей, когда игрок едет
 const DRIVE := 8.0 ## м/с: быстрее этого игрок едет
-const SPAWN_GAP := 0.25 ## с между появлениями: сборка модели стоит кадра
+const SPAWN_GAP := 1.0 ## с между появлениями
+const SPAWN_FAST := 0.25 ## с: людей меньше половины нормы (загрузка, телепорт). Чаще нельзя: сборка модели стоит кадра
+const SPACE := 12.0 ## м: ближе к другому прохожему не появляются
+const DOOR_GAP := 25.0 ## с: из одной двери не чаще
+const GONE_IN := 180.0 ## с: вошедший (эта модель) рядом снова не появится
+const CROWD := 3 ## столько могут стоять вместе, четвёртый обходит или ждёт в стороне
+const CROWD_NEAR := 4.0 ## м
+const LINE_BACK := 5.0 ## м от перехода: тут ждёт тот, кому у края нет места
 const FAR := 110.0
 const FPS_LOW := 45.0 ## кадров меньше этого 5 с подряд: людей на пятую часть меньше
 const FPS_GOOD := 55.0 ## больше этого 10 с подряд: снова прибавляем
@@ -65,7 +72,7 @@ const NEAR_GOAL := 120.0 ## м до цели: этому даём дойти
 const IN_DOORWAY := 1.1 ## м: игрок стоит в проёме
 const TWIN := 60.0
 const FROM_DOOR := 0.4 ## доля тех, кто выходит из двери
-const TO_SEE := 0.5 ## доля тех, чей приход к цели игрок увидит
+const TO_SEE := 0.25 ## доля тех, чей приход к цели игрок увидит
 const SEE_GOAL := [45.0, 170.0] ## м до такой цели
 const PAIR := 0.2 ## доля идущих вдвоём
 const PAIR_KID := 0.45 ## из них взрослый с ребёнком
@@ -131,9 +138,9 @@ class Npc extends RefCounted:
 	var memory: Array = []
 	var group: Variant = null
 	var objective: Variant = null
-	var life := {} ## куда и зачем идёт: карточка NpcLife; {} гуляет без цели
+	var life := {} ## куда и зачем идёт: карточка NpcLife, в next следующие дела; {leave}: уходит с улицы
 	var lost := 0 ## сколько целей подряд не вышло
-	var roam_until := 0.0 ## до этого времени гуляет по-старому
+	var came := 0 ## узел, с которого пришёл в from: назад к нему не разворачивается
 	var mate := 0 ## с кем идёт рядом
 	var follows := false ## ведомый: держится сбоку от mate, своего пути нет
 	var flank := 1.0 ## с какой стороны от ведущего: 1 справа, -1 слева, 0 сзади
@@ -214,6 +221,8 @@ var _eyes: Array = [] ## кто смотрит: viewers последнего ш�
 var _bumped := {} ## id -> когда толкнули
 var _ran := 0.0 ## м/с героя: упёрся в человека и встал, а толчок ещё считаем
 var _ajar: Array = [] ## двери, в которые сейчас проходят [{at, until}]
+var _door_used := {} ## дверь -> когда в неё вошли или из неё вышли
+var _gone_in: Array = [] ## вошедшие [{model, pos, until}]
 var _fps_time := 0.0 ## с: сколько подряд кадров мало (меньше нуля: много)
 
 
@@ -409,7 +418,7 @@ func _leave_crossing(n: Npc) -> void:
 ## постоять и посмотреть в телефон, не теряя дороги
 func glance(id: int, time: float) -> void:
 	var n := get_npc(id)
-	if n and n.at < n.path.size() and n.on_link == 0 and n.wait_link == 0:
+	if n and n.at < n.path.size() and n.on_link == 0 and n.wait_link == 0 and not crowded(n):
 		n.pause_until = _clock + time
 		play(id, "glance")
 
@@ -476,6 +485,17 @@ func rise(n: Npc) -> void:
 	n.pos = n.base
 	n.bench = null
 	n.look = null
+
+
+## сколько людей стоит не дальше r от места, без самого n и его спутника; работники и гости заведений не в счёт
+func standing(pos: Vector3, r: float, n: Npc = null) -> int:
+	return _npcs.values().filter(func(o: Npc) -> bool:
+		return o != n and (n == null or o.id != n.mate) and o.seat < 0 and not o.keep and not o.story and o.moved <= 0.1 and o.state != "Down" and o.pos.distance_to(pos) <= r).size()
+
+
+## встанет здесь и будет четвёртым
+func crowded(n: Npc, pos: Variant = null, r := CROWD_NEAR) -> bool:
+	return standing(pos if pos != null else n.pos, r, n) + (2 if n.mate else 1) > CROWD
 
 
 ## поза дела из Pose до смены шага или состояния
@@ -943,6 +963,11 @@ func _advance(n: Npc, dt: float) -> void:
 				if _signals() and _signals().walk_left(n.cross_j, n.cross_road) <= 0.0:
 					pace = maxf(pace, HURRY)
 	n.wait_from = -1.0
+	if _line_full(n, target, to): # у края уже трое: ждёт, не подходя
+		n.waiting = true
+		n.progress = INF
+		n.progress_at = _clock
+		return
 	var d := target - n.base
 	var flat := Vector3(d.x, 0, d.z)
 	var left := flat.length()
@@ -952,6 +977,8 @@ func _advance(n: Npc, dt: float) -> void:
 	if left <= step:
 		n.base = target
 		n.at += 1
+		if to and n.from and to != n.from:
+			n.came = n.from
 		n.node = to if to else n.node
 		n.from = to if to else n.from
 		n.on_link = 0
@@ -969,6 +996,20 @@ func _advance(n: Npc, dt: float) -> void:
 	n.moved = n.speed * pace
 	if dir != Vector3.ZERO:
 		n.yaw = yaw_to(dir)
+
+
+## следующий узел это край перехода, и там уже ждут трое
+func _line_full(n: Npc, target: Vector3, to: int) -> bool:
+	if n.at + 1 >= n.path.size() or n.state in NO_WAIT or n.on_link > 0 or n.base.distance_to(target) > LINE_BACK:
+		return false
+	var link := FootGraph.link_between(to, FootGraph.nearest(n.path[n.at + 1]))
+	if not FootGraph.is_crossing(link):
+		return false
+	var sum := 2 if n.mate else 1
+	for o: Npc in _npcs.values():
+		if o != n and o.wait_link == link and o.from == to:
+			sum += 2 if o.mate else 1
+	return sum > CROWD
 
 
 ## обходим встречных, медленных, героя, столбы, деревья и углы стен; кто идёт в затылок, сбавляет.
@@ -1220,9 +1261,13 @@ func _watch_fps(dt: float) -> void:
 
 
 func _spawn_around(viewers: Array) -> void:
-	if viewers.is_empty() or _clock < _spawn_at or _street() >= target_count(viewers) or FootGraph.count() == 0:
+	if viewers.is_empty() or _clock < _spawn_at or FootGraph.count() == 0:
 		return
-	_spawn_at = _clock + SPAWN_GAP
+	var have := _street()
+	var want := target_count(viewers)
+	if have >= want:
+		return
+	_spawn_at = _clock + (SPAWN_FAST if have * 2 < want else SPAWN_GAP)
 	var v: Dictionary = viewers.pick_random()
 	var big := street_count(v.pos) >= ON_ROAD and _by_road(v.pos)
 	if randf() < FROM_DOOR and _spawn_at_door(viewers, v, big):
@@ -1234,7 +1279,7 @@ func _spawn_around(viewers: Array) -> void:
 		if not id or FootGraph.is_stub(id):
 			continue
 		var pos := FootGraph.pos[id]
-		if not _may_spawn(viewers, pos) or (big and attempt < 8 and not _by_road(pos)):
+		if not _may_spawn(viewers, pos) or _near_walker(pos) or (big and attempt < 8 and not _by_road(pos)):
 			continue
 		var model := NpcZones.pick_model(pos, hour())
 		if not model:
@@ -1243,6 +1288,9 @@ func _spawn_around(viewers: Array) -> void:
 			continue
 		var n := get_npc(spawn(model, pos))
 		if n == null or give_life(n, v.pos):
+			return
+		if game and NpcLife.suits(n.role, n.stat) and NpcLife.ensure(): # идти некуда: без цели на улицу не выпускаем
+			despawn(n.id)
 			return
 		# без цели (служба, нет данных): первый шаг в сторону игрока, иначе уходят из зоны и пропадают
 		var best := 0
@@ -1304,7 +1352,48 @@ func door_open(at: Vector3) -> bool:
 	return false
 
 
+## рядом уже есть прохожий: кучей не появляются
+func _near_walker(pos: Vector3) -> bool:
+	return _npcs.values().any(func(n: Npc) -> bool: return n.seat < 0 and not n.keep and not n.story and n.pos.distance_to(pos) < SPACE)
+
+
+static func _door_key(at: Vector3) -> Vector3i:
+	return Vector3i(at.round())
+
+
+## вошёл в дверь at насовсем: эта фигура отсюда больше не выйдет
+func went_in(n: Npc, at: Vector3) -> void:
+	_door_used[_door_key(at)] = _clock
+	_gone_in = _gone_in.filter(func(g: Dictionary) -> bool: return g.until > _clock)
+	for o: Npc in [n, get_npc(n.mate)]:
+		if o:
+			_gone_in.append({model = o.model, pos = at, until = _clock + GONE_IN})
+
+
+## где встать, если к двери look не пройти: у преграды перед ней; look = null: у ближней стены. {at, look}
+func wall_spot(from: Vector3, look: Variant) -> Dictionary:
+	var out := {at = from, look = look if look != null else from + Vector3.FORWARD}
+	if not is_inside_tree():
+		return out
+	var ways: Array = [Vector3(look.x - from.x, 0, look.z - from.z)] if look != null else range(8).map(func(i: int) -> Vector3: return Vector3(cos(i * PI / 4), 0, sin(i * PI / 4)) * 6.0)
+	var near := INF
+	for way: Vector3 in ways:
+		var dir := way.normalized()
+		var free := way.length() if look != null else INF
+		for high: float in [0.5, 1.3]:
+			var at := from + Vector3.UP * high
+			var got := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + way, Layers.CITY))
+			if not got.is_empty():
+				free = minf(free, Vector2(got.position.x - from.x, got.position.z - from.z).length())
+		if free < near:
+			near = free
+			out = {at = from + dir * maxf(0.0, free - 0.5), look = from + dir * (free + 1.0)}
+	return out
+
+
 func _twin(model: int, pos: Vector3) -> bool:
+	if _gone_in.any(func(g: Dictionary) -> bool: return g.model == model and g.until > _clock and g.pos.distance_to(pos) < TWIN):
+		return true
 	return _npcs.values().any(func(n: Npc) -> bool: return n.model == model and n.pos.distance_to(pos) < TWIN)
 
 
@@ -1315,6 +1404,8 @@ func _spawn_at_door(viewers: Array, v: Dictionary, big: bool) -> bool:
 		tries -= 1
 		if tries < 0:
 			return false
+		if _clock - _door_used.get(_door_key(door.at), -INF) < DOOR_GAP or _near_walker(door.pos):
+			continue
 		if not _may_spawn(viewers, door.at) or (big and tries > 3 and not _by_road(door.pos)):
 			continue
 		var model := NpcZones.pick_model(door.pos, hour())
@@ -1328,7 +1419,10 @@ func _spawn_at_door(viewers: Array, v: Dictionary, big: bool) -> bool:
 		var n := get_npc(spawn(model, back))
 		if n == null:
 			return false
-		give_life(n, v.pos, door)
+		if not give_life(n, v.pos, door):
+			despawn(n.id)
+			return false
+		_door_used[_door_key(door.at)] = _clock
 		if out: # из-за порога на тротуар, спутник следом
 			n.yaw = yaw_to(door.pos - door.at)
 			open_door(door.at, 2.5)
@@ -1344,7 +1438,7 @@ func _spawn_at_door(viewers: Array, v: Dictionary, big: bool) -> bool:
 	return false
 
 
-## карточка новому прохожему: часть приходит на глазах у игрока, остальные проходят мимо. false: идти некуда
+## дела новому прохожему: часть приходит на глазах у игрока, остальные проходят мимо. false: идти некуда
 func give_life(n: Npc, viewer: Vector3, from := {}) -> bool:
 	if game == null or n.keep or n.story or not NpcLife.suits(n.role, n.stat):
 		return false
@@ -1354,17 +1448,21 @@ func give_life(n: Npc, viewer: Vector3, from := {}) -> bool:
 	opts["show" if see else "toward"] = viewer
 	var pair := randf() < PAIR and _street() < int(Quality.value("people")) and count() < CAP
 	opts.kid = pair and randf() < PAIR_KID and n.role not in NOT_PARENT and hour() >= KID_HOURS[0] and hour() < KID_HOURS[1]
+	var plan: Array = []
 	if from.is_empty() and NpcZones.zone_at(viewer) in STROLL_ZONES and randf() < STROLL: # на площади и в парке гуляют рядом с героем
 		var near := opts.duplicate()
 		near.merge({only = "park", least = 15.0, most = SEE_GOAL[1], show = viewer}, true)
-		n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, near)
-	if n.life.is_empty():
-		n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, opts)
-	if n.life.is_empty() and opts.kid:
+		plan = NpcLife.plan(n.role, n.stat, n.pos, hour(), _rng, near)
+	if plan.is_empty():
+		plan = NpcLife.plan(n.role, n.stat, n.pos, hour(), _rng, opts)
+	if plan.is_empty() and opts.kid:
 		opts.kid = false
-		n.life = NpcLife.card(n.role, n.stat, n.pos, hour(), _rng, opts)
-	if n.life.is_empty():
+		plan = NpcLife.plan(n.role, n.stat, n.pos, hour(), _rng, opts)
+	if plan.is_empty():
 		return false
+	n.life = plan[0]
+	n.life.next = plan.slice(1)
+	n.life.start = n.pos
 	n.life.item = _sun_or_phone(n)
 	if pair:
 		_add_mate(n, opts.kid)

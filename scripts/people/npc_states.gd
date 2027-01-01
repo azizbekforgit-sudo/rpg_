@@ -8,8 +8,13 @@ const CHAT_FAR := 6.0 ## м: игрок отошёл, разговор окон�
 const CHAT_QUIET := 8.0 ## с: игрок молчит, прощается и идёт дальше
 const GLANCE_ODDS := 0.03 ## раз в секунду с такой вероятностью гуляющий встаёт посмотреть в телефон
 const ARRIVED := 2.0 ## м: считается, что дошёл
+const BY_DOOR := 15.0 ## м от тротуара до двери: дальше значит спугнули
 const TO_KERB := 6.0 ## с: столько уходит с дороги, потом делает своё дело
-const DOOR_WAIT := 4.0 ## с: игрок стоит в проёме, житель не входит и идёт дальше
+const DOOR_WAIT := 15.0 ## с: игрок стоит в проёме, житель ждёт сбоку, потом идёт дальше
+const DOOR_ASIDE := Vector2(1.5, 0.8) ## м от двери: вбок и от стены
+const WALL_TIME := 20.0 ## с: к двери не пройти, стоит у стены, пока на него смотрят
+const STALLS := ["stall", "bench"] ## тут вместе стоят и сидят сколько влезет
+const STOPS := 6.0 ## м: остановка
 const DOOR_DEEP := 1.3 ## м за дверь: тут житель уже внутри
 const DOOR_SHUT := 0.7 ## с: дверь за ним закрылась
 const DOOR_MATE := 5.0 ## с: столько ждёт за порогом ребёнка или друга
@@ -320,9 +325,12 @@ static func _walk(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 static func _go(b: Object, n: Variant, dt: float) -> String:
 	if b.moving(n):
 		if n.life.get("pace", 1.0) < 0.9 and n.mate == 0 and n.pause_until == 0.0 and b.random() < dt * GLANCE_ODDS:
-			b.people.glance(n.id, 4.0 + 5.0 * b.random())
+			b.people.glance(n.id, 3.0 + 1.5 * b.random())
 		return ""
 	var life: Dictionary = n.life
+	if life.get("leave", false):
+		b.leave_step(n)
+		return ""
 	if not life.has("goal") or life.get("done", false):
 		b.new_life(n)
 		return "Job" if n.objective != null else ""
@@ -336,6 +344,12 @@ static func _go(b: Object, n: Variant, dt: float) -> String:
 				b.move(n, [goal.at], b.life_speed(n))
 				return ""
 			life.blocked = true
+		life.done = true
+		n.lost = 0
+		n.objective = b.arrival(n)
+		return "Job"
+	if at_door and n.pos.distance_to(goal.pos) < BY_DOOR: # на полпути к двери что-то мешает: не топчется, а встаёт у стены
+		life.blocked = true
 		life.done = true
 		n.lost = 0
 		n.objective = b.arrival(n)
@@ -386,6 +400,10 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		d.started = true
 		d.t = 0.0
 	d.t += dt
+	if first and s.op in ["wait", "play", "use"] and _no_room(b, n, obj): # тут уже стоят трое: не встаёт четвёртым
+		d.i += 1
+		d.started = false
+		return ""
 	var finished := false
 	match s.op:
 		"goto":
@@ -469,27 +487,68 @@ static func _job(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 	return ""
 
 
-## дверь открылась, шаг за порог, следом ребёнок или друг, дверь закрылась. s: {door, pos} или пусто: двери нет, просто ушёл
+## место занято: вместе стоят не больше трёх. Прилавок и лавка не в счёт
+static func _no_room(b: Object, n: Variant, obj: Dictionary) -> bool:
+	if not b.get("people") or not b.people.has_method("crowded") or b.is_held(n) or b.stat(n).flags.has("duty"):
+		return false
+	var kind: String = Poi.get_point(str(obj.get("poi", ""))).get("kind", "")
+	return kind not in STALLS and b.people.crowded(n, n.pos, STOPS if kind == "stop" else b.people.CROWD_NEAR)
+
+
+## двери нет или к ней не пройти: подошёл к стене, постучал, пропал, как только герой не смотрит. На улицу не возвращается
+static func _at_wall(b: Object, n: Variant, d: Dictionary, s: Dictionary) -> String:
+	if not d.has("wall"):
+		d.wall = b.people.wall_spot(n.pos, s.get("look"))
+		if d.wall.at.distance_to(n.pos) > 0.3:
+			b.move(n, [d.wall.at], b.walk_speed(n))
+		return ""
+	if d.t < WALL_TIME:
+		if b.moving(n):
+			return ""
+		if not d.has("knock"):
+			d.knock = true
+			b.face(n, d.wall.look)
+			b.play(n, "knock")
+		if b.people.watched(n.pos):
+			return ""
+	n.objective = null
+	b.people.went_in(n, s.look if s.get("look") != null else n.pos)
+	b.despawn(n)
+	return "done"
+
+
+## герой в проёме: ждёт сбоку от двери лицом к ней
+static func _beside_door(b: Object, n: Variant, d: Dictionary, s: Dictionary) -> void:
+	if not d.has("aside"):
+		var into := Vector3(s.pos.x - s.door.x, 0, s.pos.z - s.door.z).normalized()
+		var side := Vector3(-into.z, 0, into.x)
+		if side.dot(n.pos - s.door) < 0.0: # с той стороны, где уже стоит
+			side = -side
+		var out: Vector3 = s.door - into * DOOR_ASIDE.y
+		if not b.people.clear_to(out, out + side * DOOR_ASIDE.x):
+			side = -side
+		d.aside = out + side * DOOR_ASIDE.x
+		b.move(n, [d.aside], b.walk_speed(n))
+	elif not b.moving(n):
+		b.face(n, s.door)
+
+
+## дверь открылась, шаг за порог, следом ребёнок или друг, дверь закрылась. s: {door, pos} или {look}: двери нет
 static func _enter_door(b: Object, n: Variant, d: Dictionary, s: Dictionary) -> String:
 	if not s.has("door"):
-		n.objective = null
-		if b.people.watched(n.pos): # на глазах не растворяется: идёт по другому делу
-			if n.life.has("goal"):
-				n.life.missed = true
-			return "done"
-		b.despawn(n)
-		return "done"
+		return _at_wall(b, n, d, s)
 	if not d.has("went"):
 		if b.people.in_doorway(s.door):
-			if d.t >= DOOR_WAIT: # не вошёл, значит и не купил
+			if d.t >= DOOR_WAIT: # не дождался: идёт дальше по улице, эта дверь больше не цель
 				if n.life.has("goal"):
 					n.life.missed = true
 				n.objective = null
 				return "done"
+			_beside_door(b, n, d, s)
 			return ""
 		d.went = d.t
 		n.inside = s.pos
-		b.move(n, [s.pos], b.walk_speed(n))
+		b.move(n, [s.door, s.pos] if d.has("aside") else [s.pos], b.walk_speed(n))
 	var mate: Variant = b.people.get_npc(n.mate) if n.mate else null
 	var waits: bool = mate != null and mate.follows and mate.state == "Walk" and mate.pos.distance_to(s.pos) > 0.8
 	if (b.moving(n) or waits) and d.t - d.went < DOOR_MATE:
@@ -499,6 +558,7 @@ static func _enter_door(b: Object, n: Variant, d: Dictionary, s: Dictionary) -> 
 	if d.t - d.get("shut", d.went) < DOOR_SHUT:
 		return ""
 	n.objective = null
+	b.people.went_in(n, s.door)
 	b.despawn(n)
 	return "done"
 

@@ -19,9 +19,12 @@ const TALK_RANGE := 8.0 * U.STUD
 # прохожие с целью (npc_life.gd)
 const FIND_STEP := 40 ## узлов тротуара за кадр: один поиск пути на всех
 const FIND_CAP := 2000 ## узлов на весь путь: хватает на 95 % целей до 550 м
-const LOST_MOST := 3 ## столько целей подряд не вышло: гуляет по-старому
-const ROAM := 90.0 ## с
+const LOST_MOST := 3 ## столько целей подряд не вышло: уходит по улице и пропадает
+const CAME := 10.0 ## м: прошёл столько, значит ясно, откуда пришёл
+const END_TIME := 20.0 ## с: столько стоит в конце улицы, если на него смотрят
 const WAYS_MOST := 8 ## столько раз прокладывает путь к одной цели (сбили, испугали, застрял)
+const STOP_NEAR := 6.0 ## м: остановка
+const PAUSE := [2.5, 2.0] ## с: постоял на дорожке парка, от и ещё до
 const CHAT := ["why", "go", "from"] ## что рассказывает по кнопке «говорить», по порядку
 const AT_PLACE := ["hello", "small"] ## сидит, ждёт или работает: поздоровался, сказал о своём, попрощался
 const Talk := preload("res://scripts/people/npc_talk.gd")
@@ -125,6 +128,8 @@ func change(n: Variant, name: String, data := {}) -> void:
 		r = _rec(n)
 	var old: String = r.state
 	_call(old, "exit", n, r.data)
+	if old not in CALM and old != "Talk": # отбежал или отскочил: возвращается к своему делу любой дорогой
+		n.came = 0
 	if old in SCARY and name not in SCARY: # после испуга 20–60 с настороже
 		n.afraid_until = now() + 20 + 40 * random()
 	if n.get("bench") != null and name not in ["Talk", "Job"] and not (name == "Walk" and n.follows): # говорит сидя, на всё остальное встаёт
@@ -584,10 +589,15 @@ func socialize() -> void:
 		var a: Variant = list[i]
 		for j in range(i + 1, list.size()):
 			var b: Variant = list[j]
-			if a.state == "Walk" and b.state == "Walk" and a.pos.distance_to(b.pos) <= 3.0 and not FootGraph.on_road(a.pos) and not FootGraph.on_road(b.pos) and talk(a, b):
+			if a.state == "Walk" and b.state == "Walk" and a.pos.distance_to(b.pos) <= 3.0 and not FootGraph.on_road(a.pos) and not FootGraph.on_road(b.pos) and _room_to_talk(a, b) and talk(a, b):
 				a.needs.social = 0.0
 				b.needs.social = 0.0
 				break
+
+
+## рядом ещё не стоят другие: вместе не больше CROWD
+func _room_to_talk(a: Variant, b: Variant) -> bool:
+	return not people.has_method("standing") or people.standing(a.pos, people.CROWD_NEAR, b) + 1 <= people.CROWD - 1
 
 
 func end_talk(n: Variant, partner: Dictionary) -> void:
@@ -676,47 +686,118 @@ func punch_of(n: Variant) -> float:
 
 # ---------- жизнь прохожего: цель, путь, приход ----------
 
-## этому человеку положена карточка: обычный прохожий в живой игре
+## этому человеку положены дела: обычный прохожий в живой игре. Ребёнок без взрослого (слез с самоката) идёт домой
 func lives(n: Variant) -> bool:
-	return game != null and n.get("life") != null and not n.keep and not n.story and NpcLife.suits(n.role, n.stat) \
-		and now() >= n.roam_until and NpcLife.ensure()
+	return game != null and n.get("life") != null and not n.keep and not n.story and (n.role == "child" or NpcLife.suits(n.role, n.stat)) and NpcLife.ensure()
 
 
-## новая карточка; откуда: место, где только что был. Продавец или дворник вместо этого может вернуться к своему делу
+## направление, откуда он пришёл; ZERO: только что появился
+func back_of(n: Variant) -> Vector3:
+	var start: Variant = n.life.get("start")
+	if start != null and Vector2(start.x - n.pos.x, start.z - n.pos.z).length() > CAME:
+		return start - n.pos
+	return FootGraph.pos[n.came] - n.pos if n.came else Vector3.ZERO
+
+
+## дело сделано или сорвалось: следующее из цепочки, а если она кончилась, новая цепочка, но не назад.
+## Продавец или дворник вместо этого может заняться своей работой на улице
 func new_life(n: Variant) -> void:
-	var got: bool = n.life.get("done", false) and not n.life.get("missed", false)
-	var from: Dictionary = n.life.get("goal", {}) if got else {}
-	var carried: String = n.life.get("item", "")
-	var skip: Dictionary = n.life.get("skip", {})
+	var old: Dictionary = n.life
+	var back := back_of(n)
+	var got: bool = old.get("done", false) and not old.get("missed", false)
+	var from: Dictionary = old.get("goal", {}) if got else {}
+	var skip: Dictionary = old.get("skip", {})
+	if old.has("goal") and not got:
+		skip[old.goal.id] = true
 	if n.role in POSTS and n.mate == 0 and random() < 0.5:
 		var job := choose_job(n)
-		if not job.is_empty():
+		if not job.is_empty() and not NpcLife.behind(n.pos, job.target, back):
 			n.objective = job
 			return
-	var mate: Variant = people.get_npc(n.mate) if n.mate else null
-	n.life = NpcLife.card(n.role, n.stat, n.pos, people.hour(), _rng, {from = from, skip = skip, taken = people.taken_lives(n.pos), kid = mate != null and mate.role == "child"})
-	if n.life.is_empty():
-		n.life = {item = carried}
-		lose_way(n)
-		return
-	if from.get("kind") not in ["shop", "bazaar"]: # вещь из воздуха в руках не появляется: новая только после покупки
-		n.life.item = carried
-	if mate != null:
-		people.share_life(n)
+	var plan: Array = old.get("next", [])
+	if plan.is_empty():
+		var mate: Variant = people.get_npc(n.mate) if n.mate else null
+		plan = NpcLife.plan(_life_role(n), n.stat, n.pos, people.hour(), _rng, {from = from, skip = skip, taken = people.taken_lives(n.pos), back = back,
+			kid = mate != null and mate.role == "child"})
+	_begin(n, plan, skip, got and from.get("kind") in ["shop", "bazaar"])
 
 
-## до цели не дойти: другая цель, а после трёх неудач гуляет без цели
-func lose_way(n: Variant) -> void:
-	var skip: Dictionary = n.life.get("skip", {})
-	if n.life.has("goal"):
-		skip[n.life.goal.id] = true
+func _life_role(n: Variant) -> String:
+	return "student" if n.role == "child" else n.role
+
+
+## взяться за первое дело из plan; пусто: уходит с улицы. bought: новая вещь в руках после покупки, иначе из воздуха не появляется
+func _begin(n: Variant, plan: Array, skip: Dictionary, bought := false) -> void:
 	var carried: String = n.life.get("item", "")
-	n.life = {skip = skip, item = carried}
+	if plan.is_empty():
+		n.life = {leave = true, item = carried}
+	else:
+		n.life = plan[0]
+		n.life.next = plan.slice(1)
+		n.life.start = n.pos
+		n.life.skip = skip
+		n.life.fresh = true # первый путь этого дела: не назад по своему следу
+		if not bought:
+			n.life.item = carried
+	people.share_life(n)
+
+
+## дела тому, кто слез с велосипеда или самоката (riders.gd)
+func set_plan(n: Variant, plan: Array) -> void:
+	_begin(n, plan, {})
+
+
+## до цели не дойти: следующее дело или ближняя дверь того же вида в другой стороне; не нашлось: уходит по улице
+func lose_way(n: Variant) -> void:
+	var old: Dictionary = n.life
+	var skip: Dictionary = old.get("skip", {})
+	var plan: Array = old.get("next", [])
 	n.lost += 1
-	if n.lost >= LOST_MOST:
-		n.lost = 0
-		n.life = {item = carried}
-		n.roam_until = now() + ROAM
+	if old.has("goal"):
+		skip[old.goal.id] = true
+		if plan.is_empty() and n.lost < LOST_MOST:
+			var mate: Variant = people.get_npc(n.mate) if n.mate else null
+			var card := NpcLife.card(_life_role(n), n.stat, n.pos, people.hour(), _rng, {from = old.from, only = old.goal.kind, door = true, skip = skip,
+				back = back_of(n), taken = people.taken_lives(n.pos), kid = mate != null and mate.role == "child"})
+			plan = [card] if not card.is_empty() else []
+	_begin(n, plan if n.lost < LOST_MOST else [], skip)
+
+
+## идти некуда: по улице вперёд, не сворачивая назад, и пропадает, когда герой не видит
+func leave_step(n: Variant) -> void:
+	var seen: bool = people.watched(n.pos)
+	if not seen and unseen(n):
+		despawn(n)
+		return
+	if n.life.has("end"): # улица кончилась
+		if not seen or now() - n.life.end > END_TIME:
+			despawn(n)
+		return
+	var node := FootGraph.nearest(n.pos)
+	var was: int = _behind_node(n, node)
+	var ahead: Vector3 = FootGraph.pos[node] - FootGraph.pos[was] if was else Vector3(-sin(n.yaw), 0, -cos(n.yaw))
+	var best := 0
+	var top := -0.5 # круче назад не поворачивает
+	for i: int in FootGraph.calm_neighbors(node):
+		if i == was or (now() < n.no_cross_until and FootGraph.is_crossing(FootGraph.link_between(node, i))):
+			continue
+		var way: Vector3 = FootGraph.pos[i] - FootGraph.pos[node]
+		var k := Vector2(way.x, way.z).normalized().dot(Vector2(ahead.x, ahead.z).normalized())
+		if k > top:
+			top = k
+			best = i
+	if best:
+		move(n, [FootGraph.pos[best]], walk_speed(n))
+	else:
+		n.life.end = now()
+		play(n, "look")
+
+
+## сосед узла node, с которого он пришёл; 0: неизвестно
+func _behind_node(n: Variant, node: int) -> int:
+	if node == n.from:
+		return n.came
+	return n.from if n.came and FootGraph.link_between(node, n.from) else 0
 
 
 ## путь до цели: null ещё считаем, [] не дойти. Считает sweep(), по одному и понемногу
@@ -729,7 +810,7 @@ func life_way(n: Variant) -> Variant:
 			return got.way
 	if not _finds.any(func(f: Dictionary) -> bool: return f.id == n.id and f.goal == goal.id):
 		_finds = _finds.filter(func(f: Dictionary) -> bool: return f.id != n.id)
-		_finds.append({id = n.id, goal = goal.id, pos = goal.pos, search = null})
+		_finds.append({id = n.id, goal = goal.id, pos = goal.pos, search = null, was = 0, free = false})
 	return null
 
 
@@ -742,11 +823,30 @@ func _find_step() -> void:
 		_finds.pop_front()
 		return
 	if f.search == null:
-		var shut: int = n.shut_link if now() < n.no_cross_until else 0
+		var node := FootGraph.nearest(n.pos)
+		f.was = _behind_node(n, node)
+		f.shut = n.shut_link if now() < n.no_cross_until else 0
+		var shut: int = f.shut
+		if not shut and not f.free and f.was and n.life.get("fresh", false):
+			shut = FootGraph.link_between(node, f.was)
 		f.search = FootGraph.Search.new(FootGraph.nearest(n.pos), FootGraph.nearest(f.pos), FIND_CAP, shut)
 	if not f.search.step(FIND_STEP):
 		return
+	var out: Array = f.search.out
+	if not f.free and f.was and (out.is_empty() or (out.size() > 1 and out[1] == f.was)) and (f.shut or n.life.get("fresh", false)):
+		# вышло только назад по своему следу. Из тупика можно, иначе другая цель
+		var other := FootGraph.neighbors(f.search.from).filter(func(i: int) -> bool: return i != f.was)
+		if other.is_empty():
+			f.free = true
+			f.search = null
+			return
+		if other.all(func(i: int) -> bool: return FootGraph.link_between(f.search.from, i) == f.shut): # вперёд только этот переход: ждёт у него дальше
+			n.no_cross_until = 0.0
+			f.search = null
+			return
+		f.search.out = []
 	_finds.pop_front()
+	n.life.fresh = false
 	_ways[f.id] = {goal = f.goal, way = f.search.out.map(func(i: int) -> Vector3: return FootGraph.pos[i])}
 
 
@@ -764,26 +864,28 @@ func arrival(n: Variant) -> Dictionary:
 		steps.append({op = "market"})
 	if goal.door:
 		if n.life.get("blocked", false) or goal.at == goal.pos: # к двери прямо не пройти
-			steps.append_array([{op = "wait", time = 4.0}, {op = "enter"}])
+			steps.append({op = "enter", look = goal.at if goal.at != goal.pos else null})
 			return job
 		steps.append({op = "face", pos = goal.at + (goal.at - goal.pos)})
 		steps.append({op = "enter", door = goal.at, pos = NpcStates.beyond(goal.pos, goal.at)})
 		return job
 	match goal.kind:
 		"stop":
-			n.life.missed = true # автобуса нет: постоял и пошёл пешком
+			if people.crowded(n, goal.pos, STOP_NEAR): # на остановке уже трое: идёт дальше по делам
+				steps.append({op = "pass"})
+				return job
 			steps.append_array([{op = "wait", time = 60.0 + 120.0 * random()}, {op = "tell", uz = "Avtobus yo'q, piyoda ketaman.", ru = "Автобуса нет, пойду пешком."}])
 		"bazaar":
-			var stall: Array = Poi.find("stall", goal.pos, STALL_FAR)
+			var stall := _ahead(n, Poi.find("stall", goal.pos, STALL_FAR))
 			if not stall.is_empty():
 				steps.append({op = "goto", pos = stall[0].pos})
 				job.poi = stall[0].id
 				steps.append_array([{op = "say", line = "buy"}, {op = "wait", time = 8.0 + 8.0 * random()}])
 			else: # прилавка нет: посмотрел и ушёл без покупки
 				n.life.missed = true
-				steps.append({op = "wait", time = 6.0 + 6.0 * random()})
+				steps.append({op = "wait", time = PAUSE[0] + PAUSE[1] * random()})
 		"park":
-			var bench: Array = Poi.find("bench", goal.pos, 45.0) if why not in ["jog", "photo", "concert"] else []
+			var bench: Array = _ahead(n, Poi.find("bench", goal.pos, 45.0)) if why not in ["jog", "photo", "concert"] else []
 			if why == "concert":
 				steps.append({op = "play", anim = "music", time = 40.0})
 			elif why == "photo":
@@ -793,19 +895,35 @@ func arrival(n: Variant) -> Dictionary:
 			elif not bench.is_empty() and random() < 0.75:
 				job.poi = bench[0].id
 				steps.append_array([{op = "goto", pos = bench[0].pos, bench = true}, {op = "sit", time = 25.0 + 25.0 * random()}])
+			var at: Vector3 = bench[0].pos if job.has("poi") else goal.pos
+			var back: Vector3 = back_of(n) if at == goal.pos else goal.pos - at
 			for i in (5 if NpcZones.zone_at(goal.pos) in people.STROLL_ZONES else 2): # прогуляться по дорожкам рядом
-				var spot := _stroll_spot(goal.pos)
-				if spot != Vector3.INF:
-					steps.append_array([{op = "goto", pos = spot}, {op = "wait", time = 5.0 + 4.0 * random()}])
+				var spot := _stroll_spot(at, back)
+				if spot == Vector3.INF:
+					break
+				steps.append_array([{op = "goto", pos = spot}, {op = "wait", time = PAUSE[0] + PAUSE[1] * random()}])
+				back = at - spot
+				at = spot
 		_:
-			steps.append({op = "wait", time = 10.0})
+			steps.append({op = "pass"})
 	return job
 
 
-func _stroll_spot(from: Vector3) -> Vector3:
-	var a := randf() * TAU
-	var id := FootGraph.nearest(from + Vector3(cos(a), 0, sin(a)) * randf_range(12.0, 30.0))
-	return FootGraph.pos[id] if id and not FootGraph.is_stub(id) else Vector3.INF
+## точки Poi не в той стороне, откуда пришёл; таких нет: все
+func _ahead(n: Variant, points: Array) -> Array:
+	var back := back_of(n)
+	var fine := points.filter(func(p: Dictionary) -> bool: return not NpcLife.behind(n.pos, p.pos, back))
+	return fine if not fine.is_empty() else points
+
+
+## место на дорожке в 12–30 м, не назад
+func _stroll_spot(from: Vector3, back: Vector3) -> Vector3:
+	for i in 6:
+		var a := randf() * TAU
+		var id := FootGraph.nearest(from + Vector3(cos(a), 0, sin(a)) * randf_range(12.0, 30.0))
+		if id and not FootGraph.is_stub(id) and FootGraph.pos[id].distance_to(from) > 6.0 and not NpcLife.behind(from, FootGraph.pos[id], back):
+			return FootGraph.pos[id]
+	return Vector3.INF
 
 
 func choose_job(n: Variant) -> Dictionary:

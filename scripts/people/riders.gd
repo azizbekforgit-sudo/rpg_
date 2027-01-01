@@ -33,6 +33,18 @@ const SOLE := 0.32
 const STOP_NEAR := 4.0 ## м: ребёнок тормозит перед игроком
 const HALT := 6.0 ## с: столько ждёт, пока герой попросит
 const GOAL := [90.0, 260.0] ## м: так далеко едут к цели
+const TRIES := 3 ## столько целей пробуем на одном месте; ни к одной не проехать: велосипедист тут не появляется
+const NOT_BY_BIKE := ["stop", "station"] ## туда на велосипеде не едут
+const RING_ZONES := ["culture", "gov"] ## парк и площадь: дети катаются по кругу
+const RING := 40.0 ## м: круг не меньше
+const PARKED := 6 ## столько оставленных велосипедов рядом, лишние убираем не на глазах
+const STUCK := 3.0 ## с стоит: слезает и ведёт велосипед
+const LEAD := 5.0 ## м ведёт в обход
+const LEAD_SPEED := 1.2 ## м/с
+const GIVE_UP := 10.0 ## с пешком и не обошёл: дальше не едет
+const LEAD_TRIES := 3 ## столько обходов подряд на одном месте
+const SEEN_TIME := 5.0 ## с: застрял на глазах, бросает велосипед и идёт к цели пешком
+const ASIDE := 0.7 ## м: приехал и отводит велосипед с дорожки
 const ASK_NEAR := 3.0
 const HOP_TIME := 1.3 ## с до машины: ребёнок отскакивает
 const HOP := 4.0 ## м/с вбок
@@ -65,6 +77,18 @@ class Rider extends RefCounted:
 	var refused := false
 	var way: Array = [] ## узлы впереди до цели
 	var halted := 0.0 ## с стоит перед героем
+	var plan: Array = [] ## дела из NpcLife.plan: к первому едет, остальные пешком
+	var ring: Array = [] ## круг по дорожкам: узлы, последний тот, с которого начал
+	var ending := "" ## "": едет; park: приехал, отводит велосипед; lost: дальше не проехать
+	var end_time := 0.0
+	var aside := 0.0 ## м: уже отвёл
+	var afoot := false ## ведёт велосипед
+	var lead := 0.0 ## м: ещё вести
+	var lead_time := 0.0
+	var leads := 0 ## обходов подряд
+	var turn := 1.0 ## в какую сторону обходит
+	var pace := 0.0 ## м/с пешком
+	var phase := 0.0
 
 
 var game: Game
@@ -73,6 +97,7 @@ var _riders: Array[Rider] = []
 var _waiting: Array = [] ## отдали и ждут: {id, bike, until, voice, pitch, happy}
 var _left: Array[Bike] = [] ## брошенные велики: убираем вдали
 var _spawn_left := 0.0
+var _rng := RandomNumberGenerator.new()
 
 
 func start() -> void:
@@ -156,6 +181,9 @@ func _process(_dt: float) -> void:
 	for r: Rider in _riders:
 		if not is_instance_valid(r.bike):
 			continue
+		if r.afoot:
+			_show_afoot(r, cam, _dt)
+			continue
 		var at := r.bike.seat.get_global_transform_interpolated()
 		var basis := at.basis.orthonormalized()
 		r.root.global_transform = Transform3D(basis, at.origin - basis.y * 1.5 * k)
@@ -167,6 +195,30 @@ func _process(_dt: float) -> void:
 		for b in sk.get_bone_count():
 			var a: Vector3 = frame.get(sk.get_bone_name(b), Vector3.ZERO)
 			sk.set_bone_pose_rotation(b, Quaternion(Basis.from_euler(a * PI / 180.0, EULER_ORDER_XYZ)))
+
+
+## идёт слева от велосипеда, руки на руле
+func _show_afoot(r: Rider, cam: Camera3D, dt: float) -> void:
+	var at := r.bike.get_global_transform_interpolated()
+	var right := at.basis.x.normalized()
+	r.root.global_transform = Transform3D(Basis(Vector3.UP, r.bike.rotation.y), at.origin - right * 0.55)
+	r.root.visible = cam == null or cam.global_position.distance_to(at.origin) <= GONE
+	if not r.root.visible:
+		return
+	var speed := r.pace / U.STUD
+	r.phase = fmod(r.phase + TAU * speed / Pose.cycle_length(speed) * dt, TAU)
+	Pose.apply(r.skeleton, "Walk", speed, r.phase, Time.get_ticks_msec() / 1000.0)
+	for side: Array in [["LeftShoulder", 6.0], ["RightShoulder", -18.0]]:
+		r.skeleton.set_bone_pose_rotation(r.skeleton.find_bone(side[0]), Quaternion.from_euler(Vector3(deg_to_rad(42.0), 0, deg_to_rad(side[1]))))
+
+
+## сел обратно
+func _remount(r: Rider) -> void:
+	r.afoot = false
+	r.pace = 0.0
+	r.stuck = 0.0
+	r.lead_time = 0.0
+	r.skeleton.set_bone_pose_position(0, r.skeleton.get_bone_rest(0).origin)
 
 
 func _step(r: Rider, dt: float, people: Node, focus: Node3D) -> void:
@@ -201,11 +253,17 @@ func _step(r: Rider, dt: float, people: Node, focus: Node3D) -> void:
 		r.halted += dt
 		_halt(r, dt)
 		return
-	_drive(r, dt, people, focus if on_foot else null)
+	if r.ending != "":
+		_end(r, dt, people)
+	elif r.afoot:
+		_lead(r, dt, people)
+	else:
+		_drive(r, dt, people, focus if on_foot else null)
 
 
 func _halt(r: Rider, dt: float) -> void:
 	r.bike.control(0.0, 0.0)
+	r.pace = 0.0
 	r.bike.speed = move_toward(r.bike.speed, 0.0, 5.0 * dt)
 	r.stuck = 0.0
 
@@ -219,17 +277,12 @@ func _drive(r: Rider, dt: float, people: Node, walker: Node3D) -> void:
 	fwd = fwd.normalized()
 	var err := angle_difference(atan2(-fwd.x, -fwd.z), atan2(-to.x, -to.z))
 	if to.length() < 2.0 or (to.length() < 3.5 and absf(err) > 1.5):
-		if r.way.is_empty():
-			r.way = _plan(r.next, r.node, r.child, people.hour())
-		var next: int = r.way.pop_front() if not r.way.is_empty() else _onward(r.next, r.node, r.child)
-		r.node = r.next
-		r.next = next
-		r.crossing = false
+		_reach(r, people)
 		return
 	var link := FootGraph.link_between(r.node, r.next)
 	if not r.crossing and FootGraph.is_crossing(link):
 		if not _may_cross(r, link, people):
-			_halt(r, dt) # stuck не копится: иначе развернётся
+			_halt(r, dt) # stuck не копится: ждёт, а не объезжает
 			return
 		r.crossing = true
 	var steer := clampf(-err * 1.8, -1.0, 1.0)
@@ -251,16 +304,103 @@ func _drive(r: Rider, dt: float, people: Node, walker: Node3D) -> void:
 	bike.control(0.0 if close else want / Bike.CFG[bike.kind].top, steer)
 	if close:
 		bike.speed = move_toward(bike.speed, 0.0, 6.0 * dt)
-	# встал: разворачивается на месте ногами и едет назад
+	# встал: слезает и ведёт в обход, назад не едет
 	r.stuck = r.stuck + dt if absf(bike.speed) < 0.3 else 0.0
-	if r.stuck > 3.0:
-		r.stuck = 0.0
-		var back := r.node
-		r.node = r.next
-		r.next = back
-		r.way = []
+	if r.stuck > STUCK:
+		r.leads += 1
+		if r.leads > LEAD_TRIES:
+			r.ending = "lost"
+			return
+		r.afoot = true
+		r.lead = LEAD
+		r.lead_time = 0.0
+		return
 	if absf(bike.speed) < 0.6 and absf(err) > 1.2:
 		bike.rotate_y(clampf(err, -2.0 * dt, 2.0 * dt))
+
+
+## доехал до узла next: следующий из пути; путь кончился: новый круг или приехал
+func _reach(r: Rider, people: Node) -> void:
+	r.leads = 0
+	if r.way.is_empty() and not r.ring.is_empty() and people.hour() >= KID_HOURS[0] and people.hour() < KID_HOURS[1]:
+		r.way = r.ring.duplicate()
+	if r.way.is_empty() and (not r.plan.is_empty() or not r.ring.is_empty()): # поздно: катанию конец, домой
+		r.ending = "park"
+		return
+	var next: int = r.way.pop_front() if not r.way.is_empty() else _onward(r.next, r.node, r.child)
+	if next == 0:
+		r.ending = "lost"
+		return
+	r.node = r.next
+	r.next = next
+	r.crossing = false
+
+
+## ведёт велосипед: прямо к узлу, а если там занято, сбоку. Назад не поворачивает
+func _lead(r: Rider, dt: float, people: Node) -> void:
+	var bike := r.bike
+	bike.control(0.0, 0.0)
+	bike.speed = 0.0
+	r.pace = 0.0
+	r.lead_time += dt
+	var to := FootGraph.pos[r.next] - bike.global_position
+	to.y = 0.0
+	if to.length() < 1.2:
+		_remount(r)
+		_reach(r, people)
+		return
+	if r.lead <= 0.0:
+		_remount(r)
+		return
+	if r.lead_time > GIVE_UP:
+		_remount(r)
+		r.ending = "lost"
+		return
+	var near: Array = people.near(bike.global_position, 2.5).filter(func(n: Variant) -> bool: return n.seat < 0)
+	for turn: float in [0.0, 45.0 * r.turn, 90.0 * r.turn, -45.0 * r.turn, -90.0 * r.turn]:
+		var go := to.normalized().rotated(Vector3.UP, deg_to_rad(turn))
+		var spot := bike.global_position + go * 0.8
+		if bike.test_move(bike.global_transform, go * 0.7) or near.any(func(n: Variant) -> bool: return n.pos.distance_to(spot) < 0.7):
+			continue
+		if turn != 0.0:
+			r.turn = signf(turn)
+		r.pace = LEAD_SPEED
+		r.lead -= LEAD_SPEED * dt
+		bike.global_position += go * LEAD_SPEED * dt
+		bike.rotation.y = rotate_toward(bike.rotation.y, atan2(-go.x, -go.z), 2.5 * dt)
+		return
+
+
+## приехал: отводит велосипед с дорожки, оставляет и дальше идёт пешком: в дверь или на лавку.
+## Застрял: пропадает не на глазах, а на глазах тоже идёт пешком
+func _end(r: Rider, dt: float, people: Node) -> void:
+	var bike := r.bike
+	_halt(r, dt)
+	if absf(bike.speed) > 0.2:
+		return
+	r.end_time += dt
+	if r.ending == "lost":
+		if not people.watched(bike.global_position):
+			bike.queue_free()
+			_drop(r)
+		elif r.end_time > SEEN_TIME:
+			_step_off(r)
+		return
+	var right := bike.global_basis.x.normalized()
+	if r.aside < ASIDE and not bike.test_move(bike.global_transform, right * 0.3):
+		r.afoot = true
+		r.pace = 0.6
+		r.aside += r.pace * dt
+		bike.global_position += right * r.pace * dt
+		return
+	_step_off(r)
+
+
+func _step_off(r: Rider) -> void:
+	var bike := r.bike
+	bike.dismount()
+	bike.speed = 0.0
+	_to_resident(r, bike.global_position - bike.global_basis.x.normalized() * 0.55, "Walk")
 
 
 ## у перехода: по светофору успеть проехать на свой зелёный, без светофора пропустить машину
@@ -272,31 +412,45 @@ func _may_cross(r: Rider, link: int, people: Node) -> bool:
 	return people._walk_allowed("", r.bike.global_position)
 
 
-## путь до парка, магазина или школы поблизости: узлы после at; [] если по широким тротуарам не доехать
-static func _plan(at: int, from: int, child: bool, hour: float) -> Array:
-	if not NpcLife.ensure():
-		return []
-	var kind: String = (["park", "study", "shop"] if child else ["park", "shop", "work", "home", "sport"]).pick_random()
-	var fit := NpcLife.find(kind, [], FootGraph.pos[at], GOAL[1]).filter(func(g: Dictionary) -> bool:
-		return g.pos.distance_to(FootGraph.pos[at]) > GOAL[0] and NpcLife.open(g, hour))
-	if fit.is_empty():
-		return []
-	var way := FootGraph.path(at, FootGraph.nearest(fit.pick_random().pos))
-	if not way.is_empty() and way[0] == at:
-		way.remove_at(0)
-	if way.is_empty() or way[0] == from: # сразу назад не разворачивается
-		return []
-	var out := []
+## дела и путь к первому из них от узла at: {plan, way: узлы после at}; {} если целиком не проехать
+func _trip(at: int, model: int, child: bool, hour: float) -> Dictionary:
+	var entry := PersonMesh.data(model)
+	var plan := NpcLife.plan("student" if child else entry.role, entry.stat, FootGraph.pos[at], hour, _rng, {least = GOAL[0], most = GOAL[1]})
+	if plan.is_empty() or plan[0].goal.kind in NOT_BY_BIKE:
+		return {}
+	var way := FootGraph.path(at, FootGraph.nearest(plan[0].goal.pos)).slice(1)
+	return {plan = plan, way = way} if _rideable(at, way, child) else {}
+
+
+## круг по дорожкам через узел at: узлы после at, последний сам at; [] если круга нет
+func _ring(at: int) -> Array:
+	var sides := FootGraph.neighbors(at).duplicate()
+	sides.shuffle()
+	for a: int in sides.slice(0, TRIES):
+		if not _rideable(at, [a], true):
+			continue
+		var way := FootGraph.path(a, at, FootGraph.link_between(at, a))
+		if way.size() < 3 or not _rideable(at, way, true):
+			continue
+		var length := 0.0
+		for i in range(1, way.size()):
+			length += FootGraph.pos[way[i - 1]].distance_to(FootGraph.pos[way[i]])
+		if length >= RING:
+			return way
+	return []
+
+
+## по всем узлам way можно проехать: не узко, у детей без переходов
+static func _rideable(at: int, way: Array, child: bool) -> bool:
 	var last := at
 	for i: int in way:
 		if FootGraph.width[i] < WIDE or (child and FootGraph.is_crossing(FootGraph.link_between(last, i))):
-			break
-		out.append(i)
+			return false
 		last = i
-	return out
+	return not way.is_empty()
 
 
-## следующий узел: широкие связи, не назад и без переходов через дорогу; некуда: обратно
+## следующий узел: широкие связи, не назад и без переходов через дорогу; 0: некуда
 static func _onward(at: int, from: int, child: bool) -> int:
 	var fit := FootGraph.neighbors(at).filter(func(i: int) -> bool:
 		return i != from and FootGraph.width[i] >= WIDE and not FootGraph.is_crossing(FootGraph.link_between(at, i)))
@@ -306,7 +460,7 @@ static func _onward(at: int, from: int, child: bool) -> int:
 		var cross := FootGraph.neighbors(at).filter(func(i: int) -> bool: return i != from and FootGraph.width[i] >= WIDE)
 		if not cross.is_empty():
 			return cross.pick_random()
-	return from if from > 0 else at
+	return 0
 
 
 # ---------- появление ----------
@@ -338,18 +492,30 @@ func _spawn(people: Node, focus: Node3D) -> void:
 			continue
 		if _riders.any(func(r: Rider) -> bool: return r.bike.global_position.distance_to(pos) < 8.0):
 			continue
-		var next := _onward(id, 0, child)
-		if next == id:
-			continue
-		add(child, id, next)
+		var model := _model(KID_ROLES if child else ADULT_ROLES)
+		if model == 0 or not NpcLife.ensure():
+			return
+		var ring := _ring(id) if child and NpcZones.zone_at(pos) in RING_ZONES else []
+		var trip := {}
+		for i in TRIES:
+			if ring.is_empty() and trip.is_empty():
+				trip = _trip(id, model, child, hour)
+		var way: Array = ring if not ring.is_empty() else trip.get("way", [])
+		if way.is_empty(): # поиск пути дорогой: другое место через секунду
+			return
+		var r := add(child, id, way[0], model)
+		if r:
+			r.way = way.slice(1)
+			r.ring = ring
+			r.plan = trip.get("plan", [])
 		return
 
 
 ## посадить нового ездока в узле node лицом к next
-func add(child: bool, node: int, next: int) -> Rider:
+func add(child: bool, node: int, next: int, model := 0) -> Rider:
 	var r := Rider.new()
 	r.child = child
-	r.model = _model(KID_ROLES if child else ADULT_ROLES)
+	r.model = model if model else _model(KID_ROLES if child else ADULT_ROLES)
 	if r.model == 0:
 		return null
 	r.node = node
@@ -414,6 +580,9 @@ func _to_resident(r: Rider, at: Vector3, state: String) -> int:
 	var people := game.sys("people")
 	var id: int = people.spawn(r.model, at, {ejected = true, yaw = r.bike.rotation.y if is_instance_valid(r.bike) else 0.0,
 		role = "child" if r.child else PersonMesh.data(r.model).role, safe = r.child, scale = r.size})
+	var brain := game.sys("brain")
+	if id and brain and not r.plan.is_empty(): # дальше к той же цели пешком
+		brain.set_plan(people.get_npc(id), r.plan)
 	if id and state != "Walk":
 		people.set_state(id, state)
 	return id
@@ -534,6 +703,13 @@ func _clean(from: Vector3) -> void:
 		elif b.rider == null and b.global_position.distance_to(from) > GONE:
 			b.queue_free()
 			_left.remove_at(i)
+	var people := game.sys("people")
+	for b: Bike in _left.duplicate(): # старые первыми
+		if _left.size() <= PARKED:
+			break
+		if b.rider == null and b.global_position.distance_to(from) > SPAWN_NEAR and not people.watched(b.global_position):
+			b.queue_free()
+			_left.erase(b)
 
 
 # ---------- голос и подпись ----------
