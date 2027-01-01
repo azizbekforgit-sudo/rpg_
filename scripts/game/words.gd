@@ -6,6 +6,17 @@ static var uz := false ## ставит menu.gd из настроек
 
 const UZ := {
 	# план 22: просьбы соседей и недостающие
+	"Оружие изъято": "Qurol olib qo'yildi",
+	"Краденое вернули в магазин": "O'g'irlangan narsa do'konga qaytarildi",
+	"букет": "guldasta",
+	"торт": "tort",
+	"подарок": "sovg'a",
+	"плов": "osh",
+	"Нилуфар": "Nilufar",
+	"Радио Навои": "Navoiy radiosi",
+	"Я только что объявляла, подожди немного.": "Hozirgina e'lon qildim, biroz kuting.",
+	"Объявляю по радио: жди заказ!": "Radio orqali e'lon qilyapman: buyurtmani kuting!",
+	"Выйди на такси на линию, тогда объявлю.": "Taksida liniyaga chiqing, keyin e'lon qilaman.",
 	"Этот товар из другого магазина. Плати там.": "Bu mahsulot boshqa do'kondan. O'sha yerda to'lang.",
 	"Миссия пройдена": "Missiya bajarildi",
 	"сесть в такси": "taksiga o'tirish",
@@ -233,6 +244,8 @@ const UZ := {
 }
 ## причина провала -> [что попробовать, по-узбекски]
 const TIPS := {
+	"left_car": ["Не уходи от такси дальше 150 м", "Taksidan 150 metrdan uzoqlashmang"],
+	"knocked_out_drive_to": ["Смотри на дорогу, обходи машины", "Yo'lga qarang, mashinalarni aylanib o'ting"],
 	"car_destroyed": ["Бей бортом и не бейся о стены. Чёрный дым: машина на пределе, уезжай", "Yon tomon bilan uring, devorga urilmang. Qora tutun: mashina tugayapti, qoching"],
 	"knocked_out": ["Держи {block}: блок. Отходи, когда бьют двое", "{block} bosib turing: himoya. Ikkitasi ursa, chekining"],
 	"hurt": ["Здоровье само растёт до половины, еда из магазина лечит дальше", "Sog'liq yarmigacha o'zi tiklanadi, qolganini do'kondagi ovqat davolaydi"],
