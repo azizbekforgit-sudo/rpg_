@@ -11,6 +11,7 @@ const SLOW := 1.5 ## м/с: остановился
 const HOLD := 0.4 ## с стоит, чтобы проезд мимо не считался
 const AWAY := 14.0 ## м: выехал из кружка, можно начинать снова
 const WAVE := 4.0
+const ICONS := ["story", "osh", "race", "fire", "birthday"] ## рисунки миссий в map_icons.gd
 const COLOR := Color(0.75, 0.51, 1.0)
 const DONE := Color(0.55, 0.57, 0.62) ## пройденная, можно повторить
 
@@ -73,8 +74,12 @@ func spot() -> Vector3:
 	return _ring
 
 
+## рисунок миссии: поле mark в данных, пока там цифра, то по имени миссии
 func mark() -> Dictionary:
-	return {text = _data.get("mark", "1"), pos = _ring, color = DONE if story.passed(_data.id) else COLOR}
+	var icon := str(_data.get("mark", ""))
+	if icon not in ICONS:
+		icon = _data.id if _data.id in ICONS else "story"
+	return {icon = icon, id = _data.id, name = story.title_of(_data), done = story.passed(_data.id), pos = _ring, color = DONE if story.passed(_data.id) else COLOR}
 
 
 func ask(pos: Vector3) -> Dictionary:

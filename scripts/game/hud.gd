@@ -7,6 +7,7 @@ const Guide := preload("res://scripts/game/guide.gd")
 const Meter := preload("res://scripts/game/meter.gd")
 const MyRide := preload("res://scripts/game/my_ride.gd")
 const Weapons := preload("res://scripts/weapons/weapons.gd")
+const Icons := preload("res://scripts/game/map_icons.gd")
 const CARD_TIME := 5.0 ## с: сколько висит подсказка в начале этапа
 const LEVEL_TIME := 6.0 ## с: сколько видно, что рейтинг вырос
 const RATING_TIME := 4.0 ## с: столько виден рейтинг после изменения
@@ -28,7 +29,8 @@ const FAIL_TEXT := {
 	"car_destroyed": "Машина разбита", "knocked_out": "Вас вырубили", "hurt": "Вы сильно ушиблись", "busted": "Вас поймали",
 	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Вас обогнали",
 }
-const MARKS := [["В", Vector2(1905, 4879)], ["Х", Vector2(-17, 8)]] ## studs
+const MARKS := {station = Vector2(1905, 4879), hokim = Vector2(-17, 8)} ## studs
+const CASE_SEE := 150.0 ## м: ближе значок случая виден и на краю мини-карты
 const NITRO := 1.25 ## во столько раз быстрее на нитро (car_physics.gd)
 const PAUSE_AREA := Rect2(12, 84, 52, 48) ## px: кнопка паузы на телефоне (touch.gd, pause)
 const SAY_SIDES := 250.0 ## px: по бокам от реплик на телефоне кнопки «БЕГ» и «ОРУЖИЕ» (touch.gd)
@@ -49,11 +51,10 @@ const FLASH := 0.8 ## с: плашка светлеет перед поворо�
 const RADIO_TIME := 3.0 ## с: станция и песня слева снизу
 const TALK_FAR := 40.0 ## м: дальше подписи реплик не видно
 const TALKS := 3 ## подписей сразу
-# случаи на улице (scripts/life)
-const MOODS := {kind = Color(1.0, 0.45, 0.5), funny = Color(1.0, 0.77, 0.18), noisy = Color(0.72, 0.5, 1.0), money = Color(0.47, 0.86, 0.51), mystery = Color(0.45, 0.75, 1.0)}
-const PICK_ROW := [40.0, 44.0] ## px: высота ответа на ПК и на телефоне, влезают две строки
+# окно ответов случая (scripts/life)
+const PICK_ROW := [40.0, 36.0] ## px: высота ответа на ПК и на телефоне, влезают две строки
 const PICK_WIDE := 420.0
-const PICK_UP := 70.0 ## px: низ окна ответов над краем экрана, пока внизу только строка подсказки
+const PICK_UP := [70.0, 40.0] ## px: низ окна ответов над краем экрана, пока внизу только строка подсказки
 const FOOT_FIRST := 10.0 ## с: в новой игре столько виден короткий список клавиш пешком
 const NEAR_FOOT := 3.0 ## м: пешком «на месте» отсюда
 const OWN_FOOT := 6.0 ## м: пешком у своей точки
@@ -250,7 +251,7 @@ func _level_up(n: int) -> void:
 				open.append(Words.f("миссия «%s»", [story.title_of(c)]))
 	if CarShop.SALE.any(func(s: Dictionary) -> bool: return s.level == n):
 		open.append(Words.t("новая машина в автосалоне"))
-	var text := Words.f("Рейтинг %d из 10!", [n])
+	var text := Words.f("Уровень %d из 10!", [n])
 	toast(text + ("" if open.is_empty() else " " + Words.t("Открыто") + ": " + ", ".join(PackedStringArray(open))), LEVEL_TIME)
 
 
@@ -417,9 +418,11 @@ func picking() -> bool:
 ## low: низ окна, отдаёт pick_low()
 static func pick_rects(v: Vector2, phone: bool, n: int, low := INF) -> Array:
 	var width := minf(PICK_WIDE, v.x * 0.4)
+	if phone: # по бокам кнопки
+		width = minf(width, v.x - SAY_SIDES * 2.0)
 	var row: float = PICK_ROW[int(phone)]
 	var step := row + 4.0
-	var top: float = minf(low, v.y - PICK_UP) - n * step
+	var top: float = minf(low, v.y - PICK_UP[int(phone)]) - n * step
 	return range(n).map(func(i: int) -> Rect2: return Rect2((v.x - width) / 2.0, top + i * step, width, row))
 
 
@@ -479,32 +482,7 @@ func _paint_signs() -> void:
 			continue
 		var p := cam.unproject_position(s.pos) / scale.x
 		var r := 11.0 if _phone() else 15.0
-		var color: Color = MOODS.get(s.mood, ACCENT)
-		_ui.draw_circle(p, r, Color(PLATE, 0.88 * s.k))
-		_ui.draw_arc(p, r, 0, TAU, 28, Color(color, s.k), 2.0, true)
-		_mood(p, r * 0.55, s.mood, Color(color, s.k))
-
-
-## рисунок настроения: сердце, улыбка, нота, монета, вопрос. Рисуем сами: в шрифте таких букв нет
-func _mood(c: Vector2, r: float, mood: String, color: Color) -> void:
-	match mood:
-		"kind":
-			_ui.draw_circle(c + Vector2(-0.45, -0.25) * r, r * 0.52, color)
-			_ui.draw_circle(c + Vector2(0.45, -0.25) * r, r * 0.52, color)
-			_ui.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.92, 0.0) * r, c + Vector2(0.92, 0.0) * r, c + Vector2(0, 1.0) * r]), color)
-		"funny":
-			_ui.draw_circle(c + Vector2(-0.45, -0.4) * r, r * 0.2, color)
-			_ui.draw_circle(c + Vector2(0.45, -0.4) * r, r * 0.2, color)
-			_ui.draw_arc(c, r * 0.8, 0.35, PI - 0.35, 14, color, 2.0, true)
-		"noisy":
-			_ui.draw_circle(c + Vector2(-0.3, 0.6) * r, r * 0.38, color)
-			_ui.draw_line(c + Vector2(0.05, 0.6) * r, c + Vector2(0.05, -0.9) * r, color, 2.0, true)
-			_ui.draw_line(c + Vector2(0.05, -0.9) * r, c + Vector2(0.7, -0.45) * r, color, 2.0, true)
-		"money":
-			_ui.draw_circle(c, r * 0.85, color)
-			_ui.draw_circle(c, r * 0.45, Color(PLATE, color.a))
-		_:
-			_text(c + Vector2(0, r * 0.75), "?", int(r * 2.1), color, 0)
+		Icons.draw(_ui, p, r * (0.5 + 0.5 * s.k), Icons.make("case", Vector2.ZERO, r)) # издали растёт, а не мигает
 
 
 # ---------- сборка ----------
@@ -726,7 +704,9 @@ func _process(dt: float) -> void:
 		# вблизи луч закрывает обзор: внутри него прячем
 		var work := game.sys("work")
 		var own: bool = work != null and work.task != null and work.task.ground_zone.get("kind") == "walk" and goal_at != null and work.task.near(goal_at, 40.0) # у круга свой столб, но низкий: издали виден общий
-		_beam.visible = visible and not own and goal_at != null and game.focus().global_position.distance_to(goal_at) > 9.0
+		var taxi := game.sys("taxi")
+		var stopping: bool = taxi != null and taxi.state not in ["off", "line"] and car is Car and speed > 1.0 # место высадки видно, пока не встал
+		_beam.visible = visible and not own and goal_at != null and (stopping or game.focus().global_position.distance_to(goal_at) > 9.0)
 		if goal_at != null:
 			_beam.global_position = (goal_at as Vector3) + Vector3.UP * 2.0
 	_redraw += dt
@@ -839,7 +819,7 @@ func _paint() -> void:
 		_paint_speed(v, phone, car)
 		if not phone and _hints_on and _hint_time < HINTS_FOR:
 			var rows := _car_hints(car)
-			_paint_hints(v, rows if _hints_all or car is Heli else short_hints(rows))
+			_paint_hints(v, rows if _hints_all or car is Heli else short_hints(rows, car is Car and (car as Car).kind == "taxi"))
 	elif not phone and _foot_hints:
 		_paint_hints(v, Keys.TABLE.foot)
 	elif not phone and _hints_on and _fighting():
@@ -1085,7 +1065,7 @@ func _paint_level(right: float, y: float, phone: bool) -> float:
 		return y
 	var p: Dictionary = economy.progress()
 	var fs := 11 if phone else 15
-	var text := Words.f("Рейтинг %d из 10", [economy.level()])
+	var text := Words.f("Уровень %d из 10", [economy.level()])
 	if p.need > 0:
 		text += " · " + Words.f("до следующего %d", [p.need - p.have])
 	_text(Vector2(right, y + fs), text, fs, Color.WHITE, 1, true)
@@ -1098,7 +1078,7 @@ func _paint_level(right: float, y: float, phone: bool) -> float:
 		y += 12
 	var wait: Dictionary = story.waiting() if story and _next.is_empty() else {}
 	if not wait.is_empty():
-		_text(Vector2(right, y + fs), Words.f("Миссия «%s»: с рейтинга %d", [story.title_of(wait), int(wait.level)]), fs, DIM, 1, true)
+		_text(Vector2(right, y + fs), Words.f("Миссия «%s»: с уровня %d", [story.title_of(wait), int(wait.level)]), fs, DIM, 1, true)
 		y += fs + 6
 	return y
 
@@ -1140,29 +1120,48 @@ func _paint_order(v: Vector2, phone: bool) -> void:
 	_box(Rect2(at + Vector2(14, h - 9), Vector2((width - 28) * clampf(card_.k, 0.0, 1.0), 4)), ACCENT, 2)
 
 
-func _map_marks() -> Array: ## [текст, позиция в метрах (x, z), цвет, радиус]
+func _map_marks() -> Array: ## метки map_icons.gd
 	var out := []
-	for m: Array in MARKS:
-		out.append([m[0], m[1] * U.STUD, ACCENT, 9.0])
+	for icon: String in MARKS:
+		out.append(Icons.make(icon, MARKS[icon] * U.STUD, 9.0))
 	var story := game.sys("story")
 	var busy: bool = story != null and story.has_method("busy") and story.busy()
-	for source: String in (["story", "wanted"] if busy else ["story", "jobs", "taxi", "street_fare", "wanted"]):
+	for source: String in (["story", "wanted"] if busy else ["story", "jobs", "taxi", "street_fare", "life", "wanted"]):
 		var node := game.sys(source)
 		if node and node.has_method("map_marks"):
 			for m: Dictionary in node.map_marks():
-				out.append([m.text, Vector2(m.pos.x, m.pos.z), m.color, 8.0])
+				var mark := Icons.take(m)
+				mark.stick = busy and source == "story" or source in ["jobs", "taxi"] # активное дело видно и на краю круга
+				out.append(mark)
 	var work := game.sys("work")
 	if work: # места работы, служебная и своя машина
-		out.append_array(work.marks())
+		for m: Array in work.marks():
+			out.append(Icons.make(m[0], m[1], m[3], {color = m[2]}))
 	var helis := game.sys("helis")
 	var parked: Variant = helis.mark() if helis else null
 	if parked != null: # пустой вертолёт
-		out.append(["Вт", Vector2(parked.x, parked.z), Color(1.0, 0.45, 0.35), 9.0])
+		out.append(Icons.make("heli", Vector2(parked.x, parked.z), 9.0))
 	var to: Variant = _where()
-	var at := Vector2(to.x, to.z) if to != null else Vector2.INF
-	if to != null and not own_goal() and not out.any(func(m: Array) -> bool: return m[1].distance_to(at) < 2.0):
-		out.append(["!", at, Color(1.0, 0.31, 0.63), 10.0])
+	if to != null and not own_goal():
+		var at := Vector2(to.x, to.z)
+		var known := false
+		for mark: Dictionary in out:
+			if mark.pos.distance_to(at) < 2.0:
+				mark.stick = true
+				known = true
+		if not known:
+			out.append(Icons.make("goal", at, 10.0, {stick = true}))
 	return out
+
+
+## значок любого вида; у работ свои рисунки: каска, звезда, пламя, машинка
+func draw_mark(on: Control, at: Vector2, r: float, m: Dictionary) -> void:
+	if m.icon.begins_with("w:"):
+		var work := game.sys("work")
+		var id: String = m.icon.substr(2)
+		work.ui.icon(on, at, r, id, work.ban_left(id))
+	else:
+		Icons.draw(on, at, r, m)
 
 
 func _paint_map(v: Vector2, phone: bool) -> void:
@@ -1195,25 +1194,25 @@ func _paint_map(v: Vector2, phone: bool) -> void:
 				_ui.draw_line(c + part[0], c + part[1], line_color, 4.0 if phone else 6.0, true)
 				_ui.draw_circle(c + part[1], 2.0 if phone else 3.0, line_color)
 	_ui.draw_arc(c, radius, 0, TAU, 64, Color(0.9, 0.9, 0.9), 2.0, true)
-	_ui.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -9), c + Vector2(7, 8), c + Vector2(0, 4), c + Vector2(-7, 8)]), ACCENT)
 	var north := c + Vector2(0, -1).rotated(turn) * (radius - 11)
 	_ui.draw_circle(north, 10, BG)
 	_text(north + Vector2(0, 5), "N", 13, Color.WHITE, 0)
-	for m: Array in _map_marks():
-		if m[0].begins_with("w:"): # значок работы, только вблизи
-			if m[1].distance_to(me) < 300.0:
-				game.sys("work").ui.icon(_ui, c + ((m[1] - me).rotated(turn) * scale_px).limit_length(radius - 10), m[3], m[0].substr(2), game.sys("work").ban_left(m[0].substr(2)))
-			continue
-		var q: Vector2 = (m[1] - me).rotated(turn) * scale_px
-		if q.length() > radius - 10:
+	for m: Dictionary in _map_marks():
+		var q: Vector2 = (m.pos - me).rotated(turn) * scale_px
+		if q.length() > radius - 10: # на краю только активное дело и случай рядом, остальное за кругом не видно
+			if not m.stick and not (m.icon == "case" and m.pos.distance_to(me) < CASE_SEE):
+				continue
 			q = q.normalized() * (radius - 10)
-		_ui.draw_circle(c + q, m[3], m[2])
-		_text(c + q + Vector2(0, m[3] * 0.55), m[0], int(m[3] * 1.4), BG, 0)
+		draw_mark(_ui, c + q, m.r * (0.8 if phone else 1.0), m)
 	if way != null:
 		var q := (Vector2(way.x, way.z) - me).rotated(turn) * scale_px
 		if q.length() > radius - 10:
 			q = q.normalized() * (radius - 10)
 		pin(_ui, c + q, 7.0 if phone else 9.0)
+	var arrow := PackedVector2Array([c + Vector2(0, -9), c + Vector2(7, 8), c + Vector2(0, 4), c + Vector2(-7, 8)]) # игрок поверх всех значков
+	_ui.draw_colored_polygon(arrow, ACCENT)
+	arrow.append(arrow[0])
+	_ui.draw_polyline(arrow, Color(0, 0, 0, 0.8), 1.5, true)
 
 
 ## булавка своей точки: остриё в at
@@ -1302,15 +1301,17 @@ func _car_hints(car: Node3D) -> Array:
 
 
 ## HINTS_SHORT самых нужных строк в порядке таблицы и строка про остальные
-static func short_hints(rows: Array) -> Array:
+static func short_hints(rows: Array, taxi := false) -> Array:
 	if rows.size() <= HINTS_SHORT:
 		return rows
 	var keep := []
-	for action: String in HINTS_FIRST:
+	for action: String in (["taxi_yes"] if taxi else []) + HINTS_FIRST:
 		for row: Array in rows:
 			if row[0][0] == action and keep.size() < HINTS_SHORT:
 				keep.append(row)
 	var out := rows.filter(func(row: Array) -> bool: return row in keep)
+	if taxi and not out.is_empty(): # в такси сначала то, чем зарабатывают
+		out.sort_custom(func(a: Array, b: Array) -> bool: return a[0][0] == "taxi_yes" and b[0][0] != "taxi_yes")
 	out.append([["hints"], "все кнопки", ""])
 	return out
 

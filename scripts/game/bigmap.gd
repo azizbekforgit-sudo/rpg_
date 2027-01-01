@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const Words := preload("res://scripts/game/words.gd")
 const Graph := preload("res://scripts/cars/road_graph.gd")
+const Icons := preload("res://scripts/game/map_icons.gd")
 const SNAP := 40.0 ## м: ближе этого точка встаёт на дорогу
 const TAP_MOVE := 6.0 ## пикселей на высоте 720: дальше это уже перетаскивание
 const TAP_TIME := 300 ## мс
@@ -18,19 +19,43 @@ const BACK := Color(0.09, 0.105, 0.125)
 const ROAD := Color(0.40, 0.42, 0.45)
 const MAIN := Color(0.80, 0.80, 0.80)
 const YELLOW := Color(1.0, 0.77, 0.18)
-const REPAIR := Color(0.36, 0.78, 0.92)
-const GARAGE := Color(0.98, 0.55, 0.25)
-const SHOP := Color(0.62, 0.80, 0.42)
-const ORDER := Color(0.35, 0.86, 0.47)
-## подписи списка слева: метка -> [по-русски, по-узбекски]
+const SMALL_FROM := 0.6 ## пикселей на метр: ближе этого видны магазины, курьер и дворы
+const SMALL := ["shop", "courier", "yard"]
+## что важнее: эти значки стоят на месте, остальные расходятся вокруг них
+const FIRST := ["goal", "case", "story", "osh", "race", "fire", "birthday", "fare", "taxi", "ride"]
+## подписи списка слева: рисунок -> [по-русски, по-узбекски]
 const NAMES := {
-	"!": ["Цель", "Manzil"], "1": ["Миссии", "Missiyalar"], "Т": ["Такси: пассажир", "Taksi: yo'lovchi"], "К": ["Курьер: заказы", "Kuryer: buyurtmalar"],
-	"Я": ["Твоё такси", "Taksingiz"], "Б": ["Мой транспорт", "Mening ulovim"], "Р": ["Ремонт и мойка", "Ta'mir va moyka"], "Г": ["Автосалон и гараж", "Avtosalon va garaj"], "М": ["Магазины", "Do'konlar"],
-	"П": ["Полиция", "Politsiya"], "Д": ["Двор: спрятаться", "Hovli: yashirinish"], "С": ["Сад: сюда людей", "Bog': odamlar shu yerga"],
+	"goal": ["Цель", "Manzil"], "case": ["Нужна помощь", "Yordam kerak"], "fare": ["Такси: пассажир", "Taksi: yo'lovchi"], "courier": ["Курьер: заказы", "Kuryer: buyurtmalar"],
+	"taxi": ["Твоё такси", "Taksingiz"], "ride": ["Мой транспорт", "Mening ulovim"], "repair": ["Ремонт и мойка", "Ta'mir va moyka"], "showroom": ["Автосалон и гараж", "Avtosalon va garaj"],
+	"shop": ["Магазины", "Do'konlar"], "market": ["Базар и ЦУМ", "Bozor va TSUM"],
+	"police": ["Полиция", "Politsiya"], "yard": ["Двор: спрятаться", "Hovli: yashirinish"], "garden": ["Сад: сюда людей", "Bog': odamlar shu yerga"],
 	"w:build": ["Работа: стройка", "Ish: qurilish"], "w:police": ["Работа: полиция", "Ish: politsiya"], "w:fire": ["Работа: пожарные", "Ish: o't o'chirish"],
 	"w:car": ["Служебная машина", "Xizmat mashinasi"], "w:mine": ["Моя машина", "Mening mashinam"],
-	"В": ["Вокзал", "Vokzal"], "Вт": ["Вертолёт", "Vertolyot"], "Х": ["Хокимият", "Hokimiyat"],
+	"station": ["Вокзал", "Vokzal"], "heli": ["Вертолёт", "Vertolyot"], "hokim": ["Хокимият", "Hokimiyat"], "place": ["Известное место", "Mashhur joy"],
 }
+## известные места: [по-русски, по-узбекски, id из places.json или имя из npc_poi.json, рисунок]
+const KNOWN := [
+	["ЦУМ", "TSUM", "tsum", "market"], ["Центральный базар", "Markaziy bozor", "new_markaziy_bozor", "market"], ["Рынок «Гулистан»", "«Guliston» bozori", "Рынок \"Гулистан\"", "market"],
+	["Восход", "Vosxod", "new_vosxod_savdo_markazi", "place"], ["Парк", "Park", "new_park_majmua", "place"], ["Мечеть", "Masjid", "new_masjid_hovlisi", "place"],
+	["Дворец «Фарход»", "«Farhod» saroyi", "farhod", "place"], ["Стадион", "Stadion", "new_sogdiyona_stadioni", "place"],
+	["Горный университет", "Konchilik universiteti", "new_kon_universiteti", "place"], ["Детский театр", "Bolalar teatri", "new_bolalar_teatri", "place"],
+	["Гостиница «Навои»", "«Navoiy» mehmonxonasi", "new_navoiy_mehmonxonasi_maydoni", "place"], ["Церковь", "Cherkov", "new_sergiy_ibodatxonasi", "place"],
+	["Бассейн «Дельфин»", "«Delfin» basseyni", "Бассейн «Дельфин»", "place"],
+]
+## короткие имена районов вместо рабочих из districts.json
+const AREAS := {
+	mikro5 = ["5-й микрорайон", "5-mikrorayon"], mikro8 = ["8-й микрорайон", "8-mikrorayon"], amir = ["Управление комбината", "Kombinat boshqarmasi"],
+	bsh = ["Северная сторона базара", "Bozorning shimoli"], kino = ["Кинотеатр O'zbekiston", "O'zbekiston kinoteatri"], mikro7 = ["Дома у стадиона", "Stadion yonidagi uylar"],
+	gum = ["ГУМ и гостиница Yoshlik", "GUM va Yoshlik mehmonxonasi"], inst = ["Институты у озера", "Ko'l bo'yidagi institutlar"], yosh = ["Стадион Yoshlar", "Yoshlar stadioni"],
+	shifo = ["Больничный городок", "Shifoxonalar"], dacha = ["Садовые дома", "Bog' uylari"], jshoh = ["Проспект Галаба", "G'alaba shohko'chasi"],
+	ped = ["Педагогический институт", "Pedagogika instituti"], bank = ["Государственный университет", "Davlat universiteti"], vyol = ["Дорога к вокзалу", "Vokzal yo'li"],
+	bogj = ["Дома у парка", "Park yonidagi uylar"], sohil = ["Горный колледж", "Konchilik kolleji"], vatan = ["Махалля Ватан", "Vatan mahallasi"],
+	depo = ["Гаражи и автобаза", "Garajlar va avtobaza"], buny = ["Бунёдкор", "Bunyodkor"], orzu = ["Махалля Орзу", "Orzu mahallasi"],
+	maktab16 = ["Школа № 16", "16-maktab"], farhyo = ["Сквер «Три сестры»", "«Uch opa-singil» xiyoboni"], mx18 = ["Дома у мечети", "Masjid yonidagi uylar"],
+	uni = ["Молодой сад", "Yosh bog'"], mak4 = ["Школа № 4", "4-maktab"], zavod = ["Заводы и склады", "Zavodlar va omborlar"], chinor = ["9-й и 10-й районы", "9 va 10-mavzelar"],
+}
+## улицы, имя которых записано у заведений (places.json, street): кусок имени -> подпись
+const STREETS := {"Ислама Каримова": ["проспект Ислама Каримова", "Islom Karimov shohko'chasi"], "Амира Тимура": ["улица Амира Тимура", "Amir Temur ko'chasi"], "Толстого": ["улица Толстого", "Tolstoy ko'chasi"]}
 
 var game: Game
 
@@ -39,8 +64,13 @@ var _roads: Control
 var _top: Control
 var _font: FontVariation
 var _lines := {} ## [главная, ширина м] -> PackedVector2Array отрезков, метры
-var _marks: Array = [] ## [метка, место м, цвет, радиус]; мелкие раньше, важные сверху
-var _areas: Array = [] ## [название, середина м] новых районов (assets/districts)
+var _marks: Array = [] ## метки map_icons.gd
+var _shown: Array = [] ## что на экране при этом масштабе: {m, off: px от места, n: сколько значков в одном}
+var _shown_k := 0.0 ## при каком _k разложены
+var _areas: Array = [] ## [[по-русски, по-узбекски], середина м]
+var _known: Array = [] ## известные места: метки map_icons.gd
+var _streets: Array = [] ## [[по-русски, по-узбекски], место м, наклон]
+var _rows: Array = [] ## список миссий: [прямоугольник, метка]
 var _at := Vector2.ZERO ## м: что в середине экрана
 var _k := NEAR ## пикселей на метр
 var _drawn := 0.0 ## при каком _k нарисованы дороги
@@ -166,7 +196,7 @@ func _take_roads(hud: Node) -> void:
 		_lines[key] = PackedVector2Array(_lines[key])
 
 
-## подписи районов; папки районов может не быть (не собрана districts.py)
+## подписи районов, известные места и улицы; папки районов может не быть (не собрана districts.py)
 func _take_areas() -> void:
 	var file := "res://assets/districts/districts.json"
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
@@ -174,47 +204,131 @@ func _take_areas() -> void:
 	if data is Array:
 		for d: Dictionary in data:
 			var box: Array = d.box
-			_areas.append([(d.name as String).get_slice(" (", 0), Vector2(box[0] + box[2], box[1] + box[3]) / 2.0])
+			var plain := (d.name as String).get_slice(" (", 0).get_slice(":", 0).get_slice(",", 0)
+			_areas.append([AREAS.get(d.id, [plain, plain]), Vector2(box[0] + box[2], box[1] + box[3]) / 2.0])
+	var at := {} # id или имя -> место
+	var rooms := game.sys("rooms")
+	for p: Dictionary in rooms.places if rooms else []:
+		at[p.get("id", "")] = Vector2(p.x, p.z) * U.STUD
+		for key: String in STREETS:
+			if key in str(p.get("street", "")):
+				_street(STREETS[key], Vector2(p.x, p.z) * U.STUD)
+	var poi: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/npc_poi.json"))
+	for p: Dictionary in poi if poi is Array else []:
+		if p.get("name") is String and not at.has(p.name):
+			at[p.name] = Vector2(p.x, p.z) * U.STUD
+	_known = []
+	for k: Array in KNOWN:
+		if at.has(k[2]):
+			_known.append(Icons.make(k[3], at[k[2]], 11.0, {name = k[int(Words.uz)]}))
+
+
+## подпись улицы вдоль дороги, на которую смотрит заведение
+func _street(names: Array, by: Vector2) -> void:
+	var near := Graph.nearest_link(Vector3(by.x, 0, by.y) / U.STUD)
+	if near.is_empty():
+		return
+	var l: Dictionary = Graph.links[near.link]
+	var a: Vector3 = Graph.nodes[l.a].pos * U.STUD
+	var b: Vector3 = Graph.nodes[l.b].pos * U.STUD
+	var along := Vector2(b.x - a.x, b.z - a.z)
+	if along.x < 0.0: # буквы не вверх ногами
+		along = -along
+	_streets.append([names, Vector2(lerpf(a.x, b.x, near.t), lerpf(a.z, b.z, near.t)), along.angle()])
 
 
 func _collect(hud: Node) -> Array:
 	var out := []
+	_shown_k = 0.0 # разложить заново
 	var economy := game.sys("economy")
 	if economy:
 		for at: Vector3 in economy._shops:
-			out.append(["М", Vector2(at.x, at.z), SHOP, 6.0])
+			out.append(Icons.make("shop", Vector2(at.x, at.z), 8.0, {small = true}))
 	var market := game.sys("shop") # супермаркет: значок у ступеней, туда и ведёт путь
 	if market and not market.data.is_empty():
 		var door: Array = market.data.nodes.street
 		var at: Vector3 = market.at([door[0], 0.0, door[1]])
-		out.append(["М", Vector2(at.x, at.z), SHOP, 11.0])
+		out.append(Icons.make("shop", Vector2(at.x, at.z), 11.0, {name = ["Супермаркет", "Supermarket"][int(Words.uz)]}))
 	var story := game.sys("story")
 	var busy: bool = story != null and story.busy()
 	var taxi := game.sys("taxi")
 	var jobs := game.sys("jobs")
 	if jobs and jobs.job.is_empty() and not busy and not (taxi and taxi.working()): # в миссии и на линии курьером не взять
 		for door: Dictionary in jobs._doors:
-			out.append(["К", Vector2(door.pos.x, door.pos.z) * U.STUD, ORDER.darkened(0.25), 6.0])
+			out.append(Icons.make("courier", Vector2(door.pos.x, door.pos.z) * U.STUD, 8.0, {small = true}))
 	var rooms := game.sys("rooms")
 	if rooms:
 		for p: Dictionary in rooms.places:
 			if p.kind == "CarWash":
-				out.append(["Р", Vector2(p.x, p.z) * U.STUD, REPAIR, 11.0])
+				out.append(Icons.make("repair", Vector2(p.x, p.z) * U.STUD, 11.0))
 			elif p.kind == "CarShowroom":
-				out.append(["Г", Vector2(p.x, p.z) * U.STUD, GARAGE, 11.0])
+				out.append(Icons.make("showroom", Vector2(p.x, p.z) * U.STUD, 11.0))
 	var own: Object = story.own_car() if story else null
 	var enter := game.sys("enter")
 	if own and not (enter and enter.car_of_player() == own):
-		out.append(["Я", Vector2(own.global_position.x, own.global_position.z), YELLOW, 10.0])
+		out.append(Icons.make("taxi", Vector2(own.global_position.x, own.global_position.z), 11.0))
 	var ride: Node3D = hud.my_ride.parked() if hud.my_ride else null
 	if ride:
-		out.append(["Б", Vector2(ride.global_position.x, ride.global_position.z), YELLOW, 10.0])
+		out.append(Icons.make("ride", Vector2(ride.global_position.x, ride.global_position.z), 11.0))
 	if taxi and not taxi.offer.is_empty(): # предложен, но ещё не взят
 		var stop: Vector3 = taxi.offer.from.stop
-		out.append(["Т", Vector2(stop.x, stop.z), YELLOW, 11.0])
-	for m: Array in hud._map_marks():
-		out.append([m[0], m[1], m[2], 11.0])
+		out.append(Icons.make("fare", Vector2(stop.x, stop.z), 11.0))
+	out.append_array(_known)
+	for m: Dictionary in hud._map_marks():
+		m.r = 12.0
+		if m.icon in ["station", "hokim"]: # их знает весь город: подпись под значком
+			m.name = NAMES[m.icon][int(Words.uz)]
+		m.small = m.icon in SMALL and not busy # в миссии двор это место, где спрятаться
+		out.append(m)
 	return out
+
+
+## какие значки видны при этом масштабе и где: соседние расходятся, а не влезло - собираются в один с числом
+func _spread() -> void:
+	if _shown_k == _k:
+		return
+	_shown_k = _k
+	_shown = []
+	var u := _unit()
+	var near := _k >= SMALL_FROM * u
+	var list := _marks.filter(func(m: Dictionary) -> bool: return near or not m.small)
+	var rank := func(m: Dictionary) -> int:
+		return 3 if m.small else (0 if m.icon in FIRST else (2 if m.icon == "place" else 1))
+	var order := range(list.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var ra: int = rank.call(list[a])
+		var rb: int = rank.call(list[b])
+		return ra < rb or ra == rb and a < b)
+	for i: int in order:
+		var m: Dictionary = list[i]
+		var p: Vector2 = m.pos * _k
+		var hit := _touching(p, m.r * u)
+		if hit.is_empty():
+			_shown.append({m = m, off = Vector2.ZERO, n = 1})
+			continue
+		if m.small and hit.m.icon == m.icon:
+			hit.n += 1
+			continue
+		var placed := false
+		for ring in 2:
+			for k in 8:
+				var off: Vector2 = Vector2.from_angle(k * TAU / 8.0) * (m.r + 14.0) * (ring + 1.0) * u
+				if _touching(p + off, m.r * u).is_empty():
+					_shown.append({m = m, off = off, n = 1})
+					placed = true
+					break
+			if placed:
+				break
+		if not placed:
+			hit.n += 1
+
+
+## уже разложенный значок, на который ложится круг r в p (пиксели от начала карты)
+func _touching(p: Vector2, r: float) -> Dictionary:
+	for s: Dictionary in _shown:
+		if (s.m.pos * _k + s.off).distance_to(p) < r + (s.m.r + 2.0) * _unit():
+			return s
+	return {}
 
 
 # ---------- управление ----------
@@ -274,7 +388,7 @@ func _on_input(event: InputEvent) -> void:
 
 ## щелчок или короткое касание: поставить или убрать свою точку
 func _tap(at: Vector2) -> void:
-	if _list_box.has_point(at) or _card_box.has_point(at):
+	if _card_box.has_point(at):
 		return
 	var hud := game.sys("hud")
 	var u := _unit()
@@ -283,19 +397,34 @@ func _tap(at: Vector2) -> void:
 		if at.distance_to(tip) < 14.0 * u or at.distance_to(tip + Vector2(0, -16) * u) < 16.0 * u:
 			_drop_way()
 			return
+	for row: Array in _rows: # список миссий слева
+		if row[0].has_point(at):
+			_aim_at(row[1])
+			return
+	if _list_box.has_point(at):
+		return
 	var best := INF
-	var spot := Vector2.ZERO
-	var key := ""
-	for m: Array in _marks:
-		var d := at.distance_to(_screen(m[1]))
-		if d < (m[3] + 8.0) * u and d < best:
+	var hit := {}
+	for s: Dictionary in _shown:
+		var d := at.distance_to(_screen(s.m.pos) + s.off)
+		if d < (s.m.r + 6.0) * u and d < best:
 			best = d
-			spot = m[1]
-			key = "1" if (m[0] as String).is_valid_int() else m[0]
-	if best == INF:
-		spot = snap(_at + (at - _size() / 2.0) / _k)
-	hud.set_way(Vector3(spot.x, Graph.y * U.STUD, spot.y), key)
-	_marks = _collect(hud)
+			hit = s.m
+	if not hit.is_empty():
+		_aim_at(hit)
+		return
+	var spot := snap(_at + (at - _size() / 2.0) / _k)
+	hud.set_way(Vector3(spot.x, Graph.y * U.STUD, spot.y))
+	_refresh()
+
+
+func _aim_at(m: Dictionary) -> void:
+	game.sys("hud").set_way(Vector3(m.pos.x, Graph.y * U.STUD, m.pos.y), m.name if m.name != "" else m.icon)
+	_refresh()
+
+
+func _refresh() -> void:
+	_marks = _collect(game.sys("hud"))
 	_top.queue_redraw()
 
 
@@ -314,8 +443,7 @@ func _drop_way() -> void:
 	if hud.way == null:
 		return
 	hud.clear_way()
-	_marks = _collect(hud)
-	_top.queue_redraw()
+	_refresh()
 
 
 ## point: пиксель, который остаётся на месте
@@ -388,14 +516,23 @@ func _text(c: Control, pos: Vector2, text: String, size: int, color: Color, midd
 	c.draw_string(_font, pos - Vector2(x, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
-func _dot(at: Vector2, mark: String, color: Color, r: float) -> void:
-	if mark.begins_with("w:"): # каска, звезда, пламя, машинка
-		game.sys("work").ui.icon(_top, at, r, mark.substr(2), game.sys("work").ban_left(mark.substr(2)))
+func _dot(at: Vector2, m: Dictionary, r: float) -> void:
+	game.sys("hud").draw_mark(_top, at, r, m)
+
+
+## подпись, если место под неё свободно; taken: что уже занято
+func _label(taken: Array, mid: Vector2, text: String, size: int, color: Color, angle := 0.0) -> void:
+	var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var half := Vector2(absf(cos(angle)) * wide + absf(sin(angle)) * size, absf(sin(angle)) * wide + absf(cos(angle)) * size) / 2.0
+	var box := Rect2(mid - half, half * 2.0).grow(2.0)
+	if taken.any(func(r: Rect2) -> bool: return r.intersects(box)):
 		return
-	_top.draw_circle(at, r + 1.5, Color(0, 0, 0, 0.6))
-	_top.draw_circle(at, r, color)
-	if r >= 8.0 * _unit(): # на мелкой точке букву не прочесть
-		_text(_top, at + Vector2(0, r * 0.5), mark, int(r * 1.3), Color(0.06, 0.06, 0.08), true)
+	taken.append(box)
+	_top.draw_set_transform(mid, angle)
+	var from := Vector2(-wide / 2.0, size * 0.36)
+	_top.draw_string_outline(_font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, int(size * 0.35), Color(BACK, 0.9))
+	_top.draw_string(_font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	_top.draw_set_transform(Vector2.ZERO)
 
 
 func _paint_top() -> void:
@@ -410,15 +547,30 @@ func _paint_top() -> void:
 			line.append(_screen(p))
 		_top.draw_polyline(line, hud.OWN if hud.own_goal() else hud.LINE, 5.0 * u, true)
 	var frame := Rect2(Vector2.ZERO, _size()).grow(20.0)
-	var close_up := _k >= NEAR * u * 0.9
+	_spread()
+	var lang := int(Words.uz)
+	var taken := [_list_box, Rect2(0, _size().y - 36.0 * u, _size().x, 36.0 * u)]
+	if hud.way != null:
+		taken.append(_card_box)
+	for s: Dictionary in _shown:
+		var at: Vector2 = _screen(s.m.pos) + s.off
+		if not frame.has_point(at):
+			continue
+		if s.off != Vector2.ZERO: # сдвинут: ниточка к настоящему месту
+			_top.draw_line(_screen(s.m.pos), at, Color(1, 1, 1, 0.45), 1.5 * u, true)
+		_dot(at, s.m, s.m.r * u)
+		taken.append(Rect2(at - Vector2(s.m.r, s.m.r) * u, Vector2(s.m.r, s.m.r) * 2.0 * u))
+		if s.n > 1:
+			var c: Vector2 = at + Vector2(s.m.r, -s.m.r) * 0.8 * u
+			_top.draw_circle(c, 8.0 * u, Color.WHITE)
+			_text(_top, c + Vector2(0, 4.0 * u), str(s.n), int(11 * u), Color.BLACK, true)
+	for s: Dictionary in _shown: # сначала имена мест, потом улицы, потом районы
+		if s.m.name != "" and not s.m.small:
+			_label(taken, _screen(s.m.pos) + s.off + Vector2(0, s.m.r + 9.0) * u, s.m.name, int(14 * u), Color.WHITE)
+	for st: Array in _streets:
+		_label(taken, _screen(st[1]), st[0][lang], int(12 * u), Color(0.98, 0.86, 0.55), st[2])
 	for a: Array in _areas:
-		var mid := _screen(a[1])
-		if frame.has_point(mid):
-			_text(_top, mid, a[0], int(13 * u), Color(0.66, 0.70, 0.78), true)
-	for m: Array in _marks:
-		var at := _screen(m[1])
-		if frame.has_point(at):
-			_dot(at, m[0], m[2], (m[3] + (3.0 if close_up and m[3] < 8.0 else 0.0)) * u)
+		_label(taken, _screen(a[1]), a[0][lang], int(13 * u), Color(0.66, 0.70, 0.78))
 	if hud.way != null:
 		hud.pin(_top, _screen(Vector2(hud.way.x, hud.way.z)), 10.0 * u)
 	var cam := get_viewport().get_camera_3d()
@@ -444,7 +596,7 @@ func _paint_card(u: float, hud: Node) -> void:
 	var enter := game.sys("enter")
 	var speed := 40.0 if enter and enter.heli_of_player() else (10.0 if enter and enter.car_of_player() else 3.0) # м/с: по воздуху, в машине и бегом
 	var text := Words.f("%s, около %d мин", [hud._far(metres), maxi(1, int(ceil(metres / speed / 60.0)))])
-	var name_: String = NAMES[hud.way_name][1 if Words.uz else 0] if NAMES.has(hud.way_name) else ""
+	var name_: String = NAMES[hud.way_name][1 if Words.uz else 0] if NAMES.has(hud.way_name) else (hud.way_name if hud.way_name.length() > 2 else "") # буква: из старого сохранения
 	if not hud.own_goal(): # линия сейчас ведёт по делу, и без этих слов кажется, что точка не встала
 		name_ = ["Поведёт, когда закончишь дело", "Ishni tugatgach, shu yerga olib boradi"][1 if Words.uz else 0]
 	_remove.text = Words.t("Убрать точку")
@@ -468,32 +620,45 @@ func _paint_card(u: float, hud: Node) -> void:
 	_remove.position = Vector2(x - button.x / 2.0, _card_box.end.y - button.y - 14.0 * u)
 
 
-## список слева: только то, что сейчас есть на карте
+## список слева: миссии (щелчок ставит точку), под ними какие значки сейчас на карте
 func _paint_list(u: float) -> void:
-	var rows := {}
-	for m: Array in _marks:
-		var key: String = "1" if (m[0] as String).is_valid_int() else m[0]
-		if NAMES.has(key) and (not rows.has(key) or m[3] > 8.0):
-			rows[key] = m[2]
-	var step := 27.0 * u
-	var fs := int(16 * u)
-	var lang := 1 if Words.uz else 0
+	var lang := int(Words.uz)
+	var missions := _marks.filter(func(m: Dictionary) -> bool: return m.id != "")
+	var kinds := {}
+	for s: Dictionary in _shown:
+		if s.m.id == "" and NAMES.has(s.m.icon) and not kinds.has(s.m.icon):
+			kinds[s.m.icon] = s.m
 	var help: String = ["Щелчок: своя точка. Колесо: ближе и дальше. Тяни мышью. Закрыть: %s", "Bosish: o'z nuqtangiz. G'ildirak: yaqin va uzoq. Sichqoncha bilan torting. Yopish: %s"][lang] % Keys.label("map")
 	if game.sys("touch") and game.sys("touch").on:
 		help = ["Коснись: своя точка. Тяни пальцем", "Teging: o'z nuqtangiz. Barmoq bilan torting"][lang]
+	var lines := kinds.size() + 1 + (missions.size() + 1 if not missions.is_empty() else 0)
+	var step := minf(27.0 * u, (_size().y - 80.0 * u) / lines)
+	var fs := int(minf(16.0 * u, step * 0.62))
 	var at := Vector2(16, 16) * u
-	var tall := (rows.size() + 1) * step + 14.0 * u
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.055, 0.063, 0.078, 0.88)
 	box.set_corner_radius_all(int(10 * u))
-	_list_box = Rect2(at, Vector2(250 * u, tall))
+	_list_box = Rect2(at, Vector2(250 * u, lines * step + 14.0 * u))
 	_top.draw_style_box(box, _list_box)
-	_text(_top, at + Vector2(14, 25) * u, ["Карта", "Xarita"][lang], int(20 * u), YELLOW)
-	var y := at.y + step * 1.5 + 6.0 * u
-	for key: String in NAMES: # всегда в одном порядке
-		if not rows.has(key):
-			continue
-		_dot(Vector2(at.x + 24 * u, y), key, rows[key], 10.0 * u)
-		_text(_top, Vector2(at.x + 44 * u, y + 5 * u), NAMES[key][lang], fs, Color.WHITE)
+	var y := at.y + 7.0 * u + step / 2.0
+	_rows = []
+	if not missions.is_empty():
+		_text(_top, Vector2(at.x + 14 * u, y + fs * 0.4), ["Миссии", "Missiyalar"][lang], int(fs * 1.2), YELLOW)
 		y += step
-	_text(_top, Vector2(_size().x / 2.0, _size().y - 16 * u), help, fs, Color(0.75, 0.78, 0.83), true)
+		for m: Dictionary in missions:
+			var row := Rect2(at.x + 4.0 * u, y - step / 2.0, _list_box.size.x - 8.0 * u, step)
+			if row.has_point(_top.get_local_mouse_position()):
+				_top.draw_rect(row, Color(1, 1, 1, 0.10))
+			_rows.append([row, m])
+			_dot(Vector2(at.x + 24 * u, y), m, step * 0.37)
+			_top.draw_string(_font, Vector2(at.x + 44 * u, y + fs * 0.35), m.name, HORIZONTAL_ALIGNMENT_LEFT, 200.0 * u, fs, Icons.DONE if m.done else Color.WHITE)
+			y += step
+	_text(_top, Vector2(at.x + 14 * u, y + fs * 0.4), ["Карта", "Xarita"][lang], int(fs * 1.2), YELLOW)
+	y += step
+	for key: String in NAMES: # всегда в одном порядке
+		if not kinds.has(key):
+			continue
+		_dot(Vector2(at.x + 24 * u, y), kinds[key], step * 0.37)
+		_text(_top, Vector2(at.x + 44 * u, y + fs * 0.35), NAMES[key][lang], fs, Color.WHITE)
+		y += step
+	_text(_top, Vector2(_size().x / 2.0, _size().y - 16 * u), help, int(16 * u), Color(0.75, 0.78, 0.83), true)
