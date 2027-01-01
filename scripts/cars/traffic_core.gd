@@ -37,7 +37,16 @@ const PASS_SLOW := 10.0 / 3.6 * M ## кто едет быстрее, того н
 const LET_PASS := 20.0 / 3.6 * M ## скорость, когда навстречу по нашей полосе кто-то объезжает помеху
 const LANE_WAIT := 2.0 ## с: не объехать, пробует соседнюю попутную полосу
 const IMPATIENT := 6.0 ## с: потом хватает окна без запаса, встречные притормозят
-const TURN_WAIT := 12.0 ## с: и только потом разворот
+const TURN_WAIT := 15.0 ## с: и только потом разворот
+const HELD_WAIT := 4.0 ## с: столько простояла служебная на месте, и поток её объезжает
+const PARK_WAIT := 6.0 ## с: столько машина потока стоит у помехи, и сама стала помехой
+const PARK_NEAR := 500.0 ## studs: дальше стоящих не смотрим
+const WINK := 0.6 ## с: мигает поворотником, прежде чем уйти вбок
+const WINK_FROM := 3.0 ## studs: сдвиг меньше этого без поворотника
+const SHUT_LONG := 30.0 ## studs вдоль дороги: полосы закрыты одной аварией
+const CRASH_SEE := 25.0 * M ## у аварии ближе этого сбавляют
+const CRASH_WIDE := 12.0 * M
+const CRASH_SPEED := 30.0 / 3.6 * M
 const WAIT_PERSON := 2.0 ## с: перед стоящим человеком ждём, потом объезжаем
 const STUCK := 5.0 ## с: столько стоит у закрытого пути, потом сигналит
 const HOPELESS := 25.0 ## с: стоит у помехи и не выбралась; вне кадра такую убираем
@@ -112,7 +121,9 @@ class Rec:
 	var dodge := false ## обходит встречного или возвращается после него: сдвиг быстрее, скорость держит
 	var brake := 0.0 ## с: ещё стоит перед встречным, с которым не разъехаться
 	var alarm := false ## в этот шаг впереди лобовой удар: traffic.gd сигналит
-	var block := {} ## помеха на пути: {pos, r, car, mine, waited}. Задняя машина берёт её у передней
+	var wink := 0 ## поворотник: -1 влево, 1 вправо
+	var wink_t := 0.0 ## с: ещё мигает, вбок пока рано
+	var block := {} ## помеха на пути: {pos, r, car, mine, waited, id}; id: машина потока, иначе 0. Задняя машина берёт её у передней
 	var backed := 0.0 ## сколько уже сдала назад
 	var state := "Cruise" ## Cruise Follow Light Yield Blocked Panic Gone
 	var reason := ""
@@ -153,7 +164,12 @@ var _cluster := {} ## узел -> общий перекрёсток
 var signals: Object = null ## way_light и way_stop; ставить через use_signals
 var zebras: Array = [] ## без светофора: {pos, axis, half} в studs
 var _lane_zebras := {} ## ключ полосы -> [[s на полосе, зебра]]
+var shut := {} ## связь -> где на ней авария закрыла все полосы: туда не сворачивают
+var crashes: Array = [] ## места аварий, studs: рядом сбавляют. Ставит traffic.gd
+var _parked := {} ## id -> true: стоит не из-за света и очереди, её объезжают (на весь шаг)
+var _parked_obs: Array = [] ## они же помехами, с полем id
 # на время шага одной машины
+var _all: Array = [] ## все помехи, кроме неё самой
 var _aside: Array[Rec] = [] ## кто сейчас на встречной, объезжает (на весь шаг)
 var _oncoming: Array = [] ## помехи, которые едут навстречу
 var _hit := {} ## что нашёл последний _obstacle_gap
@@ -382,6 +398,8 @@ func _choose(l: Lane, forced: Lane) -> Step:
 			w *= 0.02 # на полосе дом или разделитель: только если другого пути нет
 		if narrow(e.link) and not narrow(l.link): # поток держится больших дорог
 			w *= NARROW_CHANCE * (0.01 if _busy_narrow(e.link) else 1.0)
+		if shut.has(e.link): # там авария поперёк всей улицы
+			w *= 0.001
 		if blind_end(e.link, e.dir): # хвост из тупика запирает перекрёсток
 			w *= 0.001
 		if forced and forced.link == e.link and forced.dir == e.dir:
@@ -563,7 +581,9 @@ func _leader(c: Rec) -> Array:
 	var mine := _key(c.lane)
 	var len_: float = _span(c.lane)[1]
 	for o: Rec in _keys.get(mine, []):
-		if o != c and (o.s > c.s or (o.s == c.s and o.id < c.id)):
+		if o != c and not _parked.has(o.id) and (o.s > c.s or (o.s == c.s and o.id < c.id)):
+			if c.shift < -3.0 and o.shift - c.shift > BODIES: # мы уже сбоку от неё, на встречной
+				continue
 			var gap := o.s - c.s - LEN
 			if gap < best:
 				best = gap
@@ -571,7 +591,7 @@ func _leader(c: Rec) -> Array:
 				br = o
 	# передний свернул не туда, куда я, но ещё не ушёл с моего места
 	for o: Rec in cars.values():
-		if o != c and o.s < LEN and o.turn:
+		if o != c and o.s < LEN and o.turn and not _parked.has(o.id):
 			var gap := INF
 			if o.from == mine:
 				gap = len_ - c.s + o.turn.len + o.s - LEN
@@ -589,7 +609,7 @@ func _leader(c: Rec) -> Array:
 			break
 		d += st.turn.len
 		for o: Rec in _keys.get(_key(st.lane), []):
-			if o != c and d + o.s - LEN < best:
+			if o != c and not _parked.has(o.id) and d + o.s - LEN < best:
 				best = d + o.s - LEN
 				bv = o.speed
 				br = o
@@ -763,6 +783,31 @@ func _way_round(c: Rec, obstacles: Array) -> float:
 	return NAN
 
 
+## где кончается ряд стоящих машин на нашей полосе, который начинается в block: объезжать придётся весь
+func _jam_end(c: Rec, block: float) -> float:
+	var right := _right(c.look)
+	var list := []
+	for o: Dictionary in _all:
+		if o.has("vel") and absf(o.vel.dot(c.look)) < PASS_SLOW:
+			var d: Vector3 = o.pos - c.pos
+			var ahead := d.dot(c.look)
+			if ahead > block and absf(d.dot(right) + c.shift) < o.r + 3.3:
+				list.append(ahead)
+	list.sort()
+	for ahead: float in list:
+		if ahead - block > LEN * 2.5: # между ними можно вернуться в полосу
+			break
+		block = ahead
+	return block
+
+
+## стоит на красный за машиной, которая тоже ждёт свет: это очередь, а не помеха
+func _at_line(c: Rec) -> bool:
+	if signals == null or not c.block.get("car", false) or c.siren or not _light(c.lane) in ["red", "yellow"]:
+		return false
+	return c.s + _jam_end(c, (c.block.pos - c.pos as Vector3).dot(c.look)) + LEN * 1.5 > _span(c.lane)[1]
+
+
 ## успеваем ли объехать слева: встречная доедет до нас позже, чем мы вернёмся, а за помехой есть куда встать
 func _free_side(c: Rec, side: float) -> bool:
 	var right := _right(c.look)
@@ -770,7 +815,7 @@ func _free_side(c: Rec, side: float) -> bool:
 	var block := 0.0
 	if not c.block.is_empty():
 		block = (c.block.pos - c.pos as Vector3).dot(c.look)
-		far = block + (LEN if c.block.car else c.block.r) + LEN
+		far = _jam_end(c, block) + (LEN if c.block.car else c.block.r) + LEN
 	if side < -3.0:
 		var front: Rec = _lead[2]
 		if front and front.shift > -3.0 and _lead[0] < far and (front.speed < SIDE_SPEED * 0.8 or _lead[0] + LEN < block):
@@ -816,6 +861,7 @@ func _lane_busy(c: Rec, obstacles: Array) -> bool:
 	if c.shift < -3.0:
 		for o: Rec in _keys.get(_key(c.lane), []):
 			if o != c and absf(o.s - c.s) < LEN + 2.0 and absf(o.shift) < 4.0:
+				_racing = o.speed > PASS_SLOW and o.s > c.s
 				return true
 	return _obstacle_gap(c, obstacles, 0.0, 1.0) < INF
 
@@ -1047,10 +1093,74 @@ func step(dt: float, t: float, obstacles: Array = []) -> void:
 	var ids := cars.keys()
 	ids.sort()
 	_aside.assign(cars.values().filter(func(c: Rec) -> bool: return c.shift < -3.0))
+	_find_parked(t)
+	if not shut.is_empty():
+		var all := obstacles + _parked_obs
+		for link: int in shut.keys():
+			if not _closed(link, shut[link], all):
+				shut.erase(link) # аварию убрали
 	for id: int in ids:
 		var c: Rec = cars.get(id)
 		if c:
 			_step_car(c, dt, t, obstacles)
+
+
+## машины потока, которые сами стали помехой: служебная на вызове и та, что давно не может объехать
+func _find_parked(t: float) -> void:
+	_parked.clear()
+	_parked_obs.clear()
+	for c: Rec in cars.values():
+		if c.speed >= 1.0 or t - c.light_at < 0.3 or not (c.hold and c.stopped > HELD_WAIT or c.state == "Blocked" and c.blocked > PARK_WAIT):
+			continue
+		_parked[c.id] = true
+		for part: float in [-0.6, 0.0, 0.6]: # тремя кругами, как настоящие в traffic.gd
+			_parked_obs.append({pos = c.pos - c.look * (LEN / 2.0 + c.extra) * part, r = 3.4, vel = Vector3.ZERO, id = c.id})
+
+
+## стоящие машины закрыли у места at все полосы улицы
+static func _closed(link: int, at: Vector3, obstacles: Array) -> bool:
+	var near := obstacles.filter(func(o: Dictionary) -> bool:
+		return o.has("vel") and o.vel.length_squared() < M * M and Vector2(o.pos.x - at.x, o.pos.z - at.z).length() < 100.0)
+	for dir: int in [1, -1]:
+		for i in range(1, G.lane_count(link, dir) + 1):
+			var p: Array = G.lane_point(link, i * dir, 0.0)
+			var right := _right(p[1])
+			if not near.any(func(o: Dictionary) -> bool:
+				return absf((o.pos - at as Vector3).dot(p[1])) < SHUT_LONG and absf((o.pos - p[0] as Vector3).dot(right)) < o.r + 3.3):
+				return false
+	return true
+
+
+## стоит и не может объехать: если закрыты все полосы, на эту улицу больше не сворачивают
+func _shut_street(c: Rec) -> void:
+	var first := c # та, что стоит у самой аварии, а не хвост за ней
+	for _i in 20:
+		var ahead: Rec = cars.get(first.block.get("id", 0))
+		if ahead == null or ahead.block.is_empty():
+			break
+		first = ahead
+	var link := first.lane.link
+	if shut.has(link) or not _closed(link, first.block.pos, _all):
+		return
+	shut[link] = first.block.pos
+	for o: Rec in cars.values(): # кто собирался сюда, выбирает другую дорогу
+		if not o.plan.is_empty():
+			continue
+		for i in o.ahead.size():
+			if o.ahead[i].lane.link == link and not o.ahead[i].granted and (i > 0 or _span(o.lane)[1] - o.s > LEN * 4.0):
+				o.ahead.resize(i)
+				_extend(o)
+				break
+
+
+## перед сдвигом вбок мигает WINK с. true: уже можно
+static func _winked(c: Rec, by: float) -> bool:
+	if absf(by) < WINK_FROM:
+		return true
+	if c.wink != int(signf(by)):
+		c.wink = int(signf(by))
+		c.wink_t = WINK
+	return c.wink_t <= 0.0
 
 
 ## сзади посигналили: берёт правее и прибавляет, помеху объезжает не дожидаясь. На красный не едет
@@ -1074,7 +1184,12 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	c.side_wait = maxf(0.0, c.side_wait - dt)
 	c.keep = maxf(0.0, c.keep - dt)
 	c.brake = maxf(0.0, c.brake - dt)
+	c.wink_t = maxf(0.0, c.wink_t - dt)
 	c.alarm = false
+	if not _parked.is_empty():
+		obstacles = obstacles + _parked_obs.filter(func(o: Dictionary) -> bool:
+			return o.id != c.id and absf(o.pos.x - c.pos.x) < PARK_NEAR and absf(o.pos.z - c.pos.z) < PARK_NEAR)
+	_all = obstacles
 	var near := _sort_obstacles(c, obstacles)
 	var link: Dictionary = G.links[c.lane.link]
 	var want: float = SPEEDS[link.speed] if link.speed < SPEEDS.size() else SPEEDS[1]
@@ -1091,6 +1206,13 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	want = minf(want, c.cap)
 	var easy := INF ## до этой скорости сбавляет только плавно
 	var own := want
+	if not c.siren:
+		for at: Vector3 in crashes:
+			var to := at - c.pos
+			var along := to.dot(c.look)
+			if along > -LEN and along < CRASH_SEE and absf(to.dot(_right(c.look))) < CRASH_WIDE:
+				easy = CRASH_SPEED
+				break
 	if c.pass_id:
 		var other: Rec = cars.get(c.pass_id)
 		if other == null or other.pos.distance_to(c.pos) > 17.0:
@@ -1120,7 +1242,9 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	var gap: float = lead[0]
 	c.behind = (lead[2] as Rec).id if gap < 10.0 and lead[2] else 0
 	if gap < INF:
-		var v := maxf(0.0, lead[1] + (gap - MIN_GAP - c.speed * HEADWAY) * 0.8)
+		# за той, что стоит у помехи, место оставляет: её, может быть, придётся объезжать
+		var room := STAND + 2.0 if ahead.hold or ahead.state == "Blocked" else MIN_GAP
+		var v := maxf(0.0, lead[1] + (gap - room - c.speed * HEADWAY) * 0.8)
 		if v < want:
 			want = v
 			state = "Follow"
@@ -1183,14 +1307,15 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 			if car and _hit.vel.dot(c.look) > PASS_SLOW: # едет впереди: мы просто за ним
 				c.block = {}
 			else:
-				c.block = {pos = _hit.pos, r = _hit.r, car = car, mine = _hit.get("mine", false), waited = c.blocked > WAIT_PERSON or c.block.get("waited", false)}
+				c.block = {pos = _hit.pos, r = _hit.r, car = car, mine = _hit.get("mine", false), id = _hit.get("id", 0), waited = c.blocked > WAIT_PERSON or c.block.get("waited", false)}
 				# машину объезжаем сразу, перед человеком сначала ждём
 				if (car or c.block.waited) and c.side_wait <= 0.0:
 					var round_ := _way_round(c, near)
 					if not is_nan(round_):
-						_aim(c, round_)
-						c.dodge = false
-						og = _obstacle_gap(c, near, c.side)
+						if _winked(c, round_ - c.shift):
+							_aim(c, round_)
+							c.dodge = false
+							og = _obstacle_gap(c, near, c.side)
 					elif c.side < 0.0 and absf(c.shift) < 1.0: # окно закрылось, а мы ещё не выехали
 						_aim(c, 0.0)
 		elif c.side != 0.0 and c.give <= 0.0:
@@ -1201,8 +1326,8 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 			elif c.keep <= 0.0:
 				if c.dodge: # разъехались: сразу назад, без паузы
 					c.side = 0.0
-				else:
-					_aim(c, 0.0)
+				elif _aim(c, 0.0) and c.shift < -WINK_FROM:
+					c.wink = 1 # возвращается: мигает вправо
 		if minf(c.side, c.shift) < -3.0 and not c.dodge:
 			easy = minf(easy, SIDE_SPEED)
 		var left := absf(c.side - c.shift)
@@ -1217,6 +1342,10 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 				want = v
 				state = "Blocked"
 				reason = "Blocked"
+				if _at_line(c):
+					state = "Light"
+					reason = "Light"
+					c.light_at = t
 			limit = minf(limit, og)
 	if not _aside.is_empty():
 		var pass_ := _let_pass(c)
@@ -1287,10 +1416,13 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	c.yielding = c.yielding + dt if c.speed < 1.0 and reason != "Light" else 0.0
 	# путь закрыт, объехать в окно не выходит: соседняя попутная полоса, а через TURN_WAIT разворот.
 	# Хвост такой пробки разворачивается с конца: у последнего сзади свободно
-	c.jam = state == "Blocked" and c.blocked > TURN_WAIT or state == "Follow" and c.stopped > TURN_WAIT and reason != "Light" and ahead != null and ahead.jam
+	var tail: Rec = cars.get(c.block.get("id", 0)) # стоим за машиной потока, которая тоже не может объехать
+	c.jam = state == "Blocked" and (c.blocked > TURN_WAIT or c.stopped > TURN_WAIT and tail != null and tail.jam) or state == "Follow" and c.stopped > TURN_WAIT and reason != "Light" and ahead != null and ahead.jam
 	if not c.hold and not c.calm and c.s >= 0.0:
-		var moved := state == "Blocked" and c.blocked > LANE_WAIT and c.side == 0.0 and not _turning(c) and _change_lane(c, near)
+		var moved := state == "Blocked" and c.blocked > LANE_WAIT and c.side == 0.0 and c.wink_t <= 0.0 and not _turning(c) and _change_lane(c, near)
 		if c.jam and not moved:
+			if state == "Blocked" and c.block.get("car", false):
+				_shut_street(c)
 			_turn_back(c, obstacles)
 	if state == "Blocked":
 		c.blocked += dt
@@ -1298,6 +1430,8 @@ func _step_car(c: Rec, dt: float, t: float, obstacles: Array) -> void:
 	else:
 		c.blocked = 0.0
 		c.horn = false
+	if c.wink_t <= 0.0 and absf(c.side - c.shift) < 0.5 and state != "Blocked": # у помехи мигает, пока ждёт окна
+		c.wink = 0
 	c.state = state
 	c.reason = reason
 	# безнадёжный затор: машина уходит (Gone), служба ставит новую в другом месте
@@ -1364,6 +1498,8 @@ func _change_lane(c: Rec, obstacles: Array) -> bool:
 		c.shift = was
 		if not free:
 			continue
+		if not _winked(c, -shift):
+			return false
 		_move_to(c, other)
 		c.shift = shift
 		c.side_wait = SIDE_WAIT
@@ -1527,7 +1663,7 @@ func route(c: Rec, target: Vector3) -> bool:
 		var to: int = _ends(cur.l)[1]
 		for e: Dictionary in G.exits(to, cur.l.link):
 			var l := Lane.new(e.link, e.dir, 1)
-			var d: float = cur.d + G.links[e.link].len + (WALL_COST if G.walled.has(e.link) else 0.0)
+			var d: float = cur.d + G.links[e.link].len + (WALL_COST if G.walled.has(e.link) or shut.has(e.link) else 0.0)
 			if not cost.has(k.call(l)) or d < cost[k.call(l)]:
 				cost[k.call(l)] = d
 				from[k.call(l)] = cur.l

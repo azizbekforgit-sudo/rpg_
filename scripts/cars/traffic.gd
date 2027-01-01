@@ -67,6 +67,13 @@ const PASS_SIDE := 6.0 ## м вдоль дороги: ещё поравнялс�
 const TALK_EACH := 20.0 ## с: один и тот же водитель не чаще
 const TALK_ALL := 4.0 ## с: все вместе не чаще
 const BUMP_WAIT := 4.0 ## с: на лёгкие толчки водители отзываются не чаще
+# ===== авария на дороге =====
+const CRASH_TALK := 12.0 ## м: проезжает так близко и может высказаться
+const CRASH_SAY := 0.2 ## такая доля водителей
+const CRASH_SAME := 15.0 ## м: ближе это та же авария
+const WINK_FAR := 60.0 ## м: дальше поворотник не виден
+const WINK_BEAT := 0.35 ## с: горит, столько же не горит
+const AMBER := Color8(255, 150, 20)
 const Mood := preload("res://scripts/cars/driver_mood.gd")
 const Colors := preload("res://scripts/cars/car_colors.gd")
 const Mopeds := preload("res://scripts/cars/mopeds.gd")
@@ -104,6 +111,8 @@ var _shaken := {} ## Car -> {id, calm, stuck, back, since, around, side, flee, m
 var _hits := {} ## id -> когда игрок его бил
 var _honked := {} ## id -> когда гудел из-за затора
 var _talked := {} ## id -> когда ругался, объезжая игрока
+var _gaped := {} ## id -> место аварии, мимо которой уже проехал
+var _blink := {} ## id -> [сторона, когда начал, горит ли]
 var _talk_at := -INF
 var _talker: Car
 var _cut_at := -INF
@@ -322,10 +331,12 @@ func remove(id: int) -> void:
 	_lean.erase(id)
 	_honked.erase(id)
 	_talked.erase(id)
+	_gaped.erase(id)
 	_changed()
 	_shown_fully(id)
 	var car: Car = _views.get(id)
 	if car:
+		_wink(id, car, 0)
 		_views.erase(id)
 		_drop_driver(car)
 		car.extras.set_siren(false)
@@ -525,6 +536,7 @@ func promote(id: int) -> Car:
 	_seat_driver(car)
 	if car.driver == "traffic":
 		car.driver = ""
+	_wink(id, car, 0)
 	_views.erase(id)
 	remove(id)
 	remove_child(car)
@@ -652,6 +664,68 @@ func _grumble_at_me(c: Core.Rec, car: Car) -> void:
 	_talked[c.id] = _clock
 	_talker = car
 	Mood.speak(game.sys("people"), int(car.driver), "honk_wait", "argue")
+
+
+## места аварий: разбитые машины и те, что стоят после удара. Поток рядом сбавляет
+func _find_crashes() -> void:
+	core.crashes = []
+	var registry := game.sys("registry")
+	if registry == null:
+		return
+	for e: Dictionary in registry.all():
+		if not e.real or e.driver == "player" or _flat(e.vel) > 1.0:
+			continue
+		var hit: bool = _shaken.has(e.car) and _shaken[e.car].since < HOME_LAST
+		if hit or e.car.health <= 0.0:
+			core.crashes.append(e.pos / S)
+
+
+## проезжает мимо аварии: один из пяти водителей говорит, что думает. Каждый решает один раз на аварию
+func _gape() -> void:
+	if core.crashes.is_empty():
+		return
+	var people := game.sys("people")
+	for c: Core.Rec in core.cars.values():
+		var car: Car = _views.get(c.id)
+		if people == null or car == null or not car.driver.is_valid_int() or c.speed < 1.0 or c.block.get("mine", false):
+			continue
+		for at: Vector3 in core.crashes:
+			if _flat(at - c.pos) * S > CRASH_TALK or _flat(at - _gaped.get(c.id, Vector3.INF)) * S < CRASH_SAME:
+				continue
+			_gaped[c.id] = at
+			if randf() < CRASH_SAY and _clock - _talk_at >= TALK_ALL and not _shouting_near(car) and people.speak(int(car.driver), "see_crash"):
+				_talk_at = _clock
+				_talker = car
+			break
+
+
+## поворотник копии: side -1 влево, 1 вправо, 0 погасить. У кузова без отдельных ламп ничего не мигает
+func _wink(id: int, car: Car, side: int) -> void:
+	var b: Array = _blink.get(id, [])
+	if b.is_empty() and side == 0:
+		return
+	if b.is_empty() or b[0] != side:
+		if not b.is_empty() and b[2]:
+			_lamp(car, b[0], false)
+		if side == 0:
+			_blink.erase(id)
+			return
+		b = [side, _clock, false]
+		_blink[id] = b
+	var on := fmod(_clock - b[1], WINK_BEAT * 2.0) < WINK_BEAT
+	if on != b[2]:
+		b[2] = on
+		_lamp(car, side, on)
+
+
+func _lamp(car: Car, side: int, on: bool) -> void:
+	for mi: Node in car.model.get_children():
+		if not mi is MeshInstance3D or not (mi.name.ends_with("SigL") or mi.name.ends_with("SigR")):
+			continue
+		var part := mi as MeshInstance3D
+		if (part.position.x + part.mesh.get_aabb().get_center().x) * side > 0.0:
+			for i in part.mesh.get_surface_count():
+				part.set_surface_override_material(i, CarExtras._shine(AMBER) if on else null)
 
 
 func _by_crash(car: Car) -> bool:
@@ -955,7 +1029,7 @@ func _try_spawn() -> bool:
 		var d := _flat(away)
 		if d < SPAWN_MIN or d > SPAWN_MAX or (i < TRIES * 2 / 3 and away.dot(forward) < d * 0.5):
 			continue
-		if is_quiet(p) or nearest(p * S, GAP * S) >= 0 or (Core.narrow(id) and _narrow_taken(p)) or _car_near(p):
+		if core.shut.has(id) or is_quiet(p) or nearest(p * S, GAP * S) >= 0 or (Core.narrow(id) and _narrow_taken(p)) or _car_near(p):
 			continue
 		var c := core.add(id, dir, s, pick_model(randf(), int(l.flags) % 2 == 1 or l.w < WIDE_NEED), randi_range(1, maxi(G.lane_count(id, dir), 1)))
 		if c:
@@ -1120,6 +1194,8 @@ func _physics_process(dt: float) -> void:
 		if game.sys("cars"):
 			_clean_promoted(_slow)
 		_grumble(mine)
+		_find_crashes()
+		_gape()
 		_headlights()
 		_slow = 0.0
 	if enabled:
@@ -1155,6 +1231,7 @@ func _show(dt: float) -> void:
 			_seat_driver(car)
 		elif d > DRIVER_OUT:
 			_drop_driver(car)
+		_wink(c.id, car, c.wink if d < WINK_FAR else 0)
 		if d < 60.0:
 			for tag: String in car.wheels:
 				var w: Dictionary = car.wheels[tag]
