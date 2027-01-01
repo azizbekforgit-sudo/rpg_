@@ -2,6 +2,7 @@ extends Node3D
 ## Поток: запись в TrafficCore + замороженная копия машины. Старое: TrafficService, Traffic.client.
 ## Снаружи метры, внутри ядра studs.
 
+const ON_LANE := 3.5 ## studs: человек на проезжей части, его объезжают с запасом метр, а не впритирку
 const HONK_FAR := 15.0 ## м: гудок слышит машина впереди не дальше
 const SIREN_FAR := 40.0 ## м: сирене уступают не дальше
 const SIDE_NEAR := 3.0 ## м вбок: ещё наш путь
@@ -963,7 +964,7 @@ func _collect_obstacles() -> Array:
 	var enter := game.sys("enter")
 	var registry := game.sys("registry")
 	if enter == null or enter.car_of_player() == null and enter.bike_of_player() == null and enter.heli_of_player() == null:
-		out.append({pos = _viewer.pos, r = 1.5})
+		out.append({pos = _viewer.pos, r = ON_LANE if FootGraph.on_road(_viewer.pos * S) else 1.5})
 	if registry:
 		for e: Dictionary in registry.all():
 			if e.real: # копии видят друг друга внутри ядра
@@ -975,7 +976,7 @@ func _collect_obstacles() -> Array:
 		_people = []
 		for n: Variant in people.near(_viewer.pos * S, 450.0 * S):
 			if n.ride == null:
-				_people.append({pos = n.pos / S, r = 1.2})
+				_people.append({pos = n.pos / S, r = ON_LANE if FootGraph.on_road(n.pos) else 1.2})
 	out.append_array(_people)
 	for h: Heli in get_tree().get_nodes_in_group(Heli.GROUP): # сел на дорогу: стоят и объезжают; пролетает: не замечают
 		if h.height_above < HELI_OVER and h.under().y < 1.5:

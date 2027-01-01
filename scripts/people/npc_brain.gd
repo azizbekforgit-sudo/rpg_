@@ -11,6 +11,8 @@ const SCARY := ["Flee", "Fight", "Cower", "HandsUp"]
 const CALM := ["Walk", "Job"]
 const FIRM := ["Flee", "Fight", "Cower", "HandsUp", "Dodge", "Stagger", "Report", "Duty"] ## пустяком не перебить
 const RECALL_GAP := 60.0
+const GAWK_GAP := 90.0 ## с: на того же лежащего второй раз не смотрит
+const BUMP_HARD := 6.0 ## м/с: герой врезался бегом, человек пошатнулся
 const TALK_RANGE := 8.0 * U.STUD
 # прохожие с целью (npc_life.gd)
 const FIND_STEP := 40 ## узлов тротуара за кадр: один поиск пути на всех
@@ -33,6 +35,7 @@ var _recs := {} ## id -> {npc, state, data, why, recent, recall_at}
 var _slots := {} ## цель -> {id: true}
 var _slot_of := {}
 var _reports := {} ## преступление -> {npc, dist, at}: звонит один
+var _gawked := {} ## "житель/лежащий" -> когда заметил
 var _tasks := {} ## id -> задача службы
 var _directed := {}
 var _held := {} ## люди главы: {punch, talk}
@@ -240,6 +243,11 @@ func react(n: Variant, s: Dictionary) -> void:
 	_rec(n)
 	if n.state in ["Down", "Fall"]: # лежит: встанет и убежит сам
 		return
+	if s.kind == "down" and not s.victim.is_empty(): # лежащего замечает один раз, а не каждый его крик
+		var seen_key := "%d/%s" % [n.id, s.victim.get("id", "")]
+		if now() - _gawked.get(seen_key, -INF) < GAWK_GAP:
+			return
+		_gawked[seen_key] = now()
 	if s.kind == "fight" and n.state == "Fight": # не отвлекается на шум своей же драки
 		return
 	if s.kind == "down" and s.victim.get("kind") == "npc" and s.victim.get("id") == n.id:
@@ -251,7 +259,7 @@ func react(n: Variant, s: Dictionary) -> void:
 	if got.is_empty():
 		return
 	var name: String = got.state
-	var key := crime_key(s)
+	var key := crime_key(s) if s.kind != "down" else "down/%s" % s.victim.get("id", "") # о лежащем звонят один раз
 	if name == "Report" and not _claim_report(n, key, s.get("dist", 0.0)):
 		name = "Watch"
 	var data := {pos = s.pos, enemy = s.source, duration = 6.0 if name == "Watch" and got.state == "Report" else got.duration,
@@ -259,7 +267,7 @@ func react(n: Variant, s: Dictionary) -> void:
 	var r := _rec(n)
 	r.why = "%s правило %d угроза %d обида %d" % [s.kind, got.rule, int(got.threat), int(got.insult)]
 	# удар: сначала пошатнулся, потом то, что решил
-	if s.get("is_victim", false) and s.kind in ["hit", "carHit"] and _may_change(n, "Stagger") and n.state != "Stagger":
+	if s.get("is_victim", false) and (s.kind in ["hit", "carHit"] or (s.kind == "bump" and s.get("power", 0.0) > BUMP_HARD)) and _may_change(n, "Stagger") and n.state != "Stagger":
 		change(n, "Stagger", {next = {state = name, data = data}})
 		return
 	if n.state == "Stagger" or n.state == "Dodge":
@@ -531,12 +539,12 @@ func talk(a: Variant, b: Variant) -> bool:
 
 ## двое рядом, которым хочется общения, заговаривают
 func socialize() -> void:
-	var list: Array = people.all().filter(func(n: Variant) -> bool: return n.state == "Walk" and n.get("ride") == null and not n.get("follows") and n.needs.get("social", 0.0) >= 60)
+	var list: Array = people.all().filter(func(n: Variant) -> bool: return n.state == "Walk" and n.get("ride") == null and not n.get("follows") and not n.get("on_link") and n.needs.get("social", 0.0) >= 60)
 	for i in list.size():
 		var a: Variant = list[i]
 		for j in range(i + 1, list.size()):
 			var b: Variant = list[j]
-			if a.state == "Walk" and b.state == "Walk" and a.pos.distance_to(b.pos) <= 3.0 and talk(a, b):
+			if a.state == "Walk" and b.state == "Walk" and a.pos.distance_to(b.pos) <= 3.0 and not FootGraph.on_road(a.pos) and not FootGraph.on_road(b.pos) and talk(a, b):
 				a.needs.social = 0.0
 				b.needs.social = 0.0
 				break
@@ -916,6 +924,8 @@ func sweep() -> void:
 	var t := now()
 	bus.step(t)
 	_find_step()
+	if _gawked.size() > 300:
+		_gawked.clear()
 	for key: String in _reports.keys():
 		if t - _reports[key].at > 30:
 			_reports.erase(key)
