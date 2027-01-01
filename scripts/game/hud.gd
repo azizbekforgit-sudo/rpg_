@@ -38,6 +38,7 @@ const VIEW_MAX := 150.0
 const CELL := 200.0 ## м: ячейка поиска дорог
 const PAIR_GAP := 10.0 ## м: щель между двумя сторонами одной улицы на карте не шире этого
 const ARRIVE := 15.0 ## м: у своей точки
+const GO_NEAR := 5.0 ## м: у первого такси уже видна подсказка «сесть» (go_to.gd NEAR)
 const OWN := Color("4c9bff") ## цвет стрелки и линии: своя точка
 const TAXI := Color("ffc42e")
 const MISSION := Color("ff8c33")
@@ -50,9 +51,12 @@ const TALK_FAR := 40.0 ## м: дальше подписи реплик не ви
 const TALKS := 3 ## подписей сразу
 # случаи на улице (scripts/life)
 const MOODS := {kind = Color(1.0, 0.45, 0.5), funny = Color(1.0, 0.77, 0.18), noisy = Color(0.72, 0.5, 1.0), money = Color(0.47, 0.86, 0.51), mystery = Color(0.45, 0.75, 1.0)}
-const PICK_ROW := [40.0, 36.0] ## px: высота ответа на ПК и на телефоне
+const PICK_ROW := [40.0, 44.0] ## px: высота ответа на ПК и на телефоне, влезают две строки
 const PICK_WIDE := 420.0
-const PICK_LOW := [0.8, 0.86] ## низ окна ответов: доля высоты экрана
+const PICK_UP := 70.0 ## px: низ окна ответов над краем экрана, пока внизу только строка подсказки
+const FOOT_FIRST := 10.0 ## с: в новой игре столько виден короткий список клавиш пешком
+const NEAR_FOOT := 3.0 ## м: пешком «на месте» отсюда
+const OWN_FOOT := 6.0 ## м: пешком у своей точки
 
 var game: Game
 
@@ -104,6 +108,10 @@ var _demo := ""
 var _radio := ["", "", 0.0] ## станция, песня, осталось секунд
 var _talks: Array = [] ## [{id, text, shout, left}]
 var _pick := {} ## окно ответов случая: {owner, head, list: [текст], call: (номер)}
+var _pick_wait: Array = [] ## окна других хозяев: ждут, пока закроют это
+var _pick_low := INF ## px: низ окна ответов. Пока окно открыто, может только подняться: строка не уедет из-под пальца
+var _foot_hints := false ## клавиши пешехода по H
+var _foot_first := 0.0 ## с: новая игра, короткий список клавиш пешком
 
 
 # ---------- чистые функции ----------
@@ -309,9 +317,10 @@ func _deal() -> bool:
 	var work := game.sys("work")
 	var taxi := game.sys("taxi")
 	var jobs := game.sys("jobs")
+	var life := game.sys("life")
 	return story != null and story.has_method("busy") and story.busy() or work != null and work.busy() \
 			or taxi != null and taxi.state not in ["off", "line"] or jobs != null and not jobs.job.is_empty() \
-			or _case[0] != "" or _case[1] != null
+			or _case[0] != "" or _case[1] != null or life != null and life.has_method("helping") and life.helping()
 
 
 ## стрелка и линия ведут к своей точке: другого дела сейчас нет
@@ -364,7 +373,7 @@ func _arrive() -> void:
 	var me := game.focus()
 	if way == null or not game.is_ready or me == null or not me.is_inside_tree() or not own_goal(): # занят делом: точка подождёт
 		return
-	if Vector2(me.global_position.x - way.x, me.global_position.z - way.z).length() > ARRIVE:
+	if Vector2(me.global_position.x - way.x, me.global_position.z - way.z).length() > (ARRIVE if _driving() else OWN_FOOT):
 		return
 	clear_way()
 	toast(Words.t("Вы на месте"))
@@ -376,13 +385,23 @@ func _arrive() -> void:
 # ---------- ответы случая ----------
 
 ## окно с ответами: игра не стоит, машина едет. Звать можно каждый кадр: сменит то, что показано
+## Открыто окно другого хозяина: это встанет, когда то закроют
 func choose(owner: Object, head: String, list: Array, call: Callable) -> void:
-	_pick = {owner = owner, head = head, list = list, call = call}
+	var it := {owner = owner, head = head, list = list, call = call}
+	if _pick.is_empty() or not is_instance_valid(_pick.owner) or _pick.owner == owner:
+		_pick = it
+		return
+	for i in _pick_wait.size():
+		if is_instance_valid(_pick_wait[i].owner) and _pick_wait[i].owner == owner:
+			_pick_wait[i] = it
+			return
+	_pick_wait.append(it)
 
 
 func choose_off(owner: Object) -> void:
-	if _pick.get("owner") == owner:
-		_pick = {}
+	_pick_wait = _pick_wait.filter(func(it: Dictionary) -> bool: return is_instance_valid(it.owner) and it.owner != owner)
+	if not _pick.is_empty() and (not is_instance_valid(_pick.owner) or _pick.owner == owner):
+		_pick = _pick_wait.pop_front() if not _pick_wait.is_empty() else {}
 
 
 ## окно видно: идёт игра, на экране нет выбора пассажиру и телефона в руке
@@ -394,13 +413,19 @@ func picking() -> bool:
 	return (state == null or state.playing()) and not (talk != null and talk._shown())
 
 
-## где строки ответов (в единицах экрана hud): по центру внизу, над репликами; на телефоне между кнопками
-static func pick_rects(v: Vector2, phone: bool, n: int) -> Array:
-	var width := minf(PICK_WIDE, v.x - SAY_SIDES * 2.0) if phone else minf(PICK_WIDE, v.x * 0.4)
+## где строки ответов (в единицах экрана hud): по центру внизу, одна колонка не шире 40 % экрана.
+## low: низ окна, отдаёт pick_low()
+static func pick_rects(v: Vector2, phone: bool, n: int, low := INF) -> Array:
+	var width := minf(PICK_WIDE, v.x * 0.4)
 	var row: float = PICK_ROW[int(phone)]
 	var step := row + 4.0
-	var top: float = v.y * PICK_LOW[int(phone)] - n * step
+	var top: float = minf(low, v.y - PICK_UP) - n * step
 	return range(n).map(func(i: int) -> Rect2: return Rect2((v.x - width) / 2.0, top + i * step, width, row))
+
+
+## низ окна ответов: сразу над репликой и строкой подсказки
+func pick_low() -> float:
+	return _pick_low
 
 
 ## цифры 1–3 и палец. Мышь только когда виден курсор
@@ -412,7 +437,7 @@ func _input(event: InputEvent) -> void:
 		i = event.physical_keycode - KEY_1
 	elif event is InputEventScreenTouch and event.pressed or event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and event.device != InputEvent.DEVICE_ID_EMULATION and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
-		var rects := pick_rects(_ui.size / scale.x, _phone(), _pick.list.size())
+		var rects := pick_rects(_ui.size / scale.x, _phone(), _pick.list.size(), _pick_low)
 		for k in rects.size():
 			if rects[k].has_point(event.position / scale.x):
 				i = k
@@ -428,21 +453,22 @@ func _input(event: InputEvent) -> void:
 func _paint_pick(v: Vector2, phone: bool) -> void:
 	if not picking():
 		return
-	var rects := pick_rects(v, phone, _pick.list.size())
+	var rects := pick_rects(v, phone, _pick.list.size(), _pick_low)
 	var fs := 15 if phone else 18
 	_text(Vector2(v.x / 2, rects[0].position.y - 10.0), _pick.head, fs + 1, ACCENT, 0, true)
 	for i in rects.size():
 		var box: Rect2 = rects[i]
 		_box(box, PLATE)
 		var size := fs
-		while size > 9 and _font.get_string_size(_pick.list[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > box.size.x - 48.0:
+		var room := box.size.x - 48.0
+		while size > 11 and _font.get_multiline_string_size(_pick.list[i], HORIZONTAL_ALIGNMENT_LEFT, room, size).y > box.size.y - 2.0: # длинный ответ идёт в две строки
 			size -= 1
-		var y := box.get_center().y + 6.0
-		_text(Vector2(box.position.x + 14, y), str(i + 1), fs, ACCENT)
-		_text(Vector2(box.position.x + 36, y), _pick.list[i], size)
+		var h := _font.get_multiline_string_size(_pick.list[i], HORIZONTAL_ALIGNMENT_LEFT, room, size).y
+		_text(Vector2(box.position.x + 14, box.get_center().y + 6.0), str(i + 1), fs, ACCENT)
+		_ui.draw_multiline_string(_font, Vector2(box.position.x + 36, box.get_center().y - h / 2.0 + _font.get_ascent(size)), _pick.list[i], HORIZONTAL_ALIGNMENT_LEFT, room, size)
 
 
-## значки случаев издалека: кружок цвета настроения. На мини-карте их нет
+## знак над человеком, которому нужна помощь: «!» в оранжевом круге, как на карте
 func _paint_signs() -> void:
 	var life := game.sys("life")
 	var cam := get_viewport().get_camera_3d()
@@ -508,6 +534,8 @@ func start() -> void:
 	_beam = _make_beam()
 	game.add_child(_beam)
 	_take_way()
+	var save := game.sys("save")
+	_foot_first = FOOT_FIRST if save and not save.existed else 0.0
 	my_ride = MyRide.new()
 	my_ride.game = game
 	add_child(my_ride)
@@ -633,11 +661,14 @@ func _process(dt: float) -> void:
 		return
 	var hints_down := Input.is_action_pressed("hints")
 	if hints_down and not _hints_was:
-		if _hints_on and _hint_time >= HINTS_FOR: # спрятался сам: показать снова
+		if not _driving():
+			_foot_hints = not _foot_hints and _foot_first <= 0.0 # короткий список открыт: H его прячет
+			_foot_first = 0.0
+		elif _hints_on and _hint_time >= HINTS_FOR: # спрятался сам: показать снова
 			_hints_all = false
 		elif not _hints_on:
 			_hints_on = true
-		elif not _hints_all and _driving(): # за рулём: главные -> все -> спрятать
+		elif not _hints_all: # главные -> все -> спрятать
 			_hints_all = true
 		else:
 			_hints_on = false
@@ -685,6 +716,8 @@ func _process(dt: float) -> void:
 		_hints_all = false
 	if _demo == "car":
 		_kmh = 66.0
+	if visible and game.is_ready:
+		_foot_first = maxf(0.0, _foot_first - dt)
 	_arrive()
 	_lead(dt)
 	_turn_arrow(dt)
@@ -807,8 +840,12 @@ func _paint() -> void:
 		if not phone and _hints_on and _hint_time < HINTS_FOR:
 			var rows := _car_hints(car)
 			_paint_hints(v, rows if _hints_all or car is Heli else short_hints(rows))
+	elif not phone and _foot_hints:
+		_paint_hints(v, Keys.TABLE.foot)
 	elif not phone and _hints_on and _fighting():
 		_paint_hints(v, Keys.TABLE.fight)
+	elif not phone and _foot_first > 0.0:
+		_paint_hints(v, Keys.foot_short())
 	_paint_bottom(v, phone)
 	if work and work.ui:
 		work.ui.paint_ring(self, v, phone)
@@ -819,7 +856,7 @@ func _paint() -> void:
 
 func _paint_goal(v: Vector2, phone: bool) -> void:
 	var text := Words.t(_goal if _goal != "" else _case[0])
-	if text == "" and not _next.is_empty():
+	if text == "" and not _next.is_empty() and _guide.left > GO_NEAR:
 		text = "%s, %s" % [_next.text, _far(_guide.left)]
 	_goal_bottom = 0.0
 	if text == "":
@@ -853,9 +890,9 @@ func _guide_info() -> Dictionary:
 	var total := Words.f("до цели %s", [_far(_guide.left)])
 	if _guide.direct:
 		var local: Vector3 = cam.global_basis.inverse() * ((to as Vector3) - game.focus().global_position)
-		var here: bool = _guide.left < ARRIVE
+		var here: bool = _guide.left < (ARRIVE if _driving() else NEAR_FOOT)
 		var work := game.sys("work")
-		if here and work and work.busy(): # дальше ведут круг на земле и строка шага
+		if here and work and work.busy() or _at_first_taxi(): # дальше ведут круг на земле и строка шага
 			return {}
 		return {angle = atan2(local.x, -local.z), big = Words.t("Вы на месте") if here else _far(_guide.left),
 			small = Words.t("Цель рядом") if _guide.left < Guide.DIRECT else total, here = here}
@@ -867,6 +904,11 @@ func _guide_info() -> Dictionary:
 	if turn.dist <= 12.0:
 		big = Words.t({slight_left = "Левее", slight_right = "Правее", left = "Налево", right = "Направо", back = "Развернись"}[turn.kind])
 	return {angle = angle, big = big, small = total, here = false}
+
+
+## новый игрок у своего такси: говорит одна подсказка на E, плашка и метка поверх неё не нужны
+func _at_first_taxi() -> bool:
+	return not _next.is_empty() and _where() == _next.pos and _guide.left < ARRIVE
 
 
 static func _far(metres: float) -> String:
@@ -939,7 +981,7 @@ func _arrow(c: Vector2, r: float, angle: float, here := false) -> void:
 
 func _paint_marker(v: Vector2) -> void:
 	var cam := get_viewport().get_camera_3d()
-	if _where() == null or cam == null:
+	if _where() == null or cam == null or _at_first_taxi():
 		return
 	var target: Vector3 = _where()
 	var world := target + Vector3.UP * 4.5
@@ -1080,18 +1122,13 @@ func _paint_order(v: Vector2, phone: bool) -> void:
 	var taxi := game.sys("taxi")
 	var held := game.sys("phone")
 	var card_: Dictionary = taxi.card() if taxi and not (held and held.opened()) else {}
-	if card_.is_empty() or phone and _choosing(): # выбор ответа 5 с, заказ ждёт две минуты
+	if card_.is_empty() or phone and (_choosing() or picking()): # выбор ответа короткий, заказ подождёт
 		return
 	var fs := 12 if phone else 17
 	var width := 240.0 if phone else 330.0
 	var rows: Array = card_.lines.slice(0, 3) if phone else card_.lines # у телефона свои кнопки
 	var h := fs * 2.6 + rows.size() * fs * 1.45 + 14.0
 	var at := Vector2((v.x - width) / 2, 212.0 if _toast_left > 0.0 and _driving() else 170.0) if phone else Vector2(v.x - width - 20, v.y * 0.3)
-	var talk := game.sys("ride_talk")
-	if talk and talk.has_method("choice_rect"):
-		var choice: Rect2 = talk.choice_rect()
-		if choice.has_area(): # карточка под выбором ответа
-			at.y = maxf(at.y, choice.end.y + 8.0)
 	_box(Rect2(at, Vector2(width, h)))
 	_text(at + Vector2(14, fs * 1.9), card_.head, int(fs * 1.4), GREEN)
 	for i in rows.size():
@@ -1348,26 +1385,27 @@ func _paint_bottom(v: Vector2, phone: bool) -> void:
 	var invite: String = story.invite() if story and story.has_method("invite") else ""
 	var offered := invite != "" and _prompt.contains(invite) # строка внизу про то же, что и панель
 	if invite != "" and _busted <= 0.0:
-		bottom = _paint_invite(v, phone, invite, bottom, not phone and (_prompt == "" or offered))
+		bottom = _paint_invite(v, phone, invite, bottom)
 	if _prompt != "" and not offered and not phone and _busted <= 0.0: # под BUSTED подсказку прячем
 		var prompt_ := Words.t(_prompt)
 		var w := _font.get_string_size(prompt_, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		_box(Rect2((v.x - w) / 2 - 16, bottom - 34, w + 32, 34))
 		_text(Vector2(v.x / 2, bottom - 11), prompt_, 17, Color.WHITE, 0)
+		bottom -= 34.0
+	_pick_low = minf(_pick_low, bottom - 8.0) if picking() or _choosing() else bottom - 8.0
 
 
-## предложение миссии: крупная панель по центру внизу. yes: E сейчас свободна для «да»
-func _paint_invite(v: Vector2, phone: bool, text: String, bottom: float, yes: bool) -> float:
+## предложение миссии: крупная панель по центру внизу и кнопка согласия
+func _paint_invite(v: Vector2, phone: bool, text: String, bottom: float) -> float:
 	var size := 26
 	while size > 14 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > v.x * 0.7:
 		size -= 1
 	var w := maxf(_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, 160.0) + 48.0
-	var h := size + 28.0 + (30.0 if yes else 0.0)
+	var h := size + 58.0
 	var box := Rect2((v.x - w) / 2, bottom - h, w, h)
 	_box(box)
 	_text(Vector2(v.x / 2, box.position.y + size + 10.0), text, size, ACCENT, 0)
-	if yes:
-		_text(Vector2(v.x / 2, box.end.y - 14.0), Words.f("%s: да", [Keys.label("interact")]), 20, Color.WHITE, 0)
+	_text(Vector2(v.x / 2, box.end.y - 14.0), Words.f("%s: да", [Words.t(Keys.label("accept"))]), 20, Color.WHITE, 0)
 	return box.position.y - (8.0 if phone else 10.0)
 
 

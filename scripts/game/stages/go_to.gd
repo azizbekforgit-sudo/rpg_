@@ -84,6 +84,10 @@ func ask(pos: Vector3) -> Dictionary:
 			d = minf(d, Vector2(pos.x - at.x, pos.z - at.z).length())
 	if d > NEAR or story.excusing():
 		return {}
+	var first_car: Object = _cars.get_car("taxi") if _cars else null
+	var enter: Node = story.game.sys("enter") if story.game else null
+	if first_car and enter and enter.has_method("board") and not story.passed(_data.id): # новый игрок: садится анимацией, глава начинается за рулём
+		return {dist = d * 0.1, text = Words.t("сесть в такси"), call = enter.board.bind(first_car, story.begin.bind(_data.id))}
 	var who: Dictionary = _data.get("cast", {}).get(_who, {})
 	# расстояние честное: своя машина ближе кружка, значит E сажает в неё.
 	# Кроме запертого такси нового игрока: своей машины нет, а багажник не должен перебивать «Начать сюжет»
