@@ -20,6 +20,7 @@ var _dogs: Array = []
 var _unhit := Callable()
 var _prop: Node3D
 var _over := false
+var _ease := 0 ## с каждой попыткой легче: меньше собак, слабее укус, плов устойчивее
 var lost := {} ## реплика -> сколько потеряно: видно роботу и отладке
 
 
@@ -33,6 +34,7 @@ func run(ctx: Object) -> void:
 	_ctx = ctx
 	_rule = ctx.stage.cargo
 	_left = _rule.full
+	_ease = clampi(ctx.try_n - 1, 0, 2)
 	var taxi: Object = ctx.cars.get_car("taxi")
 	if taxi:
 		_was = taxi.linear_velocity
@@ -79,7 +81,7 @@ func step(dt: float) -> void:
 		return
 	var brake: float = a.z if taxi.speed > 0.5 else 0.0
 	_push = _push.lerp(Vector2(a.x, maxf(0.0, brake)), 1.0 - exp(-dt / SMOOTH))
-	_lose(spill(_rule, _push.x, _push.y) * dt, "on_spill")
+	_lose(spill(_rule, _push.x, _push.y) * (1.0 - 0.2 * _ease) * dt, "on_spill")
 	_step_dogs(taxi, dt)
 	_bars()
 
@@ -91,7 +93,7 @@ func _step_dogs(taxi: Object, dt: float) -> void:
 	var near_end: bool = not target.is_empty() and (target.pos * U.STUD).distance_to(taxi.global_position) < 30.0
 	_slow = _slow + dt if speed < rule.taxi_slower_than and not near_end and _time > 8.0 else 0.0
 	if _slow > 1.5 and _dogs.is_empty():
-		for i in int(rule.count):
+		for i in maxi(1, int(rule.count) - _ease):
 			var dog := Props.build("dog")
 			_ctx.story.add_child(dog)
 			var at: Vector3 = taxi.global_position + taxi.global_basis * Vector3((i - 1) * 3.0 + 5.0, 0, 13.0 + i)
@@ -117,7 +119,7 @@ func _step_dogs(taxi: Object, dt: float) -> void:
 	_bite -= dt
 	if close and speed < rule.taxi_slower_than and _bite <= 0.0:
 		_bite = rule.every
-		_lose(rule.bite, "on_bite")
+		_lose(rule.bite * (1.0 - 0.25 * _ease), "on_bite")
 
 
 func arrived() -> void:
