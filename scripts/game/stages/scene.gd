@@ -200,7 +200,9 @@ func _middle(but := "") -> Vector3:
 		if who != but:
 			sum += _marks[who]
 			n += 1
-	return sum / maxi(1, n)
+	if n == 0: # он один: смотрит на дорогу
+		return _marks.get(but, _zero.pos * U.STUD) - Basis(Vector3.UP, _zero.yaw).x * 3.0
+	return sum / n
 
 
 ## [вещь, кто]: в руке; [вещь, "taxi"]: на капоте; [вещь, x, z]: на земле.
@@ -296,7 +298,8 @@ func _plan(ids: Array) -> void:
 		_plan_board()
 	elif not ids.is_empty():
 		_wide(LAST, "", all, all, 1.0)
-		_shots[-1].cheer = true
+		if not stage.has("acts"): # сцена из ролика: на прощание никто не машет
+			_shots[-1].cheer = true
 		_shots[-1].a = _clear(mid + up, mid.lerp(_shots[-1].b, 0.8))
 	for shot: Dictionary in _shots: # стена или дерево подвинули камеру: лица всё равно в кадре
 		shot.fov = clampf(maxf(shot.fov, maxf(_need(shot.a, shot.look_a, shot.pts), _need(shot.b, shot.look_b, shot.get("pts_b", shot.pts)))), 30.0, FOV_MOST)
@@ -507,7 +510,10 @@ func _calm(id: int) -> void:
 func _talk(id: int) -> void:
 	var brain: Node = _ctx.game.sys("brain")
 	if brain:
-		brain.force(id, "Talk", {partner = {kind = "npc", id = id}, turn = 1000, lines = 9})
+		var talk := {partner = {kind = "npc", id = id}, turn = 1000, lines = 9}
+		brain.force(id, "Talk", talk)
+		talk.erase("kerb") # прохожий сошёл бы с дороги, человек сценки стоит на метке
+		_ctx.game.sys("people").stop(id)
 	else:
 		_ctx.game.sys("people").set_state(id, "Talk")
 
@@ -736,8 +742,7 @@ func cleanup() -> void:
 	if _film:
 		_film.cleanup()
 	_give_back()
-	for node: Node in _props: # пока договаривают, вещи ещё лежат
-		node.queue_free()
+	_ctx.story.keep_props(_props) # лежат, пока договаривают и пока игрок выбирает; потом их уберёт story.gd
 	_ctx.story.after_scene()
 
 

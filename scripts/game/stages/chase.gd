@@ -6,6 +6,8 @@ extends RefCounted
 const Logic := preload("res://scripts/game/drive_logic.gd")
 const Escape := preload("res://scripts/game/stages/escape.gd")
 const Drive := preload("res://scripts/game/stages/drive_to.gd")
+const Video := preload("res://scripts/game/stages/video.gd")
+const Pilot := preload("res://scripts/game/pilot.gd")
 const PROF_LEAVES := 60.0 ## с: профессор у drop уходит
 const NEAR := 90.0 ## studs: ближе красная едет в полную силу
 const FULL := 1.02 ## доля speed из данных в полную силу
@@ -121,6 +123,8 @@ func _finale() -> void:
 	_was_scale = Engine.time_scale
 	Engine.time_scale = _was_scale * 0.22
 	_end_at = Time.get_ticks_msec() + int(SLOW * 1000)
+	if red and not ResourceLoader.exists(Video.path_of("chapter_one")): # ролика нет: дальше всё там, где встала красная. С роликом место такое, как снято
+		_ctx.places.set_place("crash", _ctx.places.along(Pilot.load_graph(), red.global_position / U.STUD, red.global_rotation.y))
 	if red and taxi:
 		var way: Vector3 = red.global_position - taxi.global_position
 		way = Vector3(way.x, 0, way.z).normalized()

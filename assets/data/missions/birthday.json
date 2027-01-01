@@ -126,7 +126,8 @@
     }
    ],
    "next": "cakes",
-   "price": 20000
+   "price": 20000,
+   "goods": "flowers"
   },
   {
    "id": "cakes",
@@ -177,7 +178,8 @@
     }
    ],
    "next": "gifts",
-   "price": 60000
+   "price": 60000,
+   "goods": "cakes"
   },
   {
    "id": "gifts",
@@ -227,7 +229,8 @@
     }
    ],
    "next": "radio",
-   "price": 40000
+   "price": 40000,
+   "goods": "gifts"
   },
   {
    "id": "radio",

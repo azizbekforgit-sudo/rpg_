@@ -21,6 +21,10 @@ const BURN := 1.5 ## м: ближе жжёт
 const HEAT := 7.0 ## здоровья в секунду
 const TAKE := 2.2
 const DROP := 4.0
+const HELPER := "komil"
+const BY_HELPER := 3.0 ## огня в секунду: Комил помогает, но не тушит за игрока
+const CALL := 3.5 ## с между криками из дома
+const CRIES := [["Yordam bering! Kxe-kxe!", "Помогите! Кхе-кхе!"], ["Tutun! Nafas ololmayapman!", "Дым! Дышать нечем!"], ["Biz shu yerdamiz!", "Мы здесь!"]]
 
 var _ctx: Object
 var _home := {}
@@ -37,6 +41,9 @@ var _jet: MultiMeshInstance3D
 var _tool: Node3D
 var _phase := 0.0
 var _told := ""
+var _jet2: MultiMeshInstance3D ## струя Комила
+var _call := 0.0 ## с до следующего крика
+var _won := false
 var _over := false
 var _spots := {} ## кто -> метры
 
@@ -53,8 +60,8 @@ func run(ctx: Object) -> void:
 	_left = ctx.stage.time
 	if ctx.try_n > 1 or ctx.cars.get_car("taxi") == null or not ctx.cars.player_in_taxi():
 		ctx.cars.ready_taxi(ctx, ctx.places.offset(zero, ctx.story.lane_of(ctx.stage.place), 4.0))
-	if ctx.stage.has("passenger") and not ctx.crew.seated(ctx.stage.passenger): # игру продолжили с этого этапа
-		ctx.crew.seat(ctx.stage.passenger, ctx.cars.get_car("taxi"))
+	_step_out()
+	ctx.story.fire_taken()
 	for i in 8:
 		var node := Props.fire(0.45 if i < 4 else 0.38)
 		ctx.story.add_child(node)
@@ -68,6 +75,8 @@ func run(ctx: Object) -> void:
 	_cat.global_position = _at(CAT)
 	_jet = _make_jet()
 	ctx.story.add_child(_jet)
+	_jet2 = _make_jet()
+	ctx.story.add_child(_jet2)
 	_tool = Props.build("extinguisher")
 	_tool.visible = false
 	ctx.story.add_child(_tool)
@@ -77,6 +86,70 @@ func run(ctx: Object) -> void:
 	var traffic: Node = ctx.game.sys("traffic")
 	if traffic:
 		traffic.quiet(_garden, 60.0, 600.0)
+
+
+## Комил-ака выходит из машины и встаёт с рукавом перед домом
+func _step_out() -> void:
+	var people: Node = _ctx.game.sys("people")
+	var taxi: Object = _ctx.cars.get_car("taxi")
+	if taxi == null:
+		return
+	if not _ctx.crew.npc_id(HELPER): # игру продолжили с этого этапа
+		_ctx.crew.seat(HELPER, taxi)
+	var id: int = _ctx.crew.npc_id(HELPER)
+	if id == 0:
+		return
+	if _ctx.crew.seated(HELPER):
+		people.unseat(id, taxi.to_global(Vector3(taxi.half.x + 0.8, -taxi.height, 0)))
+	people.move_to(id, [_at(Vector3(-6.5, 0.1, -12.0))], 4.0)
+
+
+func _helper(outs: Array, dt: float) -> void:
+	_jet2.visible = false
+	var people: Node = _ctx.game.sys("people")
+	var id: int = _ctx.crew.npc_id(HELPER)
+	if id == 0 or people.moving(id):
+		return
+	var npc: Variant = people.get_npc(id)
+	if outs.is_empty(): # снаружи потушено: встречает людей в саду
+		if npc.pos.distance_to(_garden) > 6.0:
+			people.move_to(id, [_at(Vector3(-6.5, 0.1, -9.0)), _garden + Vector3(1.5, 0, 1.5)], 4.0)
+		elif npc.anim == "":
+			people.face(id, _at(Vector3(0, 0, -H.z / 2)))
+			people.play(id, "wave")
+		return
+	var f := _nearest(outs, npc.pos)
+	people.face(id, f.node.global_position)
+	if npc.shown_anim(people.now()) == "":
+		people.play(id, "pull")
+	_jet2.visible = true
+	_spray(_jet2, npc.pos + Vector3.UP * 1.2, f.node.global_position, 0.08)
+	_douse(f, BY_HELPER * dt, npc.pos)
+
+
+## люди в доме кашляют и зовут, пока за ними не пришли
+func _cries(dt: float) -> void:
+	_call -= dt
+	if _call > 0.0:
+		return
+	_call = CALL
+	var people: Node = _ctx.game.sys("people")
+	var inside := WHO.filter(func(who: String) -> bool: return who not in _saved and who not in _follow and _ctx.crew.npc_id(who) != 0)
+	for who: String in inside:
+		people.play(_ctx.crew.npc_id(who), "wave")
+	if not inside.is_empty():
+		var cry: Array = CRIES.pick_random()
+		people.tell(_ctx.crew.npc_id(inside.pick_random()), cry[0], cry[1])
+
+
+func _douse(f: Dictionary, amount: float, from: Vector3) -> void:
+	f.left -= amount
+	f.node.scale = Vector3.ONE * clampf(f.left / 100.0, 0.25, 1.0)
+	if f.left <= 0.0:
+		f.node.queue_free()
+		var sounds: Node = _ctx.game.sys("sounds")
+		if sounds and sounds.has_method("play"):
+			sounds.play("step", from, 0.0)
 
 
 func _make_jet() -> MultiMeshInstance3D:
@@ -102,14 +175,14 @@ func _make_jet() -> MultiMeshInstance3D:
 	return node
 
 
-func _spray(from: Vector3, to: Vector3, wide: float) -> void:
-	_jet.visible = true
-	var n := _jet.multimesh.instance_count
+func _spray(jet: MultiMeshInstance3D, from: Vector3, to: Vector3, wide: float) -> void:
+	jet.visible = true
+	var n := jet.multimesh.instance_count
 	for i in n:
 		var k := fposmod(float(i) / n + _phase * 1.6, 1.0)
 		var at := from.lerp(to, k) + Vector3.UP * sin(k * PI) * from.distance_to(to) * 0.12
 		at += Vector3(sin(i * 7.1), cos(i * 5.3), sin(i * 3.7)) * wide * k
-		_jet.multimesh.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (0.6 + k * 1.6 * wide * 4.0)), at))
+		jet.multimesh.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (0.6 + k * 1.6 * wide * 4.0)), at))
 
 
 func _alive(out: bool) -> Array:
@@ -168,14 +241,12 @@ func step(dt: float) -> void:
 			f = _nearest(ins, me)
 			from = _tool.global_position + Vector3.UP * 0.3
 		if not f.is_empty() and f.node.global_position.distance_to(from) < (CANNON if inside else HAND):
-			_spray(from, f.node.global_position, 0.12 if inside else 0.05)
-			f.left -= (BY_CANNON if inside else BY_HAND) * dt
-			f.node.scale = Vector3.ONE * clampf(f.left / 100.0, 0.25, 1.0)
-			if f.left <= 0.0:
-				f.node.queue_free()
-				var sounds: Node = _ctx.game.sys("sounds")
-				if sounds and sounds.has_method("play"):
-					sounds.play("step", from, 0.0)
+			_spray(_jet, from, f.node.global_position, 0.12 if inside else 0.05)
+			_douse(f, (BY_CANNON if inside else BY_HAND) * dt, from)
+	_helper(_alive(true), dt)
+	_cries(dt)
+	outs = _alive(true)
+	ins = _alive(false)
 	_burn(player, inside, dt)
 	_people(player, inside)
 	_words(outs, ins, inside, phone, me)
@@ -184,6 +255,7 @@ func step(dt: float) -> void:
 		hud.info(Words.f("Время %d:%02d · огонь %d · вывел %d из 4", [int(_left) / 60, int(_left) % 60, outs.size() + ins.size(), _saved.size() + int(_cat_done)]))
 	if outs.is_empty() and ins.is_empty() and _saved.size() == WHO.size() and _cat_done:
 		_over = true
+		_won = true
 		_ctx.done()
 
 
@@ -278,7 +350,10 @@ func _words(outs: Array, ins: Array, inside: bool, phone: bool, me: Vector3) -> 
 		if who not in _saved and who not in _follow:
 			_ctx.goal(Words.keys(Words.t("Выведи людей: {take} рядом с человеком"), phone), _spots[who])
 			return
-	_ctx.goal("Остался кот!", _at(CAT))
+	if _cat_done:
+		_ctx.goal(Words.t("Все спасены"), _garden)
+	else:
+		_ctx.goal("Остался кот!", _at(CAT))
 
 
 func map_marks() -> Array:
@@ -338,9 +413,12 @@ func cleanup() -> void:
 	for f: Dictionary in _fires:
 		if is_instance_valid(f.node):
 			f.node.queue_free()
-	for node: Node in [_cat, _jet, _tool]:
+	for node: Node in [_cat, _jet, _jet2, _tool]:
 		if is_instance_valid(node):
 			node.queue_free()
+	_ctx.story.fire_taken(_won)
+	if not _won: # повтор: дом снова горит до начала этапа
+		_ctx.story._rest_home()
 	for who: String in WHO:
 		if who != "zulfiya" or not _over:
 			_ctx.crew.remove(who)

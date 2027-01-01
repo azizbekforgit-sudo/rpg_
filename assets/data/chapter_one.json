@@ -52,6 +52,10 @@
    "name": "Рация полиции",
    "uz": "Politsiya",
    "look": "голос, человека нет"
+  },
+  "hero": {
+   "name": "Вы",
+   "look": "Hero"
   }
  },
  "places": {
@@ -153,7 +157,33 @@
     25.15,
     30.6
    ],
-   "next": "drive"
+   "next": "drive",
+   "acted": {
+    "actors": {
+     "aziz": [
+      16,
+      0
+     ],
+     "hero": [
+      15,
+      7
+     ],
+     "scarf_1": [
+      20,
+      -20
+     ]
+    },
+    "enter": {
+     "hero": [
+      14.5,
+      16
+     ]
+    },
+    "board": [
+     "aziz",
+     "hero"
+    ]
+   }
   },
   {
    "id": "drive",
@@ -207,7 +237,10 @@
     3.2,
     9.1
    ],
-   "next": "ambush"
+   "next": "ambush",
+   "spoken": true,
+   "later": "Через несколько минут…",
+   "later_uz": "Bir necha daqiqadan keyin…"
   },
   {
    "id": "ambush",
@@ -303,7 +336,39 @@
    "gone": [
     "black_1",
     "black_2"
-   ]
+   ],
+   "acted": {
+    "actors": {
+     "aziz": [
+      16,
+      2
+     ],
+     "hero": [
+      15,
+      -5
+     ],
+     "soya": [
+      21,
+      -3
+     ]
+    },
+    "enter": {
+     "soya": [
+      22,
+      -26
+     ]
+    },
+    "cars": {
+     "taxi": [
+      6.25,
+      0
+     ],
+     "red": [
+      6.25,
+      -38
+     ]
+    }
+   }
   },
   {
    "id": "chase",
@@ -3867,7 +3932,54 @@
    "next": "fight",
    "gone": [
     "aziz"
-   ]
+   ],
+   "later": "Минуту спустя…",
+   "later_uz": "Bir daqiqadan so'ng…",
+   "acted": {
+    "actors": {
+     "soya": [
+      -5,
+      5
+     ],
+     "scarf_1": [
+      -8,
+      9
+     ],
+     "scarf_2": [
+      -1,
+      10
+     ],
+     "scarf_3": [
+      -11,
+      4
+     ],
+     "hero": [
+      -8,
+      18
+     ]
+    },
+    "enter": {
+     "scarf_1": [
+      -18,
+      2
+     ],
+     "scarf_2": [
+      8,
+      -10
+     ]
+    },
+    "cars": {
+     "taxi": [
+      3,
+      30
+     ],
+     "red": [
+      2,
+      0
+     ]
+    },
+    "smoke": "red"
+   }
   },
   {
    "id": "fight",
@@ -3937,7 +4049,26 @@
    "next": "police",
    "gone": [
     "red"
-   ]
+   ],
+   "acted": {
+    "actors": {
+     "hero": [
+      -6,
+      14
+     ]
+    },
+    "cars": {
+     "taxi": [
+      3,
+      30
+     ],
+     "red": [
+      2,
+      0
+     ]
+    },
+    "smoke": "red"
+   }
   },
   {
    "id": "police",
@@ -4034,7 +4165,28 @@
     26.9,
     28.5
    ],
-   "next": "done"
+   "next": "done",
+   "acted": {
+    "actors": {
+     "karim": [
+      17.2,
+      0
+     ],
+     "hero": [
+      14,
+      2
+     ]
+    },
+    "phone": [
+     "boss"
+    ],
+    "cars": {
+     "taxi": [
+      6.5,
+      0
+     ]
+    }
+   }
   }
  ],
  "lines": {
@@ -4060,7 +4212,8 @@
    "who": "aziz",
    "text": "Такси! Эй, такси!",
    "uz": "Taksi! Hoy, taksi!",
-   "voice": "Intro_4.mp3"
+   "voice": "Intro_4.mp3",
+   "gesture": "wave"
   },
   "Intro_5": {
    "who": "aziz",
@@ -4150,7 +4303,8 @@
    "who": "aziz",
    "text": "Страница! Он украл страницу!",
    "uz": "Varaq! Varaqni olib qochdi!",
-   "voice": "Snatch_4.mp3"
+   "voice": "Snatch_4.mp3",
+   "gesture": "wave"
   },
   "Snatch_5": {
    "who": "aziz",
@@ -4183,7 +4337,8 @@
    "who": "soya",
    "text": "Эй, парни! Хватайте этого водителя!",
    "uz": "Hoy, yigitlar! Ushlanglar anavi haydovchini!",
-   "voice": "Crash_2.mp3"
+   "voice": "Crash_2.mp3",
+   "gesture": "wave"
   },
   "Crash_3": {
    "who": "player",
@@ -4234,7 +4389,8 @@
    "who": "karim",
    "text": "Привёз всё-таки! Иди сюда, иди, сынок.",
    "uz": "Olib kelibsan-ku! Kel, kela qol, bolam.",
-   "voice": "Ending_1.mp3"
+   "voice": "Ending_1.mp3",
+   "gesture": "wave"
   },
   "Ending_2": {
    "who": "player",

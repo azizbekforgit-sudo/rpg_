@@ -2,7 +2,9 @@ extends RefCounted
 ## Этап page: золотистый лист там, где упал последний. Подошёл ближе 6: взял. Старое: Stages/pickup.
 
 const Fight := preload("res://scripts/game/stages/fight.gd")
-const TAKE := 6.0
+const TAKE := 3.5
+const LIES := 14.0 ## studs: упал у самых ног, лист отнесло ветром на столько: его видно, к нему подходят
+const BEND := 0.8 ## с: наклонился и взял
 const BACK := 10.0 ## при повторе игрок в стольких studs от листа
 const BODIES := ["soya", "scarf_1", "scarf_2", "scarf_3"]
 
@@ -11,6 +13,7 @@ var _at := Vector3.ZERO ## studs
 var _sheet: Node3D
 var _since := 0.0
 var _taken := false
+var _bend := 0.0
 
 
 static func spot(ctx: Object) -> Vector3:
@@ -42,6 +45,14 @@ func prepare(ctx: Object) -> void:
 func run(ctx: Object) -> void:
 	_ctx = ctx
 	_at = spot(ctx)
+	var hero: Node3D = ctx.game.sys("player")
+	if hero:
+		var me: Vector3 = hero.global_position / U.STUD
+		if Vector2(me.x - _at.x, me.z - _at.z).length() < LIES:
+			var to: Vector3 = Fight.zero_of(ctx).pos - me # к середине дороги: там точно не стена
+			to = Vector3(to.x, 0, to.z)
+			_at = Vector3(me.x, _at.y, me.z) + (to.normalized() if to.length() > 3.0 else Vector3.BACK) * LIES
+			ctx.places.set_place("page", {pos = _at, yaw = 0.0})
 	var sheet := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(1.6, 0.1, 2.2) * U.STUD
@@ -65,8 +76,13 @@ func run(ctx: Object) -> void:
 
 
 func step(dt: float) -> void:
+	if _taken:
+		_bend -= dt
+		if _bend <= 0.0:
+			_ctx.done()
+		return
 	_since += dt
-	if _since < 0.1 or _taken:
+	if _since < 0.1:
 		return
 	_since = 0.0
 	var player: Node3D = _ctx.game.sys("player")
@@ -75,10 +91,15 @@ func step(dt: float) -> void:
 	var away: Vector3 = player.global_position / U.STUD - _at
 	if Vector2(away.x, away.z).length() <= TAKE and absf(away.y) <= 8.0:
 		_taken = true
-		_ctx.done()
+		_bend = BEND
+		if player.has_method("show_pose"):
+			player.show_pose("arrange")
 
 
 func cleanup() -> void:
+	var player: Node = _ctx.game.sys("player")
+	if _taken and player and player.has_method("stop_pose"):
+		player.stop_pose()
 	if _sheet:
 		_sheet.queue_free()
 		_sheet = null

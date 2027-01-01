@@ -15,6 +15,8 @@ const BUST_DIST := 9.0 ## м
 const BUST_TIME := 5.0
 const FAR := 170.0 ## м: дальше и не видно: эту машину переставим, пока идут волны (до reinforce_until)
 const NEAR_EVERY := 3.0 ## с между поисками отставшей
+const LEAVE := 50.0 ## studs/с: уезжают спокойно
+const LEAVE_FAR := 300.0 ## м
 const MOVE_GAP := 8.0 ## с: одну и ту же машину не чаще
 
 var _ctx: Object
@@ -27,6 +29,7 @@ var _wave := -1
 var _say_at := 0
 var _names: Array = []
 var _look_at := 0.0
+var _won := false ## звёзды погасли: патрули уезжают, а не пропадают
 var _moved := {} ## машина -> когда переставили
 
 
@@ -147,6 +150,7 @@ func step(dt: float) -> void:
 	var wanted: Node = _ctx.game.sys("wanted")
 	if wanted == null or wanted.stars == 0:
 		_over = true
+		_won = true
 		_ctx.say(_ctx.stage.lines_end)
 		_ctx.done()
 		return
@@ -215,12 +219,52 @@ func map_marks() -> Array:
 
 func cleanup() -> void:
 	Escape.no_bars(_ctx)
-	if _pilot:
+	if _won and _pilot:
+		_see_off()
+	elif _pilot:
 		_pilot.clear()
 		_pilot.queue_free()
-		_pilot = null
-	for n: String in _names:
-		_ctx.cars.remove(n)
+		for n: String in _names:
+			_ctx.cars.remove(n)
+	_pilot = null
 	var wanted: Node = _ctx.game.sys("wanted")
 	if wanted:
 		wanted.story({}, Vector3.ZERO)
+
+
+## мигалки гаснут, патрули едут прочь от игрока и пропадают, когда их не видно
+func _see_off() -> void:
+	var from: Vector3 = _ctx.game.focus().global_position
+	for n: String in _names:
+		var car: Object = _ctx.cars.get_car(n)
+		if car == null:
+			continue
+		car.extras.set_siren(false)
+		var away: Vector3 = car.global_position - from
+		away = Vector3(away.x, 0, away.z).normalized() if away.length() > 2.0 else car.global_basis.z
+		_pilot.police(n, LEAVE, (car.global_position + away * LEAVE_FAR) / U.STUD, false)
+	_pilot.reparent(_ctx.cars) # уберут машины главы, уйдёт и он
+	_fade(_ctx.story, _ctx.cars, _pilot, _names)
+
+
+static func _fade(story: Variant, cars: Variant, pilot: Variant, names: Array) -> void:
+	if not is_instance_valid(pilot) or not is_instance_valid(story):
+		return
+	var left := []
+	if is_instance_valid(cars) and story.game.focus():
+		var me: Vector3 = story.game.focus().global_position
+		for n: String in names:
+			var car: Object = cars.get_car(n)
+			if car == null:
+				continue
+			var far: float = car.global_position.distance_to(me)
+			if far > FAR or far > 40.0 and not pilot.seen(car.global_position / U.STUD):
+				pilot.drop(n)
+				cars.remove(n)
+			else:
+				left.append(n)
+	if left.is_empty() or not story.is_inside_tree():
+		pilot.clear()
+		pilot.queue_free()
+		return
+	story.get_tree().create_timer(1.0).timeout.connect(_fade.bind(story, cars, pilot, left))

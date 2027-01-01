@@ -30,6 +30,7 @@ var _go := false
 var _over := false
 var _event := false
 var _near := 0.0
+var _helped := false ## остановился у Лолы
 var _behind := 0.0 ## studs до линии ворот в прошлый раз: меньше нуля - ещё не доехал
 var _gate: Node3D
 var _since := 0.0
@@ -262,6 +263,7 @@ func step(dt: float) -> void:
 			_near = _near + passed if away < rule.within + 14.0 and taxi.linear_velocity.length() / U.STUD < rule.slower_than else 0.0
 			if _near > 1.2: # именно остановился, а не ткнулся рядом в столб
 				_over = true
+				_helped = true
 				_ctx.done(_ctx.stage.help)
 				return
 	_ctx.goal(text, marker)
@@ -355,7 +357,8 @@ func cleanup() -> void:
 	if _gate:
 		_gate.queue_free()
 	_ctx.cars.hold("taxi", false)
-	_ctx.cars.remove("police_1")
+	if not _helped: # помогает Лоле: патруль на месте, от него и уезжают
+		_ctx.cars.remove("police_1")
 	var hud: Node = _ctx.game.sys("hud")
 	if hud:
 		hud.goal("")

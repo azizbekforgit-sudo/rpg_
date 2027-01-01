@@ -121,7 +121,7 @@ func run(ctx: Object) -> void:
 			extra.run(ctx)
 			_extras.append(extra)
 	ctx.goal(ctx.text("goal"), null)
-	if ctx.stage.has("lines"):
+	if ctx.stage.has("lines") and (ctx.try_n == 1 or ctx.stage.get("hear", false)): # на повторе ту же речь не слушаем, кроме подсказок радио
 		ctx.say(ctx.stage.lines)
 	_talk = maxf(0.0, ctx.story._speech_free - ctx.story._speech_now) # и то, что не договорили в сценке
 
