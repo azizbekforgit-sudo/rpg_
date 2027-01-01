@@ -30,6 +30,9 @@ const HIT_COST := 0.2 ## доля платы за каждого мирного
 const BUSTED_COST := 0.2 ## доля платы, если во время задачи оштрафовали
 const LEAST := 0.2 ## меньше этой доли плата не падает
 const CAR_GONE := 70.0 ## м: ненужная машина исчезает дальше этого
+const KEEP_NEAR := 80.0 ## м: сделанное руками лежит, пока герой ближе
+const REVIVE_IN := 60.0 ## с: после больницы следующий вызов не раньше
+const YARD := 60.0 ## м от начальника: машина дальше осталась там, где героя уложили
 const VOICE_REACH := 45.0 ## м
 const BOSS_NEAR := 25.0 ## м: начальник говорит сам, дальше по рации
 # ==============================
@@ -71,6 +74,9 @@ var _broken := 0.0
 var _siren_on := false ## в прошлый шаг шла задача
 var _siren_due := false ## включить сирену, когда герой сядет
 var _late: Array = [] ## машины, которые уберутся, когда герой уедет
+var _things: Array = [] ## [узел, id задачи]: сделанное, лежит рядом с героем
+var _revive := false ## уложили на задаче: машину вернуть во двор
+var _wrong: Car ## чужая машина, о которой уже сказали
 var _voice: AudioStreamPlayer3D
 var _speaker: AudioStreamPlayer
 
@@ -450,6 +456,13 @@ func give(task_id := "", variant := "") -> bool:
 		_next = AGAIN_IN * 4.0 # задач ещё нет: смена не ломается
 		return false
 	_skip = ""
+	if _revive:
+		_revive = false
+		var c := car()
+		if c and not in_car() and c.global_position.distance_to(at(job, jobs[job].get("boss", {}).get("at", [0, 0, 6]))) > YARD:
+			leave_car(c)
+			_car = null
+			_give_car()
 	var one := variant if variant != "" else _variant(row)
 	if boss_near():
 		tell(["brief_" + task_id], false)
@@ -522,7 +535,18 @@ func _walled(v: Dictionary) -> bool:
 	return false
 
 
+## вещь остаётся лежать после задачи
+func linger(node: Node3D, task_id: String) -> void:
+	node.reparent(self)
+	_things.append([node, task_id])
+
+
 func _begin(row: Dictionary, variant: String) -> bool:
+	for one: Array in _things.duplicate(): # та же задача заново: старое мешало бы
+		if one[1] == row.get("id"):
+			if is_instance_valid(one[0]):
+				one[0].queue_free()
+			_things.erase(one)
 	waiting = {}
 	line_goal = ["", -1, -1]
 	_cut = 0.0
@@ -569,7 +593,8 @@ func task_over(t: WorkTask, ok: bool, k: float, note: String) -> void:
 		var row := _task_row(id)
 		(_state.bags.get_or_add(job, {}) as Dictionary).get_or_add(row.get("id", id), [])
 		tell([note], true)
-		_next = AGAIN_IN
+		_next = REVIVE_IN if note == "down" else AGAIN_IN
+		_revive = _revive or note == "down"
 	_store()
 	task_ended.emit(job, id, ok)
 
@@ -703,6 +728,7 @@ func tick(dt: float) -> void:
 	if task:
 		task.tick(dt)
 	elif not waiting.is_empty():
+		_say_wrong_car()
 		if in_car() or car() == null and _broken <= 0.0:
 			_begin(_task_row(waiting.id), waiting.variant)
 	elif _next >= 0.0 and not _other_work():
@@ -710,6 +736,19 @@ func tick(dt: float) -> void:
 		if _next < 0.0:
 			_next = -1.0
 			give()
+
+
+## ждём в служебной, а герой сел в другую: говорим один раз на машину
+func _say_wrong_car() -> void:
+	var enter := game.sys("enter")
+	var c: Variant = enter.car_of_player() if enter else null
+	if c == null or c == _car:
+		_wrong = null
+	elif c != _wrong:
+		_wrong = c
+		var hud := game.sys("hud")
+		if hud:
+			hud.toast(W.t("Это не служебная машина"), 5.0)
 
 
 ## метка миссий, такси и работы в hud одна: держим свою, пока идёт задача
@@ -755,6 +794,12 @@ func marks() -> Array:
 
 func _sweep() -> void:
 	var me := game.focus()
+	for one: Array in _things.duplicate():
+		if not is_instance_valid(one[0]):
+			_things.erase(one)
+		elif me and me.global_position.distance_to(one[0].global_position) > KEEP_NEAR:
+			one[0].queue_free()
+			_things.erase(one)
 	var enter := game.sys("enter")
 	for c: Variant in _late.duplicate():
 		if not is_instance_valid(c):

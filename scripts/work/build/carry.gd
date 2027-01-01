@@ -32,7 +32,7 @@ func begin() -> void:
 	total = int(data.get("n", 8))
 	item = str(data.get("item", "cement"))
 	truck = _truck()
-	var pallet := own(site.prop("pallet")) as Node3D
+	var pallet := stays(site.prop("pallet")) as Node3D
 	pallet.global_transform = Transform3D(site.xf(where).basis, at("carry_to"))
 	ramp = TruckRamp.new()
 	ramp.game = game
@@ -64,10 +64,10 @@ func _mate_load() -> void:
 	var deep := ceilf(total / 4.0) * float(DEEP[item]) + 0.3
 	if 3.6 - deep - float(DEEP[item]) < TruckRamp.FRONT:
 		return
-	var pallet := own(site.prop("pallet")) as Node3D
+	var pallet := stays(site.prop("pallet")) as Node3D
 	pallet.global_transform = Transform3D(site.xf(where).basis, at(MATE_TO))
 	for k in MATE:
-		var pile := own(site.prop(item)) as Node3D
+		var pile := stays(site.prop(item)) as Node3D
 		pile.global_transform = pallet.global_transform * _on_pallet(k) # складывает снизу вверх
 		pile.visible = false
 		_hers.append({bed = _load(k, MATE, deep), pile = pile, what = item, state = 0})
@@ -206,7 +206,7 @@ func _take() -> void:
 func _put() -> void:
 	put_away()
 	for i in in_hand:
-		var one := own(site.prop(item)) as Node3D
+		var one := stays(site.prop(item)) as Node3D
 		var k := done + i
 		one.global_transform = Transform3D(site.xf(where).basis, at("carry_to")) * _on_pallet(k)
 	var was := done

@@ -1,6 +1,7 @@
 extends Node
 ## Панель смены слева сверху: значок, цель, счётчик, время, «Отказаться». Рисует hud.gd своими кистями: зовёт paint.
 ## Отказ: палец по кнопке; на ПК та же клавиша, что отказ от заказа такси (taxi_no), держать 1 с.
+## Задачи нет: та же кнопка уводит со смены, откуда угодно.
 
 const Words := preload("res://scripts/game/words.gd")
 const W := preload("res://scripts/work/work_words.gd")
@@ -22,7 +23,7 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
-	if game == null or work == null or not work.busy():
+	if game == null or work == null or work.job == "":
 		_held = 0.0
 		return
 	var state := game.sys("state")
@@ -31,7 +32,7 @@ func _process(dt: float) -> void:
 		_held += dt
 		if _held >= HOLD:
 			_held = -1.0 # до отпускания второй раз не сработает
-			work.refuse()
+			_no()
 	elif not on:
 		_held = 0.0
 
@@ -43,7 +44,14 @@ func _input(event: InputEvent) -> void:
 	var state := game.sys("state")
 	if hud and hud.visible and (state == null or state.playing()) and _button.grow(6.0).has_point(event.position / hud.scale.x):
 		get_viewport().set_input_as_handled()
+		_no()
+
+
+func _no() -> void:
+	if work.busy():
 		work.refuse()
+	else:
+		work.end_shift()
 
 
 ## строка задачи со счётчиком
@@ -111,8 +119,10 @@ func paint(hud: CanvasLayer, v: Vector2, phone: bool, top: float) -> float:
 		var t := time_text(work.clock_left)
 		hud._box(Rect2(x, y, 78, fs + 12))
 		hud._text(Vector2(x + 39, y + fs + 3), t, fs + 2, hud.RED if work.clock_left < 15.0 else Color.WHITE, 0)
-	if work.busy():
+	if work.job != "":
 		var no := W.t("Отказаться") if phone else W.f("%s держать: отказаться", [Keys.label("taxi_no")])
+		if not work.busy():
+			no = W.t("Уйти со смены") if phone else W.f("%s держать: уйти со смены", [Keys.label("taxi_no")])
 		var small := fs - 3
 		var w: float = hud._font.get_string_size(no, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + 20.0
 		var nx := x + (86.0 if work.clock_left > 0.0 else 0.0)
@@ -126,8 +136,6 @@ func paint(hud: CanvasLayer, v: Vector2, phone: bool, top: float) -> float:
 		hud._text(_button.position + Vector2(10, fs + 1 if phone else 15), no, small, hud.DIM)
 		if not phone:
 			return y + fs + 14.0 if work.clock_left > 0.0 else y - 4.0
-	elif work.clock_left <= 0.0:
-		return y - 4.0
 	return y + fs + 14.0
 
 

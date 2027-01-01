@@ -361,12 +361,16 @@ func _give(npc: int) -> void:
 	led = 0
 	_hero_arms({})
 	held[npc].merge({state = "desk", time = 0.0}, true)
-	delivered.emit(npc)
+	if game.testing: # проверки не ждут, пока дежурный уведёт
+		delivered.emit(npc)
 
 
+## дежурный уводит за внутреннюю дверь в наручниках; задача кончается, когда увели
 func _to_inner(npc: int, n: Variant, h: Dictionary, dt: float) -> void:
 	if _go(n, task.station("inner"), PACE, dt) or h.time > 8.0:
 		_gone(npc)
+		if not game.testing:
+			delivered.emit(npc)
 
 
 func _gone(npc: int) -> void:

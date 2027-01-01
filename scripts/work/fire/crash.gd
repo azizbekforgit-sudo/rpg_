@@ -78,8 +78,9 @@ func play(dt: float) -> void:
 			var left: Array = water.alive()
 			if left.is_empty():
 				_car.ask_smoke(0)
-				if npc(_man) != null:
-					game.sys("people").set_state(_man, "Walk")
+				var wanted := game.sys("wanted")
+				if npc(_man) != null and wanted: # лежит и ждёт скорую, а не уходит пешком
+					wanted.call_service("103", npc(_man).pos)
 				work.say(str(_man), "crash_thanks")
 				thanks([], 0.85 if _big else 1.0)
 			else:

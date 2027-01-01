@@ -19,7 +19,7 @@ func begin() -> void:
 	_low = spot(data.at)
 	_build(str(data.get("prop", "")))
 	_cat = Props.build("cat")
-	own(_cat)
+	stays(_cat)
 	_cat.global_position = _high
 	_kid = put("girl" if data.get("girl", false) else "boy", _low, _high)
 	on_ground(_kid)
@@ -116,7 +116,7 @@ func _give() -> void:
 		add_child(_cat)
 	if not is_instance_valid(_cat): # взял в руки другое, и кот пропал
 		_cat = Props.build("cat")
-		own(_cat)
+		stays(_cat)
 	var n: Variant = npc(_kid)
 	_cat.global_position = (n.pos if n != null else _low) + Vector3(0.5, 0, 0)
 	work.say(str(_kid), "cat_thanks")

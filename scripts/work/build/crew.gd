@@ -202,6 +202,11 @@ func _home() -> void:
 		people.unseat(crew[i].id, work.ground(van.global_transform * Vector3((van.half.x + 0.9) * (1.0 if i % 2 else -1.0), 0, -0.8 + (i / 2) * 1.4)))
 	if not late:
 		work.say("worker", "crew_end")
+	var ids: Array = crew.map(func(c: Dictionary) -> int: return c.id)
+	for id: int in ids: # остаются на стройке работать, а не расходятся по городу
+		free_npc(id)
+	site.hire(where, ids)
+	crew.clear()
 	site.add(where)
 	finish(LATE if late else 1.0)
 

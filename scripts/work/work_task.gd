@@ -40,6 +40,7 @@ var _limit := LIMIT
 var _time := 0.0 ## с в этом шаге
 var _warned := false
 var _nodes: Array = []
+var _stays: Array = [] ## сделанное руками: не исчезает на глазах
 var _npcs := {} ## id -> {model, opts, pos, still}
 var _cars := {} ## Car -> {pos, still}
 var _second := 0.0
@@ -237,6 +238,14 @@ func own(node: Node) -> Node:
 	return node
 
 
+## своя вещь, которая после задачи остаётся, пока герой рядом
+func stays(node: Node) -> Node:
+	own(node)
+	if node != null and node not in _stays:
+		_stays.append(node)
+	return node
+
+
 func own_npc(npc: int) -> int:
 	var people := game.sys("people") if game else null
 	var n: Variant = people.get_npc(npc) if people else null
@@ -324,10 +333,17 @@ func clean() -> void:
 	var hands: Node = game.sys("things").get("hands") if game and game.sys("things") else null
 	if hands and is_instance_valid(hands.held) and hands.held in _nodes:
 		hands.drop()
+	var me := game.focus() if game else null
 	for node: Variant in _nodes:
-		if is_instance_valid(node):
+		if not is_instance_valid(node):
+			continue
+		if node in _stays and node is Node3D and me != null and node.is_inside_tree() and not game.testing and node.visible \
+				and me.global_position.distance_to(node.global_position) < Work.KEEP_NEAR:
+			work.linger(node, id)
+		else:
 			node.queue_free()
 	_nodes.clear()
+	_stays.clear()
 	for npc: int in _npcs.keys():
 		_leave_npc(npc)
 	_npcs.clear()

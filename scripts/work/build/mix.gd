@@ -22,6 +22,7 @@ var total := 0.0
 
 var _barrow: Node3D
 var _mortar: Node3D
+var _back: Tween ## пустую тачку увозят назад
 var _fill: Node3D
 var _spin := 0.0
 var _off := 0.0
@@ -44,7 +45,7 @@ func begin() -> void:
 		var n := maxi(1, roundi(way.length() / 3.1))
 		for k in n:
 			var c := a + way * ((k + 0.5) / n)
-			var plank := own(site.prop("plank")) as Node3D
+			var plank := stays(site.prop("plank")) as Node3D
 			plank.global_transform = base * Transform3D(Basis(Vector3.UP, atan2(way.x, way.y)), Vector3(c.x, 0.1, c.y))
 	_put("form", at("form"))
 	_fill = _put("form_fill", at("form"))
@@ -59,7 +60,7 @@ func begin() -> void:
 
 
 func _put(what: String, p: Vector3) -> Node3D:
-	var one := own(site.prop(what)) as Node3D
+	var one := stays(site.prop(what)) as Node3D
 	one.global_transform = Transform3D(site.xf(where).basis, p)
 	return one
 
@@ -138,12 +139,22 @@ func _water() -> void:
 func _grab() -> void:
 	amount = 1.0
 	_off = 0.0
+	if _back:
+		_back.kill()
 	_mortar.visible = true
 	_mortar.scale = Vector3.ONE
 	var h := hands()
 	if h:
 		h.arms(PUSH)
 	_go("roll")
+
+
+## пустая тачка уезжает по доскам к мешалке (везёт подручный), а не прыгает туда
+func _take_back() -> void:
+	_back = create_tween()
+	for i in range(_path.size() - 2, 0, -1):
+		_back.tween_property(_barrow, "global_position", at([_path[i].x, 0.1, _path[i].y]), 1.5)
+	_back.tween_property(_barrow, "global_position", _stand(), 1.5)
 
 
 ## м от середины досок
@@ -165,11 +176,11 @@ func _pour() -> void:
 	var h := hands()
 	if h:
 		h.arms({})
-	_barrow.global_transform = Transform3D(site.xf(where).basis, _stand())
 	if poured >= barrows:
 		site.add(where)
 		finish(maxf(0.2, total / barrows))
 		return
+	_take_back()
 	work.say(mate(), "mix_more")
 	sand = 0
 	_go("sand")

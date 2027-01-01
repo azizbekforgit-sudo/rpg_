@@ -9,6 +9,7 @@ const UZ := {
 	"до следующего %d": "keyingisigacha %d", "%d из %d": "%d / %d",
 	"Жди вызова по рации": "Ratsiyadan chaqiruv kuting", "На смене: работу даёт начальник": "Smenadasiz: ishni boshliq beradi",
 	"Садись в служебную машину": "Xizmat mashinasiga o'tiring", "Цель отмечена на карте": "Manzil xaritada belgilangan",
+	"Это не служебная машина": "Bu xizmat mashinasi emas", "Уйти со смены": "Smenadan ketish", "%s держать: уйти со смены": "%s bosib turing: smenadan ketish",
 	"Сначала разберись с полицией": "Avval politsiya bilan hal qiling", "Сначала закончи другое дело": "Avval boshqa ishni tugating",
 	"%d из %d · %s": "%d / %d · %s", "Сначала уйди от милиции": "Avval militsiyadan qoching",
 	"Ударил мирного: плата меньше. Ещё %d, и снимут со смены": "Begunoh odamni urdingiz: haq kamayadi. Yana %d ta bo'lsa, smenadan olishadi",

@@ -59,10 +59,10 @@ func _scene(kind: String) -> void:
 	match kind:
 		"stall":
 			root = Props.build("stall", "MEVALAR", "")
-			own(root)
+			stays(root)
 		"bins":
 			root = Node3D.new()
-			own(root)
+			stays(root)
 			for i in 3:
 				var x := (i - 1) * 1.5
 				d.box(Vector3(x, 0.62, 0), Vector3(1.2, 1.05, 1.0), [Color8(52, 118, 74), Color8(60, 96, 140), Color8(52, 118, 74)][i])
@@ -74,7 +74,7 @@ func _scene(kind: String) -> void:
 			Props._solid(root, Vector3(5.0, 1.2, 1.4), Vector3(0, 0.6, 0.2))
 		"booth":
 			root = Node3D.new()
-			own(root)
+			stays(root)
 			d.box(Vector3(0, 1.3, 0), Vector3(2.6, 2.6, 2.2), Color8(196, 188, 168))
 			d.box(Vector3(0, 2.68, 0), Vector3(3.0, 0.16, 2.6), Color8(110, 112, 116))
 			d.box(Vector3(0, 1.05, -1.12), Vector3(1.5, 2.0, 0.06), Color8(92, 100, 108))

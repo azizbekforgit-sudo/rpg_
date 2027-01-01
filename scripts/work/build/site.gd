@@ -40,6 +40,8 @@ var _meshes := {} ## файл -> {имя: Mesh}
 var _mats := {}
 var _paints: Array = [] ## материал стен: кирпич, штукатурка, три цвета
 var _piles: Array = [] ## привезённое лежит, пока герой рядом
+var _offers := 0 ## номер вопроса «Ещё рейс?»
+const OFFER_FOR := 12.0 ## с: дольше вопрос не висит
 var _left := 0.0
 var _dark := -1.0
 
@@ -602,6 +604,20 @@ func _send_away(ids: Array) -> void:
 	ids.clear()
 
 
+## привезённая бригада идёт на свои места и работает
+func hire(i: int, ids: Array) -> void:
+	var people := game.sys("people")
+	var spots: Array = data.points.crew
+	for k in ids.size():
+		if people.get_npc(ids[k]) == null:
+			continue
+		var n: Variant = people.get_npc(ids[k])
+		n.story = true
+		_hold(ids[k])
+		people.move_to(ids[k], [at(i, spots[k % spots.size()])], 1.6)
+		_sites[i].people.append(ids[k])
+
+
 ## каска: фигуру жителя показ собирает и убирает сам, поэтому проверяем каждый раз
 func put_hat(id: int, hat: String) -> void:
 	var people := game.sys("people")
@@ -704,12 +720,20 @@ func _on_task(job: String, task_id: String, ok: bool) -> void:
 		_offer.call_deferred(task_id)
 
 
-## «Ещё рейс?» Ответ 1–3 или палец: работает и за рулём
+## «Ещё рейс?» Ответ 1–3 или палец: работает и за рулём. Не ответил за 12 с: «нет, спасибо», без штрафа
 func _offer(task_id: String) -> void:
 	if work == null or work.job != "build" or work.busy():
 		return
 	var haul := task_id == "haul" and last_haul >= 0
+	_offers += 1
+	var mine := _offers
+	var open := [true] # ответил или уже закрылось
+	get_tree().create_timer(OFFER_FOR, false).timeout.connect(func() -> void:
+		if open[0] and mine == _offers and work != null and work.job == "build" and not work.busy():
+			work.choose_off()
+			last_haul = -1)
 	work.choose_line("more_haul" if haul else "more", ["yes_back" if haul else "yes_same", "yes_other", "no_more"], func(i: int) -> void:
+		open[0] = false
 		if i == 0:
 			work.give(task_id)
 		elif i == 1:

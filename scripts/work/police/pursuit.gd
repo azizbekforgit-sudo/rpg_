@@ -119,6 +119,8 @@ func act(dt: float) -> void:
 
 
 func _chase(dt: float) -> void:
+	if hiding: # часы на экране стоят: и эти тоже
+		return
 	_clock += dt
 	if _clock > TIME or rail.left() < 5.0:
 		fail("escaped")
