@@ -8,7 +8,7 @@ const WALK_Y := 0.17 ## м
 const WALK_JOIN := 12.0 ## м: конец тротуара связываем с узлом ближе этого
 const CELL := 40.0 * U.STUD
 const NEAR := 60.0 * U.STUD
-const CAP := 400
+const CAP := 600
 
 static var pos: PackedVector3Array = [] ## pos[0] пустой: счёт с 1
 static var width: PackedFloat32Array = []
@@ -17,13 +17,18 @@ static var adj: Array = []
 static var adj_link: Array = []
 static var flags: PackedInt32Array = []
 static var crossed := {} ## переход -> {w: ширина дороги под ним, м, hits: [[м от узла a, полуширина м]]}
-static var dear := {} ## переходы широкой дороги далеко от зебры: в DEAR раз дороже
+static var wild := {} ## переходы без светофора и без зебры рядом: в DEAR раз дороже, больше двух сразу не идут
+static var barred := {} ## из них через четыре полосы или две половины проспекта, когда есть обход: пути там нет
 static var light_of := {} ## переход -> [номер перекрёстка, "A"|"B" какую дорогу пересекает]
 static var _grid := {}
 static var _main := PackedByteArray() ## узел -> 1: из него можно дойти до города
 const SIGNALS := "res://assets/data/signals.json"
 const ZEBRA_NEAR := 12.0 ## м
 const DEAR := 5.0
+const DEAR_AGAIN := 10.0 ## с дикого перехода уже завернули: к зебре и подальше
+const MANY_LANES := 4
+const HALVES := 4.0 ## м между осями двух односторонних дорог: это половины одной
+const KERB_SLIP := 0.5 ## м: конец связки стоит на краю асфальта
 const JOINS := "res://assets/data/npc_links.json" ## tools/port/goals.py: [[x, z, x, z, через дорогу ли]], связки между кусками тротуаров и дорожки к дверям
 const PIECE := 60 ## узлов: меньший отдельный кусок это обрывок
 const ON_WAY := 3.5 ## м: сбоку от отрезка не дальше, значит он уже на нём
@@ -49,6 +54,8 @@ static func ensure() -> void:
 	_mark_crossings(data.links, zebras)
 	for c: Array in added:
 		_mark_crossing(c[0], c[1], c[2], zebras)
+	_mark_unmarked(zebras)
+	_open_only_ways()
 	_mark_main()
 
 
@@ -126,7 +133,7 @@ static func _in_grid(id: int) -> void:
 		_grid[k].append(id)
 
 
-## какую дорогу пересекает каждый переход и есть ли рядом зебра
+## какую дорогу пересекает каждый переход, есть ли на нём светофор или рядом зебра
 static func _mark_crossings(links: Array, zebras: Array) -> void:
 	for i in links.size():
 		var li := i + 1
@@ -140,7 +147,8 @@ static func _mark_crossing(li: int, na: int, nb: int, zebras: Array) -> void:
 	var from := Vector2i((a.min(b) / U.STUD / Roads.CELL).floor())
 	var to := Vector2i((a.max(b) / U.STUD / Roads.CELL).floor())
 	var hits := []
-	var big := false
+	var wide_road := false
+	var one_way: Array = [] ## м от a до осей односторонних дорог
 	for x in range(from.x, to.x + 1):
 		for z in range(from.y, to.y + 1):
 			for id: int in Roads._grid.get(Vector2i(x, z), []):
@@ -154,15 +162,64 @@ static func _mark_crossing(li: int, na: int, nb: int, zebras: Array) -> void:
 				if hits.any(func(h: Array) -> bool: return absf(h[0] - t) < 1.0):
 					continue # та же дорога: соседняя клетка или стык связей
 				hits.append([t, ((road.fwd + road.back) * road.w + road.median) * 0.5 * U.STUD])
-				big = big or road.speed >= 1
+				wide_road = wide_road or road.fwd + road.back >= MANY_LANES or road.median > 0.0
+				if road.fwd == 0 or road.back == 0:
+					one_way.append(t)
 	if hits.is_empty():
 		return
 	var wide: float = hits.reduce(func(sum: float, h: Array) -> float: return sum + h[1] * 2.0, 0.0)
 	crossed[li] = {a = na, w = minf(wide, a.distance_to(b)), hits = hits}
-	if big and not zebras.is_empty() and not zebras.any(func(z: Array) -> bool:
+	if light_of.has(li) or zebras.any(func(z: Array) -> bool:
 			var c := Vector2(z[0], z[1])
 			return Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) <= ZEBRA_NEAR):
-		dear[li] = true
+		return
+	wild[li] = true
+	if wide_road or (one_way.size() > 1 and one_way.max() - one_way.min() >= HALVES):
+		barred[li] = true
+
+
+## в данных есть связи поперёк дороги без пометки «переход»: люди шагали бы там на дорогу не глядя
+static func _mark_unmarked(zebras: Array) -> void:
+	for a in range(1, pos.size()):
+		for i: int in adj[a].size():
+			var b: int = adj[a][i]
+			var li: int = adj_link[a][i]
+			if b < a or is_crossing(li) or not _over_road(pos[a], pos[b]):
+				continue
+			_mark_crossing(li, a, b, zebras)
+			if not crossed.has(li):
+				continue
+			var span := Vector2(pos[a].x, pos[a].z).distance_to(Vector2(pos[b].x, pos[b].z))
+			if crossed[li].hits.all(func(h: Array) -> bool: return h[0] - h[1] >= -KERB_SLIP and h[0] + h[1] <= span + KERB_SLIP):
+				flags[li] |= 1
+			else: # конец стоит на самой дороге: это не переход от края до края
+				crossed.erase(li)
+				wild.erase(li)
+				barred.erase(li)
+
+
+## закрытый переход, без которого до квартала не дойти, остаётся просто диким
+static func _open_only_ways() -> void:
+	var part := PackedInt32Array()
+	part.resize(pos.size())
+	for s in range(1, pos.size()):
+		if part[s] > 0:
+			continue
+		part[s] = s
+		var todo := PackedInt32Array([s])
+		var k := 0
+		while k < todo.size():
+			var id := todo[k]
+			k += 1
+			for i: int in adj[id].size():
+				var nb: int = adj[id][i]
+				if part[nb] == 0 and not barred.has(adj_link[id][i]):
+					part[nb] = s
+					todo.append(nb)
+	for id in range(1, pos.size()):
+		for i: int in adj[id].size():
+			if barred.has(adj_link[id][i]) and part[id] != part[adj[id][i]]:
+				barred.erase(adj_link[id][i])
 
 
 ## ширина проезжей части под переходом, м
@@ -271,7 +328,8 @@ static func load_data(d: Dictionary) -> void:
 	_grid = {}
 	_main = PackedByteArray()
 	crossed = {}
-	dear = {}
+	wild = {}
+	barred = {}
 	light_of = {}
 	for n: Array in d.nodes:
 		var p := U.p(n[0], n[1], n[2])
@@ -326,6 +384,25 @@ static func nearest(p: Vector3) -> int:
 
 static func neighbors(id: int) -> Array:
 	return adj[id] if id > 0 and id < adj.size() else []
+
+
+## соседи, к которым не надо идти через дикий переход; других нет: все
+static func calm_neighbors(id: int) -> Array:
+	var fine := neighbors(id).filter(func(i: int) -> bool: return not wild.has(link_between(id, i)))
+	return fine if not fine.is_empty() else neighbors(id)
+
+
+## узел, с которого человек в точке p идёт к to. Ближний узел бывает чужим: тогда переход, на котором он стоит
+static func start_node(p: Vector3, to: int) -> int:
+	var near := nearest(p)
+	if link_between(near, to) > 0 or (near == to and not on_road(p)): # сменил путь посреди дороги: он всё ещё на переходе
+		return near
+	var at := Vector2(p.x, p.z)
+	for nb: int in neighbors(to):
+		if is_crossing(link_between(nb, to)) and Geometry2D.get_closest_point_to_segment(at,
+				Vector2(pos[nb].x, pos[nb].z), Vector2(pos[to].x, pos[to].z)).distance_to(at) < ON_WAY:
+			return nb
+	return near
 
 
 static func link_between(a: int, b: int) -> int:
@@ -383,6 +460,7 @@ class Search extends RefCounted:
 	var to := 0
 	var cap := CAP
 	var shut := 0 ## связь, по которой не идти: там не дождался
+	var dear := DEAR ## во столько раз дороже дикие переходы
 	var done := false
 	var out: Array = []
 	var _heap: Array = []
@@ -395,6 +473,8 @@ class Search extends RefCounted:
 		to = b
 		cap = limit
 		shut = no_link
+		if FootGraph.wild.has(shut):
+			dear = DEAR_AGAIN
 		if a <= 0 or b <= 0 or a >= FootGraph.pos.size() or b >= FootGraph.pos.size():
 			done = true
 			return
@@ -428,9 +508,9 @@ class Search extends RefCounted:
 			for i in list.size():
 				var nb: int = list[i]
 				var li: int = FootGraph.adj_link[cur][i]
-				if _closed.has(nb) or (shut > 0 and li == shut):
+				if _closed.has(nb) or (shut > 0 and li == shut) or FootGraph.barred.has(li):
 					continue
-				var ng: float = _g[cur] + FootGraph.pos[cur].distance_to(FootGraph.pos[nb]) * (DEAR if FootGraph.dear.has(li) else 1.0)
+				var ng: float = _g[cur] + FootGraph.pos[cur].distance_to(FootGraph.pos[nb]) * (dear if FootGraph.wild.has(li) else 1.0)
 				if not _g.has(nb) or ng < _g[nb]:
 					_g[nb] = ng
 					_prev[nb] = cur
@@ -441,9 +521,9 @@ class Search extends RefCounted:
 		return done
 
 
-## A*: узлы от a до b включительно; [] если нет пути или дальше CAP
-static func path(a: int, b: int) -> Array:
-	var s := Search.new(a, b)
+## A*: узлы от a до b включительно; [] если нет пути или дальше CAP. shut: связь, по которой не идти
+static func path(a: int, b: int, shut := 0) -> Array:
+	var s := Search.new(a, b, CAP, shut)
 	s.step(CAP + 1)
 	return s.out
 

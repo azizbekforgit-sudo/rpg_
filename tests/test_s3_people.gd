@@ -61,6 +61,41 @@ func test_eighty_residents(t: Object) -> void:
 	p.free()
 
 
+## дикий переход: сразу на дороге не больше двух, начавший доходит без остановки посреди полосы
+func test_wild_crossing(t: Object) -> void:
+	FootGraph.ensure()
+	var from := 0
+	var to := 0
+	var link := 0
+	for a in range(1, FootGraph.pos.size()):
+		for b: int in FootGraph.neighbors(a):
+			var li := FootGraph.link_between(a, b)
+			if FootGraph.wild.has(li) and not FootGraph.barred.has(li) and FootGraph.to_edge(li, a, b) > 1.0 and FootGraph.to_edge(li, b, a) > 1.0:
+				from = a
+				to = b
+				link = li
+		if link:
+			break
+	t.ok(link > 0, "дикий переход есть")
+	var p: Node = PeopleScript.new()
+	for i in 5:
+		var id: int = p.spawn(1 + i, FootGraph.pos[from], {keep = true})
+		p.move_to(id, [FootGraph.pos[to]], 1.4)
+	var most := 0
+	var begun := {}
+	var stood := 0
+	for i in 600:
+		p.step(0.05, [])
+		var on: Array = p.all().filter(func(n: Variant) -> bool: return n.on_link == link)
+		most = maxi(most, on.size())
+		for n: Variant in on:
+			begun[n.id] = true
+			stood += 1 if n.moved <= 0.0 and i > 0 else 0
+	t.ok(most >= 1 and most <= PeopleScript.WILD_MOST, "сразу на дороге %d" % most)
+	t.ok(stood <= begun.size(), "стояли на дороге %d шагов" % stood)
+	p.free()
+
+
 func test_not_spawned_in_view(t: Object) -> void:
 	seed(3)
 	var p: Node = PeopleScript.new()
