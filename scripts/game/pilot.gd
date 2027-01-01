@@ -101,7 +101,7 @@ func clear() -> void:
 func _add(name_: String, mode: String, speed: float) -> void:
 	drivers[name_] = {mode = mode, speed = speed, points = [], routed = 0.0, stuck = Logic.new_state(),
 		flipped = 0.0, burst = 0.0, ring = [], at = 0, lead = 0, edges = Vector2(-INF, INF), keep = 0.0, catch = true, spot = Vector3.ZERO, sees = false,
-		idle = 0.0, idle_at = Vector3.INF, retry = 0.0, look = 0.0, turn = 0.0, free = INF, wall = INF, escape = 0.0, exit_to = Vector3.ZERO, jumped = 0.0}
+		idle = 0.0, idle_at = Vector3.INF, retry = 0.0, look = 0.0, turn = 0.0, free = INF, wall = INF, escape = 0.0, exit_to = Vector3.ZERO, jumped = 0.0, slot = null}
 
 
 ## где сейчас игрок: [позиция (studs), взгляд]
@@ -154,6 +154,12 @@ func police(name_: String, speed: float, spot: Vector3, sees: bool) -> void:
 	drivers[name_].speed = speed
 	drivers[name_].spot = spot
 	drivers[name_].sees = sees
+
+
+## своё место у машины игрока, м: x вправо, y вперёд (погоня вне миссий, pursuit.gd); null: заходит сбоку сама
+func slot(name_: String, place: Variant) -> void:
+	if drivers.has(name_):
+		drivers[name_].slot = place
 
 
 ## видно ли место игроку: переставлять машины можно только там, где не видно
@@ -444,7 +450,7 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 	if cars.broken(name_) or d.mode == "stop" or graph == null:
 		car.driver = "" # ручник, пока не встанет
 		return
-	car.driver = "story"
+	car.driver = cars.driver_of(name_) if cars.has_method("driver_of") else "story"
 	var pos: Vector3 = car.global_position / U.STUD
 	var look: Vector3 = -car.global_basis.z
 	var target: Array = _target()
@@ -490,6 +496,8 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 			goal = along(pos, d.points, clampf(car.linear_velocity.length() / U.STUD * 0.45, 16.0, 48.0)) if not d.points.is_empty() else at
 		if near < Logic.NEAR * 1.5 and (d.mode == "hunt" or d.sees):
 			goal = _flank(name_, pos, at) if d.keep <= 0.0 else _wait_spot(name_, pos, at)
+			if d.slot != null:
+				goal = target[0] + Vector3(-target[1].z, 0, target[1].x).normalized() * d.slot.x / U.STUD + Vector3(target[1].x, 0, target[1].z).normalized() * d.slot.y / U.STUD
 	elif d.mode == "track":
 		d.at = nearest_on(d.ring, pos, d.at, 14, d.lead)
 		var ahead := clampi(int(car.linear_velocity.length() / U.STUD * 0.5 / 32.0) + 1, 1, 3) # точка раз в 9 м
@@ -505,7 +513,7 @@ func step(name_: String, d: Dictionary, dt: float) -> void:
 	if d.mode == "police" and not d.sees and near < 30.0: # осматривается, а не застряла
 		d.idle = 0.0
 	# другая уже у такси, или сейчас не её очередь, а такси стоит: ждёт, а не лезет в кучу
-	if hunting and (_crowded(name_, pos, at) or (d.keep > 0.0 and away < d.keep + 25.0 and _speed_of_taxi() < 10.0)):
+	if hunting and d.slot == null and (_crowded(name_, pos, at) or (d.keep > 0.0 and away < d.keep + 25.0 and _speed_of_taxi() < 10.0)):
 		d.idle = 0.0
 		car.control(-0.5 if car.speed / U.STUD > 6.0 else 0.0, 0.0, car.speed / U.STUD <= 6.0)
 		return
