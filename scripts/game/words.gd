@@ -5,6 +5,8 @@ extends RefCounted
 static var uz := false ## ставит menu.gd из настроек
 
 const UZ := {
+	# план 23: экран как в GTA (заголовки карточек и подсказки клавиш hud.gd)
+	"новый заказ": "yangi buyurtma", "Taksichi.uz · новый заказ": "Taksichi.uz · yangi buyurtma", "взять": "olish", "посадить": "o'tqazish", "не брать": "olmaslik", "газ": "gaz", "тормоз": "tormoz", "вперёд": "oldinga", "вверх": "yuqoriga", "вниз": "pastga", "удар": "zarba", "на линию": "liniyaga chiqish", "открыть, взять, сесть": "ochish, olish, o'tirish", "Сообщение": "Xabar", "Деньги": "Pul", "Милиция": "Militsiya", "Как сделать": "Qanday qilinadi", "КМ/Ч": "KM/SOAT",
 	# план 22: просьбы соседей и недостающие
 	"Ты бросил такси": "Taksini tashlab ketding",
 	"Тебя сбила машина": "Seni mashina urib ketdi",
