@@ -267,7 +267,8 @@ func react(n: Variant, s: Dictionary) -> void:
 	var r := _rec(n)
 	r.why = "%s правило %d угроза %d обида %d" % [s.kind, got.rule, int(got.threat), int(got.insult)]
 	# удар: сначала пошатнулся, потом то, что решил
-	if s.get("is_victim", false) and (s.kind in ["hit", "carHit"] or (s.kind == "bump" and s.get("power", 0.0) > BUMP_HARD)) and _may_change(n, "Stagger") and n.state != "Stagger":
+	if s.get("is_victim", false) and (s.kind in ["hit", "carHit"] or (s.kind == "bump" and s.get("power", 0.0) > BUMP_HARD)) and _may_change(n, "Stagger") and n.state != "Stagger" \
+			and not (n.stat == "cop" and combat and combat.rules.blows(n.id) >= 2): # второй удар милиционера уже не сбивает: он задерживает
 		change(n, "Stagger", {next = {state = name, data = data}})
 		return
 	if n.state == "Stagger" or n.state == "Dodge":
@@ -320,8 +321,10 @@ func _witness(n: Variant, s: Dictionary) -> void:
 	if not wanted or (n.stat != "cop" and n.stat != "guard"):
 		return
 	var victim: Variant = people.get_npc(s.victim.id) if s.victim.get("kind") == "npc" else null
+	var attacker: Variant = people.get_npc(s.source.id) if s.source.get("kind") == "npc" else null
 	wanted.witness(n.id, n.stat, {kind = s.kind, pos = s.pos, victim = s.victim.get("id", 0), victim_stat = victim.stat if victim != null else "",
 		time = int(s.time / 10), player = s.source.get("kind") == "player", seen = s.seen, dist = s.dist * S,
+		victim_player = s.victim.get("kind") == "player", source_stat = attacker.stat if attacker != null else "",
 		source = s.source.get("id", -1), criminal = s.source.get("kind") == "npc" and director.outlaws.has(s.source.get("id"))})
 
 
@@ -383,10 +386,10 @@ func finish_task(n: Variant) -> void:
 
 
 func arrest(n: Variant) -> void:
-	if wanted:
-		wanted.arrest(n.id)
 	_tasks.erase(n.id)
 	n.objective = null
+	if wanted: # может сразу дать новый наряд: увести задержанного
+		wanted.arrest(n.id)
 
 
 ## на игрока пожаловались, но розыска нет
