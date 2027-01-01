@@ -790,6 +790,9 @@ func actor_down(a: Dictionary) -> bool:
 func aims_at(a: Dictionary, n: Variant) -> bool:
 	if a.get("kind") != "player" or not player:
 		return true
+	var guns: Variant = combat.get("weapons") if combat else null
+	if guns and not guns._raised(): # опустил ствол
+		return false
 	var to: Vector3 = n.pos - player.global_position
 	to.y = 0
 	return Vector3(-sin(player.yaw), 0, -cos(player.yaw)).dot(to.normalized()) > 0.5
