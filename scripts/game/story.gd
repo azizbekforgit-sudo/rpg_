@@ -866,8 +866,10 @@ func _complete() -> void:
 	_screen_clear()
 	_open_eyes()
 	var hud := game.sys("hud")
-	if hud:
+	if hud and sum > 0:
 		hud.done(title_of(data), paid if paid > 0 else sum)
+	elif hud: # помог вместо победы: денег нет, но миссия пройдена
+		hud.title(title_of(data), 6.0, Words.t("Миссия пройдена"))
 	if data.has("after"):
 		_remember_facts()
 		if next_chapter().is_empty() and waiting().is_empty():
