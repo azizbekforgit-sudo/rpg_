@@ -1,0 +1,178 @@
+{
+ "phase": 1,
+ "names": {
+  "1": "Экран и карта как в GTA"
+ },
+ "tasks": [
+  {
+   "id": 1,
+   "who": "U1",
+   "phase": 1,
+   "text": "Убрать постоянное. Подробно: docs/plan23/PLAN.md, задача 1",
+   "status": "todo"
+  },
+  {
+   "id": 2,
+   "who": "U1",
+   "phase": 1,
+   "text": "Строка цели. Подробно: docs/plan23/PLAN.md, задача 2",
+   "status": "todo"
+  },
+  {
+   "id": 3,
+   "who": "U1",
+   "phase": 1,
+   "text": "Поворот у мини-карты. Подробно: docs/plan23/PLAN.md, задача 3",
+   "status": "todo"
+  },
+  {
+   "id": 4,
+   "who": "U1",
+   "phase": 1,
+   "text": "Полоски. Подробно: docs/plan23/PLAN.md, задача 4",
+   "status": "todo"
+  },
+  {
+   "id": 5,
+   "who": "U1",
+   "phase": 1,
+   "text": "Скорость. Подробно: docs/plan23/PLAN.md, задача 5",
+   "status": "todo"
+  },
+  {
+   "id": 6,
+   "who": "U1",
+   "phase": 1,
+   "text": "Деньги, рейтинг, звёзды. Подробно: docs/plan23/PLAN.md, задача 6",
+   "status": "todo"
+  },
+  {
+   "id": 7,
+   "who": "U1",
+   "phase": 1,
+   "text": "Лента над мини-картой. Подробно: docs/plan23/PLAN.md, задача 7",
+   "status": "todo"
+  },
+  {
+   "id": 8,
+   "who": "U1",
+   "phase": 1,
+   "text": "Подсказки клавиш. Подробно: docs/plan23/PLAN.md, задача 8",
+   "status": "todo"
+  },
+  {
+   "id": 9,
+   "who": "U1",
+   "phase": 1,
+   "text": "Остальное в том же духе. Подробно: docs/plan23/PLAN.md, задача 9",
+   "status": "todo"
+  },
+  {
+   "id": 10,
+   "who": "U2",
+   "phase": 1,
+   "text": "`MapShapes`. Подробно: docs/plan23/PLAN.md, задача 10",
+   "status": "todo"
+  },
+  {
+   "id": 11,
+   "who": "U2",
+   "phase": 1,
+   "text": "Вид мини-карты. Подробно: docs/plan23/PLAN.md, задача 11",
+   "status": "todo"
+  },
+  {
+   "id": 12,
+   "who": "U2",
+   "phase": 1,
+   "text": "Скорость. Подробно: docs/plan23/PLAN.md, задача 12",
+   "status": "todo"
+  },
+  {
+   "id": 13,
+   "who": "U2",
+   "phase": 1,
+   "text": "Отдать формы большой карте. Подробно: docs/plan23/PLAN.md, задача 13",
+   "status": "todo"
+  },
+  {
+   "id": 14,
+   "who": "U3",
+   "phase": 1,
+   "text": "Палитра и слои. Подробно: docs/plan23/PLAN.md, задача 14",
+   "status": "todo"
+  },
+  {
+   "id": 15,
+   "who": "U3",
+   "phase": 1,
+   "text": "Шапка паузы. Подробно: docs/plan23/PLAN.md, задача 15",
+   "status": "todo"
+  },
+  {
+   "id": 16,
+   "who": "U3",
+   "phase": 1,
+   "text": "Значки. Подробно: docs/plan23/PLAN.md, задача 16",
+   "status": "todo"
+  },
+  {
+   "id": 17,
+   "who": "U3",
+   "phase": 1,
+   "text": "Список справа. Подробно: docs/plan23/PLAN.md, задача 17",
+   "status": "todo"
+  },
+  {
+   "id": 18,
+   "who": "U3",
+   "phase": 1,
+   "text": "Карточка выбранного. Подробно: docs/plan23/PLAN.md, задача 18",
+   "status": "todo"
+  },
+  {
+   "id": 19,
+   "who": "U3",
+   "phase": 1,
+   "text": "Подписи. Подробно: docs/plan23/PLAN.md, задача 19",
+   "status": "todo"
+  },
+  {
+   "id": 20,
+   "who": "U3",
+   "phase": 1,
+   "text": "Телефон. Подробно: docs/plan23/PLAN.md, задача 20",
+   "status": "todo"
+  },
+  {
+   "id": 21,
+   "who": "U4",
+   "phase": 1,
+   "text": "Метка цели в мире. Подробно: docs/plan23/PLAN.md, задача 21",
+   "status": "todo"
+  },
+  {
+   "id": 22,
+   "who": "U4",
+   "phase": 1,
+   "text": "Знак случая. Подробно: docs/plan23/PLAN.md, задача 22",
+   "status": "todo"
+  },
+  {
+   "id": 23,
+   "who": "U4",
+   "phase": 1,
+   "text": "Сенсорный экран. Подробно: docs/plan23/PLAN.md, задача 23",
+   "status": "todo"
+  },
+  {
+   "id": 24,
+   "who": "U4",
+   "phase": 1,
+   "text": "Слова. Подробно: docs/plan23/PLAN.md, задача 24",
+   "status": "todo"
+  }
+ ],
+ "alive": {},
+ "seen": {}
+}
