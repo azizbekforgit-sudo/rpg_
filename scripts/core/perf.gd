@@ -1,14 +1,16 @@
 extends "res://scripts/game/meter.gd"
-## Система "perf": счётчик по F3 плюс память и куски районов. На телефоне строка FPS и памяти вверху видна всегда,
-## F3 или второе нажатие разворачивает подробности. Заменяет копию счётчика, которую добавляет hud.gd.
+## Система "perf": счётчик по F3 плюс память и куски районов. Сам он на экран не лезет: строка вверху видна, только если
+## игру запустили с ключом -- --fps. F3 без ключа слушает лишь отладочная сборка. Заменяет копию счётчика из hud.gd.
 
-var _phone := false
+const KEY_ARG := "--fps"
+
+var _phone := false ## телефон, запущенный с ключом: строка вверху
 var _full := false
 
 
 func _ready() -> void:
 	super()
-	_phone = Game.quality == "phone"
+	_phone = Game.quality == "phone" and KEY_ARG in OS.get_cmdline_user_args()
 	if _phone:
 		_label.add_theme_font_size_override("font_size", 13)
 		_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -21,8 +23,13 @@ func start() -> void:
 		for child in hud.get_children():
 			if child.get_script() == get_script().get_base_script(): # иначе два счётчика друг на друге
 				child.queue_free()
-	if _phone:
+	if KEY_ARG in OS.get_cmdline_user_args():
 		super._show(true)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if OS.is_debug_build() or KEY_ARG in OS.get_cmdline_user_args():
+		super(event)
 
 
 func _show(on: bool) -> void:
