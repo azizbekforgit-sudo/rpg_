@@ -6,8 +6,10 @@ extends RefCounted
 
 const S := U.STUD
 const STEP := 2.5 * S ## подшаг
-const AIM := 4.0 ## м: врага впереди достаём отсюда, герой подбегает сам
-const DASH := 12.0 ## м/с: как быстро подбегает
+const AIM := 4.0 ## м: врага впереди видим отсюда
+const STEP_FROM := 1.35 ## м: отсюда сначала шаг (Step_F), ближе сразу удар. Враг стоит в 1,2–1,34 м: по нему рука идёт без задержки
+const STEP_MOST := 0.5 ## м: один шаг к цели, дальше подходит сам игрок
+const STEP_TIME := 0.2 ## с: сначала шаг, потом удар
 const BEHIND := 2.0 ## м: врага за спиной бьём только вплотную
 const HELD := 1.0 ## м: на столько ближе должен быть другой, чтобы сменить цель
 const TURN := 60.0 ## доворот, градусы
@@ -129,8 +131,8 @@ func _begin(key: String, r: Dictionary, want: String, now: float) -> void:
 		turn = target.pos
 		var gap: float = GAP[swing.name] * S
 		if d.length() > gap and not world.blocked(body.pos, target.pos):
-			step = d.length() - gap
-			var run := maxf(0.0, step - STEP) / DASH # далеко: сначала подбежит, потом бьёт
+			step = minf(d.length() - gap, STEP_MOST)
+			var run := STEP_TIME if d.length() >= STEP_FROM else 0.0
 			for k: String in ["at", "contact_at", "end_at"]:
 				swing[k] += run
 			r.f.busy_until = swing.end_at
@@ -140,7 +142,7 @@ func _begin(key: String, r: Dictionary, want: String, now: float) -> void:
 	r.busy_until = now + BUSY
 	if not target.is_empty():
 		_defend(target.key, now)
-	_emit({key = key, what = "swing", clip = CLIP[swing.name], at = swing.at, run = swing.at - now, speed = swing.strike.len / (swing.end_at - swing.at),
+	_emit({key = key, what = "swing", clip = CLIP[swing.name], at = swing.at, run = swing.at - now, contact = swing.contact_at - now, speed = swing.strike.len / (swing.end_at - swing.at),
 		turn = turn, step = step, target = target.get("key", "")})
 
 

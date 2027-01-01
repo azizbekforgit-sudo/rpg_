@@ -53,6 +53,7 @@ var gun_pace := 1.0 ## с тяжёлым оружием шаг медленне�
 var vest := 0.0 ## запас жилета из оружейного магазина: тратится раньше здоровья
 var person: Skeleton3D
 var yaw := 0.0
+var wish := Vector3.ZERO ## куда просит ввод, мир, длина 0..1: нужна и тогда, когда ноги стоят (уклон)
 
 var _shape: CollisionShape3D
 var _phase := 0.0
@@ -318,7 +319,9 @@ func _move(dt: float) -> void:
 	_deep = move_toward(_deep, wet, dt * 1.5)
 	person.position.y = -WADE_DEEP * _deep
 	var state := game.sys("state") if game else null
-	if active or (state and state.playing()): # садится, вылезает, упал: нажатие помним, в ролике нет
+	var combat := game.sys("combat") if game else null
+	var locked: bool = active and combat != null and combat.locked() # приём: тело двигает только combat.slide
+	if not locked and (active or (state and state.playing())): # садится, вылезает, упал: нажатие помним, в ролике нет
 		Keys.note("jump")
 	if active:
 		var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -334,11 +337,17 @@ func _move(dt: float) -> void:
 		if wading():
 			speed = WADE
 		else:
-			jump = is_on_floor() and Keys.take("jump")
+			jump = not locked and is_on_floor() and Keys.take("jump")
 		if Input.is_action_pressed("sprint") and not wading():
 			speed *= SPRINT
 			if dir.length() > 0.1:
 				drop_phone()
+	wish = dir
+	if locked:
+		dir = Vector3.ZERO
+		if is_on_floor(): # в прыжке скорость гаснет сама, иначе он падает отвесно
+			velocity.x = 0.0
+			velocity.z = 0.0
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(dir * speed, (LED if not active else (START if dir.length() > 0.1 else STOP)) * dt)
 	velocity.x = flat.x
 	velocity.z = flat.z

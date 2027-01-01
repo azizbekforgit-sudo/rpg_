@@ -12,6 +12,13 @@ const TAP_MOVE := 12.0
 const TAP_TIME := 0.2
 const FIGHT_HOLD := 5.0 ## с после последнего удара стойка и кнопки
 const STEPS := ["Step_F", "Step_B", "Step_L", "Step_R"]
+# сколько едет тело: м и с. Лежащее не едет никогда
+const DODGE_SLIDE := 0.22 ## с: уклон шагает в начале клипа, дальше ноги стоят
+const FLINCH_MOST := 0.3
+const FLINCH_TIME := 0.2
+const KNOCK_MOST := 0.6
+const KNOCK_TIME := 0.35 ## с: пока клип падения в воздухе
+const STEP_PART := 0.9 ## подшаг кончается до касания: доля времени до него
 
 var game: Game
 var rules: CombatRules
@@ -27,8 +34,10 @@ var _shame_at := 0.0
 var _fight_until := 0.0
 var _down_until := 0.0
 var _slide := Vector3.ZERO
-var _slide_left := 0.0
+var _slide_at := 0.0 ## с от начала сдвига
 var _slide_time := 0.0
+var _shoves := {} ## id жителя -> {way, at, time}: сдвиг с затуханием
+var _lock_until := 0.0 ## до этого времени идёт приём: ноги стоят
 var _touches := {}
 var aimed := {} ## кого ударит кнопка сейчас: {key, pos, hostile}; метку рисует feel.gd
 var _aim_left := 0.0
@@ -56,6 +65,11 @@ func start() -> void:
 
 func busy() -> bool:
 	return rules.busy()
+
+
+## идёт приём (уклон, удар, качнуло, лежит, встаёт): тело двигает только slide(), ввод ноги не двигает
+func locked() -> bool:
+	return now() < _lock_until and _on_foot()
 
 
 ## подсказка E: пока только оружейный магазин
@@ -152,18 +166,51 @@ func blocked(from: Vector3, to: Vector3) -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-## отлёт; true: впечатался в стену. Игрока двигаем по событию
+## отлёт; true: впечатался в стену. Сам сдвиг начинает emit(): у игрока и у жителя одинаково
 func push(key: String, dir: Vector3, dist: float) -> bool:
 	var b := body(key)
 	if b.is_empty():
 		return false
-	var wall := blocked(b.pos, b.pos + dir * (dist + U.STUD))
-	if key.begins_with("n") and not wall:
-		var n: Variant = _people.get_npc(_npc_id(key))
-		_people.stop(n.id)
-		n.base += dir * dist
-		n.pos += dir * dist
-	return wall
+	if key.begins_with("n"):
+		_people.stop(_npc_id(key))
+	return blocked(b.pos, b.pos + dir * (minf(dist, KNOCK_MOST) + U.STUD))
+
+
+## [на сколько метров, за сколько секунд] отбросило
+static func shove_of(fx: Dictionary) -> Array:
+	var push: float = fx.get("push", 0.0)
+	return [minf(push, KNOCK_MOST), KNOCK_TIME] if fx.react in ["knock", "fall", "down"] else [minf(push, FLINCH_MOST), FLINCH_TIME]
+
+
+## доля пути за долю времени: в конце скорость ноль
+static func eased(k: float) -> float:
+	return 1.0 - (1.0 - k) * (1.0 - k)
+
+
+func _shove(id: int, way: Vector3, time: float) -> void:
+	if way.length() > 0.01:
+		_shoves[id] = {way = way, at = 0.0, time = time}
+
+
+func _slides(dt: float) -> void:
+	if ClipPlayer.stopped():
+		return
+	if _slide_at < _slide_time:
+		var was := eased(_slide_at / _slide_time)
+		_slide_at = minf(_slide_at + dt, _slide_time)
+		if _slide != Vector3.ZERO and _on_foot():
+			_player.move_and_collide(_slide * (eased(_slide_at / _slide_time) - was))
+	for id: int in _shoves.keys():
+		var s: Dictionary = _shoves[id]
+		var n: Variant = _people.get_npc(id) if _people else null
+		if n == null or n.seat >= 0:
+			_shoves.erase(id)
+			continue
+		var was := eased(s.at / s.time)
+		s.at = minf(s.at + dt, s.time)
+		_people._shift(n, s.way * (eased(s.at / s.time) - was)) # сквозь дом не пускает
+		if s.at >= s.time:
+			_shoves.erase(id)
 
 
 func hurt(key: String, dmg: float, from_key: String) -> void:
@@ -190,8 +237,12 @@ func emit(fx: Dictionary) -> void:
 		if fx.what == "swing" and fx.target == "":
 			_shame()
 		_play_mine(fx)
-	elif _people and _people.view:
-		_people.view.fx(_npc_id(fx.key), fx)
+	elif _people:
+		if fx.what == "react" and fx.get("push", 0.0) > 0:
+			var far := shove_of(fx)
+			_shove(_npc_id(fx.key), fx.dir * far[0], far[1])
+		if _people.view:
+			_people.view.fx(_npc_id(fx.key), fx)
 	if fx.get("by", "") == "p1":
 		_fight_until = now() + FIGHT_HOLD
 	effect.emit(fx)
@@ -228,27 +279,34 @@ func _play_mine(fx: Dictionary) -> void:
 		return
 	match fx.what:
 		"swing":
+			if fx.run > 0.0: # далеко: шаг к цели, за ним удар
+				clips.play("Step_F", 2, fx.at - fx.run, 0.06, 0.25 / fx.run)
 			clips.play(fx.clip, 2, fx.at, 0.06, fx.speed)
+			_lock_until = fx.at + Clips.get_clip(fx.clip).len / fx.speed
 			var ahead := CombatRules.flat(fx.turn - _player.global_position) if fx.turn != null else Vector3.ZERO
-			slide(ahead.normalized() * fx.step if ahead.length() > 0.5 * U.STUD else Vector3.ZERO, 0.12 + fx.get("run", 0.0), fx.turn)
+			slide(ahead.normalized() * fx.step if ahead.length() > 0.5 * U.STUD else Vector3.ZERO, fx.contact * STEP_PART, fx.turn)
 		"block":
 			_guard = fx.on
 		"dodge":
 			clips.play("Dodge_" + fx.dir, 2, fx.at, 0.08)
+			_lock_until = fx.at + FightModel.DODGE_TIME
 			var basis := Basis(Vector3.UP, _player.yaw)
 			var dir: Vector3 = -basis.x if fx.dir == "L" else (basis.x if fx.dir == "R" else basis.z)
-			slide(dir * FightModel.DODGE_STEP * U.STUD, FightModel.DODGE_TIME)
+			slide(dir * FightModel.DODGE_STEP * U.STUD, DODGE_SLIDE)
 		"react":
 			var clip := ReactClip.pick(fx, fx.get("back", false))
 			if clip != "":
 				clips.play(clip, 2, fx.at, 0.1)
+				_lock_until = fx.at + maxf(fx.get("stun", 0.0), Clips.get_clip(clip).len)
+				_slide_time = 0.0 # свой подшаг сорван
 				if fx.react == "fall":
 					_down_until = fx.at + FightModel.DOWN_TIME
 			if fx.get("push", 0.0) > 0:
-				slide(fx.dir * fx.push, 0.2)
+				var far := shove_of(fx)
+				slide(fx.dir * far[0], far[1])
 
 
-## своё тело: доворот к цели, подшаг, отлёт, уклон (сквозь стену не идёт)
+## своё тело: доворот к цели, подшаг, отлёт, уклон (сквозь стену не идёт). К концу скорость падает до нуля
 func slide(offset: Vector3, time: float, face: Variant = null) -> void:
 	if not _on_foot():
 		return
@@ -258,7 +316,7 @@ func slide(offset: Vector3, time: float, face: Variant = null) -> void:
 			_player.yaw = atan2(-to.x, -to.z)
 			_player.rotation.y = _player.yaw
 	_slide = offset if offset.length() > 0.05 * U.STUD else Vector3.ZERO
-	_slide_left = time
+	_slide_at = 0.0
 	_slide_time = time
 
 
@@ -287,6 +345,8 @@ func _on_died() -> void:
 	_guard = false
 	_blocking = false
 	_down_until = 0.0
+	_lock_until = 0.0
+	_slide_time = 0.0
 	if clips:
 		clips.clear()
 	player_down.emit()
@@ -304,10 +364,7 @@ func _physics_process(dt: float) -> void:
 	if _aim_left <= 0.0:
 		_aim_left = 0.1
 		aimed = rules.aim("p1") if _player.active and not _armed() else {}
-	if _slide_left > 0 and not ClipPlayer.stopped():
-		var part := minf(1.0, dt / _slide_left)
-		_player.move_and_collide(_slide * (dt / _slide_time) if part < 1.0 else _slide * (_slide_left / _slide_time))
-		_slide_left -= dt
+	_slides(dt)
 	# поза драки ложится поверх ходьбы: этот узел идёт после игрока
 	if t > _fight_until and _down_until == 0 and not clips.busy():
 		return
@@ -363,7 +420,7 @@ func _set_block(on: bool) -> void:
 func dodge() -> void:
 	if not _on_foot() or not _player.active:
 		return
-	var side := Basis(Vector3.UP, _player.yaw).x.dot(Vector3(_player.velocity.x, 0, _player.velocity.z).normalized())
+	var side := Basis(Vector3.UP, _player.yaw).x.dot(_player.wish.normalized()) # по вводу: в приёме скорость ноль
 	rules.request("p1", "dodge", "R" if side > 0.5 else ("L" if side < -0.5 else "Back"))
 
 
