@@ -52,6 +52,7 @@ const CAR_GAP := 15.0
 const STORY_GAP := 3.0
 const RETARGET := 3.0
 const FREE := ["Walk", "Job", "Duty", "Watch"]
+const FREEZE := 2.6 ## с: «Вас поймали», последняя секунда темнеет
 const QUIET := 60.0 ## с: столько милиционер не болтает после погони
 const CORNER_NEAR := 30.0 ## м от игрока: ближе новые не появляются, даже за спиной
 const PLAYER := 0 ## «кого искать» в вызове: игрок. Номера жителей с единицы, -1 неизвестно кто
@@ -88,6 +89,7 @@ var _red_at := -INF
 var _why := "" ## за что последняя звезда
 var _plan := {} ## этап police: {cars, retarget_at}
 var _freeze := 0.0
+var _taken := {} ## арест вне миссии: {stars, why}
 
 
 # ---------- чистые функции ----------
@@ -220,6 +222,9 @@ func report(crime_name: String, pos: Variant = null, crime_id: String = "") -> b
 ## сейчас это не считаем: погоня по сюжету или так велит задание
 func _muted(crime_name: String) -> bool:
 	if not _rec.story.is_empty():
+		return true
+	var work := game.sys("work") if game else null
+	if work and work.job == "police" and work.task != null: # на службе милиционер: таранит и задерживает по задаче
 		return true
 	var chapter := game.sys("story") if game else null
 	return chapter != null and chapter.busy() and (crime_name not in IN_MISSION or chapter.stage_type() in CHASES)
@@ -462,17 +467,48 @@ func arrest(npc_id: int) -> void:
 		_lead_away(npc_id, task.npc)
 		return
 	var n := stars
+	var chapter := game.sys("story")
+	_taken = {} if chapter and chapter.busy() else {stars = n, why = _why} # в миссии арест это повтор этапа
 	clear()
 	_drop_tasks()
-	_freeze = 2.0
+	_freeze = FREEZE
 	game.sys("state").hold("arrest", "ARREST")
+	if people:
+		people.tell(npc_id, "Qo'lga tushdingiz. Bo'limga ketdik!", "Попались. Поехали в отделение!")
 	var hud := game.sys("hud")
 	if hud:
 		hud.busted()
-	var economy := game.sys("economy")
-	if economy:
-		economy.busted(n)
 	busted.emit(n)
+
+
+## конец ареста: темнота, участок, штраф со строкой, оружие и краденое забрали
+func _to_station() -> void:
+	var player := game.sys("player")
+	var taken := _taken
+	_taken = {}
+	if taken.is_empty() or player == null or player.hp <= 0:
+		if player:
+			player.dark = false
+		game.sys("state").release("arrest")
+		return
+	var work := game.sys("work")
+	var site: Node = work.worlds.get("police") if work else null
+	var pos: Vector3 = site.spot("path") if site and not site.data.is_empty() else game.spawn_point()
+	var to_yaw: float = site.yaw(180.0) if site and not site.data.is_empty() else game.spawn_yaw()
+	player.take_to(pos + Vector3.UP * 0.1, to_yaw, func() -> void:
+		game.sys("state").release("arrest")
+		var economy := game.sys("economy")
+		if economy:
+			economy.busted(taken.stars, taken.why)
+		var combat := game.sys("combat")
+		var hud := game.sys("hud")
+		if combat and combat.weapons and combat.weapons.confiscate() and hud:
+			hud.toast(Words.t("Оружие изъято"), 3.0)
+		var shop := game.sys("shop")
+		if shop and shop.till and shop.till.guard and shop.till.guard.unpaid() > 0:
+			shop.till.guard.give()
+			if hud:
+				hud.toast(Words.t("Краденое вернули в магазин"), 3.0))
 
 
 ## задержанный не исчезает: милиционер уводит его с глаз
@@ -827,8 +863,8 @@ func _ambulance(c: Dictionary) -> Array:
 				return []
 			c.car = -1 # эта машина свою пару уже высадила
 			var out := []
-			for side: int in [-1, 1]:
-				var id := _spawn_service("medic", info.pos + Vector3(side * 7 * U.STUD, 0, 0))
+			for at: Vector3 in _doors(info): # к тротуару, не под машины
+				var id := _spawn_service("medic", at)
 				if id > 0:
 					out.append(id)
 			return out
@@ -873,8 +909,10 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	if _freeze > 0.0:
 		_freeze -= dt
+		if _freeze < 1.0 and not _taken.is_empty():
+			game.sys("player").dark = true
 		if _freeze <= 0.0:
-			game.sys("state").release("arrest")
+			_to_station()
 	_tick += dt
 	if _tick >= 0.5:
 		_tick = 0.0

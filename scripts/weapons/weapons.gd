@@ -133,17 +133,30 @@ func _restore() -> void:
 		var a: Variant = had.get(id)
 		if a is Array and a.size() == 2:
 			owned[id] = [clampi(int(a[0]), 0, full[0]), clampi(int(a[1]), 0, full[1])]
-		elif id in GIFTS:
+		elif id in GIFTS and not (old is Dictionary and old.has("own")): # своё изъяли при аресте: само не вернётся
 			owned[id] = full
 	var last := str(old.get("cur", "")) if old is Dictionary else ""
 	cur = last if owned.has(last) else "burgut"
 	data = _defs[cur]
-	mag = owned[cur][0]
-	spare = owned[cur][1]
+	mag = owned[cur][0] if owned.has(cur) else 0
+	spare = owned[cur][1] if owned.has(cur) else 0
+
+
+## арест: всё оружие забирают. false: забирать нечего
+func confiscate() -> bool:
+	if owned.is_empty():
+		return false
+	draw_gun(false)
+	owned.clear()
+	mag = 0
+	spare = 0
+	_keep()
+	return true
 
 
 func _keep() -> void:
-	owned[cur] = [mag, spare]
+	if owned.has(cur):
+		owned[cur] = [mag, spare]
 	var save := game.sys("save")
 	if save:
 		save.store("guns", {own = owned.duplicate(true), cur = cur})
@@ -171,7 +184,8 @@ func wear_vest() -> void:
 
 ## купить или пополнить: полный магазин и запас
 func fill(id: String) -> void:
-	owned[cur] = [mag, spare]
+	if owned.has(cur):
+		owned[cur] = [mag, spare]
 	owned[id] = [int(_defs[id].magazine), int(_defs[id].spare_ammo_max)]
 	if id == cur:
 		mag = owned[id][0]
@@ -296,7 +310,7 @@ static func ray_person(from: Vector3, dir: Vector3, feet: Vector3) -> Dictionary
 # ---------- когда можно ----------
 
 func _allowed() -> bool:
-	if _player == null or _player.hp <= 0 or _player.seated() or not _player.active:
+	if _player == null or _player.hp <= 0 or _player.seated() or not _player.active or _player.wading():
 		return false
 	if combat and not combat.is_processing_unhandled_input(): # кнопку удара забрал этап: на пожаре она льёт воду
 		return false
@@ -400,6 +414,7 @@ func _toggle_list() -> void:
 		_close_list()
 		return
 	if not _allowed():
+		_refuse()
 		return
 	_list = PanelContainer.new()
 	_list.set_anchors_and_offsets_preset(Control.PRESET_CENTER)

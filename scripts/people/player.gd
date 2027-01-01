@@ -8,6 +8,7 @@ signal jumped
 signal landed(power: float) ## 0..1
 signal phone_closed ## телефон убрала сама игра: бег, удар, оружие, урон
 
+const Hud := preload("res://scripts/game/hud.gd")
 const Riders := preload("res://scripts/people/riders.gd")
 const MODEL := 133 ## герой ролика (tools/plan4_people.py)
 const RADIUS := 0.31
@@ -32,6 +33,12 @@ const DEAD_TIME := 3.0
 const FALL_SAFE := 4.0 ## м: с такой высоты без урона
 const FALL_DEADLY := 12.0 ## м: с такой урон равен всему здоровью
 const FALL_WATER := 0.35 ## доля урона при падении в воду
+const WADE := 1.5 ## м/с: шаг в воде
+const WADE_DEEP := 1.05 ## м: вода по грудь
+const SLOPE := 2.5 ## м от берега, за столько дно уходит на всю глубину
+const SHORE_REACH := 12.0 ## м: столько карта берегов мерит от края (REACH в tools/port/cover.py)
+const ARRIVE := 5.0 ## с: дольше землю на новом месте не ждём
+const DARK_RATE := 1.5 ## затемнение: доля в секунду
 # ===== телефон в левой руке =====
 const PHONE_POCKET := 0.25 ## с: рука идёт в карман
 const PHONE_UP := 0.45 ## с: телефон перед грудью
@@ -59,7 +66,12 @@ var _pace := 0.0 ## скорость для ширины шага, studs/с
 var _was_vel := Vector3.ZERO
 var _airborne := false
 var _peak := 0.0 ## самая высокая точка полёта, м
-var _shore: Image ## карта воды, читается при первом падении с высоты
+static var _shore: Image ## карта воды, читается один раз
+static var _lakes: Array = [] ## [Rect2, масштаб, сдвиг]
+var dark := false ## затемнить экран (арест)
+var _deep := 0.0 ## 0..1: насколько зашёл в воду
+var _arrive := 0.0 ## с: ждём, пока построится земля на новом месте
+var _then := Callable()
 var _dip := 0.0 ## сила посадки
 var _dip_at := -INF
 var _show := "" ## поза, заданная снаружи
@@ -112,6 +124,50 @@ func teleport(pos: Vector3, to_yaw := 0.0) -> void:
 	reset_physics_interpolation()
 
 
+## перенос в темноте: больница, участок. then: когда земля готова и экран светлеет
+func take_to(pos: Vector3, to_yaw: float, then: Callable) -> void:
+	if _car:
+		stand(pos)
+	stop_pose()
+	teleport(pos, to_yaw)
+	var camera: Node = game.sys("camera")
+	if camera:
+		camera.set("_foot_yaw", to_yaw) # смотрит туда же, куда герой
+	_fade.color.a = 1.0
+	_then = then
+	_arrive = ARRIVE
+	var city: City = game.sys("city")
+	if city == null:
+		_landed()
+		return
+	city.jump()
+	if not city.ready_around.is_connected(_landed):
+		city.ready_around.connect(_landed, CONNECT_ONE_SHOT)
+
+
+func _landed() -> void:
+	if _arrive <= 0.0:
+		return
+	_arrive = 0.0
+	dark = false
+	_then.call()
+
+
+## ближайшая больница: {pos, yaw}; спиной к двери. {}: данных нет
+static func clinic(from: Vector3) -> Dictionary:
+	var list: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/npc_goals.json"))
+	var out := {}
+	var best := INF
+	for g: Variant in (list if list is Array else []):
+		if g.get("kind") != "clinic" or g.get("tag") != "doctor":
+			continue
+		var at := Vector3(g.x, g.y + 0.1, g.z)
+		if at.distance_to(from) < best:
+			best = at.distance_to(from)
+			out = {pos = at, yaw = atan2(float(g.at[0]) - at.x, float(g.at[1]) - at.z)}
+	return out
+
+
 ## seat: Node3D (его место и поворот это верх сиденья) или Transform3D / Vector3 внутри машины
 func sit(car: Node3D, seat: Variant = null) -> void:
 	_car = car
@@ -133,6 +189,11 @@ func stand(pos: Vector3) -> void:
 
 func seated() -> bool:
 	return _car != null
+
+
+## в воде: без бега, прыжка, драки и оружия
+func wading() -> bool:
+	return _deep > 0.25
 
 
 ## на двухколёсном: enter.gd зовёт каждый кадр, t = bike.stride
@@ -181,12 +242,24 @@ func hurt(dmg: float, from_who: Variant = null) -> void:
 	_last_hurt = _clock
 	drop_phone()
 	if hp <= 0:
-		_why = "knocked_out" if from_who is Dictionary and from_who.get("kind", "") == "npc" else "hurt"
+		_why = _reason(from_who)
 		_dead = DEAD_TIME
 		velocity = Vector3.ZERO
 		if game and game.sys("state"):
 			game.sys("state").hold("dead", "DEAD")
 		died.emit() # штраф за больницу берёт economy по этому сигналу
+
+
+## от чего упал: по этому ключу hud берёт слова, а words.gd совет
+func _reason(from: Variant) -> String:
+	var got := "hurt"
+	if from is Dictionary and from.get("kind", "") == "npc":
+		got = "knocked_out"
+	elif from is String:
+		got = from
+	elif from is Node3D:
+		got = "crashed" if from == _car else "hit_by_car"
+	return got if Hud.FAIL_TEXT.has(got) else "hurt"
 
 
 func heal(n: float) -> void:
@@ -197,6 +270,15 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	if game and not game.is_ready:
 		return
+	if _arrive > 0.0: # на новом месте ещё нет земли
+		_arrive -= dt
+		if _arrive <= 0.0:
+			_arrive = 0.001
+			_landed()
+		_animate(dt)
+		return
+	if _dead <= 0.0:
+		_fade.color.a = move_toward(_fade.color.a, 1.0 if dark else 0.0, DARK_RATE * dt)
 	if _car:
 		_ride()
 	elif _dead <= 0:
@@ -212,6 +294,8 @@ func _ride() -> void:
 	if not is_instance_valid(_car):
 		stand(global_position)
 		return
+	_deep = 0.0
+	person.position.y = -_car.sunk if _car is Car else 0.0
 	var at: Transform3D
 	if _seat is Node3D and is_instance_valid(_seat):
 		at = (_seat as Node3D).global_transform
@@ -230,6 +314,9 @@ func _move(dt: float) -> void:
 	var dir := Vector3.ZERO
 	var jump := false
 	var speed := WALK * gun_pace
+	var wet := water_at(global_position) if is_on_floor() else 0.0
+	_deep = move_toward(_deep, wet, dt * 1.5)
+	person.position.y = -WADE_DEEP * _deep
 	var state := game.sys("state") if game else null
 	if active or (state and state.playing()): # садится, вылезает, упал: нажатие помним, в ролике нет
 		Keys.note("jump")
@@ -244,8 +331,11 @@ func _move(dt: float) -> void:
 				fwd = f.normalized()
 		var right := fwd.cross(Vector3.UP)
 		dir = (right * v.x - fwd * v.y).limit_length(1.0)
-		jump = is_on_floor() and Keys.take("jump")
-		if Input.is_action_pressed("sprint"):
+		if wading():
+			speed = WADE
+		else:
+			jump = is_on_floor() and Keys.take("jump")
+		if Input.is_action_pressed("sprint") and not wading():
 			speed *= SPRINT
 			if dir.length() > 0.1:
 				drop_phone()
@@ -278,7 +368,7 @@ func _move(dt: float) -> void:
 			# по скорости и по высоте разом: телепорт обнуляет скорость, застрявший не копит урон
 			var high := minf(fall * fall / (2.0 * U.GRAVITY), _peak - global_position.y)
 			if high > FALL_SAFE:
-				hurt(fall_damage(high, _in_water()))
+				hurt(fall_damage(high, water_at(global_position) > 0.0), "fell")
 		_airborne = false
 	else:
 		_airborne = true
@@ -293,23 +383,31 @@ static func fall_damage(high: float, water: bool) -> float:
 	return dmg * FALL_WATER if water else dmg
 
 
-## над водой ли: в карте берегов (tools/port/cover.py) всё, что не вода, равно нулю
+## save.gd: стоит ли в воде
 func _in_water() -> bool:
+	return water_at(global_position) > 0.0
+
+
+## глубина воды под точкой: 0 суша, 1 по грудь. В карте берегов (tools/port/cover.py) всё, что не вода, равно нулю
+static func water_at(pos: Vector3) -> float:
 	if _shore == null:
 		if not (ResourceLoader.exists(City.SHORE + ".png") and FileAccess.file_exists(City.SHORE + ".json")):
-			return false
+			return 0.0
 		_shore = (load(City.SHORE + ".png") as Texture2D).get_image()
 		if _shore.is_compressed():
 			_shore.decompress()
-	var at := Vector2(global_position.x, global_position.z)
-	for s: Array in JSON.parse_string(FileAccess.get_file_as_string(City.SHORE + ".json")):
-		if not Rect2(s[0], s[1], s[2] - s[0], s[3] - s[1]).has_point(at):
+		for s: Array in JSON.parse_string(FileAccess.get_file_as_string(City.SHORE + ".json")):
+			_lakes.append([Rect2(s[0], s[1], s[2] - s[0], s[3] - s[1]), float(s[4]), Vector2(s[5], s[6])])
+	var at := Vector2(pos.x, pos.z)
+	for s: Array in _lakes:
+		if not s[0].has_point(at):
 			continue
-		var uv := at * float(s[4]) + Vector2(s[5], s[6])
+		var uv: Vector2 = at * s[1] + s[2]
 		var px := Vector2i((uv * Vector2(_shore.get_size())).floor()).clamp(Vector2i.ZERO, _shore.get_size() - Vector2i.ONE)
-		if _shore.get_pixelv(px).r > 0.0:
-			return true
-	return false
+		var far := _shore.get_pixelv(px).r
+		if far > 0.0:
+			return clampf(far * SHORE_REACH / SLOPE, 0.0, 1.0)
+	return 0.0
 
 
 ## бордюры и ступеньки до STEP без остановки
@@ -338,24 +436,32 @@ func _die(dt: float) -> void:
 	_fade.color.a = clampf((DEAD_TIME - _dead) / 1.5, 0, 1)
 	if _dead > 0:
 		return
-	_fade.color.a = 0
+	_dead = 0.0
 	hp = FightModel.HP
-	if game and game.sys("state"):
-		game.sys("state").release("dead")
 	var story: Node = game.sys("story") if game else null
 	if story and story.has_method("player_down") and story.busy():
+		_fade.color.a = 0.0
+		if _car:
+			stand(global_position)
+		game.sys("state").release("dead")
 		story.player_down() # во время главы решает сюжет
 		return
-	if game:
-		var city: City = game.sys("city")
-		if city:
-			city.jump()
-		var economy: Node = game.sys("economy")
-		var home: Vector3 = economy.home_spot() if economy else Vector3.INF
-		teleport(home if home != Vector3.INF else game.spawn_point())
+	if game == null:
+		return
+	var economy: Node = game.sys("economy")
+	var home: Vector3 = economy.home_spot() if economy else Vector3.INF
+	var place := clinic(global_position)
+	if home != Vector3.INF:
+		place = {pos = home, yaw = 0.0}
+	elif place.is_empty():
+		place = {pos = game.spawn_point(), yaw = game.spawn_yaw()}
+	take_to(place.pos, place.yaw, func() -> void:
+		game.sys("state").release("dead")
 		var hud := game.sys("hud")
 		if hud:
 			hud.fail(_why) # в миссии причину и повтор показывает сюжет
+		if economy:
+			economy.hospital())
 
 
 func _animate(dt: float) -> void:

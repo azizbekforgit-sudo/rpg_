@@ -263,7 +263,7 @@ func slide(offset: Vector3, time: float, face: Variant = null) -> void:
 
 
 func _on_foot() -> bool:
-	return _player != null and _player.hp > 0 and not _player.seated()
+	return _player != null and _player.hp > 0 and not _player.seated() and not _player.wading()
 
 
 func _want_stance() -> String:
