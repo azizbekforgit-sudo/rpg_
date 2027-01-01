@@ -254,6 +254,31 @@ func test_meet(t: Object) -> void:
 	t.ok(most > 2.0, "прижалась вправо: %.1f" % most)
 
 
+## игрок едет по самому правому краю нашей полосы, встречная полоса пустая: обходит слева на ходу и возвращается
+func test_meet_left(t: Object) -> void:
+	var core := T.new()
+	var id := _long_link()
+	var c: T.Rec = core.add(id, 1, 30.0)
+	var own: float = T.SPEEDS[G.links[id].speed]
+	c.speed = own
+	var look := c.look
+	var right := Vector3(-look.z, 0, look.x)
+	var at := c.pos + look * 260.0 + right * 4.0
+	var left := 0.0
+	var slow := INF
+	var side := 0.0
+	for n in 140:
+		at -= look * 30.0 * 0.05
+		core.step(0.05, n * 0.05, _body(at, -look, -look * 30.0))
+		left = minf(left, c.shift)
+		side = maxf(side, absf(c.slide))
+		if c.lane.link == id and c.s < G.links[id].len * 0.6: # дальше уже тормозит к повороту
+			slow = minf(slow, c.speed)
+	t.ok(left < -4.0, "обошла слева: %.1f" % left)
+	t.ok(slow > own * 0.8, "не встала: %.1f из %.1f" % [slow, own])
+	t.ok(side > T.SIDE_RATE and side <= T.MEET_RATE + 0.01, "вбок уверенно: %.1f" % side)
+
+
 ## задетая машина возвращается на полосу под своим номером
 func test_join(t: Object) -> void:
 	var core := T.new()
