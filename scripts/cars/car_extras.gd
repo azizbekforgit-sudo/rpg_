@@ -220,7 +220,7 @@ func _hear(dt: float, manned: bool, speed: float, side: float) -> void:
 	_events(dt, manned, ms)
 	var want: Array = [] ## [имя, громкость, высота], важное первым
 	if siren:
-		want.append(["siren_fire" if car.kind == "fire" else "siren_police", SIREN, siren_tone])
+		want.append([{fire = "siren_fire", police = "siren_police"}.get(car.kind, "siren_ambulance"), SIREN, siren_tone])
 	if manned:
 		var kind := motor(car.kind)
 		var gas := absf(car.throttle)
@@ -354,8 +354,9 @@ func set_stop(on: bool) -> void:
 		_glow("Taillight", Color8(255, 40, 40), on)
 
 
-func set_siren(on: bool) -> void:
-	siren = on and has_siren(car.kind)
+## service: скорая. Её везёт обычный фургон, маяк на крыше появляется с сиреной
+func set_siren(on: bool, service := false) -> void:
+	siren = on and (service or has_siren(car.kind))
 
 
 func _beacons(side: int) -> void:
@@ -369,7 +370,15 @@ func _beacons(side: int) -> void:
 		for i in 2:
 			var lamp := OmniLight3D.new()
 			var bar := _part(prefix + ("BarRed" if i == 0 else "BarBlue"))
-			lamp.position = (bar.mesh.get_aabb().get_center() if bar else Vector3.UP) + Vector3.UP * 0.2
+			lamp.position = (bar.mesh.get_aabb().get_center() if bar else Vector3(-0.3 if i == 0 else 0.3, car.half.y + 0.7, -0.4)) + Vector3.UP * 0.2
+			if bar == null: # своей мигалки нет: цветной фонарь на крыше
+				var bulb := MeshInstance3D.new()
+				var ball := SphereMesh.new()
+				ball.radius = 0.13
+				ball.height = 0.26
+				ball.material = glow(Color8(255, 40, 40) if i == 0 else Color8(50, 110, 255))
+				bulb.mesh = ball
+				lamp.add_child(bulb)
 			lamp.light_color = Color8(255, 40, 40) if i == 0 else Color8(50, 110, 255)
 			lamp.omni_range = 8.0
 			car.add_child(lamp)
@@ -517,7 +526,7 @@ func _process(dt: float) -> void:
 	set_stop(manned and (car.handbrake or (car.throttle < 0.0 and car.speed > 2.0 * S)))
 	if manned or siren or not _loops.is_empty():
 		_hear(dt, manned, speed, side)
-	if has_siren(car.kind) and (siren or _flash > 0):
+	if siren or _flash > 0:
 		_beacons(flash_at(_clock) if siren else 0)
 	for flame_name in ["SuperFlame", "MonsterFlame"]:
 		var flame := _part(flame_name)

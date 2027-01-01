@@ -441,7 +441,7 @@ func _view(c: Core.Rec) -> Car:
 	add_child(car)
 	car.reset_physics_interpolation()
 	car.extras.set_lights(false)
-	car.extras.set_siren(c.siren)
+	car.extras.set_siren(c.siren, true)
 	_views[c.id] = car
 	_fade[c.id] = [0.0, car.model.find_children("*", "GeometryInstance3D", true, false)]
 	_fade_in(c.id, 0.0)

@@ -194,11 +194,6 @@ func start() -> void:
 				pass # тут настоящий магазин (scripts/shop), кнопка «МАГАЗИН» не нужна
 			elif is_shop(p.kind, p.get("name")):
 				_shops.append(at)
-	var player := game.sys("player")
-	if player and player.has_signal("died"):
-		player.died.connect(func() -> void:
-			if not has_home(): # свой дом: больница бесплатна
-				_fine(DEATH, "death", 1, "Лечение %s сум"))
 	var ui: Node = preload("res://scripts/game/shop_ui.gd").new()
 	ui.economy = self
 	add_child(ui)
@@ -342,6 +337,12 @@ func chapter(id: String, reward: int) -> int:
 func chapter_done(id: String) -> bool:
 	var m: Variant = _profile().missions.get(id)
 	return m is Dictionary and m.get("done") == true
+
+
+## счёт больницы: зовёт player.gd, когда герой очнулся. Свой дом: бесплатно
+func hospital() -> void:
+	if not has_home():
+		_fine(DEATH, "death", 1, "Лечение %s сум")
 
 
 ## арест: зовёт wanted. what: за что. Денег меньше штрафа: берут сколько есть

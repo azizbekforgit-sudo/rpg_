@@ -102,6 +102,11 @@ var kind := "sedan"
 var driver := "" ## "" | "player" | номер жителя
 var tint: Variant = null ## цвет кузова, которым перекрашена; null: заводской
 static var _paints := {} ## [материал модели, цвет] -> перекрашенный
+const WATER_DEEP := 0.75 ## м: на столько машина уходит в воду
+const WATER_STALL := 4.0 ## с
+var sunk := 0.0 ## м: насколько кузов ниже из-за воды
+var stalled := false ## мотор залило
+var _wet := 0.0
 var health := 100.0 ## 0..100, меняют только hurt и repair
 var least_health := 0.0 ## ниже hurt не опускает (такси с пассажиром)
 var toughness := 1.0 ## во сколько раз крепче обычной: на столько делится урон
@@ -597,6 +602,8 @@ func _set_health(value: float) -> void:
 ## доля разгона. Разбитая под игроком ползёт, у остальных (враги погони, поток) мотор глохнет.
 ## Здоровье остаётся 0: миссия и такси по-прежнему считают её разбитой
 func engine() -> float:
+	if stalled:
+		return 0.0
 	if health <= 0.0:
 		return LIMP if driver == "player" else 0.0
 	return WEAK if health <= BLACK_FROM else 1.0
@@ -763,7 +770,24 @@ func repair() -> void:
 
 ## место на полу салона, в мире
 func seat_position(i: int) -> Vector3:
-	return to_global(seats[i].pos)
+	return to_global(seats[i].pos) + Vector3.DOWN * sunk
+
+
+## в воде: depth 0..1. Кузов уходит вниз; глубже колёс мотор глохнет на WATER_STALL с, потом ползёт, чтобы выбраться.
+## true: только что заглох
+func wade(depth: float, dt: float) -> bool:
+	var want := depth * WATER_DEEP
+	if want == 0.0 and sunk == 0.0:
+		return false
+	sunk = move_toward(sunk, want, dt * 0.6)
+	model.position.y = -sunk
+	var deep: bool = sunk > wheels.FL.radius * 1.2
+	_wet = _wet + dt if deep else 0.0
+	var was := stalled
+	stalled = deep and fmod(_wet, WATER_STALL * 2.0) < WATER_STALL
+	if stalled != was:
+		physics.power(engine())
+	return stalled and not was and _wet < WATER_STALL
 
 
 func driver_seat() -> int:

@@ -12,6 +12,7 @@ const CALM := ["Walk", "Job"]
 const FIRM := ["Flee", "Fight", "Cower", "HandsUp", "Dodge", "Stagger", "Report", "Duty"] ## пустяком не перебить
 const RECALL_GAP := 60.0
 const STALL_FAR := 120.0 ## м: прилавок ищут вокруг базара
+const BEATEN_TIME := 300.0 ## с
 const GAWK_GAP := 90.0 ## с: на того же лежащего второй раз не смотрит
 const BUMP_HARD := 6.0 ## м/с: герой врезался бегом, человек пошатнулся
 const TALK_RANGE := 8.0 * U.STUD
@@ -197,17 +198,24 @@ func _remember(n: Variant, s: Dictionary) -> void:
 	if who.is_empty():
 		return
 	var t := now()
-	n.memory = n.memory.filter(func(e: Dictionary) -> bool: return t - e.at <= NpcRoles.memory_time(n.role))
+	n.memory = n.memory.filter(func(e: Dictionary) -> bool: return t - e.at <= _memory_time(n, e))
+	var beaten: bool = s.get("is_victim", false) and s.kind in ["hit", "carHit"]
 	for e: Dictionary in n.memory:
 		if e.who.kind == who.kind and e.who.id == who.id and e.what == s.kind:
+			e.beaten = e.get("beaten", false) or beaten
 			e.count = e.count + 1 if t - e.at <= NpcDecide.REPEAT_WINDOW else 1
 			e.at = t
 			if s.get("seen", false) or s.get("is_victim", false):
 				e.seen_at = t
 			return
-	n.memory.append({who = who, what = s.kind, at = t, count = 1, seen_at = t})
+	n.memory.append({who = who, what = s.kind, at = t, count = 1, seen_at = t, beaten = beaten})
 	while n.memory.size() > 5:
 		n.memory.pop_front()
+
+
+## избитый помнит обидчика не меньше BEATEN_TIME
+static func _memory_time(n: Variant, e: Dictionary) -> float:
+	return maxf(NpcRoles.memory_time(n.role), BEATEN_TIME if e.get("beaten", false) else 0.0)
 
 
 func _friends(n: Variant) -> int:
@@ -235,6 +243,8 @@ func _claim_report(n: Variant, key: String, dist: float) -> bool:
 
 func _on_delivered(n: Variant, s: Dictionary) -> void:
 	_witness(n, s)
+	if n.state == "Down" and s.get("is_victim", false) and s.kind in ["hit", "carHit"]: # лежит и не отвечает, но обидчика запомнит
+		_remember(n, s)
 	react(n, s)
 
 
@@ -301,13 +311,16 @@ func _recall(n: Variant, r: Dictionary) -> void:
 		return
 	r.recall_at = t
 	for e: Dictionary in n.memory:
-		if e.who.kind != "player" or t - e.at > NpcRoles.memory_time(n.role) or t - e.get("seen_at", e.at) < 20:
+		if e.who.kind != "player" or t - e.at > _memory_time(n, e) or t - e.get("seen_at", e.at) < 20:
 			continue
 		var pos: Variant = actor_pos(e.who)
 		if pos == null or not bus.sense(n, "hit", pos)[0]:
 			continue
 		e.seen_at = t
 		r.recall_at = t + RECALL_GAP
+		if e.get("beaten", false) and not stat(n).flags.has("duty") and not n.keep: # узнал того, кто его избил: убегает
+			change(n, "Flee", {pos = pos, enemy = e.who})
+			return
 		match NpcRoles.recall(n.stat, stat(n)):
 			"shout":
 				change(n, "Argue", {pos = pos, enemy = e.who})
