@@ -41,6 +41,7 @@ const ARRIVE := 15.0 ## м: у своей точки
 const OWN := Color("4c9bff") ## цвет стрелки и линии: своя точка
 const TAXI := Color("ffc42e")
 const MISSION := Color("ff8c33")
+const CASE := Color("ff9a2e") ## уличный случай
 const PLATE := Color(0.055, 0.067, 0.086, 0.88) ## #0E1116, плашка стрелки
 const PLATE_LIT := Color(0.2, 0.25, 0.33, 0.94)
 const FLASH := 0.8 ## с: плашка светлеет перед поворотом
@@ -62,7 +63,8 @@ var _grid := {} ## Vector2i -> [[a, b, ширина, главная]]
 var _goal := ""
 var _marker: Variant = null
 var _guide: Node
-var _next := {} ## куда ехать, пока миссии нет: {pos, text}
+var _next := {} ## самый первый шаг игры, «Сядь в такси»: {pos, text}
+var _case := ["", null] ## цель и место уличного случая: главнее своей точки, но не миссии, работы и заказа
 var way: Variant = null ## своя точка на карте, м; ставит bigmap.gd
 var way_name := "" ## метка места из bigmap.NAMES, если точка на нём
 var my_ride: Node ## свой велик или скейт; читает bigmap.gd
@@ -137,13 +139,20 @@ static func clip(a: Vector2, b: Vector2, r: float) -> PackedVector2Array:
 
 # ---------- договор ----------
 
-func goal(text: String) -> void:
-	_goal = text
+## who = "case": цель уличного случая, она лежит отдельно и чужую не стирает
+func goal(text: String, who := "") -> void:
+	if who == "case":
+		_case[0] = text
+	else:
+		_goal = text
 
 
 ## pos: Vector3 в метрах или null
-func marker(pos: Variant) -> void:
-	_marker = pos
+func marker(pos: Variant, who := "") -> void:
+	if who == "case":
+		_case[1] = pos
+	else:
+		_marker = pos
 
 
 ## who: ключ из cast главы или готовое имя. Реплики идут по очереди
@@ -294,15 +303,42 @@ func clear_way() -> void:
 	_store_way()
 
 
-## стрелка и линия ведут к своей точке: миссии, такси и курьера сейчас нет
-func own_goal() -> bool:
+## игрок занят: миссия, задача на работе, пассажир, посылка или уличный случай. Своя точка ждёт, пока он не кончит
+func _deal() -> bool:
 	var story := game.sys("story")
-	return way != null and _marker == null and not (story and story.has_method("busy") and story.busy())
+	var work := game.sys("work")
+	var taxi := game.sys("taxi")
+	var jobs := game.sys("jobs")
+	return story != null and story.has_method("busy") and story.busy() or work != null and work.busy() \
+			or taxi != null and taxi.state not in ["off", "line"] or jobs != null and not jobs.job.is_empty() \
+			or _case[0] != "" or _case[1] != null
+
+
+## стрелка и линия ведут к своей точке: другого дела сейчас нет
+func own_goal() -> bool:
+	return way != null and _marker == null and not _deal()
+
+
+## новый игрок ещё ни разу не сел в такси: единственный раз, когда игра ведёт сама
+func _first_seat() -> Dictionary:
+	var story := game.sys("story")
+	if way != null or _marker != null or story == null or not story.has_method("next_goal") or _deal():
+		return {}
+	if story.own_car() != null or story.passed("chapter_one"):
+		return {}
+	var taxi := game.sys("taxi")
+	var work := game.sys("work")
+	var car := _car() as Car
+	if taxi and taxi.working() or work and work.job != "" or car and car.kind == "taxi":
+		return {}
+	return story.next_goal()
 
 
 func goal_color() -> Color:
 	if own_goal():
 		return OWN
+	if _marker == null and _case[1] != null:
+		return CASE
 	var taxi := game.sys("taxi")
 	var story := game.sys("story")
 	if taxi and taxi.working() and not (story and story.busy()):
@@ -326,14 +362,12 @@ func _take_way() -> void:
 
 func _arrive() -> void:
 	var me := game.focus()
-	if way == null or not game.is_ready or me == null or not me.is_inside_tree():
+	if way == null or not game.is_ready or me == null or not me.is_inside_tree() or not own_goal(): # занят делом: точка подождёт
 		return
 	if Vector2(me.global_position.x - way.x, me.global_position.z - way.z).length() > ARRIVE:
 		return
 	clear_way()
-	var work := game.sys("work")
-	if work == null or not work.busy(): # на задаче говорит только строка шага
-		toast(Words.t("Вы на месте"))
+	toast(Words.t("Вы на месте"))
 	var sounds := game.sys("sounds")
 	if sounds and sounds.has_method("screen"):
 		sounds.screen("ui_click", 0.5)
@@ -668,18 +702,17 @@ func _process(dt: float) -> void:
 		_ui.queue_redraw()
 
 
-## цель сейчас: этапа, заказа или начало следующей миссии
+## цель сейчас: миссии, работы или заказа, потом случая, потом своя точка. Больше навигатор никуда не ведёт
 func _where() -> Variant:
 	if _marker != null:
 		return _marker
+	if _case[1] != null:
+		return _case[1]
 	return way if own_goal() else _next.get("pos")
 
 
 func _lead(dt: float) -> void:
-	var story := game.sys("story")
-	_next = {}
-	if _marker == null and way == null and story and story.has_method("next_goal") and not story.busy():
-		_next = story.next_goal()
+	_next = _first_seat()
 	var me := game.focus()
 	if me == null or not me.is_inside_tree():
 		return
@@ -785,9 +818,9 @@ func _paint() -> void:
 
 
 func _paint_goal(v: Vector2, phone: bool) -> void:
-	var text := Words.t(_goal)
+	var text := Words.t(_goal if _goal != "" else _case[0])
 	if text == "" and not _next.is_empty():
-		text = "%s, %s" % [_next.text, Words.far(_guide.left)]
+		text = "%s, %s" % [_next.text, _far(_guide.left)]
 	_goal_bottom = 0.0
 	if text == "":
 		return
