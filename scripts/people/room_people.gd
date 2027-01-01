@@ -189,7 +189,7 @@ func _bubble(at: Vector3, text: String) -> void:
 	label.pixel_size = 0.004
 	label.font_size = 48
 	label.outline_size = 16
-	label.text = text
+	label.text = preload("res://scripts/game/words.gd").t(text)
 	add_child(label)
 	label.global_position = at
 	get_tree().create_timer(3.5).timeout.connect(label.queue_free)
