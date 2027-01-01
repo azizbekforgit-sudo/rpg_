@@ -80,7 +80,7 @@ func take() -> Dictionary:
 
 func map_marks() -> Array:
 	var got := waiting()
-	return [] if got.is_empty() else [{text = "Т", pos = got.spot, color = YELLOW}]
+	return [] if got.is_empty() else [{icon = "fare", pos = got.spot, color = YELLOW, name = Words.t("Пассажир")}]
 
 
 # ---------- ход ----------
