@@ -14,6 +14,9 @@ const ROLLBACK := 2.5
 ## урон по удару в км/ч (30: 7, 60: 20, 100: 38), слабее DAMAGE_FROM урона нет
 const DAMAGE_FROM := 15.0
 const DAMAGE_PER_KMH := 0.45
+## машина под игроком крепче втрое (60: 6, 100: 12). У потока, милиции и врагов числа выше
+const PLAYER_FROM := 20.0
+const PLAYER_PER_KMH := 0.15
 
 
 static func body(pos: Vector3, look: Vector3, hw: float, hl: float, vel: Vector3, mass: float) -> Dictionary:
@@ -168,3 +171,8 @@ static func wall(a: Dictionary, point: Vector3, normal: Vector3) -> Dictionary:
 ## сколько здоровья из 100 отнимает удар, изменивший скорость на kmh
 static func damage(kmh: float) -> float:
 	return maxf(0.0, kmh - DAMAGE_FROM) * DAMAGE_PER_KMH
+
+
+## то же для машины, за рулём которой игрок
+static func player_damage(kmh: float) -> float:
+	return maxf(0.0, kmh - PLAYER_FROM) * PLAYER_PER_KMH

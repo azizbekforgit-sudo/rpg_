@@ -30,6 +30,10 @@ func test_only_owner(t: Object) -> void:
 func test_damage(t: Object) -> void:
 	for row: Array in [[15, 0], [30, 7], [60, 20], [100, 38]]:
 		t.near(R.damage(row[0]), row[1], 0.5, "урон при %d км/ч" % row[0])
+	for row: Array in [[20, 0], [60, 6], [100, 12]]:
+		t.near(R.player_damage(row[0]), row[1], 0.5, "урон машине игрока при %d км/ч" % row[0])
+	for row: Array in [["supercar", 82], ["coupe", 70], ["police", 68], ["taxi", 56], ["van", 46], ["truck", 45]]:
+		t.near(Car.limp_speed(row[0]), row[1], 0.5, "предел разбитой: " + row[0])
 	t.ok(Car.smoke_level(51) == 0 and Car.smoke_level(50) == 1 and Car.smoke_level(25) == 2 and Car.smoke_level(0) == 2, "дым по здоровью")
 
 

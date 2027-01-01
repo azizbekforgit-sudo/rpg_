@@ -92,7 +92,9 @@ const WHITE_FROM := 50.0 ## здоровье не выше: белый дым
 const BLACK_FROM := 25.0 ## не выше: чёрный дым и слабый мотор
 const WEAK := 0.7 ## доля разгона при чёрном дыме
 const LIMP := 0.45 ## доля разгона у разбитой, если за рулём игрок: доехать до ремонта
-const LIMP_SPEED := 45.0 / 3.6 ## м/с: быстрее разбитая не едет
+const LIMP_LEAST := 45.0 ## км/ч: столько разбитая едет всегда
+const LIMP_SHARE := 0.4 ## доля наибольшей скорости у разбитой: суперкар 82 км/ч, купе 70, такси 56, грузовик 45
+const WEAK_SPEED := 0.75 ## доля наибольшей скорости при чёрном дыме
 # ====================================
 const DRIFT_SMOKE := deg_to_rad(12.0) ## занос на такой угол и больше: дым из-под задних колёс
 const ANIM_DIST := 34.0 ## м: дальше колёса не считаем (AnimDist 120 studs)
@@ -612,6 +614,18 @@ func engine() -> float:
 	return WEAK if health <= BLACK_FROM else 1.0
 
 
+## быстрее этого побитая машина под игроком не едет, м/с; целая: INF
+func top_by_health() -> float:
+	if health <= 0.0:
+		return limp_speed(kind) / 3.6
+	return max_speed * WEAK_SPEED if health <= BLACK_FROM else INF
+
+
+## предел разбитой машины, км/ч (в TABLE числа в studs/с, это почти те же км/ч)
+static func limp_speed(k: String) -> float:
+	return maxf(LIMP_LEAST, LIMP_SHARE * CarPhysics.TABLE[k][0])
+
+
 ## дым по здоровью: 0 нет, 1 белый, 2 чёрный
 static func smoke_level(value: float) -> int:
 	return 2 if value <= BLACK_FROM else (1 if value <= WHITE_FROM else 0)
@@ -673,9 +687,9 @@ func _physics_process(dt: float) -> void:
 		input.drift = drift and info.get("drift", false)
 		if health <= 0.0:
 			physics.power(engine()) # за руль сели или вышли уже после поломки
-			if gas_now * speed > 0.0 and absf(speed) > LIMP_SPEED:
-				input.throttle = 0.0
 		if driver == "player":
+			if gas_now * speed > 0.0 and absf(speed) > top_by_health():
+				input.throttle = 0.0
 			input.foot = CarPhysics.FOOT_BRAKE
 			input.easy = true
 	else:

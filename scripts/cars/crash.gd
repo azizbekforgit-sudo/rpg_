@@ -15,6 +15,7 @@ const HURT_MOST := 35.0 ## больше этого за один удар вод
 const HURT_WAIT := 1.0 ## с: столько после удара водителю снова не больно (серия касаний об один столб это один удар)
 const POST_HARM := 0.25 ## здоровья машины за км/ч о столб в POST_KG кг
 const POST_KG := 150.0
+const POST_PLAYER := 0.33 ## доля этого урона, если за рулём игрок
 const SCARE := 30.0 ## км/ч: слабее этого удара поток вокруг не пугается
 const KEEP := 10.0 ## с: раз в столько забываем старые удары
 const FEEL_FULL := 85.0 ## studs/с: удар, от которого искры, звук и тряска полные
@@ -156,6 +157,8 @@ func _hit_props(car: Car) -> void:
 		for one: Dictionary in props.struck:
 			kg += one.kg
 		var harm: float = v.length() * 3.6 * POST_HARM * minf(kg / POST_KG, 2.0) / Car.MASS[car.kind]
+		if car.driver == "player":
+			harm *= POST_PLAYER
 		if kg < POST_KG * 0.5 and lost <= HARD: # урна, знак: без искр
 			if not car.only_player:
 				car.hurt(harm)
@@ -241,7 +244,10 @@ func _ram(mine: Car, v: Vector3, other: Car, theirs: Vector3) -> void:
 func crash(car: Car, other: Object, zone: String, dv: float, at: Vector3, harm := -1.0) -> void:
 	car.crashed.emit(car, other, zone, dv * S)
 	if not car.only_player or (other is Car and (other as Car).driver == "player"):
-		car.hurt(harm if harm >= 0.0 else R.damage(dv * S * 3.6 + car.ram))
+		if harm < 0.0:
+			var kmh := dv * S * 3.6 + car.ram
+			harm = R.player_damage(kmh) if car.driver == "player" else R.damage(kmh)
+		car.hurt(harm)
 	var over := dv * S * 3.6 - HURT_FROM
 	var hero := game.sys("player") if car.driver == "player" else null
 	if hero and over > 0.0 and _clock >= _hero_at:
