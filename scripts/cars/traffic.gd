@@ -103,6 +103,9 @@ var _promoted := {} ## Car -> сколько пустует
 var _shaken := {} ## Car -> {id, calm, stuck, back, since, around, side, flee, mood}: задели, водитель ещё не вернулся в поток
 var _hits := {} ## id -> когда игрок его бил
 var _honked := {} ## id -> когда гудел из-за затора
+var _talked := {} ## id -> когда ругался, объезжая игрока
+var _talk_at := -INF
+var _talker: Car
 var _cut_at := -INF
 var _bump_at := -INF
 var _obs: Array = [] ## помехи этого физического кадра; список не менять
@@ -317,6 +320,8 @@ func remove(id: int) -> void:
 	_unseen.erase(id)
 	_service.erase(id)
 	_lean.erase(id)
+	_honked.erase(id)
+	_talked.erase(id)
 	_changed()
 	_shown_fully(id)
 	var car: Car = _views.get(id)
@@ -591,7 +596,10 @@ func _shouting_near(car: Car) -> bool:
 		var mood: Variant = _shaken[other].mood
 		if other != car and is_instance_valid(other) and mood != null and mood.talking > 0.0 and other.global_position.distance_to(car.global_position) < Mood.APART:
 			return true
-	return false
+	# и тот, кто ругался, проезжая мимо игрока, ещё не договорил
+	var people := game.sys("people")
+	return people != null and is_instance_valid(_talker) and _talker != car and _talker.driver.is_valid_int() \
+		and people.talking_left(int(_talker.driver)) > 0.0 and _talker.global_position.distance_to(car.global_position) < Mood.APART
 
 
 ## лобовая, разъехаться негде: длинный гудок
@@ -610,6 +618,8 @@ func _grumble(mine: Car) -> void:
 		var car: Car = _views.get(c.id)
 		if car == null or not car.driver.is_valid_int():
 			continue
+		if c.block.get("mine", false):
+			_grumble_at_me(c, car)
 		var reason := ""
 		if fast and _clock - _cut_at >= CUT_WAIT and c.speed * S > 3.0 and c.acc < -Core.COMFORT * 0.5:
 			var d := mine.global_position - car.global_position
@@ -621,8 +631,27 @@ func _grumble(mine: Car) -> void:
 			reason = "honk_wait"
 			_honked[c.id] = _clock
 		if reason != "":
+			_talk_at = _clock
+			_talker = car
 			Mood.honk(game.sys("sounds"), car, c.id, "short")
 			Mood.speak(people, int(car.driver), reason, "argue")
+
+
+## игрок перекрыл полосу: постоял и гудит, а объезжая, водитель говорит, что думает
+func _grumble_at_me(c: Core.Rec, car: Car) -> void:
+	var to: Vector3 = c.block.pos * S - car.global_position
+	var far := _flat(to)
+	if c.state == "Blocked" and c.stopped > MINE_HONK and far < Mood.NEAR and _clock - _honked.get(c.id, -INF) >= WAIT_HONK[1]:
+		_honked[c.id] = _clock
+		Mood.honk(game.sys("sounds"), car, c.id, "short")
+	if c.speed < 1.0 or far > PASS_NEAR or absf(to.dot(c.look)) > PASS_SIDE:
+		return
+	if _clock - _talk_at < TALK_ALL or _clock - _talked.get(c.id, -INF) < TALK_EACH or _shouting_near(car):
+		return
+	_talk_at = _clock
+	_talked[c.id] = _clock
+	_talker = car
+	Mood.speak(game.sys("people"), int(car.driver), "honk_wait", "argue")
 
 
 func _by_crash(car: Car) -> bool:
@@ -1001,12 +1030,15 @@ func _collect_obstacles() -> Array:
 	var enter := game.sys("enter")
 	var registry := game.sys("registry")
 	if enter == null or enter.car_of_player() == null and enter.bike_of_player() == null and enter.heli_of_player() == null:
-		out.append({pos = _viewer.pos, r = ON_LANE if FootGraph.on_road(_viewer.pos * S) else 1.5})
+		out.append({pos = _viewer.pos, r = ON_LANE if FootGraph.on_road(_viewer.pos * S) else 1.5, mine = true})
+	# помеха игрока помечена mine: за неё водители ругаются
+	var my_car: Car = enter.car_of_player() if enter else null
+	var my_bike: Bike = enter.bike_of_player() if enter else null
 	if registry:
 		for e: Dictionary in registry.all():
 			if e.real: # копии видят друг друга внутри ядра
 				for part: float in [-0.6, 0.0, 0.6]: # кузов тремя кругами: одним большим мимо не проехать
-					out.append({pos = (e.pos - e.look * e.half.z * part) / S, r = 3.4, vel = e.vel / S})
+					out.append({pos = (e.pos - e.look * e.half.z * part) / S, r = 3.4, vel = e.vel / S, mine = my_car != null and e.car == my_car})
 	var people := game.sys("people")
 	if people and _clock - _people_at >= 0.2:
 		_people_at = _clock
@@ -1028,7 +1060,7 @@ func _collect_obstacles() -> Array:
 		if b.has_meta("child"): # перед ребёнком ждут, как перед пешеходом
 			out.append({pos = b.global_position / S, r = 1.6 / S, bike = true})
 		elif b.rider != null:
-			out.append({pos = b.global_position / S, r = 1.3 / S, vel = -b.global_basis.z * b.speed / S, bike = true})
+			out.append({pos = b.global_position / S, r = 1.3 / S, vel = -b.global_basis.z * b.speed / S, bike = true, mine = b == my_bike})
 	return out
 
 
