@@ -470,6 +470,7 @@ func _sit() -> void:
 	if _car.seats[_seat].driver:
 		_car.driver = "player"
 		_car.wake()
+		ReturnCar.remember(_car)
 	game.set_focus(_car)
 	entered.emit(_car, _seat)
 	if not _board.is_empty():
@@ -549,6 +550,7 @@ func _leave(at: Variant = null) -> void:
 					other.ignore = [])
 	if is_instance_valid(car):
 		if was_seated and car.driver == "player":
+			ReturnCar.remember(car)
 			car.driver = ""
 			car.control(0, 0, false)
 		game.set_focus(p)
@@ -936,11 +938,13 @@ func _step_bike(p: Node, dt: float) -> void:
 			p.stop_pose()
 			p.sit(_bike, _bike.seat)
 			_bike_pose(p)
+			ReturnCar.remember(_bike)
 			mounted.emit(_bike)
 		return
 	if _bike.rider != p: # упал: bike.throw_rider уже поставил игрока на ноги
 		var lost := _bike
 		_bike = null
+		ReturnCar.remember(lost)
 		dismounted.emit(lost)
 		return
 	_bike_pose(p)
@@ -1004,6 +1008,7 @@ func _bike_end() -> void:
 		return
 	var seated: bool = is_instance_valid(bike) and bike.rider == p
 	if seated:
+		ReturnCar.remember(bike)
 		bike.speed = 0.0
 		bike.dismount()
 	if p.seated():
