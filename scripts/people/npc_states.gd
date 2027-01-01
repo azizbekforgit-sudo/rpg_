@@ -9,6 +9,7 @@ const CHAT_QUIET := 8.0 ## с: игрок молчит, прощается и и
 const GLANCE_ODDS := 0.03 ## раз в секунду с такой вероятностью гуляющий встаёт посмотреть в телефон
 const ARRIVED := 2.0 ## м: считается, что дошёл
 const BY_DOOR := 15.0 ## м от тротуара до двери: дальше значит спугнули
+const DOOR_TRIES := 3
 const TO_KERB := 6.0 ## с: столько уходит с дороги, потом делает своё дело
 const DOOR_WAIT := 15.0 ## с: игрок стоит в проёме, житель ждёт сбоку, потом идёт дальше
 const DOOR_ASIDE := Vector2(1.5, 0.8) ## м от двери: вбок и от стены
@@ -348,7 +349,12 @@ static func _go(b: Object, n: Variant, dt: float) -> String:
 		n.lost = 0
 		n.objective = b.arrival(n)
 		return "Job"
-	if at_door and n.pos.distance_to(goal.pos) < BY_DOOR: # на полпути к двери что-то мешает: не топчется, а встаёт у стены
+	if at_door and n.pos.distance_to(goal.pos) < BY_DOOR:
+		life.door_tries = life.get("door_tries", 0) + 1
+		if life.door_tries <= DOOR_TRIES and b.people.clear_to(n.pos, goal.at): # остановили у двери (разговор): идёт дальше
+			b.move(n, [goal.at], b.life_speed(n))
+			return ""
+		# что-то мешает: не топчется, а встаёт у стены
 		life.blocked = true
 		life.done = true
 		n.lost = 0
