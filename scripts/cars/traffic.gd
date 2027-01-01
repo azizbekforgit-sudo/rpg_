@@ -978,6 +978,10 @@ func _collect_obstacles() -> Array:
 			if n.ride == null:
 				_people.append({pos = n.pos / S, r = ON_LANE if FootGraph.on_road(n.pos) else 1.2})
 	out.append_array(_people)
+	var life := game.sys("life")
+	if life and life.has_method("blocks"): # баран, хлеб и мяч уличного случая
+		for b: Dictionary in life.blocks():
+			out.append({pos = b.pos / S, r = b.r / S})
 	for h: Heli in get_tree().get_nodes_in_group(Heli.GROUP): # сел на дорогу: стоят и объезжают; пролетает: не замечают
 		if h.height_above < HELI_OVER and h.under().y < 1.5:
 			for z: float in [-1.5, 1.5, 5.5]:
