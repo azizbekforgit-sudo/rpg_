@@ -9,86 +9,96 @@
    "who": "M1",
    "phase": 1,
    "text": "Перекрыл полосу: объезжают по одной. Подробно: docs/plan24/PLAN.md, задача 1",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 2,
    "who": "M1",
    "phase": 1,
    "text": "Объезд и уклон без рывка. Подробно: docs/plan24/PLAN.md, задача 2",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 3,
    "who": "M1",
    "phase": 1,
    "text": "Водитель ругается, когда перекрыли. Подробно: docs/plan24/PLAN.md, задача 3",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 4,
    "who": "M1",
    "phase": 1,
    "text": "Функция coming() для пешеходов (сделай первой). Подробно: docs/plan24/PLAN.md, задача 4",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 5,
    "who": "M2",
    "phase": 1,
    "text": "Вне зебры не больше двух. Подробно: docs/plan24/PLAN.md, задача 5",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 6,
    "who": "M2",
    "phase": 1,
    "text": "Кто уже идёт, доходит. Подробно: docs/plan24/PLAN.md, задача 6",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 7,
    "who": "M3",
    "phase": 1,
    "text": "Ноги стоят: в приёме двигает только приём. Подробно: docs/plan24/PLAN.md, задача 7",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 8,
    "who": "M3",
    "phase": 1,
    "text": "Сдвиги по клипу, лёжа ноль. Подробно: docs/plan24/PLAN.md, задача 8",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 9,
    "who": "M3",
    "phase": 1,
    "text": "Падение и подъём из готовых клипов. Подробно: docs/plan24/PLAN.md, задача 9",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 10,
    "who": "M3",
    "phase": 1,
    "text": "Лежим: нас пинают. Подробно: docs/plan24/PLAN.md, задача 10",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 11,
    "who": "M3",
    "phase": 1,
    "text": "Удары: расставить готовое. Подробно: docs/plan24/PLAN.md, задача 11",
-   "status": "todo"
+   "status": "done"
   },
   {
    "id": 12,
    "who": "M4",
    "phase": 1,
    "text": "Убрать старые машины-коробки. Подробно: docs/plan24/PLAN.md, задача 12",
-   "status": "todo"
+   "status": "done"
   }
  ],
- "alive": {},
- "seen": {}
+ "alive": {
+  "M1": 1798802858.8243563,
+  "M2": 1798802690.7865238,
+  "M3": 1798802795.4641495,
+  "M4": 1798802431.8196478
+ },
+ "seen": {
+  "M1": 13,
+  "M2": 7,
+  "M3": 10,
+  "M4": 1
+ }
 }
