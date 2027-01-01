@@ -10,7 +10,9 @@ const HARD := 9.0 ## studs/с: слабее машины просто упира
 const RAM := 20.0 ## studs/с (20 км/ч): быстрее этого удар по патрульной уже таран
 const PAIR_WAIT := 0.5 ## с: столько та же пара машин (и машина со стеной) второй раз не считается
 const HURT_FROM := 40.0 ## км/ч: с такого удара больно и водителю
-const HURT_PER_KMH := 1.0 ## здоровья за км/ч сверх того: 97 км/ч это больше половины
+const HURT_PER_KMH := 0.33 ## здоровья за км/ч сверх того: 100 км/ч это 20 из 100
+const HURT_MOST := 35.0 ## больше этого за один удар водитель не теряет
+const HURT_WAIT := 1.0 ## с: столько после удара водителю снова не больно (серия касаний об один столб это один удар)
 const POST_HARM := 0.25 ## здоровья машины за км/ч о столб в POST_KG кг
 const POST_KG := 150.0
 const SCARE := 30.0 ## км/ч: слабее этого удара поток вокруг не пугается
@@ -23,6 +25,7 @@ var _samples := {} ## id машины -> [[t, скорость studs/с]]
 var _pair := {} ## "a:b" -> время
 var _puffs := {} ## вид облачка -> готовая сетка: новый материал на каждый удар дёргал картинку
 var _forget_at := 0.0
+var _hero_at := 0.0 ## раньше этого водителю снова не больно
 var _wall_at := {} ## id -> раньше этого стену не считаем
 
 
@@ -46,6 +49,11 @@ static func jolt(samples: Array, now: float) -> Vector3:
 			if d.length() > best.length():
 				best = d
 	return best
+
+
+## сколько здоровья из 100 теряет герой за рулём от удара, изменившего скорость на kmh
+static func driver_harm(kmh: float) -> float:
+	return clampf((kmh - HURT_FROM) * HURT_PER_KMH, 0.0, HURT_MOST)
 
 
 # ===== кадр =====
@@ -236,8 +244,9 @@ func crash(car: Car, other: Object, zone: String, dv: float, at: Vector3, harm :
 		car.hurt(harm if harm >= 0.0 else R.damage(dv * S * 3.6 + car.ram))
 	var over := dv * S * 3.6 - HURT_FROM
 	var hero := game.sys("player") if car.driver == "player" else null
-	if hero and over > 0.0:
-		hero.hurt(over * HURT_PER_KMH, car)
+	if hero and over > 0.0 and _clock >= _hero_at:
+		_hero_at = _clock + HURT_WAIT
+		hero.hurt(driver_harm(dv * S * 3.6), car)
 	var traffic := game.sys("traffic")
 	if traffic and dv * S * 3.6 > SCARE:
 		traffic.panic_near(car.global_position) # поток пугается удара рядом

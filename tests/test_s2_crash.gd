@@ -1,6 +1,7 @@
 extends RefCounted
 ## Impact против чисел из старого Luau.
 const R := preload("res://scripts/cars/crash_rules.gd")
+const Crash := preload("res://scripts/cars/crash.gd")
 
 
 func _b(x: float, z: float, lx: float, lz: float, vx: float, vz: float, m: float) -> Dictionary:
@@ -34,6 +35,12 @@ func test_hit_parked(t: Object) -> void:
 	for mass: float in [1.1, 3.5]:
 		var r: Array = R.resolve(_b(0, 0, 0, -1, 0, -53, 1.1), _b(0, -15.8, 0, -1, 0, 0, mass))
 		t.ok(r[0].dv > 9.0 and r[1].dv > 9.0, "удар у обеих, масса второй %.1f" % mass)
+
+
+## план 25: герой за рулём переживает несколько сильных ударов
+func test_driver(t: Object) -> void:
+	for row: Array in [[40, 0], [97, 19], [100, 20], [300, 35]]:
+		t.near(Crash.driver_harm(row[0]), row[1], 0.5, "водителю при %d км/ч" % row[0])
 
 
 func test_calm(t: Object) -> void:
