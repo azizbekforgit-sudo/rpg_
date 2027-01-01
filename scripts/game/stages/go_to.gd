@@ -12,7 +12,8 @@ const HOLD := 0.4 ## с стоит, чтобы проезд мимо не счи
 const AWAY := 14.0 ## м: выехал из кружка, можно начинать снова
 const WAVE := 4.0
 const ICONS := ["story", "osh", "race", "fire", "birthday"] ## рисунки миссий в map_icons.gd
-const COLOR := Color(0.75, 0.51, 1.0)
+const COLOR := Color("ffc42e")
+const SEEN := 150.0 ## м: отсюда виден кружок на дороге
 const DONE := Color(0.55, 0.57, 0.62) ## пройденная, можно повторить
 
 var story: Node
@@ -22,6 +23,7 @@ var _cars: Object
 var _who := ""
 var _at := Vector3.ZERO ## м: человек или такси
 var _ring := Vector3.ZERO ## м: кружок
+var _circle: MeshInstance3D ## он же на асфальте, виден, пока миссия не началась
 var _wave := 0.0
 var _still := 0.0
 var _armed := false ## игрок был снаружи кружка
@@ -46,6 +48,13 @@ func stand(owner_: Node, chapter := {}) -> void:
 		_crew = story._part("crew", _data)
 		if _crew:
 			_crew.put(_who, _at / U.STUD, zero.pos)
+		if not story.passed(_data.id) and story is Node:
+			_circle = preload("res://scripts/game/hud.gd")._make_beam()
+			_circle.scale = Vector3(RING / 3.0, 0.3, RING / 3.0) # столб hud.gd: радиус 3 м, высота 4 м
+			_circle.visible = true
+			_circle.visibility_range_end = SEEN
+			story.add_child(_circle)
+			_circle.position = _ring + Vector3.UP * 0.6
 	elif story.own_car() == null and not story.passed(_data.id): # новый игрок: его будущее такси
 		_cars = story._part("story_cars", _data)
 		if _cars:
@@ -56,6 +65,9 @@ func stand(owner_: Node, chapter := {}) -> void:
 
 ## началась миссия: такси главы 1 отдаём ей, остальное убираем
 func unstand() -> void:
+	if _circle:
+		_circle.queue_free()
+		_circle = null
 	if _cars:
 		var taxi: Object = _cars.get_car("taxi")
 		if taxi and story.own_car() == null:

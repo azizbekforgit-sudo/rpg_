@@ -28,8 +28,9 @@ const NAMES_COLOR := {
 	"scarf_1": "#c9b6ff", "scarf_2": "#c9b6ff", "scarf_3": "#c9b6ff", "boss": "#d0d4dc", "radio": "#6fa8ff",
 }
 const FAIL_TEXT := {
-	"car_destroyed": "Машина разбита", "knocked_out": "Вас вырубили", "hurt": "Вы сильно ушиблись", "busted": "Вас поймали",
-	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Вас обогнали",
+	"left_car": "Ты бросил такси", "hit_by_car": "Тебя сбила машина", "crashed": "Ты разбился на машине", "fell": "Ты упал с высоты",
+	"car_destroyed": "Машина разбита", "knocked_out": "Тебя вырубили", "hurt": "Ты сильно ушибся", "busted": "Тебя поймали",
+	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Тебя обогнали",
 }
 const MARKS := {station = Vector2(1905, 4879), hokim = Vector2(-17, 8)} ## studs
 const CASE_SEE := 150.0 ## м: ближе значок случая виден и на краю мини-карты
@@ -381,7 +382,7 @@ func _arrive() -> void:
 	if Vector2(me.global_position.x - way.x, me.global_position.z - way.z).length() > (ARRIVE if _driving() else OWN_FOOT):
 		return
 	clear_way()
-	toast(Words.t("Вы на месте"))
+	toast(Words.t("Ты на месте"))
 	var sounds := game.sys("sounds")
 	if sounds and sounds.has_method("screen"):
 		sounds.screen("ui_click", 0.5)
@@ -601,7 +602,7 @@ static func joins(sides: Array) -> Array:
 	return out
 
 
-func _make_beam() -> MeshInstance3D:
+static func _make_beam() -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = 3.0
 	mesh.bottom_radius = 3.0
@@ -813,12 +814,16 @@ func _paint() -> void:
 	var driving := car != null or _demo == "car"
 	_paint_signs()
 	_paint_talks()
-	_paint_goal(v, phone)
+	var failing := _failing()
+	_goal_bottom = 0.0
+	if not failing:
+		_paint_goal(v, phone)
 	var work := game.sys("work")
 	if work and work.ui: # панель смены под целью
 		_goal_bottom = work.ui.paint(self, v, phone, _goal_bottom)
-	_paint_marker(v)
-	_paint_guide(v, phone)
+	if not failing:
+		_paint_marker(v)
+		_paint_guide(v, phone)
 	_paint_status(v, phone)
 	_paint_bars(phone)
 	_paint_order(v, phone)
@@ -882,7 +887,7 @@ func _guide_info() -> Dictionary:
 		var work := game.sys("work")
 		if here and work and work.busy() or _at_first_taxi(): # дальше ведут круг на земле и строка шага
 			return {}
-		return {angle = atan2(local.x, -local.z), big = Words.t("Вы на месте") if here else _far(_guide.left),
+		return {angle = atan2(local.x, -local.z), big = Words.t("Ты на месте") if here else _far(_guide.left),
 			small = Words.t("Цель рядом") if _guide.left < Guide.DIRECT else total, here = here, lost = _guide.lost and _guide.left >= Guide.DIRECT}
 	var turn: Dictionary = _guide.turn
 	if turn.is_empty():
@@ -1405,9 +1410,9 @@ func _paint_bottom(v: Vector2, phone: bool) -> void:
 	var story := game.sys("story")
 	var invite: String = story.invite() if story and story.has_method("invite") else ""
 	var offered := invite != "" and _prompt.contains(invite) # строка внизу про то же, что и панель
-	if invite != "" and _busted <= 0.0:
+	if invite != "" and _busted <= 0.0 and not _failing():
 		bottom = _paint_invite(v, phone, invite, bottom)
-	if _prompt != "" and not offered and not phone and _busted <= 0.0: # под BUSTED подсказку прячем
+	if _prompt != "" and not offered and not phone and _busted <= 0.0 and not _failing(): # под BUSTED подсказку прячем
 		var prompt_ := Words.t(_prompt)
 		var w := _font.get_string_size(prompt_, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		_box(Rect2((v.x - w) / 2 - 16, bottom - 34, w + 32, 34))
@@ -1437,7 +1442,13 @@ func _strips() -> bool:
 
 ## на телефоне за рулём открыт выбор ответа: сообщению некуда встать, оно подождёт
 func _toast_waits() -> bool:
-	return _phone() and _driving() and (_choosing() or picking())
+	return _failing() or _phone() and _driving() and (_choosing() or picking())
+
+
+## только что очнулся: на экране одна плашка, почему упал. Цель, предложение и сообщения после неё
+func _failing() -> bool:
+	var story := game.sys("story")
+	return _title[3] > 0.0 and _title[2] == RED and not (story and story.has_method("busy") and story.busy())
 
 
 func _paint_center(v: Vector2) -> void:
