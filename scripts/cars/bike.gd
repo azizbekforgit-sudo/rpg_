@@ -35,6 +35,11 @@ const CURB_LOSS := 0.8 ## доля скорости после бордюра
 const JUMP := 0.5 ## м, только скейт
 const FALL_KMH := 18.0 ## удар сильнее: ездок падает
 const FALL_MOST := 10.0 ## урон не больше
+## доля скорости машины, с которой тот же удар валит человека: легче, значит слабее
+const PUNCH := {bike = 0.7, moped = 0.85, kick = 0.6, skate = 0.55}
+const Hero := preload("res://scripts/people/player.gd")
+const WATER_TOP := 1.5 ## м/с: в воде
+const WATER_DEEP := 0.6 ## м
 const SPRINT_TIME := 6.0 ## с, велосипед
 const REST_TIME := 4.0
 const STAND_LEAN := 8.0 ## градусы: на подножке
@@ -69,6 +74,8 @@ var _shove := Vector3.ZERO ## толкнула машина: летит и га�
 var _blinks: Array = []
 var _settled := false
 var _tick := 0
+var _marks := {} ## id жителя -> когда его задели или спугнули
+
 
 
 static func create(k: String, color: Variant = null) -> Bike:
@@ -243,9 +250,47 @@ func _physics_process(dt: float) -> void:
 	if rider == null and speed == 0.0 and _up == 0.0:
 		_pose(dt) # стоит: только подножка
 		return
+	var from := global_position
 	_drive(dt)
+	_water(dt)
 	_roll(dt)
+	_people(from, dt)
 	_pose(dt)
+
+
+## в воде ползёт и уходит вниз вместе с ездоком
+func _water(dt: float) -> void:
+	var deep := Hero.water_at(global_position)
+	_tilt.position.y = move_toward(_tilt.position.y, -WATER_DEEP * deep, dt)
+	if deep > 0.3:
+		speed = clampf(speed, -WATER_TOP, WATER_TOP)
+
+
+## игрок едет на людей: отпрыгивают или падают, как от машины, но удар слабее. Ездок тоже валится
+func _people(from: Vector3, dt: float) -> void:
+	if rider == null or not rider.has_method("hurt") or dt <= 0.0:
+		return
+	var game: Variant = rider.get("game")
+	var people: Node = game.sys("people") if game else null
+	if people == null:
+		return
+	var kmh := absf(speed) * 3.6
+	var punch: float = absf(speed) * PUNCH[kind]
+	var half := Vector3(0.3, 0.6, Parts.SIZE[kind].half)
+	var source := {kind = "player", id = 1}
+	var now := Time.get_ticks_msec() / 1000.0
+	for n: Variant in people.near(global_position, 3.0 + absf(speed)):
+		if n.state in ["Down", "Fall"] or n.story or n.safe or n.seat >= 0 or now - _marks.get(n.id, -INF) < 1.0:
+			continue
+		var got: Dictionary = people.car_path(from, global_position, n.pos, dt, half)
+		if got.has("hit") and punch >= people.FALL_SPEED:
+			_marks[n.id] = now
+			people._run_over(n, got, half, punch, {pos = global_position, driver = source})
+			_crash(kmh)
+			return
+		if got.has("time"):
+			_marks[n.id] = now - 0.5 # раз в полсекунды
+			people.stimulus.emit("carRush", got.line, {source = source, victim = {kind = "npc", id = n.id}, power = got.time})
 
 
 func _drive(dt: float) -> void:

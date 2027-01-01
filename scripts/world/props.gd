@@ -20,7 +20,7 @@ const LAMP_KIND := ["lamp_double", "lamp_palm", "lamp_post", "lamp_double"]
 signal knocked(kind: String, pos: Vector3, kg: float, speed: float) ## сбит предмет; speed машины, м/с (для звука)
 
 var game
-var struck: Array = [] ## что сбил последний hit: {pos (м)}; читает и чистит crash.gd
+var struck: Array = [] ## что сбил последний hit: {pos (м), kg}; читает и чистит crash.gd
 var _grid := {} ## Vector2i -> [запись]
 var _map_props := {} ## Vector2i -> [Vector3(x, z, досягаемость)] в studs: предметы, собранные из деталей карты
 var _words: Array[String] = []
@@ -175,7 +175,7 @@ func hit(car: RigidBody3D, velocity: Vector3, mass: float) -> float:
 			# пусто (предмет ещё не подгружен): об пустоту не тормозим
 			if knock(record, car, velocity):
 				speed = rest
-				struck.append({pos = record.pos})
+				struck.append({pos = record.pos, kg = _kg(record)})
 				knocked.emit(record.kind, record.pos, _kg(record), velocity.length())
 		elif need < INF and _shaken.get(record.id, 0.0) < _clock:
 			# не хватило: качнулся и расшатан

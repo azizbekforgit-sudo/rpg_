@@ -39,7 +39,8 @@ const SOFT_HIT := 4.0 ## м/с: удар слабее без последств�
 const HIT_DAMAGE := 6.0
 const HIT_GAP := 0.4 ## с
 const SMOKE_HP := 40.0
-const DEAD_SINK := 6.0 ## м/с: мотор заглох
+const DEAD_SINK := 14.0 ## м/с: мотор заглох
+const Hero := preload("res://scripts/people/player.gd")
 const GROUND := 0.3 ## м: ниже считается, что стоит
 const FAR_DOWN := 200.0 ## м: луч вниз
 const SIT := 0.9 ## рост пилота в кабине
@@ -69,6 +70,7 @@ var _turn := 0.0 ## рад/с, вправо плюс
 var _solid := false ## под вертолётом есть земля
 var _touch := false ## в прошлом шаге коснулся опоры снизу
 var _hit_at := -INF
+var _dead_from := INF ## м: на какой высоте отказал мотор; INF: цел или уже упал
 var _clock := 0.0
 var _tilt: Node3D
 var _nose := 0.0 ## рад, вверх плюс
@@ -325,6 +327,7 @@ func _physics_process(dt: float) -> void:
 	_measure()
 	_engine(dt)
 	_fly(dt)
+	_fallen()
 	_look(dt)
 	if driver == null and grounded and power <= 0.0 and speed < 0.05:
 		velocity = Vector3.ZERO
@@ -350,6 +353,20 @@ func _measure() -> void:
 	if _touch: # лыжа на заборе или краю крыши: лучи прошли мимо
 		height_above = 0.0
 	grounded = height_above < GROUND
+
+
+## разбитый дотянул до земли: пилоту как при падении героя с той же высоты
+func _fallen() -> void:
+	if hp > 0.0:
+		_dead_from = INF
+		return
+	if _dead_from == INF and not grounded:
+		_dead_from = global_position.y
+	elif _dead_from < INF and grounded:
+		var harm := Hero.fall_damage(_dead_from - global_position.y, Hero.water_at(global_position) > 0.0)
+		_dead_from = INF
+		if driver and driver.has_method("hurt") and harm > 0.0:
+			driver.hurt(harm, "fell")
 
 
 func _engine(dt: float) -> void:
@@ -409,7 +426,7 @@ func _fly(dt: float) -> void:
 		want = minf(want, clampf((ceiling() - global_position.y) / CEILING_SOFT, -0.3, 1.0) * UP)
 		climb = move_toward(climb, want, LIFT * dt)
 		var low := -lerpf(LAND, DOWN, clampf(height_above / LAND_FROM, 0.0, 1.0))
-		if climb < low:
+		if climb < low and alive:
 			climb = move_toward(climb, low, 30.0 * dt)
 	velocity = flat + Vector3.UP * climb
 	var before := velocity
