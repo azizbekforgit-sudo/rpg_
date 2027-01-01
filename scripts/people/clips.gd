@@ -163,6 +163,15 @@ static func _build() -> void:
 		RightShoulder = [45, 0, 35], RightElbow = [45, 0, 0], LeftHip = [55, 0, -4], LeftKnee = [-85, 0, 0], RightHip = [30, 0, 6], RightKnee = [-80, 0, 0]}
 	var seat := _with(buckle, {Root = [40, -10, 0, 0, -1.35, 0.6], LeftHip = [70, 0, -6], RightHip = [55, 0, 8], Waist = [-10, 0, 0]})
 	_all.Fall_Back = _seq(0.9, ["hold", "free"], [[0, {}], [0.18, buckle, "in"], [0.42, seat, "in"], [0.68, _lying(0), "in"], [0.9, _lying(0), "out"]])
+	# водителя тащат из машины: сидел, схватили, ноги волокутся, упал на спину
+	var driving := {Root = [0, 0, 0, 0, -0.1, 0], Waist = [12, 0, 0], Neck = [-8, 0, 0], LeftShoulder = [55, 0, 15], LeftElbow = [0, 0, 0],
+		RightShoulder = [55, 0, -15], RightElbow = [0, 0, 0], LeftHip = [78, 0, 0], LeftKnee = [-50, 0, 0], LeftAnkle = [-10, 0, 0],
+		RightHip = [78, 0, 0], RightKnee = [-50, 0, 0], RightAnkle = [-10, 0, 0]}
+	var dragged := {Root = [-18, 0, 8, 0, -0.5, 0], Waist = [-24, 14, 0], Neck = [18, 0, 0], LeftShoulder = [95, 0, -20], LeftElbow = [35, 0, 0],
+		RightShoulder = [80, 0, 25], RightElbow = [50, 0, 0], LeftHip = [58, 0, -6], LeftKnee = [-80, 0, 0], LeftAnkle = [0, 0, 0],
+		RightHip = [18, 0, 8], RightKnee = [-65, 0, 0], RightAnkle = [20, 0, 0]}
+	_all.Pulled_Out = _seq(1.2, ["hold", "free"], [[0, driving], [0.22, _with(driving, {Waist = [2, 18, 0], LeftShoulder = [110, 0, -25], RightShoulder = [95, 0, 20]})],
+		[0.6, dragged], [0.82, buckle, "in"], [0.98, seat, "in"], [1.14, _lying(0), "in"], [1.2, _lying(0), "out"]])
 	_all.Fall_Spin = _seq(1.0, ["hold", "free"], [[0, {}],
 		[0.14, {Root = [0, 45, 0, 0, -0.2, 0.2], Waist = [6, 40, 0], Neck = [10, 40, 0], LeftShoulder = [40, 0, -50], RightShoulder = [70, 0, 50]}, "snap"],
 		[0.36, _with(buckle, {Root = [18, 110, 0, 0, -0.8, 0.3]})],
@@ -194,6 +203,33 @@ static func _build() -> void:
 	var tired := {Root = [0, -6, 0, 0, -0.4, 0.2], Waist = [-45, 0, 0], Neck = [20, 6, 0], LeftShoulder = [55, 0, -8], LeftElbow = [15, 0, 0],
 		RightShoulder = [55, 0, 8], RightElbow = [15, 0, 0], LeftHip = [45, 0, -10], LeftKnee = [-50, 0, 0], RightHip = [25, 0, 10], RightKnee = [-48, 0, 0]}
 	_all.Win_Breath = _seq(2.4, [], [[0, {}], [0.4, tired], [0.9, _with(tired, {Waist = [-38, 0, 0]})], [1.4, tired], [1.9, _with(tired, {Waist = [-38, 0, 0]})], [2.4, {}]])
+
+
+static var _car := {}
+
+
+## корпус и руки при посадке и выходе, дверь слева (справа отражает CarPoses). Отдельно от all(): таз и стопы ведёт CarPoses
+static func car_clip(name: String) -> Dictionary:
+	if _car.is_empty():
+		var zero := {}
+		for joint: String in BASE:
+			zero[joint] = [0, 0, 0]
+		var calm := _with(zero, {LeftShoulder = [6, 0, -6], RightShoulder = [6, 0, 6], LeftElbow = [12, 0, 0], RightElbow = [12, 0, 0]})
+		var hold := _with(calm, {Waist = [-16, -8, 0], Neck = [4, 0, 0], LeftShoulder = [45, 0, -35], LeftElbow = [20, 0, 0], RightShoulder = [45, 0, 8], RightElbow = [30, 0, 0]})
+		_car.Car_In = _seq(1.17, ["hold"], [[0, calm], [0.14, _with(calm, {Waist = [-10, 0, 0], Neck = [-8, 0, 0], LeftShoulder = [60, 0, -6]})],
+			[0.34, _with(calm, {Waist = [6, 12, 0], LeftShoulder = [60, 0, -12], LeftElbow = [30, 0, 0], RightShoulder = [-16, 0, 14], RightElbow = [30, 0, 0]})],
+			[0.57, hold],
+			[0.85, _with(hold, {Waist = [-36, 0, -10], Neck = [-2, 0, 6], LeftShoulder = [25, 0, -28], RightShoulder = [72, 0, -4]})],
+			[1.05, _with(hold, {Waist = [-22, 0, -4], Neck = [4, 0, 2], LeftShoulder = [35, 0, -20], RightShoulder = [66, 0, -10]})],
+			[1.17, _with(hold, {Waist = [-6, 0, 0], LeftShoulder = [45, 0, -10], RightShoulder = [60, 0, -10]})]])
+		_car.Car_Out = _seq(1.38, ["hold"], [[0, _with(hold, {Waist = [8, 0, 0]})], [0.14, _with(hold, {Waist = [4, 16, 4], Neck = [0, 14, 0]})],
+			[0.42, _with(hold, {Waist = [-22, 12, 6], Neck = [2, 8, 0], RightShoulder = [20, 0, 14], RightElbow = [35, 0, 0]})],
+			[0.6, _with(calm, {Waist = [-36, 0, 4], Neck = [4, 0, 0], LeftShoulder = [30, 0, -24], LeftElbow = [25, 0, 0], RightShoulder = [-14, 0, 20], RightElbow = [25, 0, 0]})],
+			[0.82, _with(calm, {Waist = [-10, 4, 0], LeftShoulder = [40, 0, -14]})],
+			[1.06, _with(calm, {Waist = [-10, 6, 0], LeftShoulder = [60, 0, -12], LeftElbow = [20, 0, 0], RightShoulder = [-8, 0, 10]})],
+			[1.22, _with(calm, {Waist = [-14, -16, 0], LeftShoulder = [58, 0, 10], LeftElbow = [20, 0, 0], RightShoulder = [-14, 0, 12]})],
+			[1.38, calm]])
+	return _car[name]
 
 
 ## самый нижний угол части: повёрнутая стопа уходит в пол

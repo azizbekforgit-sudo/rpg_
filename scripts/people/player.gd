@@ -10,6 +10,7 @@ signal phone_closed ## телефон убрала сама игра: бег, у
 
 const Hud := preload("res://scripts/game/hud.gd")
 const Riders := preload("res://scripts/people/riders.gd")
+const DeathPoses := preload("res://scripts/people/death_poses.gd")
 const MODEL := 133 ## герой ролика (tools/plan4_people.py)
 const RADIUS := 0.31
 const HEIGHT := 1.6
@@ -29,7 +30,21 @@ const LEAN_SOFT := 9.0 ## как быстро тело наклоняется
 const LAND_DIP := 0.4 ## присед при посадке, доля позы Cower
 const LAND_TIME := 0.3 ## с
 # ========================================
-const DEAD_TIME := 3.0
+# ===== смерть: настоящие секунды, замедление их не растягивает =====
+const DEAD_TIME := 3.7 ## от удара до чёрного экрана
+const BLACK_FROM := 2.9 ## с: начинает темнеть
+const SLOW := 0.35 ## во столько раз медленнее мир
+const SLOW_TIME := 1.2 ## с
+const HORN_AT := 0.4 ## с: лёг на гудок
+const LIMP := 0.3 ## доля тормоза: машина с мёртвым водителем катится и встаёт
+const THROW_MOST := 2.5 ## м: дальше машина не отбрасывает
+const THROW_PER := 0.2 ## м за каждый м/с удара
+const THROW_TIME := 0.5 ## с (в замедлении дольше)
+const THROW_UP := 0.35 ## м: подлетает
+const KNOCK := 0.5 ## м: от удара кулаком
+const LIE := 0.8 ## м: столько места надо лежащему за спиной
+const AFLOAT := -0.15 ## м: тело на воде
+# ===================================================================
 const FALL_SAFE := 4.0 ## м: с такой высоты без урона
 const FALL_DEADLY := 12.0 ## м: с такой урон равен всему здоровью
 const FALL_WATER := 0.35 ## доля урона при падении в воду
@@ -81,6 +96,16 @@ var _car: Node3D
 var _seat: Variant
 var _dead := 0.0
 var _why := "hurt" ## почему упал: ключ FAIL_TEXT в hud.gd
+var _slow_was := 0.0 ## скорость мира до замедления; 0: мы его не замедляли
+var _way := Vector3.ZERO ## куда отбросило, м
+var _fall := {} ## падение: DeathPoses.pick; пусто: ещё не падал
+var _fall_t := 0.0 ## с от начала падения (или с удара о руль), игровые
+var _turn_by := 0.0 ## рад: доворот спиной туда, куда падает
+var _rest := false ## лёг: тело больше не двигаем
+var _thud := false ## звук падения или гудок уже был
+var _killer: PhysicsBody3D ## чем сбило: проезжает мимо и не толкает лежащего
+var _off_car: Node3D ## с чего только что слез
+var _off_at := -1 ## кадр
 var _fade: ColorRect
 var _ride_kind := "" ## на чём сидит: bike, moped, kick, skate
 var _ride_t := 0.0
@@ -181,6 +206,8 @@ func sit(car: Node3D, seat: Variant = null) -> void:
 
 func stand(pos: Vector3) -> void:
 	var y := global_rotation.y
+	_off_car = _car
+	_off_at = Engine.get_physics_frames()
 	_car = null
 	_seat = null
 	_shape.disabled = false
@@ -245,7 +272,18 @@ func hurt(dmg: float, from_who: Variant = null) -> void:
 	if hp <= 0:
 		_why = _reason(from_who)
 		_dead = DEAD_TIME
+		_way = _thrown(from_who)
+		_killer = from_who as PhysicsBody3D if from_who is PhysicsBody3D and from_who != _car else null
+		if _killer:
+			add_collision_exception_with(_killer)
+		_fall = {}
+		_fall_t = 0.0
+		_thud = false
+		_rest = false
 		velocity = Vector3.ZERO
+		_slow_on()
+		if game and _car is Car and game.sys("enter"): # иначе enter.gd сразу высадит: умирает за рулём
+			game.sys("enter").set_physics_process(false)
 		if game and game.sys("state"):
 			game.sys("state").hold("dead", "DEAD")
 		died.emit() # штраф за больницу берёт economy по этому сигналу
@@ -259,8 +297,51 @@ func _reason(from: Variant) -> String:
 	elif from is String:
 		got = from
 	elif from is Node3D:
-		got = "crashed" if from == _car else "hit_by_car"
+		if from == _car:
+			got = "crashed"
+		elif from != _off_car or _off_at != Engine.get_physics_frames(): # иначе выпрыгнул на ходу или упал с велика
+			got = "hit_by_car"
 	return got if Hud.FAIL_TEXT.has(got) else "hurt"
+
+
+## куда и на сколько метров отбросило последним ударом
+func _thrown(from: Variant) -> Vector3:
+	var v := Vector3.ZERO
+	if from is Node3D:
+		var push: Variant = from.get("linear_velocity")
+		v = push if push is Vector3 and push.length() > 1.0 else velocity
+		v.y = 0.0
+		return v.normalized() * minf(v.length() * THROW_PER, THROW_MOST)
+	if from is Dictionary and from.get("kind", "") == "npc" and game and game.sys("people"):
+		var n: Variant = game.sys("people").get_npc(int(from.get("id", 0)))
+		if n != null:
+			v = global_position - n.pos
+			v.y = 0.0
+	return v.normalized() * KNOCK
+
+
+## сколько настоящих секунд герой уже мёртв; -1: жив. Читают камера и экран
+func downed() -> float:
+	return DEAD_TIME - _dead if _dead > 0.0 else -1.0
+
+
+## замедление своё: если сюжет уже замедлил мир, не трогаем
+func _slow_on() -> void:
+	if game == null or Engine.time_scale < 1.0:
+		return
+	_slow_was = Engine.time_scale
+	Engine.time_scale = _slow_was * SLOW
+	get_tree().create_timer(SLOW_TIME, true, false, true).timeout.connect(_slow_off) # идёт и на паузе
+
+
+func _slow_off() -> void:
+	if _slow_was > 0.0 and Engine.time_scale < _slow_was:
+		Engine.time_scale = _slow_was
+	_slow_was = 0.0
+
+
+func _exit_tree() -> void:
+	_slow_off()
 
 
 func heal(n: float) -> void:
@@ -441,15 +522,29 @@ func _step_up(motion: Vector3) -> void:
 
 
 func _die(dt: float) -> void:
-	_dead -= dt
-	_fade.color.a = clampf((DEAD_TIME - _dead) / 1.5, 0, 1)
+	var was := downed()
+	_dead -= dt / SLOW if _slow_was > 0.0 and Engine.time_scale < _slow_was else dt
+	_fade.color.a = clampf((DEAD_TIME - _dead - BLACK_FROM) / (DEAD_TIME - BLACK_FROM), 0, 1)
+	if was < Hud.WASTED_AT and DEAD_TIME - _dead >= Hud.WASTED_AT and game and game.sys("sounds"):
+		game.sys("sounds").screen("fail") # низкий удар вместе со словом
 	if _dead > 0:
+		_drop(dt)
 		return
 	_dead = 0.0
+	_slow_off()
+	if is_instance_valid(_killer):
+		remove_collision_exception_with(_killer)
+	_killer = null
 	hp = FightModel.HP
+	var enter: Node = game.sys("enter") if game else null
+	if enter:
+		enter.set_physics_process(true)
+		if _car is Car:
+			enter.eject()
+	if game and game.sys("camera"):
+		game.sys("camera").snap()
 	var story: Node = game.sys("story") if game else null
 	if story and story.has_method("player_down") and story.busy():
-		_fade.color.a = 0.0
 		if _car:
 			stand(global_position)
 		game.sys("state").release("dead")
@@ -469,9 +564,70 @@ func _die(dt: float) -> void:
 		ReturnCar.bring(game, place.pos, place.yaw)
 		var hud := game.sys("hud")
 		if hud:
-			hud.fail(_why) # в миссии причину и повтор показывает сюжет
+			hud.fail_tip(_why) # причина уже была на экране смерти, остался совет
 		if economy:
 			economy.hospital())
+
+
+## тело после смерти: за рулём лежит на руле, пешком отлетает, падает и больше не двигается
+func _drop(dt: float) -> void:
+	var combat := game.sys("combat") if game else null
+	if combat and combat.clips:
+		combat.clips.clear() # последний удар ставит свой клип поверх нашего
+	var sounds := game.sys("sounds") if game else null
+	_fall_t += dt
+	if _car:
+		if _car is Car and _car.driver == "player":
+			_car.control(-LIMP if _car.speed > 1.5 else 0.0, 0.0, false) # катится сама и встаёт
+			if not _thud and downed() > HORN_AT:
+				_thud = true
+				if sounds:
+					sounds.honk(_car.global_position, _car.kind, 0, "long")
+		return
+	if _fall.is_empty():
+		_start_fall()
+	if not _thud and DeathPoses.lies(_fall, _fall_t):
+		_thud = true
+		if sounds:
+			sounds.play("fall", global_position, 1.0, &"People", 0.8)
+	var was := clampf((_fall_t - dt) / THROW_TIME, 0.0, 1.0)
+	var k := clampf(_fall_t / THROW_TIME, 0.0, 1.0)
+	yaw += _turn_by * (smoothstep(0.0, 1.0, k) - smoothstep(0.0, 1.0, was))
+	rotation = Vector3(0, yaw, 0)
+	if _fall.clip == "": # в воде всплывает и лежит
+		person.position.y = lerpf(person.position.y, AFLOAT, 1.0 - exp(-3.0 * dt))
+	else:
+		person.position.y = THROW_UP * _way.length() / THROW_MOST * sin(PI * k) if _way.length() > KNOCK + 0.01 else 0.0
+	if _rest:
+		return
+	if k > was and _way != Vector3.ZERO:
+		move_and_collide(_way * ((1.0 - k) * (k - 1.0) - (1.0 - was) * (was - 1.0)))
+	velocity.y -= U.GRAVITY * dt
+	if move_and_collide(Vector3(0, velocity.y * dt, 0)):
+		velocity = Vector3.ZERO
+		_rest = k >= 1.0
+
+
+## спиной туда, куда отбросило. У стены пролетает меньше, а ложится вдоль неё
+func _start_fall() -> void:
+	_fall_t = 0.0 # из вертолёта или с велика его сначала ставят на землю
+	var to := _way.normalized() if _way.length() > 0.01 else global_basis.z
+	var up := global_transform.translated(Vector3.UP * STEP)
+	var col := KinematicCollision3D.new()
+	if test_move(up, to * (_way.length() + LIE), col):
+		_way = to * maxf(0.0, col.get_travel().length() - LIE)
+		if _way == Vector3.ZERO:
+			for turn: float in [PI / 2, -PI / 2, PI]:
+				if not test_move(up, to.rotated(Vector3.UP, turn) * LIE):
+					to = to.rotated(Vector3.UP, turn)
+					break
+	_turn_by = angle_difference(yaw, atan2(to.x, to.z))
+	var back := absf(_turn_by) > PI / 2
+	if back and _turn_by > 0.0: # клип крутит в другую сторону: вместе выходит падение лицом вперёд
+		_turn_by -= TAU
+	_fall = DeathPoses.pick(_why, _way.length() > KNOCK, back)
+	if wading():
+		_fall = {clip = ""}
 
 
 func _animate(dt: float) -> void:
@@ -490,9 +646,11 @@ func _animate(dt: float) -> void:
 	var state := "Walk"
 	var anim := ""
 	if _dead > 0:
-		kind = "down"
-		state = "Down"
+		kind = "dead_car" if _car else "dead"
 		speed = 0
+		if _car:
+			var sit := CarPoses.get_pose(_show, _show_opts.get("car", ""))
+			custom = DeathPoses.wheel(sit if not sit.is_empty() else CarPoses.get_pose("car_drive"), _fall_t)
 	elif _car and Engine.get_physics_frames() - _ride_at <= 2 and _show in ["", "car_drive"]:
 		kind = "ride_" + _ride_kind
 		speed = 0
@@ -516,6 +674,8 @@ func _animate(dt: float) -> void:
 		_blend = 0.0
 	if custom.is_empty():
 		Pose.apply(person, state, speed, _phase, _clock, anim)
+		if kind == "dead" and not _fall.is_empty():
+			ClipPlayer.apply(person, DeathPoses.body(_fall, _fall_t))
 	else:
 		for b in person.get_bone_count():
 			var a: Vector3 = custom.get(person.get_bone_name(b), Vector3.ZERO)

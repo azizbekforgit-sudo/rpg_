@@ -19,6 +19,7 @@ var _fallen := {}
 var _health := {} ## who -> сколько было здоровья: стало меньше, значит ударили
 var _last := Vector3.ZERO ## где упал последний, studs
 var _won := false
+var _waits := {} ## who -> true: в журнал драк уже записан
 
 
 static func zero_of(ctx: Object) -> Dictionary:
@@ -119,6 +120,9 @@ func step(dt: float) -> void:
 				target = npc.pos
 		elif player: # ждёт своей очереди и смотрит на игрока
 			people.face(id, player.global_position)
+			if brain and not _waits.has(e.who):
+				_waits[e.who] = true
+				NpcStates.fight_log(brain, npc, "ждёт очереди last: ещё %d на ногах" % others)
 	if left == 0:
 		_won = true
 		_ctx.places.set_place("page", {pos = _last, yaw = 0.0})

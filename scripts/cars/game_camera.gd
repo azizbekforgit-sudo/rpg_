@@ -34,6 +34,14 @@ const HELI_FAR := 14.0 ## м: на полном ходу
 const HELI_UP := 2.8 ## м: цель чуть выше кабины
 const HELI_TILT := -17.5 ## градусы: на 11 м это 3,5 м выше цели
 const HELI_LOOK := [-70.0, 40.0] ## градусы: вниз видно землю под собой
+# ===== смерть героя =====
+const DEAD_BACK := 2.0 ## м: камера медленно отъезжает
+const DEAD_LIFT := 0.7 ## м: смотрит выше, тело остаётся под надписью
+const DEAD_PITCH := -0.52 ## рад: и поднимается
+const DEAD_ROLL := 5.0 ## градусы
+const DEAD_EASE := 2.5 ## с: за столько отъедет
+const GREY := 0.1 ## столько цвета остаётся
+const GREY_TIME := 0.8 ## с
 const GENTRA_EYE := Vector3(-1.43, 2.36, 0.31) ## studs, CarConfig.EyePoint
 
 var game: Game
@@ -73,6 +81,9 @@ var _hidden: Skeleton3D
 var _phone_t := -1.0 ## -1 за рулём телефон не открыт; 0..1 ход возврата вида за машину
 var _phone_from := Vector2.ZERO ## откуда возвращаемся: yaw, pitch
 var _mute := 0.0
+var _dead := 0.0 ## 0..1: насколько отъехали от мёртвого героя
+var _tint := 1.0 ## цвет кадра, который поставили мы
+var _tint_was := -1.0 ## какой был; -1: не трогали
 
 
 func start() -> void:
@@ -228,7 +239,29 @@ func _fov(want: float, dt: float) -> void:
 	camera.fov = _angle + fov_add
 
 
+## пока герой мёртв, цвет уходит в серый. Только у мира: надписи остаются цветными
+func _grey(down: float) -> void:
+	var look := game.sys("look") if game else null
+	var env: Environment = look.env if look else null
+	if env == null or down < 0.0 and _tint_was < 0.0:
+		return
+	if _tint_was < 0.0 or not is_equal_approx(env.adjustment_saturation, _tint): # сменил night.gd: серый считаем от нового
+		_tint_was = env.adjustment_saturation
+	if down < 0.0:
+		env.adjustment_saturation = _tint_was
+		_tint_was = -1.0
+		return
+	env.adjustment_saturation = _tint_was * lerpf(1.0, GREY, clampf(down / GREY_TIME, 0.0, 1.0))
+	_tint = env.adjustment_saturation
+
+
 func _process(dt: float) -> void:
+	var hero := game.sys("player") if game else null
+	var down: float = hero.downed() if hero else -1.0
+	_grey(down)
+	if down >= 0.0 and _dead == 0.0 and first_person and _car:
+		_start_blend(BLEND_ENTER) # смерть видно снаружи
+	_dead = smoothstep(0.0, DEAD_EASE, maxf(down, 0.001)) if down >= 0.0 else 0.0
 	if game == null or not game.is_ready or mode == "taken":
 		return
 	var player := game.sys("player") as Node3D
@@ -301,13 +334,14 @@ func _on_foot(player: Node3D, dt: float) -> void:
 		var to := _look - target
 		_foot_yaw = lerp_angle(_foot_yaw, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * dt))
 	var fighting := _follow(player, dt)
+	target.y += DEAD_LIFT * _dead
 	if bike and _phone_t >= 0.0 and _look_left <= 0.0: # с телефоном вид сам держится за великом
 		var ahead := -bike.get_global_transform_interpolated().basis.z
 		var behind_yaw := atan2(-ahead.x, -ahead.z)
 		var k := smoothstep(0.0, 1.0, _phone_t)
 		_foot_yaw = lerp_angle(_phone_from.x, behind_yaw, k) if _phone_t < 1.0 else lerp_angle(_foot_yaw, behind_yaw, 1.0 - exp(-6.0 * dt))
 		_foot_pitch = lerpf(_phone_from.y, BEHIND_PITCH, k)
-	var dir := Basis.from_euler(Vector3(_foot_pitch, _foot_yaw, 0)) * Vector3.BACK
+	var dir := Basis.from_euler(Vector3(lerpf(_foot_pitch, minf(_foot_pitch, DEAD_PITCH), _dead), _foot_yaw, 0)) * Vector3.BACK
 	if is_instance_valid(_fir):
 		dir = under_fir(target, dir, _fir.global_position)
 		target = under_target(target, _fir.global_position)
@@ -318,6 +352,7 @@ func _on_foot(player: Node3D, dt: float) -> void:
 		want = INSIDE_DIST
 	elif blocks and blocks.on_gallery(player.global_position):
 		want = GALLERY_DIST
+	want += DEAD_BACK * _dead
 	_dist = ease_dist(_dist, _free(target, dir, want, player, bike), dt)
 	camera.look_at_from_position(target + dir * maxf(_dist, 0.05), target)
 	_fade(player.get("person") if _dist < CLOSE else null)
@@ -437,7 +472,7 @@ func _in_car(player: Node3D, dt: float) -> void:
 	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
 	_back = lerpf(_back, 1.0 if back else 0.0, 1.0 - exp(-BACK_SPEED * dt))
 	var turned := _yaw + PI * _back
-	if first_person:
+	if first_person and _dead == 0.0:
 		mode = "first"
 		_yaw = clampf(_yaw, deg_to_rad(-130), deg_to_rad(130))
 		# крен и тангаж берём на 60 %, чтобы не укачивало
@@ -463,12 +498,12 @@ func _in_car(player: Node3D, dt: float) -> void:
 	if _high == INF or _snap_left > 0.0:
 		_high = xf.origin.y
 	_high = clampf(lerpf(_high, xf.origin.y, 1.0 - exp(-BUMP_SPEED * dt)), xf.origin.y - BUMP_MAX, xf.origin.y + BUMP_MAX)
-	var target := Vector3(xf.origin.x, _high + 1.3, xf.origin.z)
-	var down := 4.0 if car.kind == "gentra" else 10.0
+	var target := Vector3(xf.origin.x, _high + 1.3 + DEAD_LIFT * _dead, xf.origin.z)
+	var low := 4.0 if car.kind == "gentra" else 10.0
 	var look := Basis.looking_at(_heading)
-	look = Basis(Vector3.UP, turned) * look * Basis(Vector3.RIGHT, _pitch - deg_to_rad(down))
+	look = Basis(Vector3.UP, turned) * look * Basis(Vector3.RIGHT, _pitch - deg_to_rad(low + 14.0 * _dead))
 	var away := look.z # камера смотрит по -Z, стоит сзади по +Z
-	var want: float = Car.INFO[car.kind].cam + 1.2 * t
+	var want: float = Car.INFO[car.kind].cam + 1.2 * t + DEAD_BACK * _dead
 	_dist = ease_dist(_dist, _free(target, away, want, player, car), dt)
 	camera.look_at_from_position(target + away * maxf(_dist, 0.05), target)
 	_fov(FOV + 12.0 * t, dt)
@@ -526,6 +561,8 @@ func _after(dt: float) -> void:
 		# размах гаснет; дрожь по времени, а не случайная в каждом кадре: одинакова при 30 и 120 FPS
 		var k := maxf(_shake_left, 0.0) / SHAKE_TIME * _shake_k * S * 0.25
 		camera.global_position += camera.global_basis * Vector3(sin(_clock * 83.0) + sin(_clock * 127.0), sin(_clock * 97.0 + 1.0) + sin(_clock * 139.0), 0) * k
+	if _dead > 0.0:
+		camera.rotate_object_local(Vector3.BACK, deg_to_rad(DEAD_ROLL) * _dead)
 
 
 func _hide_head(player: Node3D) -> void:

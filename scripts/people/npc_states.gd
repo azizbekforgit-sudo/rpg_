@@ -23,10 +23,39 @@ const WINDUP := 0.45 ## с: замах видно, можно успеть за�
 const WINDUP_QUICK := 0.4
 const SLOT_DIST := 4.0 ## м: ближе встаёт в очередь на удар
 const TURN_REST := 1.5 ## с: ударил, уступает очередь другому
+const TURN_MOST := 5.0 ## с: занял место и не бьёт (не подойти), уступает
+const GIVE_UP := 25.0 ## здоровья меньше: сдаётся и бежит
+const HARD := ["tough", "criminal", "taxi", "guard"] ## дерутся, пока не упадут
+const CHASE := 25.0 ## м: враг ушёл дальше, драка кончена
+const CHASE_TIME := 20.0 ## с без контакта: тоже
+const DROVE_OFF := 15.0 ## м: угнал и уехал
+const PULL_TIME := 0.35 ## с: рука на плече, потом рывок
+const YANKED := 1.3 ## с: герой летит из двери и оглушён (enter.gd: 0,7 + 0,6)
+const BANG_DIST := 8.0 ## м: ругается у стоящей машины, стучит по ней
+## журнал: боец дольше LOG_IDLE не начал замах, почему. Только из папки проекта, не в собранной игре
+const FIGHT_LOG := true
+const LOG_FILE := "res://docs/plan26/fight_log.txt"
+const LOG_IDLE := 4.0
+const LOG_MOST := 300
 const SCARED := 0.8 ## с: стоит с поднятыми руками, потом бежит
 const KICK_DIST := 1.1 ## м: отсюда пинает лежащего
 const TURN := 6.5 ## с на одну реплику разговора: фраза и пауза
 const QUICK := ["cop", "guard", "criminal"] ## замах WINDUP_QUICK
+
+
+static var _logged := 0
+
+
+## строка в журнал драк: время, номер, роль, причина
+static func fight_log(b: Object, n: Variant, why: String) -> void:
+	if not FIGHT_LOG or _logged >= LOG_MOST or OS.has_feature("template") or b.get("game") == null:
+		return
+	var file := FileAccess.open(LOG_FILE, FileAccess.WRITE if _logged == 0 else FileAccess.READ_WRITE)
+	if file == null:
+		return
+	file.seek_end()
+	_logged += 1
+	file.store_line("%.1f с, n%d, %s/%s: %s" % [b.now(), n.id, n.role, n.stat, why])
 
 
 ## точка за порогом двери at, если подходить из from
@@ -63,7 +92,7 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 		"Argue": # ругается: повернулся, фраза, отошёл на 3 м
 			d.t = 0.0
 			b.stop(n)
-			b.say(n, "bump" if d.get("crime") == "bump" else "argue")
+			b.say(n, d.crime if d.get("crime", "") in ["bump", "carjack"] else "argue")
 			_off_road(b, n, d, b.run_speed(n))
 			if d.get("pos") != null and not d.has("kerb"):
 				var away: Vector3 = n.pos - d.pos
@@ -111,7 +140,8 @@ static func enter(name: String, b: Object, n: Variant, d: Dictionary) -> void:
 			d.t = 0.0
 			d.wind = -1.0
 			d.pause = 0.0
-			b.say(n, "fight")
+			d.touch = b.now()
+			b.say(n, "carjack" if d.get("crime") == "carjack" else "fight")
 		"Flee":
 			d.t = 0.0
 			d.quiet_from = b.now()
@@ -166,6 +196,8 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 		"Argue":
 			if _leaving(b, n, d):
 				return ""
+			if d.get("crime") == "carjack" and not d.has("banged") and _bang(b, n, d, dt):
+				return ""
 			d.t += dt
 			if not b.moving(n) and d.get("pos") != null:
 				b.face(n, d.pos)
@@ -174,7 +206,7 @@ static func step(name: String, b: Object, n: Variant, d: Dictionary, dt: float) 
 			return "done" if b.now() - d.quiet_from >= 6 else ""
 		"Dodge":
 			d.t += dt
-			return "Argue" if d.t >= 0.8 else ""
+			return "" if d.t < 0.8 else ("done" if d.has("next") else "Argue") # дрался: возвращается в драку
 		"Down":
 			d.t += dt
 			if d.t >= d.cried: # прохожие замечают лежащего раз в 3 с
@@ -569,8 +601,56 @@ static func _enter_door(b: Object, n: Variant, d: Dictionary, s: Dictionary) -> 
 	return "done"
 
 
-## подошёл на 1,2 м, замах, удар, пауза 0,6–1,2 с; одного бьёт один, остальные ждут очереди
+## его машина стоит, герой в ней: подходит и стучит по ней ладонью. true: ещё идёт
+static func _bang(b: Object, n: Variant, d: Dictionary, dt: float) -> bool:
+	d.to_car = d.get("to_car", 0.0) + dt
+	var ride: Dictionary = b.car_of(d.get("enemy", {}), n, true)
+	if ride.is_empty() or ride.speed > 1.5 or d.to_car > 4.0 or ride.door.distance_to(n.pos) > BANG_DIST:
+		d.banged = false
+		b.stop(n)
+		return false
+	if Vector2(ride.door.x - n.pos.x, ride.door.z - n.pos.z).length() > 0.8:
+		b.move(n, [ride.door], b.run_speed(n) * 0.7)
+		return true
+	d.banged = true
+	b.stop(n)
+	b.face(n, ride.car.global_position)
+	b.play(n, "knock")
+	return false
+
+
+## почему не бьёт, словами
+static func _why(b: Object, n: Variant, d: Dictionary) -> String:
+	var fx: Object = b.combat
+	match d.get("why", ""):
+		"busy":
+			var f: Dictionary = fx.rules.rec("n%d" % n.id).f
+			return "не готов: %s ещё %.1f с" % ["лежит," if fx.npc_floored(n.id) else "busy", maxf(f.busy_until, f.open_until) - fx.now()]
+		"hold":
+			return "клип доигрывается ещё %.1f с" % (d.hold - b.now())
+		"slot":
+			var who: Variant = b.slot_holder(d.enemy)
+			return "нет места: занял n%d (%s)" % [who.id, who.state] if who != null else ("уступил очередь ещё %.1f с" % maxf(0.0, d.get("rest", 0.0) - b.now()))
+		"far":
+			var pos: Variant = b.actor_pos(d.enemy)
+			return "далеко: %.1f м" % (pos.distance_to(n.pos) if pos != null else INF)
+		"pause":
+			return "пауза перед ударом ещё %.1f с" % d.pause if d.pause > 0.0 else "готов: дразнит перед первым ударом или сбивали замах"
+	return d.get("why", "")
+
+
 static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
+	var out := _fight_step(b, n, d, dt)
+	d.idle = d.get("idle", 0.0) + dt if d.wind < 0 else 0.0
+	if d.idle >= LOG_IDLE:
+		d.idle = 0.0
+		if out == "":
+			fight_log(b, n, _why(b, n, d))
+	return out
+
+
+## подошёл на 1,2 м, замах, удар, пауза 0,6–1,2 с; одного бьёт один, остальные ждут очереди
+static func _fight_step(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 	d.t += dt
 	var enemy: Dictionary = d.get("enemy", {})
 	var pos: Variant = b.actor_pos(enemy)
@@ -583,46 +663,60 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			b.stop(n)
 		return "done" if pos == null or b.now() >= d.get("won", 0.0) else ""
 	# d.story: бой главы, никто не убегает и не бросает драку
-	if n.hp < 30 and not d.get("story", false):
+	if n.hp < GIVE_UP and n.stat not in HARD and not d.get("story", false):
 		if fx and n.hp > 0 and not d.has("scared"):
 			fx.npc_show(n.id, "Scared_Hands")
 			d.scared = b.now() + SCARED
 			b.free_slot(n)
 			b.stop(n)
 		return "Flee" if b.now() >= d.get("scared", 0.0) else ""
+	if n.hp != d.get("hp", n.hp) or not d.has("touch"): # его ударили: контакт есть
+		d.touch = b.now()
+	d.hp = n.hp
 	if fx and not fx.npc_ready(n.id):
+		d.why = "busy"
 		d.wind = -1.0
+		d.pause -= dt
 		b.free_slot(n) # лежит: бьёт следующий
 		b.stop(n)
 		return "" # лежит или оглушён
+	if d.has("quit"): # крикнул вслед и уходит
+		b.stop(n)
+		b.face(n, pos)
+		return "done" if b.now() >= d.quit else ""
 	if b.now() < d.get("hold", 0.0): # клип доигрывается: с места не сходит
+		d.why = "hold"
 		d.pause -= dt
 		b.stop(n)
 		b.face(n, pos)
 		return ""
 	var dist: float = pos.distance_to(n.pos)
-	if dist > 15.0 and not d.get("story", false):
-		if d.get("crime") == "carjack": # угнал и уехал: ругается и звонит 102
-			var time: float = d.get("stimulus", {}).get("time", 0.0)
-			var call := {pos = pos, enemy = enemy, call = "102", crime = d.crime, stimulus = d.get("stimulus", {}), crime_key = "carjack/%d/%s" % [n.id, time]}
-			d.next = {state = "Argue", data = {pos = pos, enemy = enemy, next = {state = "Report", data = call}}}
-		return "done"
-	if d.t >= 12 and d.wind < 0 and not d.get("story", false):
+	var ride: Dictionary = b.car_of(enemy, n, true)
+	if dist > DROVE_OFF and d.get("crime") == "carjack" and not ride.is_empty() and not d.get("story", false): # угнал и уехал: ругается и звонит 102
+		var time: float = d.get("stimulus", {}).get("time", 0.0)
+		var call := {pos = pos, enemy = enemy, call = "102", crime = d.crime, stimulus = d.get("stimulus", {}), crime_key = "carjack/%d/%s" % [n.id, time]}
+		d.next = {state = "Argue", data = {pos = pos, enemy = enemy, next = {state = "Report", data = call}}}
 		return "done"
 	b.face(n, pos)
-	# враг за рулём: не бьём, а тащим из машины у двери
-	var ride: Dictionary = b.car_of(enemy, n)
-	if not ride.is_empty():
-		d.wind = -1.0
-		if Vector2(ride.door.x - n.pos.x, ride.door.z - n.pos.z).length() > 1.5:
-			b.move(n, [ride.door], b.run_speed(n))
-		else:
-			b.stop(n)
-			if ride.speed < 15.0 / 3.6 and b.now() - d.get("eject_at", -INF) >= 5:
-				d.eject_at = b.now()
-				b.play(n, "pull")
-				b.eject(ride.car)
+	if (dist > CHASE or b.now() - d.touch > CHASE_TIME) and d.wind < 0 and not d.get("story", false):
+		b.free_slot(n)
+		b.stop(n)
+		d.why = "ушёл: кричит вслед"
+		d.quit = b.now()
+		if fx:
+			b.say(n, "fight")
+			fx.npc_show(n.id, "Taunt_Come")
+			d.quit += Clips.get_clip("Taunt_Come").len
 		return ""
+	# враг за рулём: не бьём, а тащим из машины у двери
+	if not ride.is_empty():
+		return _pull_out(b, n, d, ride)
+	d.erase("pull_at")
+	if d.has("own_car"): # вытащил: одни дерутся, другие садятся за свой руль
+		var own: Variant = instance_from_id(d.own_car)
+		d.erase("own_car")
+		if d.get("crime") == "carjack" and b.random() < b.TAKE_BACK and b.take_back(n, own):
+			return ""
 	if d.wind >= 0: # замахнулся: бьёт с места, даже если враг отошёл
 		b.stop(n)
 		d.wind += dt
@@ -630,19 +724,29 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			d.wind = -1.0
 			d.pause = 0.6 + 0.6 * b.random()
 			b.damage(enemy, (12.0 if d.get("heavy", false) else 6.0) * b.stat(n).punch * b.punch_of(n), n)
-			if fx:
-				d.hold = fx.npc_free_at(n.id)
+			d.struck = b.now()
+			d.touch = b.now()
+			if fx: # у драки свои часы: npc_free_at с b.now() не сравнивать, боец застывал бы на минуту
+				d.hold = b.now() + fx.npc_free_in(n.id)
 			if b.rivals(n, enemy):
 				b.free_slot(n)
 				d.rest = b.now() + TURN_REST
 		return ""
 	if fx and enemy.get("kind") == "player":
 		if fx.hero_down():
+			d.why = "герой лежит или встаёт"
 			return _over_lying(b, n, d, enemy, pos, fx)
 		d.erase("kicked")
 	if dist > SLOT_DIST: # издалека очередь не держит
 		b.free_slot(n)
-	var slot: bool = dist <= SLOT_DIST and b.now() >= d.get("rest", 0.0) and b.take_slot(n, enemy)
+	var slot: bool = dist <= SLOT_DIST and b.now() >= d.get("rest", 0.0) and not b.waits_longer(n, d) and b.take_slot(n, enemy)
+	d.slot_time = d.get("slot_time", 0.0) + dt if slot else 0.0
+	if d.slot_time > TURN_MOST and b.rivals(n, enemy): # занял место, а подойти не может
+		b.free_slot(n)
+		d.struck = b.now()
+		d.rest = b.now() + TURN_REST
+		slot = false
+	d.why = "slot" if not slot else "pause"
 	# без места у врага ходим кругом в 2,5 м и дразним
 	if not slot and dist <= 3.5:
 		d.wind = -1.0
@@ -663,7 +767,10 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		return ""
 	var want := 1.2 if slot else 2.5
 	if dist > want + 0.5 * S:
+		d.why = "far"
 		d.wind = -1.0
+		if dist < SLOT_DIST:
+			b.steady(n)
 		var from_enemy: Vector3 = n.pos - pos
 		from_enemy.y = 0.0
 		var goal: Vector3 = pos + from_enemy.normalized() * want
@@ -679,6 +786,7 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			d.hold = b.now() + Clips.get_clip("Taunt_Neck").len
 			return ""
 		d.wind = 0.0
+		d.slot_time = 0.0
 		b.fighting(n) # прохожие слышат драку
 		var flags: Dictionary = b.stat(n).flags
 		d.windup = WINDUP_QUICK if n.stat in QUICK else WINDUP
@@ -687,6 +795,32 @@ static func _fight(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 			fx.npc_swing(n.id, d.heavy, d.windup)
 		else:
 			b.play(n, "kick" if flags.has("kick") and b.random() < 0.3 else "punch")
+	return ""
+
+
+## герой в машине: бежит к двери, кладёт руку на плечо, рывок. Едет быстрее 15 км/ч: бежит следом
+static func _pull_out(b: Object, n: Variant, d: Dictionary, ride: Dictionary) -> String:
+	d.why = "герой в машине"
+	d.wind = -1.0
+	var gap := Vector2(ride.door.x - n.pos.x, ride.door.z - n.pos.z).length()
+	if d.has("pull_at") and gap <= 2.2 and ride.speed < 15.0 / 3.6:
+		b.stop(n)
+		if b.now() >= d.pull_at:
+			d.erase("pull_at")
+			d.eject_at = b.now()
+			d.touch = b.now()
+			d.hold = b.now() + YANKED
+			d.own_car = ride.car.get_instance_id()
+			b.eject(ride.car, n.pos)
+		return ""
+	d.erase("pull_at")
+	if gap > 1.5:
+		b.move(n, [ride.door], b.run_speed(n))
+		return ""
+	b.stop(n)
+	if ride.speed < 15.0 / 3.6 and b.now() - d.get("eject_at", -INF) >= 5:
+		d.pull_at = b.now() + PULL_TIME
+		b.play(n, "pull")
 	return ""
 
 

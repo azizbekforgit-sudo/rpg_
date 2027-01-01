@@ -4,7 +4,7 @@ extends Node3D
 
 const S := U.STUD
 ## предел состояния, с; дольше предела × 2 завершается само
-const LIMIT := {Job = 300, Talk = 20, Watch = 8, Argue = 3, Report = 10, Duty = 180, Cower = 30, Fight = 12, Flee = 60,
+const LIMIT := {Job = 300, Talk = 20, Watch = 8, Argue = 3, Report = 10, Duty = 180, Cower = 30, Fight = 300, Flee = 60,
 	HandsUp = 60, Dodge = 0.8, Stagger = 0.8, Fall = 5, Down = 60}
 const ALARM := ["Down", "Fall", "Stagger", "Dodge", "HandsUp", "Flee", "Fight", "Cower"]
 const SCARY := ["Flee", "Fight", "Cower", "HandsUp"]
@@ -29,6 +29,9 @@ const CHAT := ["why", "go", "from"] ## что рассказывает по кн
 const AT_PLACE := ["hello", "small"] ## сидит, ждёт или работает: поздоровался, сказал о своём, попрощался
 const Talk := preload("res://scripts/people/npc_talk.gd")
 const Chatter := preload("res://scripts/people/npc_chatter.gd")
+const CLASH := 60.0 ## с после последнего удара: стычка та же, решение то же
+const SHOUTS := ["hit", "fight", "down", "carjack", "bump"] ## чужое: дерущегося не отвлекает
+const TAKE_BACK := 0.3 ## доля вытащивших героя, кто садится в свою машину и уезжает
 const POSTS := ["seller", "taxi", "janitor", "musician", "builder"] ## половину времени заняты своим делом на улице
 
 var game: Game
@@ -77,6 +80,9 @@ func start() -> void:
 	setup(game.sys("people"))
 	director.traffic = game.sys("traffic")
 	director.registry = game.sys("registry")
+	var enter: Node = game.sys("enter")
+	if enter and enter.has_signal("stolen"):
+		enter.stolen.connect(_on_stolen)
 	_hint = Label3D.new()
 	_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_hint.no_depth_test = true
@@ -217,12 +223,14 @@ func _remember(n: Variant, s: Dictionary) -> void:
 	for e: Dictionary in n.memory:
 		if e.who.kind == who.kind and e.who.id == who.id and e.what == s.kind:
 			e.beaten = e.get("beaten", false) or beaten
-			e.count = e.count + 1 if t - e.at <= NpcDecide.REPEAT_WINDOW else 1
+			var fresh: bool = t - e.at <= NpcDecide.REPEAT_WINDOW
+			e.count = e.count + 1 if fresh else 1
+			e.mine = (e.get("mine", 0) if fresh else 0) + int(s.get("is_victim", false))
 			e.at = t
 			if s.get("seen", false) or s.get("is_victim", false):
 				e.seen_at = t
 			return
-	n.memory.append({who = who, what = s.kind, at = t, count = 1, seen_at = t, beaten = beaten})
+	n.memory.append({who = who, what = s.kind, at = t, count = 1, mine = int(s.get("is_victim", false)), seen_at = t, beaten = beaten})
 	while n.memory.size() > 5:
 		n.memory.pop_front()
 
@@ -262,6 +270,50 @@ func _on_delivered(n: Variant, s: Dictionary) -> void:
 	react(n, s)
 
 
+func _armed(who: Dictionary) -> bool:
+	return who.get("kind") == "player" and combat != null and combat.has_method("armed") and combat.armed()
+
+
+## работник заведения: пост не бросает (room_people.gd и shop_staff.gd иначе сажают его в Cower)
+func _at_work(n: Variant) -> bool:
+	return n.get("keep") == true and is_directed(n) and n.role == "seller"
+
+
+## его ударили или вытащили из машины: решает характер, один раз на стычку с этим обидчиком. "": решают правила
+func _verdict(n: Variant, s: Dictionary) -> String:
+	if not s.get("is_victim", false) or s.kind not in ["hit", "carjack"] or stat(n).flags.has("duty"):
+		return ""
+	if n.role == "child" or _armed(s.source): # против ствола с кулаками не идут
+		return "flee"
+	var r := _rec(n)
+	var who := "%s%s" % [s.source.get("kind", ""), s.source.get("id", "")]
+	var c: Dictionary = r.get("clash", {})
+	if c.get("who") != who or now() - c.at > CLASH:
+		c = {who = who, choice = NpcStats.nature(n)}
+	elif c.choice == "argue": # ударили второй раз
+		c.choice = NpcStats.second(n)
+	if c.choice == "fight" and n.hp < NpcStates.GIVE_UP and n.stat not in NpcStates.HARD:
+		c.choice = "flee"
+	c.at = now()
+	r.clash = c
+	return c.choice
+
+
+## бьют того, с кем он вместе, а сам он не трус: вступается
+func _avenges(n: Variant, s: Dictionary) -> bool:
+	if s.get("is_victim", false) or s.kind not in ["hit", "carjack"] or s.victim.get("kind") != "npc" or n.role == "child" or stat(n).flags.has("duty") or _armed(s.source):
+		return false
+	var other: Variant = people.get_npc(s.victim.id)
+	if other == null or other == n or not (n.get("mate") == other.id or (n.group != null and other.group == n.group)):
+		return false
+	return NpcStats.nature(n) == "fight" and n.hp >= NpcStates.GIVE_UP
+
+
+## дерётся или сейчас начнёт: пошатнулся или отскочил от машины
+func _in_fight(n: Variant, r: Dictionary) -> bool:
+	return n.state == "Fight" or (n.state in ["Stagger", "Dodge"] and r.data.get("next", {}).get("state") == "Fight")
+
+
 func react(n: Variant, s: Dictionary) -> void:
 	# пока событие ждало в очереди, жителя могли убрать
 	if people.get_npc(n.id) != n or _held.has(n.id) or n.get("ride") != null:
@@ -277,24 +329,44 @@ func react(n: Variant, s: Dictionary) -> void:
 		if now() - _gawked.get(seen_key, -INF) < GAWK_GAP:
 			return
 		_gawked[seen_key] = now()
-	if s.kind == "fight" and n.state == "Fight": # не отвлекается на шум своей же драки
+	if s.kind in SHOUTS and not s.get("is_victim", false) and _in_fight(n, _rec(n)): # дерётся: чужие удары и крики его не прогонят
+		_remember(n, s)
 		return
 	if s.kind == "down" and s.victim.get("kind") == "npc" and s.victim.get("id") == n.id:
 		return
 	var context := NpcDecide.context(n.memory, s, now(), _friends(n)) # повторы по записям до этого события
 	context.roll = random()
+	context.nature = _verdict(n, s)
+	if _avenges(n, s):
+		context.nature = "fight"
 	var got := NpcDecide.decide(n, s, context)
 	_remember(n, s)
 	if got.is_empty():
 		return
 	var name: String = got.state
+	var post: bool = name == "Fight" and _at_work(n)
+	if post: # на работе не дерётся: ругается и зовёт милицию
+		name = "Argue"
 	var key := crime_key(s) if s.kind != "down" else "down/%s" % s.victim.get("id", "") # о лежащем звонят один раз
 	if name == "Report" and not _claim_report(n, key, s.get("dist", 0.0)):
 		name = "Watch"
 	var data := {pos = s.pos, enemy = s.source, duration = 6.0 if name == "Watch" and got.state == "Report" else got.duration,
 		call = got.call, crime = s.kind, crime_key = key if name == "Report" else "", stimulus = s}
 	var r := _rec(n)
-	r.why = "%s правило %d угроза %d обида %d" % [s.kind, got.rule, int(got.threat), int(got.insult)]
+	r.why = "%s правило %d угроза %d обида %d%s%s" % [s.kind, got.rule, int(got.threat), int(got.insult),
+		" характер " + context.nature if context.nature != "" else "", ", на работе: ругается и звонит" if post else ""]
+	if name == "Argue" and context.nature != "": # накричался и звонит 102
+		data.next = {state = "Report", data = {pos = s.pos, enemy = s.source, call = "102", crime = s.kind, crime_key = key, stimulus = s}}
+		if post and _may_change(n, name): # не через «пошатнулся»: там его перехватило бы заведение
+			change(n, name, data)
+			return
+	if name == "Dodge" and n.state == "Fight": # отскочил от машины и снова в драку
+		data.next = {state = "Fight", data = {enemy = r.data.enemy, crime = r.data.get("crime", ""), stimulus = r.data.get("stimulus", {})}}
+	if name == "Fight" and _in_fight(n, r): # боец остаётся бойцом: качнуть его успели правила драки
+		var fight: Dictionary = r.data if n.state == "Fight" else r.data.next.data
+		fight.enemy = data.enemy
+		fight.touch = now()
+		return
 	# удар: сначала пошатнулся, потом то, что решил
 	if s.get("is_victim", false) and (s.kind in ["hit", "carHit"] or (s.kind == "bump" and s.get("power", 0.0) > BUMP_HARD)) and _may_change(n, "Stagger") and n.state != "Stagger" \
 			and not (n.stat == "cop" and combat and combat.rules.blows(n.id) >= 2): # второй удар милиционера уже не сбивает: он задерживает
@@ -332,8 +404,8 @@ func _recall(n: Variant, r: Dictionary) -> void:
 			continue
 		e.seen_at = t
 		r.recall_at = t + RECALL_GAP
-		if e.get("beaten", false) and not stat(n).flags.has("duty") and not n.keep: # узнал того, кто его избил: убегает
-			change(n, "Flee", {pos = pos, enemy = e.who})
+		if e.get("beaten", false) and not stat(n).flags.has("duty") and not n.keep: # узнал того, кто его избил: убегает, а боец кричит
+			change(n, "Argue" if NpcStats.nature(n) == "fight" else "Flee", {pos = pos, enemy = e.who})
 			return
 		match NpcRoles.recall(n.stat, stat(n)):
 			"shout":
@@ -973,12 +1045,14 @@ func damage(a: Dictionary, amount: float, n: Variant) -> void:
 			player.hurt(amount)
 
 
-## {car, door, speed}, если игрок за рулём
-func car_of(a: Dictionary, n: Variant) -> Dictionary:
+## {car, door, speed}, если игрок за рулём. boarding: и если он только садится
+func car_of(a: Dictionary, n: Variant, boarding := false) -> Dictionary:
 	var enter: Node = game.sys("enter") if game else null
 	if a.get("kind") != "player" or not enter or not enter.has_method("car_of_player"):
 		return {}
 	var car: Node3D = enter.car_of_player()
+	if not car and boarding and is_instance_valid(enter.get("_car")):
+		car = enter._car
 	if not car and enter.has_method("heli_of_player") and enter.heli_of_player():
 		var heli: Heli = enter.heli_of_player()
 		var a_side := heli.to_global(Vector3(1.75, 0, -0.9))
@@ -994,10 +1068,44 @@ func car_of(a: Dictionary, n: Variant) -> Dictionary:
 	return {car = car, door = Vector3(door.x, n.pos.y, door.z), speed = absf(car.speed)}
 
 
-func eject(car: Object) -> void:
+## by: где стоит тот, кто тащит; тогда герой выходит на ноги лицом к нему
+func eject(car: Object, by := Vector3.INF) -> void:
 	var enter: Node = game.sys("enter") if game else null
-	if enter and (enter.car_of_player() == car or enter.has_method("heli_of_player") and enter.heli_of_player() == car):
+	if enter and by != Vector3.INF and enter.eject.get_argument_count() >= 1 and (enter.car_of_player() == car or enter.get("_car") == car or enter.heli_of_player() == car):
+		enter.eject(by)
+	elif enter and (enter.car_of_player() == car or enter.has_method("heli_of_player") and enter.heli_of_player() == car):
 		enter.eject()
+
+
+## машину угнали: остальные выходят сами и бегут
+func _on_stolen(car: Node3D, victim: int) -> void:
+	for n: Variant in people.all():
+		if n.ride != car or n.seat < 0 or n.id == victim or n.story or _held.has(n.id):
+			continue
+		var at: Vector3 = car.seats[n.seat].pos
+		people.unseat(n.id, car.to_global(Vector3((1.0 if at.x > 0.0 else -1.0) * (car.half.x + 0.7), -car.height, at.z)))
+		change(n, "Flee", {pos = car.global_position, enemy = {kind = "player", id = 1}, crime = "carjack"})
+
+
+## вытащил героя и сел за свой руль: машина снова едет в потоке (та же запись, что в life/bricks_car.gd). false: не вышло, дерётся
+func take_back(n: Variant, car: Variant) -> bool:
+	var traffic: Node = game.sys("traffic") if game else null
+	if traffic == null or not is_instance_valid(car) or not car is Car or car.driver != "" or car.health <= 0.0 or car.has_meta("story_locked"):
+		return false
+	var seat: int = car.driver_seat()
+	var side: Vector3 = car.to_local(n.pos)
+	if side.x * car.seats[seat].pos.x <= 0.0 or side.length() > car.half.z + 1.0 or people.seat_taken(car, seat): # стоит не у водительской двери
+		return false
+	change(n, "Walk")
+	n.keep = true
+	people.ride(n.id, car, seat)
+	car.driver = str(n.id)
+	for door: String in ["L", "R"]:
+		car.door(door, false)
+	car.wake()
+	traffic._shaken[car] = {id = car.get_instance_id(), calm = 0.0, stuck = 0.0, back = 0.0, since = 0.0, around = 0.0, side = 0.0, flee = false, mood = null}
+	traffic._promoted[car] = 0.0
+	return true
 
 
 func player_dist(n: Variant) -> float:
@@ -1042,11 +1150,42 @@ func take_slot(n: Variant, enemy: Dictionary) -> bool:
 		return true
 	free_slot(n)
 	var taken: Dictionary = _slots.get_or_add(key, {})
+	for id: int in taken.keys(): # пропал, лежит, убежал или сел в машину: места не держит
+		var o: Variant = people.get_npc(id)
+		if o == null or o.hp <= 0 or _floored(o) or o.get("ride") != null or (_recs.has(id) and _recs[id].state not in ["Fight", "Duty"]):
+			taken.erase(id)
+			_slot_of.erase(id)
 	if taken.size() >= 1: # бьёт один, остальные обходят
 		return false
 	taken[n.id] = true
 	_slot_of[n.id] = key
 	return true
+
+
+## кто занял место у врага; null: свободно
+func slot_holder(enemy: Dictionary) -> Variant:
+	var taken: Dictionary = _slots.get("%s%s" % [enemy.get("kind", "player"), enemy.get("id", 1)], {})
+	return people.get_npc(taken.keys()[0]) if not taken.is_empty() else null
+
+
+## рядом с врагом готов бить тот, кто бил раньше, чем n: сейчас его очередь
+func waits_longer(n: Variant, d: Dictionary) -> bool:
+	var pos: Variant = actor_pos(d.enemy)
+	if pos == null or _slot_of.has(n.id) or not d.has("struck"):
+		return false
+	for r: Dictionary in _recs.values():
+		var o: Variant = r.npc
+		if r.state != "Fight" or o == n or o.hp <= 0 or r.data.get("enemy", {}).get("kind") != d.enemy.get("kind") or r.data.enemy.get("id", 1) != d.enemy.get("id", 1):
+			continue
+		if r.data.get("struck", -INF) < d.struck and now() >= r.data.get("rest", 0.0) and o.pos.distance_to(pos) <= NpcStates.SLOT_DIST and (combat == null or combat.npc_ready(o.id)):
+			return true
+	return false
+
+
+## встать точно туда, где его видно: боковой сдвиг при обходе (people._avoid) входит в место. Иначе к врагу вплотную не подойти
+func steady(n: Variant) -> void:
+	if people.has_method("place"):
+		people.place(n.id, n.pos, n.yaw)
 
 
 ## того же врага бьёт кто-то ещё рядом

@@ -11,14 +11,32 @@ signal dismounted(bike: Bike) ## слез или упал
 const Words := preload("res://scripts/game/words.gd")
 const S := U.STUD
 ## сколько длится состояние, с; approach: дольше к двери не идёт, садится сразу
-const TIME := {approach = 2.0, align = 0.15, reach = 0.35, jack = 0.9, climb = 0.5, half = 0.55, drive = 0.35}
-## без водителя внутри садится быстрее: от двери до руля 1 с
-const QUICK := {approach = 2.0, align = 0.1, reach = 0.2, climb = 0.35, half = 0.35, drive = 0.35}
+const TIME := {approach = 2.0, align = 0.15, reach = 0.35, jack = 1.2, climb = 0.5, half = 0.55, drive = 0.35}
+## без водителя внутри: от двери до закрытой двери 1,55 с (в высокую кабину 1,85)
+const CALM := {approach = 2.0, align = CarPoses.IN.align, reach = CarPoses.IN.reach, climb = CarPoses.HIGH, half = CarPoses.IN.half, drive = CarPoses.IN.drive}
+## то же в спешке (бег, погоня, машина дымит или тонет): 1 с
+const QUICK := {approach = 2.0, align = 0.12, reach = 0.25, climb = 0.2, half = 0.39, drive = 0.25}
 const PACE := 16.0 * U.STUD * 1.4 ## м/с: идёт к двери быстрым шагом, чтобы успеть за approach
 const CAN_START := 10.0 ## studs/с
 const CAN_JACK := 15.0
 const BAIL_HOLD := 0.3
-const OUT_TIME := 0.3 ## с: с сиденья на землю
+const OUT_TIME := 0.3 ## с: из вертолёта на землю
+const OUT_FAST := 0.6 ## с: выход в спешке, дверь остаётся открытой. Спокойный: CarPoses.OUT_LEN
+const OUT_HIGH := 0.92 ## из высокой кабины медленнее
+const OUT_GAP := 0.46 ## м от борта: здесь герой встаёт
+const DOOR_GAP := 0.26 ## м: дверь проходит мимо него
+# ===== угон: водителя тащат наружу =====
+const GRAB := 0.2 ## с: сначала схватил, потом тянет
+const FLING := Vector2(1.2, 0.9) ## м от борта и назад от сиденья: сюда падает водитель (1,5 м от двери)
+const FLING_SPARE := 0.9 ## м: столько за ним свободно, иначе лёг бы в стену
+const LIE := 0.35 ## с лежит, потом встаёт (GetUp_Fast 0,9 с)
+const DOOR_TIME := 0.3 ## с: дверь закрывается (car.door)
+const GO_WAIT := 1.0 ## с после закрытой двери машина ещё стоит: водитель успевает схватить героя
+# ===== героя вытаскивают =====
+const YANK_TIME := 0.7 ## с: из кресла на ноги
+const STUN_TIME := 0.6 ## с: оглушён, потом управление
+const YANK_GAP := 0.8 ## м: ближе к тому, кто тащит, не ставим
+const STALL_TIME := 2.0 ## с: мотор заглох
 ## фигура крупнее салона: сидя уменьшаем, иначе локоть торчит сквозь дверь
 const SLIDE_FROM := 1.0 ## м/с: медленнее (и без газа) пробел просто тормоз. До 25 км/ч это разворот на месте, быстрее занос
 const SLIDE_HOLD := 0.3 ## больше нуля: занос идёт
@@ -60,7 +78,9 @@ var _out_to := Vector3.ZERO
 var _out_at := Vector3.ZERO
 var _grow: Tween
 var _seated := false
-var _exit_left := 0.0 ## >0: дверь открывается перед выходом
+var _score := {} ## дорожка посадки (CarPoses.score_in), пока садится и тянет дверь
+var _shut_t := 0.0 ## с: уже сидит и закрывает дверь
+var _off := {} ## выход: {score, car, side, t, speed, at, free}
 var _close_left := 0.0
 var _close: Array = [] ## [car, side]
 var _hold := -1.0 ## держат E на ходу
@@ -81,6 +101,11 @@ var _bike_from := Vector3.ZERO
 var _heli: Heli
 var _heli_step := "" ## walk, open, climb, fly, out; "": не в вертолёте
 var _heli_left := 0.0 ## с: до конца шага
+var _drag := {} ## водителя тащат из машины: {id, car, at, t, from, via (в осях машины), to, yaw, face, small, body}
+var _yank := {} ## героя вытащили: {t, from, via, to, at, yaw, face}
+var _go_wait := 0.0 ## с: после угона машина ещё не едет
+var _stall_car := 0 ## номер машины, у которой заглох мотор
+var _stall_until := 0.0
 
 
 func start() -> void:
@@ -104,21 +129,21 @@ static func _go(s: Dictionary, name: String, now: float, reason := "") -> Array:
 			door = true
 		elif name == "drive":
 			door = false
-	return [{name = name, since = now, jack = s.jack, climb = s.climb, door = door, reason = reason}, actions]
+	return [{name = name, since = now, jack = s.jack, climb = s.climb, quick = s.get("quick", false), door = door, reason = reason}, actions]
 
 
 ## [состояние, действия]
-static func machine_start(now: float, jack: bool, climb: bool) -> Array:
-	return _go({jack = jack, climb = climb, door = false}, "approach", now)
+static func machine_start(now: float, jack: bool, climb: bool, quick := false) -> Array:
+	return _go({jack = jack, climb = climb, quick = quick, door = false}, "approach", now)
 
 
 static func finished(s: Dictionary) -> bool:
 	return s.name == "done" or s.name == "cleanup"
 
 
-## времена посадки: с водителем внутри (угон) прежние
-static func times(jack: bool) -> Dictionary:
-	return TIME if jack else QUICK
+## времена посадки: с водителем внутри (угон) свои, в спешке короче
+static func times(jack: bool, quick := false) -> Dictionary:
+	return TIME if jack else (QUICK if quick else CALM)
 
 
 static func _after(s: Dictionary) -> String:
@@ -148,7 +173,7 @@ static func machine_step(s: Dictionary, event: String, now: float, reason := "")
 				got[1].push_front("jack")
 			return got
 		return [s, []]
-	if event == "tick" and now - s.since >= times(s.jack)[s.name]:
+	if event == "tick" and now - s.since >= times(s.jack, s.get("quick", false))[s.name]:
 		return _go(s, _after(s), now)
 	return [s, []]
 
@@ -229,7 +254,7 @@ func high() -> bool:
 
 ## идёт посадка или выход
 func busy() -> bool:
-	return _car != null and (not _seated or _exit_left > 0.0) or _bike_left > 0.0 or _heli_step not in ["", "fly"]
+	return not _yank.is_empty() or _car != null and not _seated or not _off.is_empty() or _bike_left > 0.0 or _heli_step not in ["", "fly"]
 
 
 func title(car: Car) -> String:
@@ -270,9 +295,14 @@ func _ray(from: Vector3, to: Vector3, car: Car) -> Dictionary:
 
 ## точка у двери на стороне side (-1 слева): ноги на земле; null: стена или нет земли
 func door_spot(car: Car, seat: int, side: float) -> Variant:
-	var at := car.to_global(Vector3(side * (car.half.x + 1.5 * S), 2.0 * S, car.seats[seat].pos.z))
+	return _ground_spot(car, side * (car.half.x + 1.5 * S), car.seats[seat].pos.z)
+
+
+## земля в точке x, z машины; spare: сколько метров за ней тоже свободно. null: стена или нет земли
+func _ground_spot(car: Car, x: float, z: float, spare := 0.0) -> Variant:
+	var at := car.to_global(Vector3(x, 2.0 * S, z))
 	var from := car.global_position + Vector3.UP * 2.0 * S
-	if _ray(from, at, car):
+	if _ray(from, at + (at - from).normalized() * spare, car):
 		return null
 	var ground := _ray(at + Vector3.UP * 2.0 * S, at + Vector3.DOWN * 40.0 * S, car)
 	return ground.position if ground else null
@@ -311,10 +341,11 @@ func seat_top(car: Car, seat: int) -> Vector3:
 
 func enter(car: Car, seat := -1) -> void:
 	var p := _player()
-	if _car != null or _bike != null or _heli_step != "" or p == null or car == null or p.hp <= 0 or _fighting() or car.has_meta("story_locked") or _upside_down(car):
+	if _car != null or _bike != null or _heli_step != "" or not _yank.is_empty() or p == null or car == null or p.hp <= 0 or _fighting() or car.has_meta("story_locked") or _upside_down(car):
 		return
 	if seat < 0:
 		seat = car.driver_seat()
+	_end_off() # ещё вылезал из другой
 	var jack: bool = car.seats[seat].driver and car.driver != "" and car.driver != "player"
 	if not can_start(_speed(car), jack) or hull_distance(car.global_transform, car.half, p.global_position) > FIND + 1.5:
 		return
@@ -335,16 +366,23 @@ func enter(car: Car, seat := -1) -> void:
 	_side = "L" if side < 0 else "R"
 	if not car.seats[seat].driver and car.seats[seat].pos.z > car.seats[car.driver_seat()].pos.z + S:
 		_side = "2" + _side
+	if spot != null and not jack: # у ручки, а не напротив сиденья: дверь откроется мимо него
+		var d := _door_box(car)
+		var grip: Variant = _ground_spot(car, side * (car.half.x + 1.5 * S), minf(d.edge + 0.3, car.seats[seat].pos.z + 0.75))
+		var way: Array = _walk_points(car, p.global_position, grip) if grip != null else []
+		if not way.is_empty():
+			spot = grip
+			points = way
 	_spot = spot if spot != null else p.global_position
 	_route = points
 	_let_go = false
 	game.sys("state").hold("enter", "PLAY")
 	p.add_collision_exception_with(car)
 	car.ignore = [(p as CollisionObject3D).get_rid()]
-	var climb: bool = car.seat_position(seat).y - _spot.y > 1.5 * S
+	var climb: bool = car.seat_position(seat).y - _spot.y > (1.5 * S if jack else 1.0) # выше метра: лезет с подножки
 	if jack:
 		car.handbrake = true # пока идём, водитель стоит
-	_apply(machine_start(_now, jack, climb))
+	_apply(machine_start(_now, jack, climb, _hurry(car)))
 	if spot == null: # у дверей стены, пройти негде
 		_apply(machine_step(_state, "rush", _now))
 
@@ -374,6 +412,8 @@ func put(car: Car) -> bool:
 		return false
 	if _car == car and _seated and car.seats[_seat].driver:
 		return true
+	_end_yank()
+	_end_off()
 	if _bike != null:
 		_bike_end()
 	if _heli_step != "":
@@ -419,39 +459,271 @@ func _move_to(goal: Vector3, look: Vector3, time: float) -> void:
 func _apply(result: Array) -> void:
 	_state = result[0]
 	var p := _player()
-	var time := times(_state.jack)
+	var time := times(_state.jack, _state.quick)
 	for action: String in result[1]:
 		if _car == null:
 			return
 		match action:
 			"align":
-				_move_to(_spot, _car.seat_position(_seat), time.align)
+				if _state.jack:
+					_move_to(_spot, _car.seat_position(_seat), time.align)
+				else:
+					_state.quick = _state.quick or _hurry(_car)
+					_begin_in(p)
 			"open_door":
-				p.show_pose("car_reach")
+				if _state.jack:
+					p.show_pose("car_reach")
 				_car.door(_side, true)
 			"close_door":
-				_car.door(_side, false)
+				if _state.name != "drive" or _score.is_empty(): # иначе рука сначала дотянется (_pose)
+					_car.door(_side, false)
+				if _state.jack:
+					_go_wait = DOOR_TIME + GO_WAIT
 			"jack":
-				p.show_pose("car_jack")
 				_pull()
-			"climb":
-				p.show_pose("car_climb")
-				var seat := _car.seat_position(_seat)
-				var mid := _spot.lerp(seat, 0.45) + Vector3(0, (seat.y - _spot.y) * 0.4, 0)
-				_move_to(mid, seat, time.climb)
-			"sit_in":
-				p.show_pose("car_half")
-				var inside := _ride_spot()
-				_move_to(inside, inside - _car.global_basis.z, time.half)
-				if _scale == Vector3.ZERO:
-					_scale = p.person.scale
-				_scale_to(_scale * sit_fit(_car)[0], time.half)
+				if _state.name == "jack": # не дошёл до двери: герой уже садится
+					p.show_pose("car_grab") # через GRAB сменится на рывок
+					var out := _car.global_basis.x * (-1.0 if _side.ends_with("L") else 1.0)
+					var back := _spot + out * 0.25
+					var look: Vector3 = _drag.to if not _drag.is_empty() else _car.seat_position(_seat)
+					_move_to(back, look.lerp(_car.seat_position(_seat), 0.5), time.jack)
+			"climb", "sit_in":
+				if _score.is_empty(): # после угона: дверь уже открыта
+					_begin_in(p, true)
 			"seat":
 				_sit()
 			"finish":
 				_state = {}
 			"cleanup":
 				_leave()
+
+
+# ===== посадка и выход одним движением (CarPoses.score_in, score_out) =====
+
+## торопится: бежит, погоня, машина дымит чёрным или в воде
+func _hurry(car: Car) -> bool:
+	var wanted := game.sys("wanted")
+	return Input.is_action_pressed("sprint") or wanted != null and wanted.stars > 0 or car.health <= Car.BLACK_FROM or car.sunk > 0.1
+
+
+## дверь места в осях машины: петля, край и низ. Двери нет: проём у сиденья
+func _door_box(car: Car) -> Dictionary:
+	var z: float = car.seats[_seat].pos.z if _seat >= 0 else 0.0
+	if not car.doors.has(_side):
+		return {hinge = z - 0.6, edge = z + 0.2, low = -car.half.y, high = 0.6}
+	var d: Dictionary = car.doors[_side]
+	return {hinge = d.at.z - d.size.z / 2.0, edge = d.at.z + d.size.z / 2.0, low = d.at.y - d.size.y / 2.0, high = d.at.y + d.size.y / 2.0}
+
+
+func _sit_pose(car: Car) -> Dictionary:
+	var driver: bool = car.seats[_seat].driver
+	return CarPoses.get_pose("car_drive" if driver else "car_passenger", _fleet.get(Car.BASE.get(car.kind, car.kind), {}).get("Model", "Gentra"), car.steer_now if driver else 0.0)
+
+
+## всё, что дорожке нужно знать о машине и герое. ground: пол в мире
+func _frame(car: Car, side: float, ground: Vector3) -> Dictionary:
+	var p := _player()
+	if _scale == Vector3.ZERO:
+		_scale = p.person.scale
+	var d := _door_box(car)
+	var tall: float = _scale.x
+	var small: float = tall * sit_fit(car)[0]
+	var feet := seat_top(car, _seat) - Vector3.UP * 1.5 * PersonMesh.TALL / PersonMesh.BASE_HEIGHT * S
+	var low: float = car.to_local(ground).y
+	var roof := INF
+	for n in car.get_children():
+		if n is CollisionShape3D and n.name.begins_with("Cabin"):
+			roof = minf(roof, n.position.y + n.shape.size.y / 2.0 - low)
+	return {side = side, hx = car.half.x, hinge = d.hinge, edge = d.edge, step = low + minf((d.low - low) * 0.45, 0.36), ledge = low + minf((d.low - low) * 0.8, 0.7), sill = d.low + 0.04, ground = low, tall = tall, small = small,
+		duck = 0.9 if roof < 1.45 else 0.7, stoop = clampf(remap(roof, 1.05, 1.35, 0.27, 0.41), 0.27, 0.45), seat = feet + Vector3.UP * 2.0 * small, climb = car.seats[_seat].pos.y - low > 1.0,
+		late = false, bare = false}
+
+
+## точки двери для руки: снаружи ручка, изнутри, край. Идут вместе с дверью
+func _door_hands(car: Car, side: float) -> Dictionary:
+	if not car.doors.has(_side):
+		return {}
+	var d := _door_box(car)
+	var turn := car.door_transform(_side, car.doors[_side].amount)
+	var y := lerpf(d.low, d.high, 0.58)
+	return {out = turn * Vector3(side * (car.half.x + 0.05), y, d.edge - 0.14), pull = turn * Vector3(side * (car.half.x - 0.1), y - 0.08, lerpf(d.hinge, d.edge, 0.62)),
+		rim = turn * Vector3(side * (car.half.x + 0.04), y + 0.08, d.edge - 0.03)}
+
+
+## late: после угона, дверь открыта
+func _begin_in(p: Node, late := false) -> void:
+	var c := _frame(_car, -1.0 if _side.ends_with("L") else 1.0, _spot)
+	var inv := _car.global_transform.affine_inverse()
+	c.climb = _state.climb and c.climb
+	c.late = late
+	c.stand = inv * _spot
+	c.from = inv * p.global_position + Vector3.UP * 2.0 * c.tall
+	c.yaw = wrapf(p.yaw - _car.global_rotation.y, -PI, PI)
+	_score = CarPoses.score_in(c)
+	_shut_t = 0.0
+	_move_time = 0.0
+	if _grow:
+		_grow.kill()
+	p._shape.disabled = true # дальше его ведёт дорожка
+	_play_in(p, 0.0)
+
+
+## где он на дорожке: шаг посадки и сколько этот шаг уже идёт
+func _score_time(extra: float) -> float:
+	var h: float = _score.half
+	var time := times(_state.jack, _state.quick)
+	if _seated:
+		return _score.seated + CarPoses.IN.drive * (_shut_t + extra) / time.drive
+	var part: Array = {align = [0.0, CarPoses.IN.align], reach = [CarPoses.IN.align, CarPoses.IN.reach], climb = [0.57, h - 0.57],
+		half = [h, CarPoses.IN.half]}.get(_state.name, [h, 0.0])
+	if _state.name == "climb" and h <= 0.57: # кузов лишь чуть выше: подножки нет, поза ждёт
+		return 0.57
+	return part[0] + part[1] * clampf((_now + extra - _state.since) / time[_state.name], 0.0, 1.0)
+
+
+func _play_in(p: Node, dt: float) -> void:
+	_place(p, _car, _score, _score_time(0.0), _score_time(dt))
+
+
+## тело на время t, поза на время next: игрок покажет её в следующем шаге
+func _place(p: Node, car: Car, score: Dictionary, t: float, next: float) -> void:
+	var now := _body_at(car, score, t)
+	p.global_transform = now[0]
+	p.yaw = now[0].basis.get_euler().y
+	p.velocity = Vector3.ZERO
+	p.person.scale = Vector3.ONE * now[1]
+	var then := _body_at(car, score, next)
+	_live(p, car, score, next, then[0], then[1])
+
+
+func _live(p: Node, car: Car, score: Dictionary, t: float, xf: Transform3D, unit: float) -> void:
+	var pose := CarPoses.play(score, t, xf, unit, car.global_transform, _sit_pose(car), _door_hands(car, score.c.side))
+	var rush: float = _off.speed if not _off.is_empty() else (1.5 if _state.get("quick", false) else 1.0)
+	if p._show != "car_live": # начинаем с того, как он стоит сейчас
+		var sk: Skeleton3D = p.person
+		CarPoses.live = {}
+		for b in sk.get_bone_count():
+			CarPoses.live[String(sk.get_bone_name(b))] = sk.get_bone_pose_rotation(b).get_euler(EULER_ORDER_XYZ) * 180.0 / PI
+	CarPoses.live = CarPoses.calm(CarPoses.live, pose, CarPoses.JOINT * maxf(rush, 1.0) * get_physics_process_delta_time())
+	p.show_pose("car_live")
+
+
+## [ступни в мире, м в единице фигуры]: снаружи стоит прямо, внутри наклонён вместе с кузовом
+func _body_at(car: Car, score: Dictionary, t: float) -> Array:
+	var b := CarPoses.body(score, t)
+	var box := car.global_basis.orthonormalized()
+	var turn := Basis(Quaternion(Basis(Vector3.UP, box.get_euler().y + b.yaw)).slerp(Quaternion(box * Basis(Vector3.UP, b.yaw)), b.inside))
+	return [Transform3D(turn, car.global_transform * (b.at as Vector3) - turn.y * 2.0 * b.unit), b.unit]
+
+
+## уже сидит: тянет дверь на себя, потом руки на руль
+func _shut(p: Node, dt: float) -> void:
+	_shut_t += dt
+	var t := _score_time(0.0)
+	if not _score.shut and t >= _score.seated + 0.05:
+		_score.shut = true
+		_car.door(_side, false)
+	if t >= _score.len:
+		_score = {}
+		p.person.visible = not _hidden(_car)
+		return
+	_live(p, _car, _score, _score_time(dt), p.global_transform, p.person.scale.x)
+
+
+func _begin_off(quick: bool) -> void:
+	var p := _player()
+	var car := _car
+	var side := -1.0 if _side.ends_with("L") else 1.0
+	var d := _door_box(car)
+	var door := _side
+	var z: float = car.seats[_seat].pos.z
+	var swing := car.door_transform(door, 1.0) * Vector3(0, 0, d.edge) if car.doors.has(door) else Vector3.ZERO
+	var behind := z + 0.3 if swing.y > 0.3 else maxf(d.hinge + sqrt(maxf((d.edge - d.hinge + DOOR_GAP) ** 2 - OUT_GAP ** 2, 0.0)), z + 0.15) # дверь закроется мимо него, а «ножницы» и так уходят вверх
+	var spot: Variant = null
+	for s: float in [side, -side]:
+		spot = _ground_spot(car, s * (car.half.x + OUT_GAP), z + 0.15 if quick else behind)
+		if spot != null:
+			side = s
+			break
+	if spot == null: # кругом стены: как получится
+		car.door(door, true)
+		_leave()
+		_close = [car, door]
+		_close_left = 0.6
+		return
+	_side = ("2" if door.begins_with("2") else "") + ("L" if side < 0.0 else "R")
+	var c := _frame(car, side, spot)
+	c.stand = car.to_local(spot)
+	c.bare = quick
+	var score := CarPoses.score_out(c)
+	if _close_left > 0.0 and _close[0] == car:
+		_close_left = 0.0
+	_score = {}
+	var speed: float = CarPoses.OUT_STAND / OUT_FAST if quick else 1.0
+	if c.climb:
+		speed *= OUT_HIGH
+	_leave(spot, score.len / speed + 0.3)
+	if p.global_position.distance_to(spot) > 1.0 or _car != null or p.hp <= 0: # его уже забрали в другое место
+		car.door(_side, true)
+		return
+	game.sys("state").hold("exit", "PLAY")
+	p._shape.disabled = true
+	_off = {score = score, car = car, side = _side, seat = _seat, t = 0.0, speed = speed, spot = c.stand, at = Vector3.ZERO, free = false}
+	_place(p, car, score, 0.0, 0.0)
+	_off.at = p.global_position
+	p.reset_physics_interpolation()
+
+
+func _step_off(p: Node, dt: float) -> void:
+	var car: Car = _off.car if is_instance_valid(_off.car) else null
+	if car == null or _car != null or p.hp <= 0 or p.seated() or p.global_position.distance_to(_off.at) > 1.0: # снова сел, упал или перенесли
+		_end_off()
+		return
+	var score: Dictionary = _off.score
+	_off.t += dt * _off.speed
+	_side = _off.side
+	_seat = _off.seat
+	if not score.open and _off.t >= CarPoses.OUT_OPEN:
+		score.open = true
+		car.door(_side, true)
+	if not score.shut and _off.t >= CarPoses.OUT_SHUT:
+		score.shut = true
+		car.door(_side, false)
+	if _off.t >= CarPoses.OUT_STAND and not _off.free: # стоит: дальше можно идти, не дожидаясь двери
+		_off.free = true
+		game.sys("state").release("exit")
+	if _off.t >= score.len or _off.free and p._show == "car_live" and Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.3:
+		_place(p, car, score, minf(_off.t, score.len), score.len)
+		_end_off()
+		return
+	_place(p, car, score, _off.t, minf(_off.t + dt * _off.speed, score.len))
+	_off.at = p.global_position
+
+
+## на ногах, или выход прервали
+func _end_off() -> void:
+	if _off.is_empty():
+		return
+	_off = {}
+	game.sys("state").release("exit")
+	var p := _player()
+	if p and not p.seated():
+		_stand_up(p)
+
+
+## дорожка кончилась снаружи: рост, тело и поза как у пешехода
+func _stand_up(p: Node) -> void:
+	p._shape.disabled = false
+	p.rotation = Vector3(0, p.yaw, 0)
+	if _scale != Vector3.ZERO:
+		p.person.scale = _scale
+	if p._show == "car_live":
+		p.stop_pose()
+
+
+## в низкой машине тело прячем (HidePlayers)
+func _hidden(car: Car) -> bool:
+	return car.kind in ["supercar", "coupe"]
 
 
 func _sit() -> void:
@@ -466,7 +738,9 @@ func _sit() -> void:
 	if _grow:
 		_grow.kill()
 	p.person.scale = _scale * sit_fit(_car)[0]
-	p.person.visible = not _car.kind in ["supercar", "coupe"] # HidePlayers: в низкой машине тело прячем
+	p.person.visible = not _hidden(_car) or not _score.is_empty() # пока дверь открыта, видно
+	if _score.is_empty() and _car.doors.has(_side) and _car.doors[_side].amount > 0.0: # сел сразу, а дверь осталась открытой
+		_car.door(_side, false)
 	if _car.seats[_seat].driver:
 		_car.driver = "player"
 		_car.wake()
@@ -481,31 +755,149 @@ func _sit() -> void:
 
 func _pose() -> void:
 	var p := _player()
+	if not _score.is_empty(): # позу даёт _shut
+		return
 	var driver: bool = _car.seats[_seat].driver
 	p.show_pose("car_drive" if driver else "car_passenger",
 		{car = _fleet.get(Car.BASE.get(_car.kind, _car.kind), {}).get("Model", "Gentra"), steer = _car.steer_now if driver else 0.0})
 
 
-## вытащить водителя-жителя: тот же человек встаёт рядом
+## вытащить водителя-жителя: тот же человек едет по дуге из кресла на асфальт (_step_drag).
+## Угон для города (событие carjack) случается, когда он упал
 func _pull() -> void:
 	var car := _car
 	var victim := 0
 	var people := game.sys("people")
-	var at := car.to_global(Vector3(-6.0 * S, -car.height, 0))
+	_drop_driver()
 	if people:
+		var from := _ride_spot()
+		var turn := car.global_rotation.y
 		if people.has_method("unseat") and car.driver.is_valid_int(): # тот же, кто сидел
 			victim = int(car.driver)
-			people.unseat(victim, at)
+			people.unseat(victim, from)
 		else:
-			victim = people.spawn(int(car.get_meta("driver_model", 0)), at, {ejected = true})
-		if victim > 0 and people.has_signal("stimulus"):
-			people.stimulus.emit("carjack", car.global_position, {source = {kind = "player"}, victim = {kind = "npc", id = victim}})
+			victim = people.spawn(int(car.get_meta("driver_model", 0)), from, {ejected = true, yaw = turn})
+		if victim > 0 and people.get_npc(victim) != null:
+			_start_drag(car, victim, from, turn)
 	car.driver = ""
 	stolen.emit(car, victim)
 
 
-## конец поездки или обрыв посадки
-func _leave(at: Variant = null) -> void:
+## куда упадёт водитель: сбоку и чуть позади двери, там открытая дверь не мешает
+func _fling_spot(car: Car, side: float) -> Vector3:
+	var z: float = car.seats[_seat].pos.z
+	for way: Vector2 in [FLING, Vector2(FLING.x, -FLING.y), Vector2(0.7, 1.1)]:
+		var at: Variant = _ground_spot(car, side * (car.half.x + way.x), z + way.y, FLING_SPARE)
+		if at != null:
+			return at
+	return car.to_global(Vector3(-6.0 * S, -car.height, 0)) # кругом стены
+
+
+func _start_drag(car: Car, id: int, from: Vector3, turn: float) -> void:
+	var people := game.sys("people")
+	var side := -1.0 if _side.ends_with("L") else 1.0
+	var z: float = car.seats[_seat].pos.z
+	var to := _fling_spot(car, side)
+	var back := _spot - to # упал лицом к герою, головой от машины
+	_drag = {id = id, car = car.get_instance_id(), t = 0.0, at = from, from = car.to_local(from), to = to,
+		via = Vector3(side * car.half.x, car.to_local(from).y, z + 0.35), yaw = turn, face = atan2(-back.x, -back.z), small = Vector3.ZERO, body = null}
+	people.place(id, from, turn)
+	_floor_npc(id, 5.0, 5.0) # пока тащат, мозг ждёт, бить его нельзя
+	var s: Variant = people.view.shown(id) if people.view else null
+	if s == null: # не на экране: показывать нечего
+		return
+	_drag.small = s.skeleton.scale
+	people.view._stand_up(s) # сразу, иначе рост прыгнул бы на кадр
+	s.skeleton.scale = _drag.small
+	_drag.body = s.body
+	_player().add_collision_exception_with(s.body) # держит его в руках: телами не толкаются
+	people.view.fx(id, {what = "show", clip = "Pulled_Out", at = ClipPlayer.now(), speed = Clips.get_clip("Pulled_Out").len / TIME.jack})
+	s.floored = true
+	s.rise = "GetUp_Fast"
+	s.down_until = ClipPlayer.now() + 5.0
+
+
+## лежит ещё lie с, на ногах через up с: те же записи, что у сбитого ударом
+func _floor_npc(id: int, lie: float, up: float) -> void:
+	var combat := game.sys("combat")
+	if combat == null:
+		return
+	var t := ClipPlayer.now()
+	var r: Dictionary = combat.rules.rec("n%d" % id)
+	r.down_at = t
+	r.down_until = t + lie
+	r.up_at = t + up
+	r.f.busy_until = r.up_at
+	r.f.safe_until = r.up_at
+
+
+func _step_drag(p: Node, dt: float) -> void:
+	var people := game.sys("people")
+	var n: Variant = people.get_npc(_drag.id)
+	if n == null or n.seat >= 0: # убрали или посадили в другую машину
+		_free_body()
+		_drag = {}
+		return
+	_drag.t += dt
+	if _drag.t >= TIME.jack:
+		_drop_driver()
+		return
+	if _drag.t >= GRAB and _state.get("name", "") == "jack" and p._show == "car_grab":
+		p.show_pose("car_jack")
+	var k := smoothstep(GRAB * 0.5, TIME.jack * 0.95, _drag.t)
+	var car := instance_from_id(_drag.car) as Car
+	if is_instance_valid(car): # машина может ещё катиться
+		var a := car.to_global(_drag.from)
+		var b := car.to_global(_drag.via)
+		_drag.at = a.lerp(b, k).lerp(b.lerp(_drag.to, k), k)
+	else:
+		_drag.at = (_drag.at as Vector3).lerp(_drag.to, k)
+	people.place(_drag.id, _drag.at, lerp_angle(_drag.yaw, _drag.face, k))
+	_drag_size(people, k)
+
+
+## рост под салоном меньше: на улице снова обычный. Высоту ведём сами: из кабины грузовика он падает, а не тонет в полу
+func _drag_size(people: Node, k: float) -> void:
+	var s: Variant = people.view.shown(_drag.id) if people.view else null
+	if s != null and _drag.small != Vector3.ZERO:
+		s.skeleton.scale = (_drag.small as Vector3).lerp(s.size, minf(k * 1.5, 1.0))
+		s.ground = _drag.at.y
+		s.ray_left = 1.0
+
+
+func _free_body() -> void:
+	if is_instance_valid(_drag.get("body")) and _player():
+		_player().remove_collision_exception_with(_drag.body)
+
+
+## упал на асфальт: дальше это обычный житель, и город узнаёт об угоне
+func _drop_driver() -> void:
+	if _drag.is_empty():
+		return
+	var people := game.sys("people")
+	var d := _drag
+	_drag_size(people, 1.0)
+	_free_body()
+	_drag = {}
+	var n: Variant = people.get_npc(d.id)
+	if n == null:
+		return
+	people.place(d.id, d.to, d.face)
+	n.node = FootGraph.nearest(d.to)
+	_floor_npc(d.id, LIE, LIE + Clips.get_clip("GetUp_Fast").len)
+	var s: Variant = people.view.shown(d.id) if people.view else null
+	if s != null:
+		s.down_until = ClipPlayer.now() + LIE
+		s.ray_left = 0.0 # дальше пол ищет показ людей
+	if people.has_signal("stimulus"):
+		var car := instance_from_id(d.car) as Car
+		people.stimulus.emit("carjack", car.global_position if is_instance_valid(car) else d.to, {source = {kind = "player"}, victim = {kind = "npc", id = d.id}})
+	if n.state == "Fall": # милиционер (wanted.gd): сколько лежать, решает само состояние
+		_floor_npc(d.id, 0.0, 0.0)
+
+
+## конец поездки или обрыв посадки. free: через сколько секунд кузов снова твёрдый для героя
+func _leave(at: Variant = null, free := 0.5) -> void:
 	if _car == null:
 		return
 	var car := _car
@@ -518,8 +910,12 @@ func _leave(at: Variant = null) -> void:
 	_seated = false
 	_state = {}
 	_move_left = 0.0
-	_exit_left = 0.0
 	_hold = -1.0
+	if not _score.is_empty() and was_seated and not _score.shut and is_instance_valid(car): # дверь ещё не успел закрыть
+		car.door(_side, false)
+	var halfway: bool = not _score.is_empty() and not was_seated
+	_score = {}
+	_go_wait = 0.0
 	if p:
 		p.person.visible = true
 		if _grow:
@@ -538,12 +934,16 @@ func _leave(at: Variant = null) -> void:
 			p.stand(spot if spot != null else p.global_position)
 		else:
 			p.stop_pose()
+			if halfway: # прервали, пока лез: снова у двери
+				_stand_up(p)
+				if p.global_position.distance_to(_spot) > 0.5:
+					p.teleport(_spot, p.yaw)
 		game.sys("state").release("enter")
 		if is_instance_valid(car):
 			# исключение снимаем не сразу: иначе кузов вытолкнет игрока
 			# по номеру: машину могут удалить раньше, лямбда с ней самой сыпала бы ошибку
 			var id := car.get_instance_id()
-			get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			get_tree().create_timer(free).timeout.connect(func() -> void:
 				var other := instance_from_id(id) as Car
 				if is_instance_valid(p) and other and _car != other:
 					p.remove_collision_exception_with(other)
@@ -566,13 +966,12 @@ func exit() -> void:
 	if _heli_step == "fly" and not locked:
 		_heli_out()
 		return
-	if not _seated or _exit_left > 0.0 or locked or _speed(_car) > CAN_START:
+	if not _seated or locked or _speed(_car) > CAN_START:
 		return
 	if _upside_down(_car): # на боку или на крыше: вылезает сразу, без двери
 		_leave()
 		return
-	_car.door(_side, true)
-	_exit_left = 0.35
+	_begin_off(_hurry(_car))
 
 
 ## прыжок на ходу: выкатился вбок, урон по скорости, машина катится дальше
@@ -600,8 +999,13 @@ func bail() -> void:
 			p.stop_pose())
 
 
-## сразу высадить без двери (глава, полиция)
-func eject() -> void:
+## сразу высадить без двери (глава, полиция).
+## by: где стоит тот, кто тащит: герой вылетает из двери на ноги, лицом к нему, и STUN_TIME оглушён
+func eject(by := Vector3.INF) -> void:
+	var p := _player()
+	if by != Vector3.INF and p != null and p.hp > 0 and _yank.is_empty() and (_car or _bike != null or _heli_step != ""):
+		_yank_out(p, by)
+		return
 	if _bike != null:
 		_bike_end()
 	elif _heli_step != "":
@@ -610,6 +1014,93 @@ func eject() -> void:
 		_leave()
 	elif _car:
 		_apply(machine_step(_state, "fail", _now, "eject"))
+
+
+func _yank_out(p: Node, by: Vector3) -> void:
+	var car := _car
+	var from: Vector3 = p.global_position
+	var turn: float = p.global_rotation.y
+	var via := from
+	if car and _seated and not _upside_down(car):
+		var side := signf(car.to_local(by).x) if absf(car.to_local(by).x) > 0.1 else (-1.0 if _side.ends_with("L") else 1.0)
+		var to: Variant = _yank_spot(car, side, by)
+		var small: Vector3 = p.person.scale
+		var door := ("2" if _side.begins_with("2") else "") + ("L" if side < 0.0 else "R")
+		via = car.to_global(Vector3(side * car.half.x, car.to_local(from).y, car.seats[_seat].pos.z))
+		if car.seats[_seat].driver:
+			_stall_car = car.get_instance_id()
+			_stall_until = _now + STALL_TIME
+		_leave(to, YANK_TIME + 0.2)
+		car.door(door, true) # так и остаётся открытой
+		if _close_left > 0.0 and _close[0] == car:
+			_close_left = 0.0
+		p.person.scale = small
+		_scale_to(_scale, YANK_TIME)
+	else: # велосипед, вертолёт, перевёрнутая или ещё садился: высаживаем как обычно, потом лицом к нему
+		eject()
+		from = p.global_position
+		via = from
+		turn = p.yaw
+	var land: Vector3 = p.global_position
+	var d := by - land
+	_yank = {t = 0.0 if land != from else YANK_TIME, from = from, via = via, to = land, at = from, yaw = turn,
+		face = atan2(-d.x, -d.z) if Vector2(d.x, d.z).length() > 0.05 else turn, stunned = false}
+	game.sys("state").hold("eject", "PLAY")
+	p.global_position = from
+	p.reset_physics_interpolation()
+	if land != from:
+		p.show_pose("car_yanked")
+
+
+## где встанет герой: у двери, но не в том, кто тащит. null: места нет, _leave найдёт сам
+func _yank_spot(car: Car, side: float, by: Vector3) -> Variant:
+	var z: float = car.seats[_seat].pos.z
+	var near := car.to_local(by).z
+	var x := car.half.x + 0.5
+	for way: Vector2 in [Vector2(x, z), Vector2(x, near + 1.0), Vector2(x, near - 1.0), Vector2(x + 1.0, near)]:
+		var at: Variant = _ground_spot(car, side * way.x, way.y)
+		if at != null and Vector2(at.x - by.x, at.z - by.z).length() >= YANK_GAP:
+			return at
+	return null
+
+
+func _step_yank(p: Node, dt: float) -> void:
+	if _car != null or p.hp <= 0 or p.global_position.distance_to(_yank.at) > 1.0 and not _yank.stunned: # упал или перенесли
+		_end_yank()
+		return
+	_yank.t += dt
+	if _yank.t < YANK_TIME:
+		var k := smoothstep(0.0, 1.0, _yank.t / YANK_TIME)
+		var a: Vector3 = _yank.from
+		var b: Vector3 = _yank.via
+		_yank.at = a.lerp(b, k).lerp(b.lerp(_yank.to, k), k)
+		p.global_position = _yank.at
+		p.yaw = lerp_angle(_yank.yaw, _yank.face, k)
+		p.rotation = Vector3(0, p.yaw, 0)
+		p.velocity = Vector3.ZERO
+		return
+	if not _yank.stunned: # на ногах, согнулся
+		_yank.stunned = true
+		p.global_position = _yank.to
+		p.yaw = _yank.face
+		p.rotation = Vector3(0, p.yaw, 0)
+		p.velocity = Vector3.ZERO
+		p.stop_pose()
+		var combat := game.sys("combat")
+		if combat and combat.clips:
+			combat.clips.play("Hit_Belly", 2, -1.0, 0.12, Clips.get_clip("Hit_Belly").len / STUN_TIME)
+	if _yank.t >= YANK_TIME + STUN_TIME:
+		_end_yank()
+
+
+func _end_yank() -> void:
+	if _yank.is_empty():
+		return
+	_yank = {}
+	game.sys("state").release("eject")
+	var p := _player()
+	if p and p._show == "car_yanked":
+		p.stop_pose()
 
 
 # ===== кадр =====
@@ -639,8 +1130,14 @@ func _physics_process(dt: float) -> void:
 		Keys.note("accept")
 		_accept(p)
 	_prompts(p)
+	if not _drag.is_empty():
+		_step_drag(p, dt)
+	if not _yank.is_empty():
+		_step_yank(p, dt)
 	if _out_left > 0.0:
 		_step_out(p, dt)
+	if not _off.is_empty():
+		_step_off(p, dt)
 	if _bike != null or _bike_left > 0.0:
 		_step_bike(p, dt)
 		return
@@ -655,25 +1152,15 @@ func _physics_process(dt: float) -> void:
 	if not _seated:
 		_step_enter(p, dt)
 		return
-	if _exit_left > 0.0:
-		_exit_left -= dt
-		if _exit_left <= 0.0:
-			var car := _car
-			var side := _side
-			var from: Vector3 = p.global_position
-			var small: Vector3 = p.person.scale
-			_leave()
-			_start_out(p, from, small)
-			_close = [car, side]
-			_close_left = 0.6
-		return
+	if not _score.is_empty():
+		_shut(p, dt)
 	_pose()
 	if _car.seats[_seat].driver:
 		_drive(p, dt)
 	_leave_keys(dt)
 
 
-## выход: игрок уже стоит у двери, но показываем его путь с сиденья
+## выход из вертолёта: игрок уже стоит у двери, но показываем его путь с сиденья
 func _start_out(p: Node, from: Vector3, small: Vector3) -> void:
 	if p.global_position.distance_to(from) > 4.0: # его уже забрали в другое место
 		return
@@ -727,7 +1214,9 @@ func _step_enter(p: Node, dt: float) -> void:
 			p.yaw = atan2(-to.x, -to.z)
 			_apply(machine_step(_state, "tick", _now))
 		return
-	if _move_time > 0.0:
+	if not _score.is_empty():
+		_play_in(p, dt)
+	elif _move_time > 0.0:
 		_move_left = maxf(0.0, _move_left - dt)
 		var k := 1.0 - _move_left / _move_time
 		var t := _car.global_transform * _from.interpolate_with(_goal, smoothstep(0.0, 1.0, k))
@@ -752,7 +1241,8 @@ static func slide_time(left: float, hand: bool, turn: float, ms: float, _dt: flo
 
 
 func _drive(p: Node, dt: float) -> void:
-	if not p.active or locked:
+	_go_wait = maxf(0.0, _go_wait - dt)
+	if not p.active or locked or _go_wait > 0.0 or _now < _stall_until and _car.get_instance_id() == _stall_car:
 		_jam = 0.0
 		_car.control(0.0, 0.0, true)
 		return
@@ -895,8 +1385,9 @@ func ask_bike(pos: Vector3) -> Dictionary:
 
 func ride(bike: Bike) -> void:
 	var p := _player()
-	if _car != null or _bike != null or _heli_step != "" or p == null or bike == null or p.hp <= 0 or _fighting():
+	if _car != null or _bike != null or _heli_step != "" or not _yank.is_empty() or p == null or bike == null or p.hp <= 0 or _fighting():
 		return
+	_end_off()
 	if bike.rider != null:
 		_drag_off(bike)
 	_bike = bike
@@ -1071,6 +1562,7 @@ func fly(heli: Heli) -> void:
 	var p := _player()
 	if _car != null or _bike != null or _heli_step != "" or p == null or heli == null or not heli.can_board() or p.hp <= 0 or _fighting():
 		return
+	_end_off()
 	_heli = heli
 	_let_go = false
 	game.sys("state").hold("enter", "PLAY")

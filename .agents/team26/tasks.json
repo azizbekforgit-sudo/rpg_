@@ -1,0 +1,52 @@
+{
+ "phase": 1,
+ "names": {
+  "1": "Люди дают сдачи, угон с анимацией"
+ },
+ "tasks": [
+  {
+   "id": 1,
+   "who": "K1",
+   "phase": 1,
+   "text": "Характер решает один раз. Подробно: docs/plan26/PLAN.md, задача 1",
+   "status": "todo"
+  },
+  {
+   "id": 2,
+   "who": "K1",
+   "phase": 1,
+   "text": "Драка до конца. Подробно: docs/plan26/PLAN.md, задача 2",
+   "status": "todo"
+  },
+  {
+   "id": 3,
+   "who": "K1",
+   "phase": 1,
+   "text": "В миссиях-драках враги бьют. Подробно: docs/plan26/PLAN.md, задача 3",
+   "status": "todo"
+  },
+  {
+   "id": 4,
+   "who": "K1",
+   "phase": 1,
+   "text": "Вытащил героя из машины: сцена. Подробно: docs/plan26/PLAN.md, задача 4",
+   "status": "todo"
+  },
+  {
+   "id": 5,
+   "who": "K2",
+   "phase": 1,
+   "text": "Угон виден: дверь, рывок, посадка. Подробно: docs/plan26/PLAN.md, задача 5",
+   "status": "todo"
+  },
+  {
+   "id": 6,
+   "who": "K2",
+   "phase": 1,
+   "text": "Героя вытаскивают. Подробно: docs/plan26/PLAN.md, задача 6",
+   "status": "todo"
+  }
+ ],
+ "alive": {},
+ "seen": {}
+}

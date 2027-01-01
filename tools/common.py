@@ -34,6 +34,8 @@ OWN = {"F1": r"^scripts/(cars/(enter|game_camera)\.gd|game/(keys|menu|touch|jobs
        "P3": r"^scripts/(game/wanted|people/npc_duty)\.gd",
        "P4": r"^scripts/cars/(traffic|traffic_core|driver_mood)\.gd",
        "P5": r"^scripts/cars/return_car\.gd",
+       "K1": r"^scripts/(people/(npc_decide|npc_stats|npc_roles|npc_brain|npc_states|combat|combat_rules|fight_model)\.gd|game/stages/fight\.gd)",
+       "K2": r"^scripts/(cars/enter|people/(car_poses|clips|player))\.gd",
        "H": r"^scripts/cars/helis?\.gd",
        "W": r"^(scripts/work/|tests/test_(work|build|police|fire))",
        "R": r"^(scripts/work/|scripts/world/school|tools/play_bot|tools/check_doors|tests/test_(work|build|police|fire|school))",

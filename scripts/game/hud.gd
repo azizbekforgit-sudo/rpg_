@@ -39,6 +39,12 @@ const FAIL_TEXT := {
 	"car_destroyed": "Машина разбита", "knocked_out": "Тебя вырубили", "hurt": "Ты сильно ушибся", "busted": "Тебя поймали",
 	"time": "Время вышло", "target_lost": "Упустили", "cargo_lost": "Плов пролился", "race_lost": "Тебя обогнали",
 }
+# экран смерти (ведёт player.gd downed())
+const WASTED := ["ПОТРАЧЕНО", "TAMOM"]
+const WASTED_AT := 0.9 ## с после смерти
+const WASTED_IN := 0.25 ## с: слово садится на место
+const WASTED_BAND := Color(0.0, 0.0, 0.0, 0.66)
+const VIGNETTE := 0.5 ## темнота углов
 ## источник карточки: цвет значка, рисунок, заголовок
 const SOURCES := {
 	taxi = [UiColors.GOAL, "checks", "Taksichi.uz"], money = [UiColors.FARE, "+", "Деньги"], police = [UiColors.POLICE, "star", "Милиция"],
@@ -99,6 +105,8 @@ var _say_left := 0.0
 var _prompt := ""
 var _title := ["", "", Color.WHITE, 0.0] ## крупно, мелко, цвет, осталось секунд
 var _busted := 0.0
+var _gone := false ## экран смерти: кнопки телефона убраны
+var _corner: GradientTexture2D ## тёмные углы экрана смерти, делается один раз
 var _feed: Array = [] ## карточки: {kind, head, text, left}; видны первые, остальные ждут
 var _info := ""
 var _told := "" ## что такси уже сказало карточкой: «жду заказ», «почини машину»
@@ -245,6 +253,11 @@ func fail(reason: String, stage := "") -> void:
 	_card[1] = 0.0
 	var why := Words.t(FAIL_TEXT.get(reason, "Не вышло"))
 	title(why, FAIL_TIME, Words.keys(Words.tip(reason, stage), _phone()), RED)
+
+
+## совет после больницы: почему умер, уже сказал экран смерти
+func fail_tip(reason: String) -> void:
+	how(Words.tip(reason), 0.0)
 
 
 ## начало этапа: что сделать идёт в строку цели, как сделать в подсказку. {gas} и другие метки станут кнопками игрока
@@ -727,8 +740,13 @@ func _process(dt: float) -> void:
 		if at != null and work != null and work.task != null and work.task.ground_zone.get("kind") == "walk" and work.task.near(at, 40.0): # у круга работы свой столб
 			at = null
 		_marks.show_goal(at, goal_color())
+	if (_downed() >= 0.0) != _gone:
+		_gone = not _gone
+		var touch := game.sys("touch")
+		if touch:
+			touch.visible = touch.on and not _gone and visible
 	_redraw += dt
-	if _redraw >= 1.0 / 30.0:
+	if _redraw >= 1.0 / 30.0 or _downed() >= 0.0: # в замедлении рисуем каждый кадр
 		_redraw = 0.0
 		_ui.queue_redraw()
 
@@ -1004,6 +1022,9 @@ func _paint() -> void:
 	var s := ui_scale(_ui.size, phone)
 	scale = Vector2(s, s)
 	var v := _ui.size / s
+	if _downed() >= 0.0: # умер: карта и полоски не нужны
+		_paint_dead(v, phone, _downed())
+		return
 	var car := _ride()
 	var failing := _failing()
 	_paint_talks()
@@ -1563,6 +1584,45 @@ func _paint_center(v: Vector2, phone: bool) -> void:
 		var fs := 15 if phone else 21
 		var lines := _wrap([[_title[1], Color.WHITE]], v.x * 0.5, fs)
 		_lines(lines, v.x / 2, y + 12.0 + lines.size() * fs * 1.3, fs, alpha)
+
+
+func _downed() -> float:
+	var player := game.sys("player")
+	return player.downed() if player else -1.0
+
+
+## экран смерти: тёмные углы, потом полоса со словом и причиной. В миссии причину и совет следом скажет сюжет
+func _paint_dead(v: Vector2, phone: bool, t: float) -> void:
+	if _corner == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0))
+		g.set_color(1, Color(0, 0, 0, VIGNETTE))
+		g.set_offset(0, 0.45)
+		_corner = GradientTexture2D.new()
+		_corner.gradient = g
+		_corner.width = 128
+		_corner.height = 128
+		_corner.fill = GradientTexture2D.FILL_RADIAL
+		_corner.fill_from = Vector2(0.5, 0.5)
+		_corner.fill_to = Vector2(1.0, 1.0)
+	_ui.draw_texture_rect(_corner, Rect2(Vector2.ZERO, v), false, Color(1, 1, 1, clampf(t / 0.8, 0.0, 1.0)))
+	if t < WASTED_AT:
+		return
+	var k := smoothstep(0.0, WASTED_IN, t - WASTED_AT)
+	var story := game.sys("story")
+	var why := "" if story and story.has_method("busy") and story.busy() else Words.t(FAIL_TEXT.get(game.sys("player")._why, ""))
+	var word: String = WASTED[int(Words.uz)]
+	var big := _fit(word, 52 if phone else 92, v.x * 0.8, 20)
+	var small := 16 if phone else 24
+	var tall := big * 1.25 + (small * 1.6 if why != "" else 0.0)
+	var band := Rect2(0, v.y * 0.36 - tall / 2.0, v.x, tall)
+	_ui.draw_rect(band, Color(WASTED_BAND, WASTED_BAND.a * k))
+	var size_ := lerpf(1.15, 1.0, k)
+	_ui.draw_set_transform(Vector2(v.x / 2, band.position.y + big * 0.62), 0.0, Vector2(size_, size_))
+	_text(Vector2(0, big * 0.36), word, big, Color(RED, k), 0)
+	_ui.draw_set_transform(Vector2.ZERO)
+	if why != "":
+		_text(Vector2(v.x / 2, band.end.y - small * 0.75), why, _fit(why, small, v.x * 0.8), Color(1, 1, 1, 0.9 * k), 0)
 
 
 func _show_demo() -> void:

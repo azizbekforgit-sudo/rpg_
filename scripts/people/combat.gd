@@ -129,6 +129,16 @@ func npc_free_at(id: int) -> float:
 	return rules.npc_free_at(id)
 
 
+## через сколько секунд доиграет. Часы драки (с запуска игры) и жителей (с начала уличной жизни) разные: время одних с другими не сравнивать
+func npc_free_in(id: int) -> float:
+	return maxf(0.0, rules.npc_free_at(id) - now())
+
+
+## в руках у героя ствол
+func armed() -> bool:
+	return _armed()
+
+
 func npc_taunt(id: int) -> bool:
 	return rules.npc_taunt(id)
 

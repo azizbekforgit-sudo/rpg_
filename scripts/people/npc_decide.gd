@@ -22,7 +22,7 @@ const REPEAT_WINDOW := 60.0
 const MEMORY_UNSEEN := 20.0
 const DODGE_TIME := 1.2
 const CALL := {down = "103", explosion = "101"}
-const DURATION := {Argue = [3, 3], Watch = [4, 8], Report = [5, 10], Cower = [6, 6], Flee = [6, 6], Fight = [12, 12], Dodge = [0.8, 0.8]}
+const DURATION := {Argue = [3, 3], Watch = [4, 8], Report = [5, 10], Cower = [6, 6], Flee = [6, 6], Fight = [0, 0], Dodge = [0.8, 0.8]}
 
 
 ## дальше половины радиуса угроза падает линейно до половины
@@ -50,13 +50,14 @@ static func context(memory: Array, s: Dictionary, now: float, friends := 0) -> D
 			last_seen = maxf(last_seen, e.get("seen_at", e.at))
 			# накопление только от игрока: замахи дерущегося жителя не складываются
 			if src.kind == "player" and e.what == s.kind and now - e.at <= REPEAT_WINDOW:
-				ctx.repeats = e.count + 1
+				ctx.repeats = (e.get("mine", 0) if s.get("is_victim", false) else e.count) + 1 # жертва считает только удары по себе
 	if known and ctx.repeats == 1 and now - last_seen >= MEMORY_UNSEEN:
 		ctx.remembered = true
 	return ctx
 
 
 ## {} = событие жителя не трогает. npc: {stat, fear_off, temp_off}
+## c.nature: "fight" | "argue" | "flee": его тронули лично, характер уже решил (npc_brain._verdict)
 static func decide(npc: Variant, s: Dictionary, c := {}) -> Dictionary:
 	var kind: String = s.kind
 	var k: Dictionary = KINDS.get(kind, {})
@@ -70,7 +71,7 @@ static func decide(npc: Variant, s: Dictionary, c := {}) -> Dictionary:
 	var insult: float = k.insult if victim else 0
 	var repeats := maxi(c.get("repeats", 1), 1)
 	if repeats > 1:
-		threat += 10 * (repeats - 1)
+		threat += 10 * (repeats - 1) * (1.0 if victim else 0.5) # чужие удары пугают вполовину
 		if victim:
 			insult += 20 * (repeats - 1)
 	elif c.get("remembered", false):
@@ -97,6 +98,9 @@ static func decide(npc: Variant, s: Dictionary, c := {}) -> Dictionary:
 	elif kind == "aim" and dist < HANDS_UP_DIST:
 		state = "HandsUp"
 		rule = 2
+	elif c.get("nature", "") != "":
+		state = {fight = "Fight", argue = "Argue", flee = "Flee"}[c.nature]
+		rule = {fight = 4, argue = 6, flee = 3}[c.nature]
 	elif fear + threat >= 100:
 		state = "Flee"
 		rule = 3
