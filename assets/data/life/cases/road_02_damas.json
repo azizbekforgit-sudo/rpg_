@@ -114,14 +114,15 @@
     {
      "text": "opt_ride",
      "goto": "ride",
-     "need": "in_car"
+     "need": "in_car,seats:3"
     },
     {
      "text": "opt_no",
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -283,7 +284,7 @@
  "later": [
   {
    "if": "helped",
-   "after_min": 20,
+   "after_min": 3,
    "do": "greet_on_road",
    "who": "driver",
    "line": "later_1"
@@ -365,6 +366,10 @@
   "later_1": {
    "uz": "Uka! Sizga Damas tekin, esingizda bo'lsin!",
    "ru": "Ука! Для вас Дамас бесплатный, помните!"
+  },
+  "act": {
+   "uz": "Damasga yordam berish",
+   "ru": "Помочь с Дамасом"
   }
  }
 }

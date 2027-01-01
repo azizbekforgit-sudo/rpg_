@@ -72,7 +72,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -172,7 +173,7 @@
  "later": [
   {
    "if": "helped",
-   "after_min": 20,
+   "after_min": 3,
    "do": "greet_on_road",
    "who": "driver",
    "line": "later_1"
@@ -226,6 +227,10 @@
   "later_1": {
    "uz": "Aka! Neksiya uchyapti, sizga rahmat!",
    "ru": "Ака! Нексия летает, спасибо вам!"
+  },
+  "act": {
+   "uz": "Nexiyani yurgizishga yordam berish",
+   "ru": "Помочь завести Нексию"
   }
  }
 }

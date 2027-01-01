@@ -72,14 +72,15 @@
     {
      "text": "opt_guest",
      "goto": "guest",
-     "need": "in_car"
+     "need": "in_car,seats:1"
     },
     {
      "text": "opt_no",
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -171,7 +172,7 @@
  "later": [
   {
    "if": "at_wedding",
-   "after_min": 5,
+   "after_min": 3,
    "do": "radio_mention",
    "who": "guest",
    "line": "later_1"
@@ -229,6 +230,10 @@
   "later_1": {
    "uz": "Bugun shaharda to'y bo'ldi. Karvonga qo'shilgan notanish haydovchiga kelin-kuyov rahmat aytishdi!",
    "ru": "Сегодня в городе гуляла свадьба. Незнакомому водителю, который ехал в колонне, молодые передают спасибо!"
+  },
+  "act": {
+   "uz": "To'yga yetib olishga yordam berish",
+   "ru": "Помочь догнать свадьбу"
   }
  }
 }

@@ -128,7 +128,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -270,14 +271,14 @@
  "later": [
   {
    "if": "helped",
-   "after_min": 20,
+   "after_min": 3,
    "do": "yard_knows",
    "who": "kid_1",
    "line": "later_1"
   },
   {
    "if": "scored",
-   "after_min": 20,
+   "after_min": 3,
    "do": "yard_knows",
    "who": "kid_1",
    "line": "later_1"
@@ -331,6 +332,10 @@
   "later_1": {
    "uz": "Aka, o'ynaymizmi? Bugun siz darvozabon!",
    "ru": "Ака, поиграем? Сегодня вы на воротах!"
+  },
+  "act": {
+   "uz": "Bolalar bilan o'ynash",
+   "ru": "Поиграть с детьми"
   }
  }
 }

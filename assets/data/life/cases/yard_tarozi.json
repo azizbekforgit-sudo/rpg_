@@ -103,7 +103,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -235,14 +236,14 @@
  "later": [
   {
    "if": "honest_scales",
-   "after_min": 20,
+   "after_min": 3,
    "do": "discount",
    "who": "sotuvchi",
    "line": "later_1"
   },
   {
    "if": "bought_fruit",
-   "after_min": 20,
+   "after_min": 3,
    "do": "discount",
    "who": "sotuvchi",
    "line": "later_2"
@@ -340,6 +341,10 @@
   "later_2": {
    "uz": "Anor yoqdimi, aka? Sizga arzon.",
    "ru": "Понравились гранаты, ака? Вам дешевле."
+  },
+  "act": {
+   "uz": "Rastaga yaqinlashish",
+   "ru": "Подойти к прилавку"
   }
  }
 }

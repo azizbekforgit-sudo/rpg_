@@ -197,7 +197,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -209,47 +210,25 @@
     "wait": false
    },
    {
-    "do": "remove",
-    "who": "non_0"
-   },
-   {
-    "do": "remove",
-    "who": "non_1"
-   },
-   {
-    "do": "remove",
-    "who": "non_2"
-   },
-   {
-    "do": "remove",
-    "who": "non_3"
-   },
-   {
-    "do": "remove",
-    "who": "non_4"
-   },
-   {
-    "do": "remove",
-    "who": "non_5"
-   },
-   {
-    "do": "remove",
-    "who": "non_6"
-   },
-   {
-    "do": "remove",
-    "who": "non_7"
-   },
-   {
     "do": "mini",
     "game": "collect",
-    "model": "non",
     "count": 8,
     "radius": 2.4,
     "at": "spot",
     "take": "take",
     "title": "help",
-    "fail": "lost"
+    "fail": "lost",
+    "what": [
+     "non_0",
+     "non_1",
+     "non_2",
+     "non_3",
+     "non_4",
+     "non_5",
+     "non_6",
+     "non_7"
+    ],
+    "into": "basket"
    },
    {
     "do": "say",
@@ -317,7 +296,7 @@
  "later": [
   {
    "if": "helped",
-   "after_min": 20,
+   "after_min": 3,
    "do": "discount",
    "who": "baker",
    "line": "later_1"
@@ -367,6 +346,10 @@
   "later_1": {
    "uz": "Uka, sizga non doim arzon!",
    "ru": "Ука, для вас лепёшки всегда дешевле!"
+  },
+  "act": {
+   "uz": "Nonlarni terishga yordam berish",
+   "ru": "Помочь собрать лепёшки"
   }
  }
 }

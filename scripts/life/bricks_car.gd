@@ -61,7 +61,6 @@ var convoy: Convoy = null
 var _step := {}
 var _time := 0.0 ## с с начала шага
 var _own: Array = [] ## узлы этого случая
-var _old_way: Variant = null ## [место, имя] точки игрока, пока стоит наша
 var _way_on := false
 var _info_on := false
 # push
@@ -75,6 +74,7 @@ var _taxi: Car = null ## машина, в которой везут
 var _doors := {} ## человек -> место у двери
 var _board := 0.0
 var _seated := false
+var _carried := false ## вещи уже в руках
 var _away := 0.0
 var _talk := 0.0
 var _line := 0
@@ -92,8 +92,8 @@ var _stood := 0.0
 var _ahead := 0.0 ## с, сколько инспектор был впереди
 var _vel := Vector3.ZERO
 var _kicked := false
+var _back := false ## мяч катится обратно после промаха
 var _party := false
-var _last: Car = null ## последняя машина игрока: он мог выйти
 
 
 func setup(case_run: Variant) -> void:
@@ -110,6 +110,7 @@ func start(step: Dictionary) -> void:
 	_ahead = 0.0
 	_was_near = false
 	_kicked = false
+	_back = false
 	_vel = Vector3.ZERO
 	_walk = 0.0
 	_away = 0.0
@@ -118,6 +119,7 @@ func start(step: Dictionary) -> void:
 	_hooked = false
 	_dropping = false
 	_seated = false
+	_carried = false
 	_doors = {}
 	_board = 0.0
 	_goal = Vector3.INF
@@ -150,8 +152,6 @@ func tick(dt: float) -> String:
 
 func always(dt: float) -> void:
 	var mine := _mine()
-	if mine:
-		_last = mine
 	var over: Dictionary = run.book.get("over", {})
 	if mine and run.asked and not run.answered and not over.is_empty() and mine.linear_velocity.length() > 1.0 and under(mine, run.spot, float(over.get("r", 2.0))):
 		run.answered = true
@@ -184,44 +184,41 @@ func _tidy() -> void:
 
 # ===== общее =====
 
+## цель случая: строка слева вверху, как у любого дела
 func _info(ru: String, uz: String) -> void:
 	var hud := game.sys("hud")
 	if hud and (ru != "" or _info_on):
-		hud.info(uz if Words.uz else ru)
+		hud.goal(uz if Words.uz else ru, "case")
 		_info_on = ru != ""
 
 
-## точка поездки на карте; своя точка игрока потом вернётся
-func _show_way(at: Vector3, ru: String, uz: String) -> void:
+## столб света и стрелка на то, к чему идти. Своя точка игрока ждёт и остаётся
+func _show_way(at: Vector3) -> void:
 	var hud := game.sys("hud")
-	if hud == null:
-		return
-	if not _way_on:
-		_old_way = null if hud.way == null else [hud.way, hud.way_name]
-	_way_on = true
-	hud.set_way(at, uz if Words.uz else ru)
+	if hud:
+		_way_on = true
+		hud.marker(at, "case")
 
 
 func _drop_way() -> void:
 	var hud := game.sys("hud")
-	if not _way_on or hud == null:
-		return
-	_way_on = false
-	hud.clear_way()
-	if _old_way != null:
-		hud.set_way(_old_way[0], _old_way[1])
-	_old_way = null
+	if _way_on and hud:
+		_way_on = false
+		hud.marker(null, "case")
+
+
+func _toast(ru: String, uz: String) -> void:
+	var hud := game.sys("hud")
+	if hud:
+		hud.toast(uz if Words.uz else ru, 3.0)
 
 
 func _mine() -> Car:
 	return run.driven() as Car
 
 
-## машина игрока, даже если он вышел и стоит рядом
 func _own_car() -> Car:
-	if _mine():
-		return _mine()
-	return _last if is_instance_valid(_last) and _flat(_last.global_position, _me()) < 40.0 else null
+	return run.own_car()
 
 
 func _me() -> Vector3:
@@ -290,6 +287,7 @@ func _push(dt: float) -> String:
 		_done += maxf(0.0, car.speed) * dt
 		_still = _still + dt if car.speed < 0.15 else 0.0
 		_info("Толкаем: %d из %d м" % [_done, metres], "Itaryapmiz: %d / %d m" % [_done, metres])
+	_show_way(car.to_global(Vector3(0, -car.height, car.half.z + 0.6))) # место сзади, откуда толкать
 	_helpers(car, want > 0.0)
 	if _done < metres and _still < PUSH_LAST:
 		return ""
@@ -326,6 +324,7 @@ func _tow(dt: float) -> String:
 	var hook := mine.to_global(Vector3(0, -mine.half.y * 0.3, mine.half.z)) if mine else Vector3.INF
 	var nose := car.to_global(Vector3(0, -car.half.y * 0.3, -car.half.z))
 	if not _hooked:
+		_show_way(car.to_global(Vector3(0, -car.height, -car.half.z - 3.5))) # сюда встать
 		if mine == null:
 			_info("Сядь в машину и встань перед ней", "Mashinangizga o'tirib, uning oldiga turing")
 			return _left(car.global_position, dt)
@@ -338,16 +337,18 @@ func _tow(dt: float) -> String:
 				_goal = _place("home", _step.get("far", [250.0, 500.0]))
 			if _goal == Vector3.INF:
 				return "ok" # везти некуда: завелась от рывка
-			_show_way(_goal, "Дотащить сюда", "Shu yergacha tortish")
+			_show_way(_goal)
 		return _left(car.global_position, dt)
 	if mine == null or hook.distance_to(nose) > ROPE_LOST:
 		_hooked = false
+		if mine: # рывок порвал трос: говорим, почему тянуть нечем
+			_toast("Трос порвался. Встань впереди ещё раз", "Arqon uzildi. Yana oldiga turing")
 		if is_instance_valid(_rope):
 			_rope.queue_free()
 		_rope = null
 		return ""
 	run.spot = car.global_position
-	_info("Не гони: трос порвётся", "Sekin haydang: arqon uziladi")
+	_info("Тяни до точки и остановись. Не гони: трос порвётся", "Nuqtagacha torting va to'xtang. Sekin: arqon uziladi")
 	pull_rope(car, hook, nose, mine.linear_velocity)
 	if is_instance_valid(_rope):
 		var a := hook
@@ -392,22 +393,54 @@ func _left(from: Vector3, dt: float) -> String:
 
 # ===== подвезти =====
 
+## человек садится в машину игрока или уже едет
+func carrying() -> bool:
+	if not is_instance_valid(_taxi):
+		return false
+	var people := game.sys("people")
+	for who: String in run.book.get("cast", {}):
+		var n: Variant = people.get_npc(run.person(who))
+		if n != null and n.seat >= 0 and n.ride == _taxi:
+			return true
+	return str(_step.get("do", "")) == "give_ride" and not _seated and not _doors.is_empty()
+
+
+## вещи пассажира: несёт в руках, в машине лежат в багажнике. bags: [имена вещей]
+func _bags(who: String, seen: bool) -> void:
+	var things := game.sys("things")
+	var list: Array = _step.get("bags", [])
+	for i in list.size():
+		var bag: Node3D = run.prop(list[i])
+		if bag == null or things == null:
+			continue
+		bag.visible = seen
+		if seen:
+			things.hands.follow(bag, run.person(who), Vector3(0.42 if i % 2 == 0 else -0.42, 0.05, 0.25))
+		else:
+			things.hands.unfollow(bag)
+
+
+
 func _give_ride(dt: float) -> String:
 	var people := game.sys("people")
 	var who := _names(_step.get("who", "guest")).filter(func(w: String) -> bool: return people.get_npc(run.person(w)) != null)
 	if people == null or who.is_empty() or _time > PATIENCE:
 		return "fail"
 	if not _seated:
+		if not _carried:
+			_carried = true
+			_bags(who[0], true)
 		var got := _sit_all(who, dt)
 		if convoy:
 			convoy.wait_for = got == ""
 		if got != "ok":
 			return got
 		_seated = true
+		_bags(who[0], false)
 		_goal = convoy.goal if convoy and _step.get("to") == "convoy" else _place(_step.get("to", "home"), _step.get("far", [300.0, 700.0]))
 		if _goal == Vector3.INF:
 			return "ok"
-		_show_way(_goal, "Подвезти сюда", "Shu yerga olib borish")
+		_show_way(_goal)
 	if not is_instance_valid(_taxi):
 		return "fail"
 	run.spot = _taxi.global_position
@@ -450,14 +483,15 @@ func _sit_all(who: Array, dt: float) -> String:
 	var first: Variant = people.get_npc(run.person(wait[0]))
 	var mine := _mine()
 	if mine == null or mine.linear_velocity.length() > 1.0 or _flat(mine.global_position, first.pos) > BOARD_FAR:
-		_info("Остановись рядом на машине", "Mashinada yoniga kelib to'xtang")
+		_info("Остановись рядом на машине: пассажир сядет сам" if mine else "Приезжай сюда на машине", "Mashinada yoniga kelib to'xtang: o'zi o'tiradi" if mine else "Bu yerga mashinada keling")
+		_show_way(first.pos)
 		_doors = {}
 		return _left(first.pos, dt)
 	_taxi = mine
 	if _doors.is_empty():
 		var free := range(mine.seats.size()).filter(func(i: int) -> bool: return not mine.seats[i].driver and not people.seat_taken(mine, i))
 		if free.size() < wait.size():
-			_info("В этой машине нет места", "Bu mashinada joy yo'q")
+			_info("Мало мест: пересядь в машину побольше", "Joy kam: kattaroq mashinaga o'ting")
 			return _left(first.pos, dt)
 		free.sort_custom(func(a: int, b: int) -> bool: return mine.seats[a].pos.z > mine.seats[b].pos.z) # сначала назад
 		_board = WALK_IN
@@ -500,12 +534,24 @@ func _out_all(who: Array) -> void:
 		if at == null:
 			at = _taxi.to_global(Vector3(side * (_taxi.half.x + 0.4), -_taxi.height, _taxi.seats[n.seat].pos.z))
 		people.unseat(id, at)
+		if w == who[0]:
+			_bags(w, true)
 		n.keep = true # уберёт двигатель вместе со случаем
 		_sound("door_close", at)
 		people.move_to(id, [Passengers.roadside(at).pos], 1.4)
 
 
 # ===== уехал сам =====
+
+## в салоне маршрутки мест больше, чем у модели: лишним ставим лавку за водителем, только этой машине
+func _add_seats(car: Car, who: Array) -> void:
+	var people := game.sys("people")
+	var free := range(car.seats.size()).filter(func(i: int) -> bool: return not car.seats[i].driver and not people.seat_taken(car, i)).size()
+	var front: Vector3 = car.seats[car.driver_seat()].pos
+	for i in who.size() - free:
+		car.seats.append({driver = false, pos = Vector3(front.x if i % 2 == 0 else -front.x, front.y, front.z + 0.85 * (1 + i / 2))})
+
+
 
 ## водитель садится, машина уходит в поток: дальше её ведёт traffic.gd, как после аварии
 func _drive_off(dt: float) -> String:
@@ -520,6 +566,7 @@ func _drive_off(dt: float) -> String:
 		return "ok"
 	var door := car.to_global(Vector3(-car.half.x - 0.4, -car.height, car.seats[car.driver_seat()].pos.z))
 	if _walk <= 0.0:
+		_add_seats(car, _names(_step.get("with", [])).filter(func(w: String) -> bool: return run.person(w) != 0))
 		var from := car.to_local(n.pos)
 		var to := car.to_local(door)
 		var points: Array = game.sys("enter").path(Vector2(from.x, from.z) / S, Vector2(to.x, to.z) / S, car.half.x / S, car.half.z / S)
@@ -577,7 +624,7 @@ func _follow() -> String:
 		return "ok"
 	if _step.get("quiet", false): # игрок не с ними: колонна просто едет дальше
 		return ""
-	_show_way(convoy.goal, "Свадьба", "To'y")
+	_show_way(convoy.goal)
 	if convoy.joined:
 		_info("Гуди вместе со всеми!", "Hamma bilan birga signal chaling!")
 		if InputMap.has_action("horn") and Input.is_action_just_pressed("horn"):
@@ -617,6 +664,7 @@ func _herd(dt: float) -> String:
 		_way = Vector3(-sin(run.yaw), 0, -cos(run.yaw))
 	var at := _sheep.global_position
 	_info("Гони барана к хозяину или поймай его пешком", "Qo'yni egasiga haydang yoki piyoda tuting")
+	_show_way(at)
 	if _flat(at, n.pos) < SHEEP_HOME or _on_foot() and _flat(at, _me()) < SHEEP_CATCH:
 		people.stop(id)
 		people.face(id, at)
@@ -742,6 +790,8 @@ func _wet() -> String:
 	if _time < 0.05:
 		var who: String = _step.get("who", "mine")
 		var car: Car = _own_car() if who == "mine" else run.car(who)
+		if who == "mine" and car == null:
+			return "fail"
 		var at := car.global_position if car else run.point(who, [0, 0]) as Vector3
 		var drops := CPUParticles3D.new()
 		drops.amount = 60
@@ -816,8 +866,10 @@ func _shine() -> String:
 ## дыня едет на заднем сиденье
 func _gift() -> String:
 	var car := _own_car()
-	if car == null:
+	if car == null: # машины рядом нет: съел на месте
+		_toast("Вы съели сладкую дыню", "Shirin qovunni yedingiz")
 		return "ok"
+	_toast("Дыня едет с вами", "Qovun siz bilan ketyapti")
 	var seat := car.driver_seat()
 	for i in car.seats.size():
 		if not car.seats[i].driver and car.seats[i].pos.z >= car.seats[seat].pos.z:
@@ -842,8 +894,12 @@ func _kick(dt: float) -> String:
 		return "fail"
 	var at := ball.global_position
 	var gate: Vector3 = run.point("spot", _step.get("gate", [0, 9]))
-	_info("Разбегись и ударь по мячу: в ворота или детям", "Yugurib to'pni teping: darvozaga yoki bolalarga")
-	if _on_foot() and _vel.length() < 2.0 and _flat(at, _me()) < 0.9:
+	if _mine():
+		_info("Выйди из машины и беги к мячу", "Mashinadan tushib, to'pga yuguring")
+	else:
+		_info("Разбегись и ударь по мячу: в ворота или детям", "Yugurib to'pni teping: darvozaga yoki bolalarga")
+	_show_way(at)
+	if _on_foot() and not _back and _vel.length() < 2.0 and _flat(at, _me()) < 0.9:
 		var player := game.sys("player") as CharacterBody3D
 		var dir := Vector3(player.velocity.x, 0, player.velocity.z)
 		if dir.length() > 0.8:
@@ -854,7 +910,7 @@ func _kick(dt: float) -> String:
 		var next := at + _vel * dt
 		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.15, next + Vector3.UP * 0.15 + _vel.normalized() * 0.15, Layers.CITY)
 		var hit := ball.get_world_3d().direct_space_state.intersect_ray(q)
-		if not hit.is_empty() and absf(hit.normal.y) < 0.6:
+		if not _back and not hit.is_empty() and absf(hit.normal.y) < 0.6:
 			_vel = _vel.bounce(hit.normal) * 0.5
 			_vel.y = 0.0
 			next = at
@@ -869,9 +925,17 @@ func _kick(dt: float) -> String:
 		var y: float = run.ground(ball.global_position)
 		if not is_nan(y):
 			ball.global_position.y = y
-	if _flat(ball.global_position, run.spot) > 30.0: # улетел: мяч снова на месте
-		ball.global_position = run.point("spot", [0, 0])
-		_vel = Vector3.ZERO
+	var home: Vector3 = run.point("spot", [0, 0])
+	if _kicked and _vel.length() < 0.3 or _flat(ball.global_position, run.spot) > 30.0: # мимо: мяч катят обратно, бей снова
+		_kicked = false
+		_back = _flat(ball.global_position, home) > 1.5
+		_toast("Мимо! Ещё раз!", "O'tib ketdi! Yana bir marta!")
+	if _back:
+		_vel = (home - ball.global_position) * Vector3(1, 0, 1)
+		_vel = _vel.normalized() * minf(7.0, 1.0 + _vel.length() * 1.5)
+		if _flat(ball.global_position, home) < 0.7:
+			_back = false
+			_vel = Vector3.ZERO
 	return _left(run.spot, dt)
 
 

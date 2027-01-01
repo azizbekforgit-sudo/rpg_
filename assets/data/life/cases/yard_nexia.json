@@ -99,7 +99,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -140,11 +141,26 @@
     "who": "usta",
     "at": "spot",
     "offset": [
-     2.0,
-     0.5
+     1.3,
+     0.3
     ],
     "face": "player",
-    "gesture": "stand"
+    "gesture": "lie"
+   },
+   {
+    "do": "walk_to",
+    "who": "usta",
+    "at": "spot",
+    "offset": [
+     2.1,
+     0.6
+    ]
+   },
+   {
+    "do": "gesture",
+    "who": "usta",
+    "gesture": "stand",
+    "face": "player"
    },
    {
     "do": "say",
@@ -248,17 +264,23 @@
  "later": [
   {
    "if": "fixed",
-   "after_min": 20,
+   "after_min": 3,
    "do": "discount",
    "who": "usta",
-   "line": "later_1"
+   "line": "later_1",
+   "cases": [
+    "repair"
+   ]
   },
   {
    "if": "gave_key",
-   "after_min": 20,
+   "after_min": 3,
    "do": "discount",
    "who": "usta",
-   "line": "later_1"
+   "line": "later_1",
+   "cases": [
+    "repair"
+   ]
   }
  ],
  "lines": {
@@ -341,6 +363,10 @@
   "later_1": {
    "uz": "Seni taniyman, uka! Senga arzon.",
    "ru": "Я тебя знаю, братишка! Тебе дешевле."
+  },
+  "act": {
+   "uz": "Kalitni topishga yordam berish",
+   "ru": "Помочь найти ключ"
   }
  }
 }

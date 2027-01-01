@@ -142,7 +142,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -338,13 +339,13 @@
  "later": [
   {
    "if": "danced",
-   "after_min": 20,
+   "after_min": 3,
    "do": "radio_mention",
    "line": "radio_1"
   },
   {
    "if": "gave_money",
-   "after_min": 20,
+   "after_min": 3,
    "do": "greet_on_road",
    "who": "chi",
    "line": "later_1"
@@ -422,6 +423,10 @@
   "radio_1": {
    "uz": "Shaharda dutor ostida raqsga tushgan yigitni hamma gapiryapti. Mana o'sha kuy!",
    "ru": "Весь город говорит о парне, который станцевал под дутар. Вот та самая мелодия!"
+  },
+  "act": {
+   "uz": "Dutor tinglash",
+   "ru": "Послушать дутар"
   }
  }
 }

@@ -105,7 +105,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -244,14 +245,14 @@
  "later": [
   {
    "if": "played",
-   "after_min": 20,
+   "after_min": 3,
    "do": "yard_knows",
    "who": "bobo",
    "line": "later_1"
   },
   {
    "if": "drank_tea",
-   "after_min": 20,
+   "after_min": 3,
    "do": "yard_knows",
    "who": "bobo",
    "line": "later_1"
@@ -313,6 +314,10 @@
   "later_1": {
    "uz": "Ie, nardchi keldi! Assalomu alaykum, bolam!",
    "ru": "О, наш игрок в нарды! Ассалому алайкум, сынок!"
+  },
+  "act": {
+   "uz": "Otaxonlarga qo'shilish",
+   "ru": "Подсесть к старикам"
   }
  }
 }

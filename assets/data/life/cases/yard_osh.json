@@ -142,7 +142,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -253,7 +254,7 @@
    },
    {
     "do": "eat",
-    "model": "non",
+    "model": "osh",
     "sec": 4,
     "heal": 60
    },
@@ -309,7 +310,7 @@
  "later": [
   {
    "if": "helped",
-   "after_min": 20,
+   "after_min": 3,
    "do": "yard_knows",
    "who": "oshpaz",
    "line": "later_1"
@@ -403,6 +404,10 @@
   "later_1": {
    "uz": "Osh kuni yordam bergan yigit-ku! Salom, uka!",
    "ru": "Да это тот, кто с пловом помог! Привет, братишка!"
+  },
+  "act": {
+   "uz": "Oshga yordam berish",
+   "ru": "Помочь с пловом"
   }
  }
 }

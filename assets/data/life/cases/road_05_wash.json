@@ -84,7 +84,7 @@
     {
      "text": "opt_wash",
      "goto": "wash",
-     "need": "money:5000"
+     "need": "my_car,money:5000"
     },
     {
      "text": "opt_splash",
@@ -96,16 +96,12 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
   "wash": [
-   {
-    "do": "pay",
-    "money": 5000,
-    "fail": "poor"
-   },
    {
     "do": "say",
     "who": "guy",
@@ -121,12 +117,18 @@
    {
     "do": "wet",
     "who": "mine",
-    "sec": 6
+    "sec": 6,
+    "fail": "nocar"
    },
    {
     "do": "shine",
     "who": "mine",
     "min": 10
+   },
+   {
+    "do": "pay",
+    "money": 5000,
+    "fail": "poor"
    },
    {
     "do": "say",
@@ -210,12 +212,19 @@
     "who": "guy",
     "good": false
    }
+  ],
+  "nocar": [
+   {
+    "do": "say",
+    "who": "guy",
+    "line": "nocar_1"
+   }
   ]
  },
  "later": [
   {
    "if": "washed",
-   "after_min": 20,
+   "after_min": 3,
    "do": "discount",
    "who": "guy",
    "line": "later_1"
@@ -273,6 +282,14 @@
   "later_1": {
    "uz": "Doimiy mijozga arzon yuvaman!",
    "ru": "Своему клиенту помою дешевле!"
+  },
+  "act": {
+   "uz": "Yuvuvchi bilan gaplashish",
+   "ru": "Поговорить с мойщиком"
+  },
+  "nocar_1": {
+   "uz": "Mashina qani, aka? Kelsa, yuvaman.",
+   "ru": "А где машина, ака? Подъедет, помою."
   }
  }
 }

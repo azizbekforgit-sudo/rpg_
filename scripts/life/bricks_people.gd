@@ -8,7 +8,7 @@ extends RefCounted
 ##    dice    нарды, три броска;  cups {swaps}
 ##    prices  {price, tries, who, yes: реплика, no: реплика}: сам берёт деньги, цена в run.data.paid
 ##    pick    {options: [строки], right: номер с нуля, tries}
-##    collect {model, count, radius, at, offset, take: строка}
+##    collect {what: [вещи случая], into: вещь, куда складывают, take: строка} или {model, count, radius, at, offset}
 ## sit    {at, offset: [вправо, вперёд, высота сиденья], yaw, text}: ждёт E и сажает; встать: stand_up или сам E
 ## eat    {model, sec, heal}; attach {what: вещь, who: житель, offset}; detach {what}
 ## photo  {who: [имена], text}: снимок в альбом телефона; tune {who, sec: 0 до конца случая}: играет дутар
@@ -44,7 +44,9 @@ var _truck := -1
 var _music: Node3D
 var _climb: Node3D ## место героя, пока он лезет
 var _climb_from := Vector3.ZERO
-var _arrow: Label3D
+var _count := 0 ## сколько всего собрать
+var _marked := false
+var _told := false
 var _posed := false
 
 
@@ -104,6 +106,14 @@ func start(step: Dictionary) -> void:
 
 
 func tick(dt: float) -> String:
+	var word := _tick(dt)
+	if word != "":
+		_clear()
+	return word
+
+
+func _tick(dt: float) -> String:
+	_lead()
 	match _do:
 		"carry":
 			return _tick_carry(dt)
@@ -130,7 +140,7 @@ func tick(dt: float) -> String:
 
 func stop() -> void:
 	_end_mini()
-	_mark(null)
+	_clear()
 	if _hands() and _taken and is_instance_valid(_hands().held):
 		_hands().drop()
 	if is_instance_valid(_music):
@@ -249,24 +259,53 @@ func _tick_carry(dt: float) -> String:
 	return ""
 
 
-## жёлтая стрелка над тем, куда идти; null: убрать
+## столб света и стрелка на то, куда идти; null: убрать
 func _mark(at: Variant) -> void:
-	if at == null:
-		if is_instance_valid(_arrow):
-			_arrow.queue_free()
-		_arrow = null
-		return
-	if not is_instance_valid(_arrow):
-		_arrow = Label3D.new()
-		_arrow.text = "▼"
-		_arrow.font_size = 96
-		_arrow.outline_size = 20
-		_arrow.pixel_size = 0.005
-		_arrow.modulate = Mini.ACCENT
-		_arrow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_arrow.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		run.life.add_child(_arrow)
-	_arrow.global_position = (at as Vector3) + Vector3.UP * (2.2 + 0.12 * sin(Time.get_ticks_msec() / 200.0))
+	var hud: Node = run.game.sys("hud")
+	if hud and (at != null or _marked):
+		hud.marker(at, "case")
+	_marked = at != null
+
+
+func _say_goal(text: String) -> void:
+	var hud: Node = run.game.sys("hud")
+	if hud and (text != "" or _told):
+		hud.goal(text, "case")
+	_told = text != ""
+
+
+## что делать сейчас: цель и место для шагов, где идти надо самому
+func _lead() -> void:
+	match _do:
+		"carry":
+			_say_goal(Mini.t("Отнеси к отмеченному месту", "Belgilangan joyga olib boring") if _taken else Mini.t("Возьми вещь: столб света над ней", "Narsani oling: ustida yorug'lik"))
+		"sit":
+			if _things() and not _things().sitting():
+				_say_goal(_label("text", "Сесть", "O'tirish"))
+				_mark(_seat_at())
+		"photo":
+			_say_goal(Mini.t("Встань так, чтобы все были в кадре", "Hamma kadrga tushadigan joyda turing"))
+			_mark(run.point(_names()[0]))
+		"mini":
+			if not _items.is_empty():
+				_say_goal("%s: %d / %d" % [_label("take", "Поднять", "Ko'tarish"), _count - _items.size(), _count])
+				_mark(_closest_item())
+		"fire_truck":
+			_say_goal(Mini.t("Подожди пожарных", "O't o'chiruvchilarni kuting"))
+
+
+func _closest_item() -> Vector3:
+	var best: Vector3 = _items[0].global_position
+	for node: Node3D in _items:
+		if run.near_player(node.global_position) < run.near_player(best):
+			best = node.global_position
+	return best
+
+
+## шаг кончился: цель гаснет
+func _clear() -> void:
+	_mark(null)
+	_say_goal("")
 
 
 func _sound(name_: String) -> void:
@@ -351,7 +390,7 @@ func _beat(good: bool) -> void:
 func _tick_mini(dt: float) -> String:
 	var word := ""
 	if not _items.is_empty() or str(_step.get("game")) == "collect":
-		_panel.note = "%d / %d" % [int(_step.get("count", 8)) - _items.size(), int(_step.get("count", 8))]
+		_panel.note = "%d / %d" % [_count - _items.size(), _count]
 		word = "ok" if _items.is_empty() else ""
 	elif _play:
 		word = _play.tick(dt)
@@ -376,7 +415,7 @@ func _end_mini() -> void:
 	_panel = null
 	_play = null
 	for node: Node3D in _items:
-		if is_instance_valid(node):
+		if is_instance_valid(node) and not _step.has("what"): # вещи случая уберёт двигатель
 			node.queue_free()
 	_items = []
 	var player := _player()
@@ -391,6 +430,13 @@ func _end_mini() -> void:
 
 
 func _scatter() -> void:
+	if _step.has("what"): # уже лежат на земле
+		for who: String in _step.what:
+			if run.prop(who):
+				_items.append(run.prop(who))
+		_count = _items.size()
+		return
+	_count = int(_step.get("count", 8))
 	var middle: Vector3 = run.point(str(_step.get("at", "spot")), _step.get("offset", []))
 	var count := int(_step.get("count", 8))
 	for i in count:
@@ -418,8 +464,20 @@ func _ask_items(pos: Vector3) -> Dictionary:
 		return {}
 	return {dist = -2.0, text = _label("take", "Поднять", "Ko'tarish"), call = func() -> void:
 		_items.erase(best)
-		best.queue_free()
+		_pick_up(best)
 		_sound("cloth")}
+
+
+## вещь поднимают в руки и кладут в корзину: на глазах ничего не пропадает
+func _pick_up(node: Node3D) -> void:
+	var n := _count - _items.size() - 1
+	var into: Node3D = run.prop(str(_step.get("into", "")))
+	var move := node.create_tween()
+	move.tween_property(node, "global_position", _player().global_position + Vector3.UP, 0.25)
+	if into == null:
+		move.tween_callback(node.queue_free)
+		return
+	move.tween_property(node, "global_position", into.global_position + Vector3(0, 0.25 + 0.05 * n, 0), 0.35)
 
 
 # ---------- сесть ----------
@@ -461,8 +519,10 @@ func _ask_photo(pos: Vector3) -> Dictionary:
 	if _word != "" or _names().is_empty():
 		return {}
 	var d := _flat_to(run.point(_names()[0]), pos)
-	if d > SHOT_FROM[1] or not _on_foot():
+	if d > AWAY or not _on_foot():
 		return {}
+	if d > SHOT_FROM[1]:
+		return {dist = -2.0, wait = true, text = Mini.t("Подойди ближе", "Yaqinroq keling"), call = func() -> void: pass}
 	if d < SHOT_FROM[0]:
 		return {dist = -2.0, wait = true, text = Mini.t("Отойди чуть дальше", "Biroz orqaroq turing"), call = func() -> void: pass}
 	if not _framed():
@@ -476,6 +536,12 @@ func _shoot() -> void:
 	_word = "ok"
 	_sound("ui_click")
 	Album.shoot(run.game)
+	var player := _player() # телефон у глаз, пока щёлкает
+	if player.has_method("show_pose") and not player.seated():
+		player.show_pose("phone")
+		run.game.get_tree().create_timer(1.2, false).timeout.connect(func() -> void:
+			if is_instance_valid(player) and not player.seated() and player.get("_show") == "phone":
+				player.stop_pose())
 
 
 # ---------- вещи ----------
@@ -519,6 +585,11 @@ static func make_prop(model: String) -> Node3D:
 				d.box(Vector3(s * 0.12, 0.042, 0), Vector3(0.2, 0.006, 0.36), Color8(222, 186, 130))
 			for i in 8:
 				d.box(Vector3(-0.2 + (i % 4) * 0.055 + (0.18 if i % 4 > 1 else 0.0), 0.052, -0.14 if i < 4 else 0.14), Vector3(0.04, 0.016, 0.04), Color8(240, 236, 224) if i % 2 else Color8(60, 34, 26))
+		"osh": # коса плова
+			d.box(Vector3(0, 0.03, 0), Vector3(0.14, 0.06, 0.14), Color8(40, 84, 168))
+			d.box(Vector3(0, 0.035, 0), Vector3(0.1, 0.066, 0.18), Color8(244, 244, 248))
+			d.box(Vector3(0, 0.072, 0), Vector3(0.12, 0.03, 0.12), Color8(226, 170, 76))
+			d.box(Vector3(0.01, 0.092, 0), Vector3(0.05, 0.02, 0.04), Color8(120, 70, 44))
 		"firewood":
 			for i in 5:
 				d.box(Vector3((i % 3 - 1) * 0.13 + (0.065 if i > 2 else 0.0), 0.06 + (0.12 if i > 2 else 0.0), 0), Vector3(0.11, 0.11, 0.55), wood.lightened(0.1 * (i % 3)))

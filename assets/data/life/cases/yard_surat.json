@@ -71,7 +71,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -162,7 +163,7 @@
  "later": [
   {
    "if": "took_photo",
-   "after_min": 20,
+   "after_min": 3,
    "do": "greet_on_road",
    "who": "yigit",
    "line": "later_1"
@@ -212,6 +213,10 @@
   "later_1": {
    "uz": "Aka, suratingizni ramkaga soldik!",
    "ru": "Ака, ваш снимок у нас в рамке!"
+  },
+  "act": {
+   "uz": "Ularni suratga olish",
+   "ru": "Сфотографировать их"
   }
  }
 }

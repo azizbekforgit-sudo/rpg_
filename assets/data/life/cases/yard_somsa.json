@@ -141,7 +141,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -307,14 +308,14 @@
  "later": [
   {
    "if": "bought_somsa",
-   "after_min": 20,
+   "after_min": 3,
    "do": "discount",
    "who": "novvoy",
    "line": "later_1"
   },
   {
    "if": "gave_way",
-   "after_min": 20,
+   "after_min": 3,
    "do": "discount",
    "who": "novvoy",
    "line": "later_1"
@@ -388,6 +389,10 @@
   "later_1": {
    "uz": "Doimiy mijozim keldi! Senga arzon, uka.",
    "ru": "Мой постоянный покупатель! Тебе дешевле, братишка."
+  },
+  "act": {
+   "uz": "Somsaga navbatga turish",
+   "ru": "Встать в очередь за самсой"
   }
  }
 }

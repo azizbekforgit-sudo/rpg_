@@ -91,7 +91,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -266,13 +267,13 @@
  "later": [
   {
    "if": "saved_cat",
-   "after_min": 20,
+   "after_min": 3,
    "do": "radio_mention",
    "line": "radio_1"
   },
   {
    "if": "called_fire",
-   "after_min": 20,
+   "after_min": 3,
    "do": "yard_knows",
    "who": "qiz",
    "line": "later_1"
@@ -346,6 +347,10 @@
   "radio_1": {
    "uz": "Bugun parkda bir yigit daraxtdan mushukni tushirib berdi. Barakalla!",
    "ru": "Сегодня в парке один парень снял с дерева кота. Молодец!"
+  },
+  "act": {
+   "uz": "Mushukni tushirishga yordam berish",
+   "ru": "Помочь снять кота"
   }
  }
 }

@@ -669,7 +669,28 @@ func _remove(who: String, s: Dictionary) -> void:
 	elif _cars.has(who) and (s.get("now", false) or near_player(point(who)) > CAR_GONE):
 		_drop_car(who) # иначе уйдёт со всеми, когда игрок отъедет
 	elif _props.has(who):
+		_hand_over(who)
+
+
+## вещь забирают: летит в руки тому, кто ближе, и только потом исчезает
+func _hand_over(who: String) -> void:
+	var node := prop(who)
+	if node == null or near_player(node.global_position) > SEEN:
 		_drop_prop(who)
+		return
+	_props.erase(who)
+	_flat.erase(who)
+	var people := game.sys("people")
+	var to := game.focus().global_position
+	var best := near_player(node.global_position)
+	for one: String in _people:
+		var n: Variant = people.get_npc(_people[one])
+		if n != null and n.pos.distance_to(node.global_position) < best:
+			best = n.pos.distance_to(node.global_position)
+			to = n.pos
+	var move := node.create_tween()
+	move.tween_property(node, "global_position", to + Vector3.UP, 0.35)
+	move.tween_callback(node.queue_free)
 
 
 ## заплатить; знакомый мастер и продавец берут дешевле. false: денег нет

@@ -54,6 +54,17 @@
    ]
   },
   {
+   "do": "put_person",
+   "who": "ona",
+   "at": "spot",
+   "offset": [
+    -0.4,
+    -1.0
+   ],
+   "face": "bola",
+   "gesture": "stand"
+  },
+  {
    "do": "say",
    "who": "bola",
    "line": "ask_1",
@@ -74,7 +85,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -114,15 +126,10 @@
     "wait": false
    },
    {
-    "do": "put_person",
+    "do": "gesture",
     "who": "ona",
-    "at": "spot",
-    "offset": [
-     -0.4,
-     -1.0
-    ],
-    "face": "player",
-    "gesture": "stand"
+    "gesture": "wave",
+    "face": "player"
    },
    {
     "do": "say",
@@ -177,7 +184,7 @@
  "later": [
   {
    "if": "helped",
-   "after_min": 20,
+   "after_min": 3,
    "do": "yard_knows",
    "who": "ona",
    "line": "later_1"
@@ -227,6 +234,10 @@
   "later_1": {
    "uz": "Sardorga yordam bergan yigit! Salom, uka!",
    "ru": "Это вы Сардору помогли! Здравствуйте, братишка!"
+  },
+  "act": {
+   "uz": "Guruchni ko'tarishib yuborish",
+   "ru": "Помочь донести рис"
   }
  }
 }

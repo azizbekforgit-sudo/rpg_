@@ -130,7 +130,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -226,8 +227,7 @@
    },
    {
     "do": "get",
-    "health": 20,
-    "text": "toast"
+    "health": 20
    },
    {
     "do": "remember",
@@ -271,7 +271,7 @@
  "later": [
   {
    "if": "helped",
-   "after_min": 20,
+   "after_min": 3,
    "do": "discount",
    "who": "seller",
    "line": "later_1"
@@ -309,10 +309,6 @@
   "put": {
    "uz": "Qo'yish",
    "ru": "Положить"
-  },
-  "toast": {
-   "uz": "Qovun mashinangizda",
-   "ru": "Дыня едет с вами"
   },
   "buy_1": {
    "uz": "Eng shirinini tanladim, ukam!",
@@ -353,6 +349,10 @@
   "later_1": {
    "uz": "Aziz aka! Sizga arzonroq beraman!",
    "ru": "Азиз-ака! Вам дешевле отдам!"
+  },
+  "act": {
+   "uz": "Qovunlarni ko'rish",
+   "ru": "Посмотреть дыни"
   }
  }
 }

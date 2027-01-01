@@ -76,14 +76,16 @@
    "options": [
     {
      "text": "opt_ride",
-     "goto": "ride"
+     "goto": "ride",
+     "need": "seats:1"
     },
     {
      "text": "opt_no",
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -93,14 +95,6 @@
     "who": "buvi",
     "line": "ride_1",
     "wait": false
-   },
-   {
-    "do": "remove",
-    "who": "bag_1"
-   },
-   {
-    "do": "remove",
-    "who": "bag_2"
    },
    {
     "do": "give_ride",
@@ -115,7 +109,11 @@
      "trip_2",
      "trip_3"
     ],
-    "fail": "lost"
+    "fail": "lost",
+    "bags": [
+     "bag_1",
+     "bag_2"
+    ]
    },
    {
     "do": "say",
@@ -164,7 +162,7 @@
  "later": [
   {
    "if": "helped",
-   "after_min": 20,
+   "after_min": 3,
    "do": "yard_knows",
    "who": "buvi",
    "line": "later_1"
@@ -222,6 +220,10 @@
   "later_1": {
    "uz": "Buvimni olib kelgan yigit shu! Assalomu alaykum!",
    "ru": "Это он бабушку привёз! Ассалому алейкум!"
+  },
+  "act": {
+   "uz": "Buvini uyiga olib borish",
+   "ru": "Отвезти бабушку домой"
   }
  }
 }

@@ -72,7 +72,8 @@
      "pass": true
     }
    ],
-   "left": "warned"
+   "left": "warned",
+   "act": "act"
   }
  ],
  "branches": {
@@ -145,7 +146,7 @@
  "later": [
   {
    "if": "honest",
-   "after_min": 20,
+   "after_min": 3,
    "do": "greet_on_road",
    "who": "cop",
    "line": "later_1"
@@ -195,6 +196,10 @@
   "warn_1": {
    "uz": "Hoy, hali ruxsat bermadim! Mayli, bu safar ogohlantirish.",
    "ru": "Эй, я ещё не отпускал! Ладно, на первый раз предупреждение."
+  },
+  "act": {
+   "uz": "Hujjatni ko'rsatish",
+   "ru": "Показать права"
   }
  }
 }

@@ -70,7 +70,8 @@
      "goto": "leave",
      "pass": true
     }
-   ]
+   ],
+   "act": "act"
   }
  ],
  "branches": {
@@ -98,6 +99,17 @@
     "line": "thanks_1"
    },
    {
+    "do": "say",
+    "who": "owner",
+    "line": "thanks_2"
+   },
+   {
+    "do": "eat",
+    "model": "osh",
+    "sec": 3,
+    "heal": 0
+   },
+   {
     "do": "get",
     "health": 50,
     "text": "toast"
@@ -107,11 +119,6 @@
     "fact": "helped",
     "who": "owner",
     "good": true
-   },
-   {
-    "do": "say",
-    "who": "owner",
-    "line": "thanks_2"
    }
   ],
   "lost": [
@@ -144,7 +151,7 @@
  "later": [
   {
    "if": "helped",
-   "after_min": 20,
+   "after_min": 3,
    "do": "yard_knows",
    "who": "owner",
    "line": "later_1"
@@ -194,6 +201,10 @@
   "later_1": {
    "uz": "Bolam, keldingmi? Osh damda, o'tir!",
    "ru": "Болам, пришёл? Плов доходит, садись!"
+  },
+  "act": {
+   "uz": "Qo'yni tutishga yordam berish",
+   "ru": "Помочь поймать барана"
   }
  }
 }
