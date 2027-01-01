@@ -4,6 +4,7 @@ extends Node
 
 const PATH := "user://save.json"
 const TEST_PATH := "user://save_test.json"
+const ALBUM := preload("res://scripts/life/album.gd").DIR
 const VERSION := 2
 const START_CASH := 100000 ## = EconomyConfig.Start
 const MAX_MONEY := 1e12
@@ -18,6 +19,7 @@ var temp := false ## файл новее игры: читать нечего, п
 var existed := false ## было ли сохранение при запуске (меню: «Продолжить»)
 
 var _since := 0.0
+var _kept := {} ## настройки из отложенного сохранения
 
 
 # ---------- чистые функции ----------
@@ -87,7 +89,45 @@ func open() -> void:
 		path = TEST_PATH
 		data = default_profile()
 		return
+	if OS.get_cmdline_user_args().has("--new"): # ИГРАТЬ.bat; ПРОДОЛЖИТЬ.bat запускает без ключа
+		start_over()
 	load_from(path)
+	if not existed or data.get("played") == false: # открыл меню и вышел, не играя
+		existed = false
+		data.played = false
+
+
+## «Новая игра» в меню: прогресс отложен, на его месте пустое сохранение с настройками. Дальше этот запуск ничего не пишет
+func set_aside() -> bool:
+	flush()
+	start_over()
+	if FileAccess.file_exists(path):
+		return false
+	var d := default_profile()
+	d.settings = _kept
+	d.played = false
+	temp = true
+	if not write_file(path, d):
+		push_warning("[save] настройки не записались, новая игра начнётся с обычными")
+	return true
+
+
+## игра с нуля: старое сохранение и альбом отложены рядом с датой в имени, настройки остаются
+func start_over() -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var json := JSON.new()
+	var old: Dictionary = json.data if json.parse(FileAccess.get_file_as_string(path)) == OK and json.data is Dictionary else {}
+	if old.get("played") == false: # в нём одни настройки: откладывать нечего
+		return
+	var mark := Time.get_datetime_string_from_system().replace(":", "-")
+	if DirAccess.rename_absolute(path, path.get_basename() + "_" + mark + ".json") != OK:
+		push_warning("[save] старое сохранение не отложилось, игра продолжится с него")
+		return
+	if DirAccess.dir_exists_absolute(ALBUM):
+		DirAccess.rename_absolute(ALBUM, ALBUM + "_" + mark)
+	if old.get("settings") is Dictionary:
+		_kept = old.settings
 
 
 func load_from(file: String) -> void:
@@ -99,6 +139,8 @@ func load_from(file: String) -> void:
 	data = r.data
 	temp = r.temp
 	existed = r.existed
+	if not _kept.is_empty():
+		data.settings = _kept
 
 
 func store(key: String, value: Variant) -> void:

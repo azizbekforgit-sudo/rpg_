@@ -1,5 +1,5 @@
 extends RefCounted
-## Главное меню: есть сохранение, значит большая кнопка продолжает. Место выхода не теряется молча.
+## Главное меню: есть сохранение, значит большая кнопка продолжает, а «Новая игра» сначала спрашивает.
 
 const Menu := preload("res://scripts/game/menu.gd")
 const Save := preload("res://scripts/game/save.gd")
@@ -43,8 +43,8 @@ func test_main(t: Object) -> void:
 	Game.testing = false
 	save._remember_player()
 	t.ok(save.data.pos == [500.0, 1.0, 600.0], "в меню место затёрто: %s" % [save.data.pos])
-	menu._fresh.pressed.emit()
-	t.ok(menu.mode == "", "второе нажатие начинает")
+	menu.play()
+	t.ok(menu.mode == "" and save.data.played == true, "игра началась")
 	save._remember_player()
 	t.ok(save.data.pos == [1.0, 2.0, 3.0], "в игре место пишется")
 	Game.testing = testing
