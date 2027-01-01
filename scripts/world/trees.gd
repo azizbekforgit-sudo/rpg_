@@ -5,6 +5,8 @@ extends Streamed
 ## Твёрдое только у ствола и только рядом с city.target.
 
 const FILE := "res://assets/map/green.json"
+const FIX := "res://assets/data/green_fix.json" ## правки без пересборки карты: docs/plan22/TREES.md
+const GROUND := 0.05
 const CHUNK := 64.0
 const FAR_CELL := 192.0
 const WIND := 0.09 ## м, размах кроны на ветру
@@ -33,7 +35,7 @@ func _ready() -> void:
 	detail = far_from
 	reach = city.far
 	threaded = true
-	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE)).chunks
+	var raw := green()
 	_material = ShaderMaterial.new()
 	_material.shader = preload("res://shaders/tree.gdshader")
 	_material.set_shader_parameter("wind", 0.0 if _phone else WIND)
@@ -57,6 +59,27 @@ func _ready() -> void:
 		var p := key.split("_")
 		var big := Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / FAR_CELL).floor())
 		_push(_cells, big, key)
+
+
+## куски green.json с правками: деревья в домах и на дороге убраны, висящие деревья и фонари поставлены на землю
+static func green() -> Dictionary:
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE)).chunks
+	var fix: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIX))
+	var gone := {}
+	for id: float in fix.trees:
+		gone[int(id)] = true
+	var low := {}
+	for id: float in fix.lamps_low:
+		low[int(id)] = true
+	for key: String in raw:
+		raw[key].t = (raw[key].t as Array).filter(func(r: Array) -> bool: return not gone.has(int(r[0])))
+		for r: Array in raw[key].t:
+			if r[2] > 1.0: # записаны в 1,3-1,5 м над землёй
+				r[2] = GROUND
+		for r: Array in raw[key].l:
+			if low.has(int(r[0])): # записан под бордюр, а бордюра тут нет
+				r[3] = GROUND
+	return raw
 
 
 ## записи green.json плотными массивами: обычные Array на десятки тысяч деревьев и фонарей лишние мегабайты

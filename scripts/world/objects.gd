@@ -9,6 +9,10 @@ const KEEP := 20.0 ## м: убираем на столько дальше, че�
 const CELL := 64.0 ## м: предметы по клеткам, вся карта целиком не перебирается
 const WIDE := 16.0 ## м: запас на половину самого крупного предмета
 const DIR := "res://assets/props/new/%s.glb"
+## эти стоят на земле: высоту берём по полу под ними, а не из данных (прилавки тонули, подарки в площади)
+const ON_FLOOR := ["meva_rastasi", "non_rastasi", "qovunlar", "ziravorlar", "tandir", "mangal", "osh_qozoni", "sovga_qutisi", "qand_tayoq", "karton_quti"]
+const SETTLE := 60.0 ## м: ближе пол уже твёрдый
+const STEP_UP := 0.6 ## м: дальше это не пол, а стол или крыша
 
 var game: Game
 var rows: Array = [] ## {n, xform, node, down}; down: сбит машиной, лежит у props.gd
@@ -35,12 +39,15 @@ func start() -> void:
 	for i in range(list_all.size() - 1, -1, -1):
 		if i in buried:
 			list_all.remove_at(i)
+	var off: Array = _read("green_fix.json", {}).get("objects", []) # стояли на проезжей части
 	for r: Dictionary in list_all + life.get("objects", []):
 		if not frames.has(r.at) or not ResourceLoader.exists(DIR % r.n):
 			push_warning("[objects] нет места или модели: %s, %s" % [r.at, r.n])
 			continue
 		var local := Transform3D(Basis(Vector3.UP, deg_to_rad(float(r.yaw))), Vector3(r.p[0], r.p[1], r.p[2]))
 		var xform: Transform3D = frames[r.at] * local
+		if off.any(func(o: Array) -> bool: return o[0] == r.n and Vector2(o[1], o[2]).distance_to(Vector2(xform.origin.x, xform.origin.z)) < 0.5):
+			continue
 		_grid.get_or_add(_cell(xform.origin), []).append(rows.size())
 		rows.append({n = r.n, xform = xform, node = null, down = false})
 	var city: City = game.sys("city")
@@ -79,9 +86,24 @@ func _process(_dt: float) -> void:
 		if r.node == null and not r.down and at.distance_to(r.xform.origin) < near:
 			near = at.distance_to(r.xform.origin)
 			best = i
+	for i: int in _shown:
+		var r: Dictionary = rows[i]
+		if r.n in ON_FLOOR and not r.has("settled") and at.distance_to(r.xform.origin) < SETTLE:
+			_settle(r)
+			break # по одному лучу за кадр
 	if best >= 0: # по одному за кадр, ближний первым
 		rows[best].node = _make(rows[best])
 		_shown[best] = true
+
+
+func _settle(r: Dictionary) -> void:
+	r.settled = true
+	var from: Vector3 = r.xform.origin + Vector3.UP * STEP_UP
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * STEP_UP * 2.0, Layers.CITY))
+	if hit.is_empty():
+		return
+	r.xform.origin.y = hit.position.y
+	r.node.position.y = hit.position.y
 
 
 static func _cell(p: Vector3) -> Vector2i:

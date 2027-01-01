@@ -50,7 +50,7 @@ func load_index() -> void:
 			continue
 		if row[1] != "tree" and row[1] != "traffic_light" and not str(row[1]).begins_with("lamp_") and not (Hide.point(row[2] * U.STUD, row[3] * U.STUD) or Hide.on_road(row[2] * U.STUD, row[3] * U.STUD) or Hide.in_work(row[2] * U.STUD, row[3] * U.STUD)):
 			_add({id = id, kind = row[1], at = Vector2(row[2], row[3]), y = NAN, yaw = row[4], trunk = float(row[5]), source = "", key = ""})
-	var chunks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
+	var chunks := Trees.green()
 	for key: String in chunks:
 		for t: Array in chunks[key].t:
 			# все деревья green.json: trees.gd рисует и делает твёрдым каждое (чистит их tools/port/streets_clean.py),

@@ -26,7 +26,7 @@ func _ready() -> void:
 	detail = far_from
 	reach = city.far
 	threaded = true
-	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Trees.FILE)).chunks
+	var raw := Trees.green()
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/lamp.gdshader")
 	for kind in LampMesh.HEADS.size():
