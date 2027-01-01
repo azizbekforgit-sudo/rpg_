@@ -822,9 +822,6 @@ func actor_down(a: Dictionary) -> bool:
 func aims_at(a: Dictionary, n: Variant) -> bool:
 	if a.get("kind") != "player" or not player:
 		return true
-	var guns: Variant = combat.get("weapons") if combat else null
-	if guns and not guns._raised(): # опустил ствол
-		return false
 	if combat and combat.weapons and not combat.weapons._raised(): # опустил ствол: больше не целится
 		return false
 	var to: Vector3 = n.pos - player.global_position
