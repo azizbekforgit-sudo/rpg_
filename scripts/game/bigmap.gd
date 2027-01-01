@@ -445,6 +445,8 @@ func _paint_card(u: float, hud: Node) -> void:
 	var speed := 40.0 if enter and enter.heli_of_player() else (10.0 if enter and enter.car_of_player() else 3.0) # м/с: по воздуху, в машине и бегом
 	var text := Words.f("%s, около %d мин", [hud._far(metres), maxi(1, int(ceil(metres / speed / 60.0)))])
 	var name_: String = NAMES[hud.way_name][1 if Words.uz else 0] if NAMES.has(hud.way_name) else ""
+	if not hud.own_goal(): # линия сейчас ведёт по делу, и без этих слов кажется, что точка не встала
+		name_ = ["Поведёт, когда закончишь дело", "Ishni tugatgach, shu yerga olib boradi"][1 if Words.uz else 0]
 	_remove.text = Words.t("Убрать точку")
 	_remove.add_theme_font_size_override("font_size", int(16 * u))
 	_remove.size = Vector2.ZERO
