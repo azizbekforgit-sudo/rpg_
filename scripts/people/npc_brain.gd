@@ -890,7 +890,8 @@ func route(n: Variant, target: Vector3) -> Array:
 		return [target]
 	var a := FootGraph.nearest(n.pos)
 	var c := FootGraph.nearest(target)
-	var ids := FootGraph.path(a, c) if a and c else []
+	var shut: int = n.shut_link if now() < n.no_cross_until else 0
+	var ids := FootGraph.path(a, c, shut) if a and c else []
 	if ids.is_empty():
 		return []
 	var out := ids.map(func(i: int) -> Vector3: return FootGraph.pos[i])

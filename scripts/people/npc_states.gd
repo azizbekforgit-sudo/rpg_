@@ -299,11 +299,7 @@ static func _walk(b: Object, n: Variant, d: Dictionary, dt: float) -> String:
 		if n.node and n.node != node and not FootGraph.neighbors(n.node).is_empty():
 			b.move(n, [FootGraph.pos[n.node]], b.walk_speed(n))
 	else:
-		var list := FootGraph.neighbors(node)
-		# широкую дорогу без зебры не выбирает, пока есть куда ещё
-		var fine := list.filter(func(i: int) -> bool: return not FootGraph.dear.has(FootGraph.link_between(node, i)))
-		if not fine.is_empty():
-			list = fine
+		var list := FootGraph.calm_neighbors(node) # дикий переход не выбирает, пока есть куда ещё
 		if b.now() < n.no_cross_until: # на этом переходе уже ждал слишком долго: идёт в другую сторону
 			var dry := list.filter(func(i: int) -> bool: return not FootGraph.is_crossing(FootGraph.link_between(node, i)))
 			if not dry.is_empty():
