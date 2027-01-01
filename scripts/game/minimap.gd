@@ -381,25 +381,18 @@ func _paint_shade() -> void:
 	_over.draw_polygon(points, colors)
 
 
-## линия пути: сначала тёмная обводка целиком, потом цвет. Дальние куски не рисуем
+## линия пути: сначала тёмная обводка целиком, потом цвет. Что за рамкой, не рисуем
 func _paint_way(near: Rect2, color: Color, u: float) -> void:
 	var path: PackedVector2Array = _hud._guide.path
 	if _hud._guide.direct or path.size() < 2:
 		return
-	var runs: Array[PackedVector2Array] = []
-	var run := PackedVector2Array([_sheet * path[0]])
-	for i in range(1, path.size()):
-		var p := _sheet * path[i]
-		if near.intersects(Rect2(run[run.size() - 1], Vector2.ZERO).expand(p).grow(1.0)):
-			run.append(p)
-			continue
-		if run.size() > 1:
-			runs.append(run)
-		run = PackedVector2Array([p])
-	if run.size() > 1:
-		runs.append(run)
+	# путь бывает в сотни точек: двигает и режет его сам движок, по точкам здесь не ходим
+	var box := PackedVector2Array([near.position, Vector2(near.end.x, near.position.y), near.end, Vector2(near.position.x, near.end.y)])
+	var runs := Geometry2D.intersect_polyline_with_polygon(_sheet * path, box)
 	for pass_: Array in [[7.5 * u, UiColors.INK], [4.5 * u, color]]:
-		for line in runs:
+		for line: PackedVector2Array in runs:
+			if line.size() < 2:
+				continue
 			_over.draw_polyline(line, pass_[1], pass_[0], true)
 			for end: Vector2 in [line[0], line[line.size() - 1]]:
 				_over.draw_circle(end, pass_[0] / 2.0, pass_[1], true, -1.0, true)
