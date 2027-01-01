@@ -466,6 +466,7 @@ func _die(dt: float) -> void:
 		place = {pos = game.spawn_point(), yaw = game.spawn_yaw()}
 	take_to(place.pos, place.yaw, func() -> void:
 		game.sys("state").release("dead")
+		ReturnCar.bring(game, place.pos, place.yaw)
 		var hud := game.sys("hud")
 		if hud:
 			hud.fail(_why) # в миссии причину и повтор показывает сюжет

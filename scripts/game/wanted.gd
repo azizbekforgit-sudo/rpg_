@@ -497,6 +497,7 @@ func _to_station() -> void:
 	var to_yaw: float = site.yaw(180.0) if site and not site.data.is_empty() else game.spawn_yaw()
 	player.take_to(pos + Vector3.UP * 0.1, to_yaw, func() -> void:
 		game.sys("state").release("arrest")
+		ReturnCar.bring(game, pos, to_yaw)
 		var economy := game.sys("economy")
 		if economy:
 			economy.busted(taken.stars, taken.why)
