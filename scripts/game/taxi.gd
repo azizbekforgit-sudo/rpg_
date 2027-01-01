@@ -98,6 +98,7 @@ var streak := 0 ## поездок подряд без ударов
 var _next := {} ## взятый до конца текущего
 var _id := 0 ## пассажир
 var _who_next := "" ## кому ищем заказ: id из ride_talks.json
+var _simple := false ## следующий заказ обычный: объявили по радио
 var _car: Object = null ## машина заказа
 var _rode: Object = null ## чей crashed слушаем
 var _shield: Object = null ## кому стоит least_health
@@ -1343,6 +1344,9 @@ func _offer(dt: float) -> void:
 	var kind := pick_kind(level, randf(), crew != null)
 	if kind == "simple" and profile().avg > 4.7: # отличному таксисту особые заказы чаще
 		kind = pick_kind(level, randf(), crew != null)
+	if _simple:
+		_simple = false
+		kind = "simple"
 	var seed_ := randi()
 	_calling = who
 	if who != "":
@@ -1411,6 +1415,15 @@ func _ring() -> void:
 	if phone == null:
 		return
 	phone.sound("phone") # карточка на экране говорит сама, строка не нужна
+
+
+## обычный заказ сразу (объявление Нилуфар по радио). false: не на линии или заказ брать нельзя
+func rush() -> bool:
+	if state != "line" or not offer.is_empty() or not _can_offer():
+		return false
+	_simple = true
+	_wait = 0.0
+	return true
 
 
 func _can_offer() -> bool:
