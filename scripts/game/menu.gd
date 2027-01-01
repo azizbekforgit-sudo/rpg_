@@ -16,7 +16,7 @@ const DEFAULTS := {quality = 0, volume = 0.8, voice = 1.0, cars = 1.0, other = 1
 const FPS: Array[int] = [30, 60, 0]
 ## раздел страницы «Управление» -> режимы Keys.TABLE
 const KEY_PAGES := [["Пешком", ["foot", "fight"]], ["Оружие", ["gun"]], ["В машине", ["car"]], ["Вертолёт", ["heli"]], ["Велосипед", ["bike"]], ["Скутер", ["moped"]],
-	["Самокат", ["kick"]], ["Скейт", ["skate"]], ["Меню", ["menu"]]]
+	["Самокат", ["kick"]], ["Скейт", ["skate"]], ["Работа", ["work"]], ["Меню", ["menu"]]]
 
 var game: Game
 var settings := DEFAULTS.duplicate()

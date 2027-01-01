@@ -6,6 +6,7 @@ extends CanvasLayer
 const MyRide := preload("res://scripts/game/my_ride.gd")
 const DP_HEIGHT := 400.0 ## высота экрана телефона в dp
 const STICK := 60.0
+const SIDES := 250.0 ## dp: столько по бокам занимают кнопки, как SAY_SIDES в hud.gd
 ## имя: [ax, ay, dx, dy, размер, действие, подпись, режим]. Середина экрана (30 % ширины) всегда свободна,
 ## поэтому часть мест сдвинута к краям против старой таблицы.
 const ITEMS := {
@@ -17,15 +18,16 @@ const ITEMS := {
 	lights = [0, 1, 96, -232, 56, "lights", "ФАРЫ", "car"], roof = [0, 1, 156, -232, 56, "roof", "КРЫША", "car"],
 	siren = [0, 1, 216, -232, 56, "siren", "СИРЕНА", "car"], flip = [1, 1, -212, -292, 72, "flip", "НА КОЛЁСА", "car"],
 	jump = [1, 1, -62, -74, 92, "jump", "ПРЫЖОК", "foot"], punch = [1, 1, -158, -68, 68, "attack", "УДАР", "foot"],
-	dodge = [1, 1, -158, -152, 64, "dodge", "УКЛОН", "foot"], block = [1, 1, -62, -168, 64, "block", "БЛОК", "foot"],
-	steal = [1, 1, -62, -240, 72, "interact", "E", "foot"], talk = [1, 1, -146, -236, 64, "talk", "ГОВОРИТЬ", "foot"],
+	dodge = [1, 1, -158, -152, 64, "dodge", "УКЛОН", "foot"], block = [1, 1, -62, -246, 64, "block", "БЛОК", "foot"],
+	steal = [1, 1, -62, -168, 72, "interact", "ОК", "foot"], talk = [1, 1, -218, -152, 56, "talk", "ГОВОРИТЬ", "foot"], # над steal строка: что она сделает
+	ride = [0, 1, 172, -296, 60, "passenger", "РЯДОМ", "foot"], # сесть пассажиром
 	run = [0, 1, 206, -70, 64, "sprint", "БЕГ", "foot"],
 	gun = [1, 1, -220, -68, 52, "gun", "ОРУЖИЕ", "foot"], # в руке: удар, блок и уклон становятся огнём, прицелом и зарядом
 	water = [1, 1, -62, -238, 64, "attack", "ВОДА", "car"], # пушка пожарной: только когда просит этап
-	taxi_yes = [0, 1, 100, -296, 64, "taxi_yes", "ТАКСИ", "car"], # подписи и показ решает taxi.gd, buttons()
+	taxi_yes = [0, 1, 100, -296, 64, "taxi_yes", "ТАКСИ", "car"], # подписи и показ решает taxi.gd, buttons(); согласие на миссию и пешком
 	taxi_no = [0, 1, 172, -296, 60, "taxi_no", "ОТМЕНА", "car"],
 	radio = [1, 1, -140, -292, 56, "radio_next", "РАДИО", "car"],
-	pedal = [0, 1, 188, -164, 64, "sprint", "СПРИНТ", "car"], bell = [0, 1, 44, -164, 64, "horn", "ЗВОНОК", "car"], # только велик и скутер
+	pedal = [0, 1, 188, -164, 64, "sprint", "СПРИНТ", "car"], bell = [0, 1, 44, -164, 64, "horn", "ЗВОНОК", "car"], # в машине и на скутере гудок
 	up = [1, 1, -62, -168, 68, "handbrake", "ВВЕРХ", "heli"], down = [1, 1, -212, -136, 68, "sprint", "ВНИЗ", "heli"], # только вертолёт
 	pause = [0, 0, 36, 108, 48, "pause", "II", "any"], # под целью слева: на телефоне нет клавиши Esc
 	phone = [0, 0, 36, 164, 48, "phone", "ТЕЛ", "any"],
@@ -69,6 +71,22 @@ static func stick_base(size: Vector2) -> Vector2:
 func start() -> void:
 	on = game.quality == "phone" or DisplayServer.is_touchscreen_available()
 	visible = on
+	_name_keys()
+
+
+## подсказки всей игры называют кнопки экрана, а не клавиши
+func _name_keys() -> void:
+	Keys.buttons = {}
+	if not on:
+		return
+	for name_: String in ITEMS:
+		if not Keys.buttons.has(ITEMS[name_][5]):
+			Keys.buttons[ITEMS[name_][5]] = ITEMS[name_][6]
+	Keys.buttons.interact = "СЕСТЬ"
+	Keys.buttons.taxi_yes = "ВЗЯТЬ"
+	Keys.buttons.taxi_no = "НЕТ"
+	for name_: String in _shown:
+		Keys.buttons[ITEMS[name_][5]] = _shown[name_]
 
 
 func _size() -> Vector2:
@@ -119,13 +137,14 @@ func _current() -> Dictionary:
 		wanted_ = wanted_.merged(work.buttons())
 	var fight_ := game.sys("combat")
 	var armed: bool = car == null and fight_ != null and fight_.weapons != null and fight_.weapons.armed
-	var talk := game.sys("ride_talk")
-	var choosing: bool = talk != null and talk.has_method("choice_rect") and talk.choice_rect().has_area()
+	var mission: bool = story != null and story.has_method("invite") and story.invite() != "" and not (taxi and not taxi.offer.is_empty())
+	if mission:
+		out.taxi_yes = "НАЧАТЬ"
 	for name_: String in ITEMS:
 		var i: Array = ITEMS[name_]
 		if i[7] != "any" and i[7] != ("car" if car or bike else "foot"):
 			continue
-		if choosing and name_ in ["radio", "exit", "hand", "hop"]: # там строки ответа и цифра
+		if name_ == "taxi_yes" and mission:
 			continue
 		var label: String = i[6]
 		if bike:
@@ -138,7 +157,7 @@ func _current() -> Dictionary:
 					label = "ГУДОК"
 				out[name_] = label
 			continue
-		if name_ in ["pedal", "bell"]:
+		if name_ == "pedal":
 			continue
 		if name_ == "water" and not wanted_.has("water"):
 			continue
@@ -149,6 +168,8 @@ func _current() -> Dictionary:
 			var driver: bool = car.seats[enter.get("_seat")].driver
 			if name_ not in ["camera", "exit", "pause", "water", "radio", "phone"] and not driver:
 				continue
+			if name_ == "bell":
+				label = "ГУДОК"
 			if name_ in ["taxi_yes", "taxi_no"]:
 				if not taxi_.has(name_):
 					continue
@@ -160,7 +181,7 @@ func _current() -> Dictionary:
 			if name_ == "flip" and car.global_basis.y.y >= 0.5:
 				label = "НА ДОРОГУ"
 		elif name_ == "steal":
-			if prompt == "":
+			if prompt == "" or enter and enter.waiting(): # нажимать нечего, видна только строка
 				continue
 			var low := prompt.to_lower()
 			if "поговорить" in low or "пройти ещё" in low:
@@ -173,6 +194,9 @@ func _current() -> Dictionary:
 				label = "ЗАКАЗ"
 			elif "сесть" in low or "угнать" in low or "o'tirish ·" in low or "olib qochish" in low:
 				label = "СЕСТЬ"
+		elif name_ == "ride":
+			if enter == null or not enter.can_ride():
+				continue
 		elif armed and name_ in ["punch", "block", "dodge"]:
 			label = {punch = "ОГОНЬ", block = "ПРИЦЕЛ", dodge = "ЗАРЯД"}[name_]
 		elif name_ == "block":
@@ -253,6 +277,7 @@ func _process(_dt: float) -> void:
 	var s := dp_scale(get_viewport().get_visible_rect().size)
 	scale = Vector2(s, s)
 	_shown = _current()
+	_name_keys()
 	for finger: int in _fingers.keys():
 		if not _shown.has(_fingers[finger]):
 			_release(finger)
@@ -268,10 +293,36 @@ func _paint() -> void:
 		var held: bool = name_ in _fingers.values()
 		_ui.draw_circle(r.get_center(), r.size.x / 2.0, Color(0.055, 0.063, 0.078, 1.0 if held else 0.7))
 		var label: String = preload("res://scripts/game/words.gd").t(_shown[name_])
-		var fs := 28 if label.length() <= 3 else (11 if label.length() > 7 else 13)
+		var fs := 28 if label.length() <= 3 else 13
 		var w := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		while w > r.size.x - 6.0 and fs > 7: # слово не шире кружка
+			fs -= 1
+			w = _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		_ui.draw_string(_font, r.get_center() + Vector2(-w / 2.0, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	_paint_prompt(size)
 	if _shown.has("jump"):
 		var base := _stick_from if _stick_finger >= 0 else stick_base(size)
 		_ui.draw_circle(base, STICK, Color(1, 1, 1, 0.12))
 		_ui.draw_circle(base + _stick * STICK, 26.0, Color(1, 1, 1, 0.45))
+
+
+## что сделает кнопка действия: пешком строка над ней, за рулём внизу по центру (над кнопками там тесно)
+func _paint_prompt(size: Vector2) -> void:
+	var hud := game.sys("hud")
+	var text: String = preload("res://scripts/game/words.gd").t(hud.get("_prompt")) if hud and hud.get("_prompt") else ""
+	if text == "":
+		return
+	var foot := _shown.has("jump")
+	var fs := 14
+	var room := minf(210.0, size.x - 2.0 * SIDES)
+	if not foot:
+		room = size.x - 2.0 * SIDES
+	var block := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, room, fs)
+	var box := Rect2(Vector2.ZERO, block + Vector2(16, 10))
+	if foot:
+		var right := rect("block", size).position.x - 4.0 if _shown.has("block") else size.x - 10.0
+		box.position = Vector2(right - box.size.x, rect("steal", size).position.y - 4.0 - box.size.y)
+	else:
+		box.position = Vector2((size.x - box.size.x) / 2.0, minf(hud.pick_low(), size.y - 8.0) - box.size.y)
+	_ui.draw_rect(box, Color(0.055, 0.063, 0.078, 0.8))
+	_ui.draw_multiline_string(_font, box.position + Vector2(8, 5 + _font.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_CENTER, block.x + 1.0, fs)

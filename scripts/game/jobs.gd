@@ -4,6 +4,7 @@ extends Node
 const Words := preload("res://scripts/game/words.gd")
 const MyRide := preload("res://scripts/game/my_ride.gd")
 const REACH := 14.0
+const Economy := preload("res://scripts/game/economy.gd")
 const PROMPT := 2.0 / U.STUD ## с такой дали берут заказ: 2 м, у самой двери
 ## где есть что везти: еда и лекарства. У банка, мечети, школы и хокимията заказов не берут, туда только привозят
 const SENDERS := ["Кафе", "Ресторан", "Аптека", "Маркет", "Магазин", "Нон"]
@@ -20,6 +21,7 @@ var job := {} ## {from, target, distance, started, until, speed, last}
 
 var _doors: Array = [] ## где берут заказ: {id, pos (studs), name}
 var _drops: Array = [] ## куда везут: все двери
+var _parcel: Array = [] ## пакет в руке курьера
 var _clock := 0.0
 var _rested := -INF
 var _tick := 0.0
@@ -75,10 +77,9 @@ static func jumped(moved: float, dt: float, max_speed: float) -> bool:
 # ---------- игра ----------
 
 func start() -> void:
-	var economy := preload("res://scripts/game/economy.gd")
 	Poi.ensure() # без дверей, оказавшихся внутри новых стен
 	for p: Dictionary in Poi.points:
-		if p.kind == "door" and not economy.is_shop(p.kind, p.name):
+		if p.kind == "door" and not Economy.is_shop(p.kind, p.name):
 			var door := {id = p.id, pos = p.pos / U.STUD, name = p.name if p.name else "Курьер"}
 			_drops.append(door)
 			if sends(door.name):
@@ -128,7 +129,10 @@ func accept(door: Dictionary, roll: float = -1.0) -> bool:
 		return false
 	var distance := flat(door.pos, target.pos)
 	job = {from = door.pos, target = target.pos, distance = distance, started = _clock, until = _clock + time_limit(distance), speed = WALK_SPEED, last = _at()}
-	_toast(Words.f("Заказ принят: %s сум", [reward(distance)]))
+	_toast(Words.f("Заказ принят: %s сум", [Economy.format_sum(reward(distance))]))
+	var player := game.sys("player")
+	if player.get("person"):
+		_parcel = NpcItems.put(player.person, "bag", player.MODEL, 0)
 	return true
 
 
@@ -137,6 +141,8 @@ func drop(why := "") -> void:
 	if job.is_empty():
 		return
 	job = {}
+	NpcItems.drop(_parcel)
+	_parcel = []
 	_rested = _clock
 	var hud := game.sys("hud")
 	if hud:
@@ -160,6 +166,8 @@ func step(dt: float) -> void:
 	if player == null or player.hp <= 0:
 		drop("Заказ сорван: вы не дошли")
 		return
+	for n: Node3D in _parcel: # в машине пакет лежит рядом, а не торчит из руки
+		n.visible = not player.seated()
 	if story and story.busy():
 		drop("Заказ снят: началась глава")
 		return
@@ -194,7 +202,7 @@ func step(dt: float) -> void:
 		var economy := game.sys("economy")
 		if economy:
 			economy.add(reward(job.distance), "courier")
-		_toast(Words.f("Заказ доставлен: +%d сум", [reward(job.distance)]))
+		_toast(Words.f("Заказ доставлен: +%s сум", [Economy.format_sum(reward(job.distance))]))
 	drop()
 
 

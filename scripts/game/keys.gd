@@ -56,13 +56,14 @@ const TABLE := {
 		[["look_back"], "взгляд назад", ""], [["lights"], "прожектор", ""], [["interact"], "выйти на земле", ""],
 		[["map"], "карта", ""], [["phone"], "телефон", ""], [["hints"], "скрыть подсказки", ""],
 	],
+	work = [[["taxi_no"], "держать: отказаться от задачи, без задачи уйти со смены", ""]],
 	menu = [[["pause"], "пауза, назад, пропустить ролик", ""]], ## skip: та же клавиша
 }
 ## метка в тексте задания -> [действия, между ними, кнопка телефона]
 const TAGS := {
 	gas = [["move_forward"], "", "ГАЗ"], brake = [["move_back"], "", "ТОРМ"], turn = [["move_left", "move_right"], " и ", "◄ ►"],
 	hand = [["handbrake"], "", "СТОП"], move = [["move_forward", "move_left", "move_back", "move_right"], " ", "джойстик"],
-	act = [["interact"], "", "E"], exit = [["interact"], "", "ВЫЙТИ"], hit = [["attack"], "", "УДАР"], block = [["block"], "", "БЛОК"],
+	act = [["interact"], "", "ОК"], exit = [["interact"], "", "ВЫЙТИ"], hit = [["attack"], "", "УДАР"], block = [["block"], "", "БЛОК"],
 	take = [["interact"], "", "ЗАБРАТЬ"], water = [["attack"], "", "ВОДА"], run = [["sprint"], "", "БЕГ"],
 }
 const NAMES := {"Space": "Пробел", "Escape": "Esc", "Period": ".", "Comma": ","}
