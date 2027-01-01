@@ -35,7 +35,7 @@ const EMPTY := 350.0 ## м: вокруг нет ни домов, ни остан
 const PACE := 11.0 ## м/с: с такой средней скоростью (40 км/ч) успеваешь
 const SPARE := 25.0 ## с сверху к сроку
 const WAIT := [30.0, 60.0] ## с до предложения заказа
-const ANSWER := 120.0 ## с на ответ
+const ANSWER := 20.0 ## с на ответ
 const RATED := 50 ## поездок в средней оценке
 const GONE := 1000.0 ## м до пассажира: уехал дальше, заказ взял другой
 const TALKS := "res://assets/data/ride_talks.json"
@@ -419,12 +419,12 @@ func name_of(got: Dictionary) -> String:
 
 func map_marks() -> Array:
 	if state in ["pickup", "board"]:
-		return [{text = "Т", pos = order.from.stop, color = Color(1.0, 0.77, 0.18)}]
+		return [{icon = "fare", pos = order.from.stop, color = Color(1.0, 0.77, 0.18), name = Words.t("Пассажир")}]
 	if state in ["drive", "bye"]:
 		var at: Variant = order.to.stop
 		if order.kind == "follow":
 			at = _crew().target(_id) if _crew() else null
-		return [{text = "Т", pos = at, color = Color(1.0, 0.77, 0.18)}] if at != null else []
+		return [{icon = "fare", pos = at, color = Color(1.0, 0.77, 0.18), name = Words.t("Пассажир")}] if at != null else []
 	return []
 
 
@@ -839,7 +839,7 @@ func _result() -> void:
 				note += ", " + (Words.f("чаевые %d %%", [part]) if part > 0 else Words.f("удержано %d %%", [-part]))
 			if clean and bonus(streak) > 1.0:
 				note += ", " + Words.f("серия x%s", [_times(streak)])
-			hud.title("+%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")], RESULT_FOR, note)
+			hud.toast("+%s %s · %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум"), note], 4.0)
 		_remember(got, str(verdict_.get("reason", "")))
 	if not clean:
 		streak = 0
@@ -903,7 +903,7 @@ func _record(got: int, sum: int, said: Dictionary) -> void:
 	if phone:
 		var text := "%s: %s" % [who, Words.f("Оценка %d из 5", [got])]
 		var words_ := str(comment[1 if Words.uz else 0])
-		phone.message(text + (". " + words_ if words_ != "" else "") + " +%s %s" % [preload("res://scripts/game/economy.gd").format_sum(sum), Words.t("сум")])
+		phone.message(text + (". " + words_ if words_ != "" else "")) # деньги уже в строке итога
 
 
 ## заказ сорвался, но игрок ещё на линии
@@ -1148,7 +1148,7 @@ func _physics_process(dt: float) -> void:
 	var state_ := game.sys("state")
 	var enter := game.sys("enter")
 	if state_ and state_.playing() and enter and enter.car_of_player():
-		if Input.is_action_just_pressed("taxi_yes"):
+		if Keys.take("accept"): # одна кнопка с миссией: enter.gd сначала отдаёт её приглашению
 			press_yes()
 		elif Input.is_action_just_pressed("taxi_no"):
 			press_no()
@@ -1410,10 +1410,7 @@ func _ring() -> void:
 	var phone := game.sys("phone")
 	if phone == null:
 		return
-	phone.sound("phone")
-	var hud := game.sys("hud")
-	if not phone.opened() and hud:
-		hud.toast(Words.f("Новый заказ, %s", [Keys.label("phone")]), 3.0)
+	phone.sound("phone") # карточка на экране говорит сама, строка не нужна
 
 
 func _can_offer() -> bool:
