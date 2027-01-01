@@ -16,6 +16,7 @@ var _wait := 0.0
 var _near := 0.0
 var _clock := 0.0
 var _shown := -1.0
+var _was := Vector3.ZERO ## где был игрок прошлый раз: на скорости свет ставим с запасом вперёд
 var _sun_at := Vector2.INF ## куда солнце идёт: поворот плавный, иначе тени прыгают каждые 2 с
 
 
@@ -60,7 +61,7 @@ func _process(dt: float) -> void:
 			_near = 0.0
 	_turn_sun(dt)
 	if _near <= 0.0:
-		_near = 0.5
+		_near = 0.2
 		_place()
 
 
@@ -103,8 +104,11 @@ func apply(h: float) -> void:
 		HouseKit.material().set_shader_parameter("hour", h) # по часам: окна и карниз типовых домов
 		var lamps: Node = city.get_node_or_null("Lamps")
 		if lamps:
-			lamps.set_glow(lerpf(0.25, 2.5, k))
+			lamps.set_glow(lerpf(0.0, 2.5, k))
 			_pools.lamps = lamps
+			lamps.pools = _pools
+		if city.pools == null:
+			city.pools = _pools
 	var film: Node = game.sys("film")
 	if film:
 		film.set_night(k)
@@ -118,6 +122,9 @@ func _place() -> void:
 	var focus: Node3D = game.focus()
 	if k > 0.05 and _pools.lamps and focus:
 		var at := focus.global_position
+		var lead := ((at - _was) * 3.0).limit_length(20.0) if at.distance_to(_was) < 30.0 else Vector3.ZERO
+		_was = at
+		at += lead
 		var cx := floori(at.x / 64.0)
 		var cz := floori(at.z / 64.0)
 		for x in range(cx - 1, cx + 2):
@@ -128,6 +135,10 @@ func _place() -> void:
 					for head: Vector3 in LampMesh.HEADS[int(l[1])]:
 						var p := Vector3(l[2], l[3], l[4]) + Basis(Vector3.UP, float(l[5])) * head
 						found.append([at.distance_squared_to(p), p])
+		var city: City = game.sys("city")
+		if city:
+			for p: Vector3 in city.heads_near(at):
+				found.append([at.distance_squared_to(p), p])
 		found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var allowed := mini(_lights.size(), int(Quality.value("lamps")))
 	for i in _lights.size():

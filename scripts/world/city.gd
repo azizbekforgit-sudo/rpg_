@@ -22,6 +22,8 @@ const LAKES := [Color8(63, 139, 190), Color8(60, 119, 128)] ## цвета вод
 const SHORE := "res://assets/map/shore" ## .png и .json: расстояние до берега (tools/port/cover.py)
 const POST_WIDE := 0.4 ## м: тоньше этого и прямо стоит: столб, а не стена (props.gd)
 const POST_TALL := 13.0 ## м
+const LAMP_GROUND := 0.42 ## м: пятно под плафоном районов кладём чуть выше тротуара
+const LAMP_SEEN := 220.0 ## м
 const WINDOW_NIGHT := 2.2 ## яркость окон ночью
 const WINDOWS_ON := 0.8 ## доля горящих ночью из светлых окон карты
 const WINDOWS_ON_DARK := 0.22 ## и из тёмных
@@ -51,6 +53,12 @@ const URGENT := 12.0 ## м: здесь столкновения нужны ср�
 const STEP := 4.0 ## м: через столько пройденного пути заново смотрим, что грузить
 
 var signs: Signs
+## пятна и конусы под плафонами новых районов; ставит night.gd
+var pools: LampPools:
+	set(value):
+		pools = value
+		for n: String in _live:
+			_light(n)
 var _blocks: Blocks
 var is_prop := Callable() ## (точка, м) -> bool: деталь предмета, а не дома. Ставит props.gd
 var chunk := 64.0
@@ -375,7 +383,73 @@ func _read(n: String) -> Dictionary:
 			g[3] = (g[4] as PackedFloat32Array).size() / 16
 		groups = groups.filter(func(g: Array) -> bool: return g[3] > 0)
 		solid_rows = Hide.cut(solid_rows, corner, true, n == "big", boxes)
-	return {groups = merge(split(groups, classes, corner, _shores), classes), solid = solid_rows}
+	var heads := PackedVector3Array()
+	if district and not n.ends_with("big"):
+		for g: Array in groups:
+			if classes[g[1]] == "neon":
+				heads.append_array(lamp_heads(g[4], corner))
+	return {groups = merge(split(groups, classes, corner, _shores), classes), solid = solid_rows, heads = heads}
+
+
+## плафоны фонарей среди неона районов: плоская тёплая пластина около 0,3 x 0,1 x 0,9 м выше 4,5 м. Снятая (нулевая) не в счёт
+static func lamp_heads(rows: PackedFloat32Array, corner: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for o in range(0, rows.size(), 16):
+		if rows[o + 7] < 4.5 or rows[o + 12] < 0.8 or rows[o + 14] > 0.85:
+			continue
+		var wide := Vector3(rows[o], rows[o + 4], rows[o + 8]).length()
+		var thin := Vector3(rows[o + 1], rows[o + 5], rows[o + 9]).length()
+		var long := Vector3(rows[o + 2], rows[o + 6], rows[o + 10]).length()
+		if wide > 0.24 and wide < 0.46 and thin < 0.15 and long > 0.65 and long < 1.2:
+			out.append(corner + Vector3(rows[o + 3], rows[o + 7], rows[o + 11]))
+	return out
+
+
+## головы горящих фонарей районов рядом с точкой (night.gd ставит там настоящий свет)
+func heads_near(at: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var cx := floori(at.x / chunk)
+	var cz := floori(at.z / chunk)
+	for x in range(cx - 1, cx + 2):
+		for z in range(cz - 1, cz + 2):
+			var n := "%s%d_%d" % [D, x, z]
+			if _live.has(n):
+				out.append_array(_live[n].heads)
+	return out
+
+
+## пятна и конусы куска заново: после загрузки и когда фонарь сбили или вернули
+func _light(n: String) -> void:
+	var c: Dictionary = _live[n]
+	for node: Node in c.lit:
+		node.queue_free()
+	c.lit = []
+	if pools == null or c.heads.is_empty():
+		return
+	var spots: Array[Vector3] = []
+	var cones: Array[Transform3D] = []
+	for p: Vector3 in c.heads:
+		var high := p.y - LAMP_GROUND
+		spots.append(Vector3(p.x, LAMP_GROUND, p.z))
+		cones.append(Transform3D(Basis.from_scale(Vector3(high * LampPools.CONE_WIDE, high, high * LampPools.CONE_WIDE)), Vector3(p.x, p.y - high / 2, p.z)))
+	c.lit = pools.make(spots, cones)
+	for mi: MultiMeshInstance3D in c.lit:
+		mi.visibility_range_end = LAMP_SEEN
+
+
+## какие плафоны куска ещё на месте
+func _recount(n: String) -> void:
+	if not n.begins_with(D) or not _live.has(n):
+		return
+	var c: Dictionary = _live[n]
+	var heads := PackedVector3Array()
+	var neon := classes.find("neon")
+	for g: Dictionary in c.groups:
+		if (g.mi as MultiMeshInstance3D).material_override == _mats[neon]:
+			heads.append_array(lamp_heads(g.rows, c.node.position))
+	if heads != c.heads:
+		c.heads = heads
+		_light(n)
 
 
 ## из стекла и неона карты отделить воду (LAKE) и окна домов (WINDOW); у них по 20 чисел, как после merge.
@@ -504,6 +578,7 @@ func take(at: Vector3, reach: float, mine: Callable, look_only := false) -> Arra
 			if changed:
 				g.rows = rows
 				(g.mi as MultiMeshInstance3D).multimesh.buffer = rows
+				_recount(n)
 		if look_only:
 			continue
 		var removed: Array = []
@@ -569,6 +644,9 @@ func give_back(taken: Array) -> void:
 			changed.append(d.group)
 	for g: Dictionary in changed:
 		(g.mi as MultiMeshInstance3D).multimesh.buffer = g.rows
+	for d: Dictionary in taken:
+		if d.has("group"):
+			_recount(d.chunk)
 
 
 func _accept(n: String, data: Dictionary) -> void:
@@ -604,7 +682,9 @@ func _accept(n: String, data: Dictionary) -> void:
 		if not common: # из общего куска предметы не вынимают
 			kept.append({mi = mi, rows = g[4], wide = 20 if g[1] < 0 else 16})
 	add_child(node)
-	_live[n] = {node = node, groups = kept, solid = data.solid, gone = {}, next = 0, bodies = [], slots = PackedInt32Array(), shapes = []}
+	_live[n] = {node = node, groups = kept, solid = data.solid, gone = {}, next = 0, bodies = [], slots = PackedInt32Array(), shapes = [],
+		heads = data.get("heads", PackedVector3Array()), lit = []}
+	_light(n)
 	if common: # одним телом: порции на весь город мешали бы лучам друг друга
 		_solid_part(n, data.solid.size() / 16)
 
@@ -691,6 +771,8 @@ func _free_body(c: Dictionary) -> void:
 
 func _drop(n: String) -> void:
 	_free_body(_live[n])
+	for node: Node in _live[n].lit:
+		node.queue_free()
 	_live[n].node.queue_free()
 	_live.erase(n)
 

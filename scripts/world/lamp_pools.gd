@@ -59,10 +59,17 @@ func build(big: Vector2i, _detailed: bool) -> Array:
 	var cones: Array[Transform3D] = []
 	for key: String in _cells[big]:
 		for l: PackedFloat64Array in lamps.chunks[key]:
+			if lamps.hidden.has(int(l[0])): # сбитый: ни пятна, ни конуса
+				continue
 			for head: Vector3 in LampMesh.HEADS[int(l[1])]:
 				var off := Basis(Vector3.UP, float(l[5])) * head
 				spots.append(Vector3(l[2] + off.x, l[3] + 0.12, l[4] + off.z))
 				cones.append(Transform3D(Basis.from_scale(Vector3(off.y * CONE_WIDE, off.y, off.y * CONE_WIDE)), Vector3(l[2] + off.x, l[3] + off.y / 2, l[4] + off.z)))
+	return [make(spots, cones), []]
+
+
+## пятна и конусы одним куском; ими же светят плафоны новых районов (city.gd)
+func make(spots: Array[Vector3], cones: Array[Transform3D]) -> Array:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = _quad
@@ -75,7 +82,7 @@ func build(big: Vector2i, _detailed: bool) -> Array:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	if Game.quality == "phone":
-		return [[mi], []]
+		return [mi]
 	var air := MultiMesh.new()
 	air.transform_format = MultiMesh.TRANSFORM_3D
 	air.mesh = _cone
@@ -87,4 +94,4 @@ func build(big: Vector2i, _detailed: bool) -> Array:
 	beams.material_override = _cone_material
 	beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(beams)
-	return [[mi, beams], []]
+	return [mi, beams]

@@ -12,6 +12,7 @@ var far_from := 120.0
 var chunks := {} ## ключ куска -> Array записей [id, вид, x, y, z, yaw]
 var material: ShaderMaterial
 var hidden := {} ## id сбитых
+var pools: LampPools ## пятна света под этими фонарями (night.gd)
 var forged := {} ## id двойных фонарей на проспектах: другая модель, свет и физика те же
 var _bodies := {}
 var _full: Array[ArrayMesh] = []
@@ -151,6 +152,8 @@ func set_hidden(key: String, id: int, on: bool) -> void:
 		hidden.erase(id)
 	var p := key.split("_")
 	remake(Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / cell).floor()))
+	if pools:
+		pools.remake(Vector2i((Vector2(p[0].to_int(), p[1].to_int()) * CHUNK / pools.cell).floor()))
 	if _bodies.has(key):
 		_free(key)
 		_solid(key)
