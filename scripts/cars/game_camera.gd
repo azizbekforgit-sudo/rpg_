@@ -14,6 +14,7 @@ const BEHIND_PITCH := -0.2 ## наклон, к которому возвраща
 const FIGHT_KEEP := 0.6 ## рад: враг дальше от середины кадра, камера доворачивает к нему
 const CLOSE := 1.2 ## м: ближе камера оказалась бы в голове, человека прячем
 const FOOT_HEIGHT := 1.4
+const MOVED := 15.0 ## м за кадр: героя перенесли, камера сразу за спиной
 const FOOT_DOWN := -0.6 ## рад: пешком вниз
 const FOOT_UP := 1.05 ## рад, 60°: пешком вверх, чтобы видеть крыши домов
 const FOV := 70.0
@@ -46,6 +47,7 @@ var _yaw := 0.0 ## поворот мышью вокруг машины или г
 var _pitch := 0.0
 var _foot_yaw := 0.0
 var _foot_pitch := -0.2
+var _foot_at := Vector3.INF ## где герой был в прошлом кадре
 var _idle := 10.0
 var _heading := Vector3.ZERO
 var _faded: Node3D ## кого спрятали из-за близкой камеры
@@ -289,6 +291,12 @@ func _on_foot(player: Node3D, dt: float) -> void:
 	var bike: Bike = enter.bike_of_player() if enter else null
 	var base: Node3D = bike if bike else player
 	var target := base.get_global_transform_interpolated().origin + Vector3.UP * FOOT_HEIGHT
+	if _foot_at.distance_to(target) > MOVED: # начало игры, больница, загрузка
+		_foot_yaw = player.rotation.y
+		_foot_pitch = BEHIND_PITCH
+		_dist = FOOT_DIST
+		_idle = 0.0
+	_foot_at = target
 	if _look_left > 0.0:
 		var to := _look - target
 		_foot_yaw = lerp_angle(_foot_yaw, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * dt))
